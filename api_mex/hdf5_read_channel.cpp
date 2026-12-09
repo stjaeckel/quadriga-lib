@@ -16,7 +16,7 @@ channels in files, turn them into frequency responses, prepare them for link-lev
 and show the paths in 3D. The channels themselves come from the functions of section "Channel generators" or from
 [[get_channels_layout]].<br><br>
 
-**What a channel holds** (a struct, fields in [[channel]]):
+**What a channel holds** ([[channel]]):
 
 - The positions and orientations of the transmitter and the receiver, per snapshot or fixed
 - The complex **coefficients** `coeff` and the **delays** `delay`, `[n_rx, n_tx, n_path, n_snap]`
@@ -141,7 +141,7 @@ Read channel objects from one or several slots of an HDF5 channel file
   has snapshots; `[n_out, 1]`; default: `[]` (all snapshots)
 
 ## Outputs:
-- **`chan`** — Channels, one per selected slot that holds data; struct array `[1, n_chan]`, fields in [[channel]]. A
+- **`chan`** — Channels, one per selected slot that holds data; struct array `[1, n_chan]`, see [[channel]]. A
   field exists if a channel of the selection has it; the other channels get an empty value
 - **`par`** — Unstructured data; struct array `[1, n_chan]` whose fields are the dataset names of all channels
   (without the prefix `par_`); a channel without a dataset gets an empty value; `0x0` struct if no channel has

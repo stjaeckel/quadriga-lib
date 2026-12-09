@@ -14,7 +14,7 @@ SECTION!*/
 # SOS_INIT
 Draw random phases and a random rotation for a set of sum-of-sinusoids generators
 
-- Each column of `sos_phase` is one realisation of the random field of a generator; see [[sos_val]]
+- Each column of `sos_phase` is one realization of the random field of a generator; see [[sos_val]]
 - Phases are uniform in the interval from -pi (included) to pi (excluded)
 - Random stream: 64-bit Mersenne Twister (`std::mt19937_64`) seeded with `seed`; each value is `2·pi · ( u - 0.5 )`,
   where `u` is the upper 53 bits of one generator output divided by 2^53. A seed >= 0 gives the same phases on all
@@ -22,8 +22,8 @@ Draw random phases and a random rotation for a set of sum-of-sinusoids generator
 - The matrix is filled column by column from one stream: for the same seed, column `g` does not depend on `n_gen`
 - `sos_rotation` (second output): a random rotation, uniformly distributed over all rotations, for the frequency table
   of the generators (`spatial_freq * sos_rotation.'` for [[sos_val]]); drawn from a stream of its own, so the phases do
-  not depend on it. With fixed frequencies the ACF of one realisation keeps a residual of rms `1/sqrt(2·n_coeff)` beyond
-  the fitted range, the same in every realisation; with a new rotation per realisation it averages out
+  not depend on it. With fixed frequencies the ACF of one realization keeps a residual of rms `1/sqrt(2·n_coeff)` beyond
+  the fitted range, the same in every realization; with a new rotation per realization it averages out
 - A seed stands for a set of phases and a rotation. Generators that use them with different frequencies (another
   decorrelation distance or preset) produce related fields, which are equal at the coordinate origin and correlated
   around it; draw independent quantities as columns of one call or with different seeds

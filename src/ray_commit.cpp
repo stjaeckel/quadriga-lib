@@ -38,7 +38,7 @@ Commit the paths of a launch configuration that reach a receiver
   past the edge of a small face is conservatively dropped.
 - Rays flagged in `subdiv_flag_in` are skipped entirely — they reappear as sub-beams in the next
   generation and would otherwise be committed twice. Subdivision is not detected internally.
-- A ray travelling inside a medium is committed with the in-layer attenuation of the final leg folded into
+- A ray traveling inside a medium is committed with the in-layer attenuation of the final leg folded into
   its coefficients, per frequency, via [[medium_gain]] on `mtl_ind_current & 0x3FFF`.
 - In EM mode a receive-side mirror (`VV = 1`, `HH = -1`) is applied per frequency; in SCALAR mode only the gain is applied.
 - The receiver index is written to the committed path's `i_cir`, 0-based. Without `point_ind` it indexes

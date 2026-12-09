@@ -21,7 +21,7 @@ Join the channels of consecutive segments of one link by a cross-fade
 - Joins the "rays" channels of the segments of one link, e.g. of a track whose scenario or indoor state changes, into
   one channel; consecutive segments share the snapshots of a ramp, over which the clusters of the old segment are
   exchanged for those of the new one
-- [[get_channels_from_rays]] joins the segments of tracks with this function, the ramp centred on the row of the change
+- [[get_channels_from_rays]] joins the segments of tracks with this function, the ramp centered on the row of the change
 
 ## Declaration:
 ```

@@ -164,7 +164,7 @@ void quadriga_lib::get_channels_spherical(
   finite; sizes as `tx_pos`
 - **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in m; `[3, n_path]`
 - **`path_gain`** — Path gains, linear power, finite and >= 0; `[n_path]`
-- **`path_length`** — Path lengths in m between the Tx and Rx phase centres; a value below the Tx-FBS-LBS-Rx polyline
+- **`path_length`** — Path lengths in m between the Tx and Rx phase centers; a value below the Tx-FBS-LBS-Rx polyline
   (e.g. 0) gives the polyline length (Notes); `[n_path]`
 - **`polmat`** — Jones matrices, real and imaginary parts interleaved (section overview, "Terms"); `[8, n_path]`
 - **`center_freq`** *(optional)* — Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no delay phase (Notes)
@@ -187,7 +187,7 @@ void quadriga_lib::get_channels_spherical(
   `[n_rx, n_tx, n_out]`
 
 ## Notes:
-- **NLOS path length**: the length between the phase centres is $\max(\ell, d_\mathrm{poly})$ with `path_length`
+- **NLOS path length**: the length between the phase centers is $\max(\ell, d_\mathrm{poly})$ with `path_length`
   $\ell$ and the length $d_\mathrm{poly}$ of the Tx-FBS-LBS-Rx polyline; the excess, e.g. from more than two
   interactions as in [[qrt_file_read]] or [[coord2path]], is added to the FBS-LBS segment
 - **LOS path**: the path whose length is closest to the Tx-Rx distance, within 0.1 mm (`float`: about $10^{-6}$ of
@@ -199,7 +199,7 @@ void quadriga_lib::get_channels_spherical(
 - **0 paths** (all path inputs empty): outputs `[n_rx, n_tx, 0]`, or only the zero-power LOS path with
   `"losfirst"`
 - **Relative delays**: the delay of the Tx-Rx distance is subtracted from all delays. Element pairs closer to each other
-  than the phase centres then get negative delays, down to about $-(D_t + D_r) / (2c)$ with the array sizes $D$;
+  than the phase centers then get negative delays, down to about $-(D_t + D_r) / (2c)$ with the array sizes $D$;
   [[quantize_delays]] rejects delays at or below `-tap_spacing / 2`, so large arrays need absolute delays
 - **`center_freq` 0 or NaN**: the delay phase is 1, the antenna and polarization phases remain; the delays are unchanged
 - **Port weights**: the delays and angles of a port pair are means over its element pairs, weighted by the

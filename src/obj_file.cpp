@@ -302,7 +302,7 @@ static void qd_read_mtl_bsdf(const std::filesystem::path &obj_file, const std::s
             if (line.rfind("newmtl ", 0) == 0)
                 break;
 
-            // Values that are missing or not numeric keep the default; a colour with one value is grey (g = b = r)
+            // Values that are missing or not numeric keep the default; a color with one value is gray (g = b = r)
             if (line.rfind("Kd ", 0) == 0)
             {
                 if (qd_obj_numbers(line, 3, {&R, &G, &B}, false) == 1)
@@ -502,7 +502,7 @@ static void qd_mesh2vert_list(const arma::Mat<dtype> &mesh, // mesh, Size: [ n_m
                 const dtype z = mesh.at(n, 3 * k + 2);
 
                 // Cell indices; far-away cells are clamped to +/- 2^62 (the distance test still decides), which keeps
-                // the casts and the neighbour indices below in range; the same comparison catches NaN and Inf
+                // the casts and the neighbor indices below in range; the same comparison catches NaN and Inf
                 constexpr double cell_max = 4611686018427387904.0; // 2^62
                 double fx = std::floor((double)x * inv_cell), fy = std::floor((double)y * inv_cell), fz = std::floor((double)z * inv_cell);
                 if (!(std::abs(fx) < cell_max && std::abs(fy) < cell_max && std::abs(fz) < cell_max))
@@ -1003,7 +1003,7 @@ arma::uword quadriga_lib::obj_file_read(const std::string &fn, arma::Mat<dtype> 
             continue;
         }
 
-        // Vertex "v x y z"; values after z (w, colours) are ignored
+        // Vertex "v x y z"; values after z (w, colors) are ignored
         if (qd_obj_statement(line, 'v'))
         {
             if (i_vert >= n_vert)

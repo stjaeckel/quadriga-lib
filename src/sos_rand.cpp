@@ -153,7 +153,7 @@ Spatially correlated Normal distributed random numbers
 - Phases: generator `g` uses column `g` of `sos_init( n_coeff, n_gen, seed, &sos_rotation )`, with or without a second
   device; the phases of a generator therefore do not depend on the number of generators
 - Frequencies: the preset rotated by `sos_rotation`, one rotation per seed for all generators of the call. The presets
-  are isotropic, so the direction-averaged ACF does not change; beyond the fitted range, one realisation keeps a
+  are isotropic, so the direction-averaged ACF does not change; beyond the fitted range, one realization keeps a
   residual of rms `1/sqrt(2·n_coeff)`, which averages out over seeds
 - A decorrelation distance of 0 is replaced by 0.1 m
 - One device (`pos_b` omitted): values of the generator at `pos`
@@ -161,7 +161,7 @@ Spatially correlated Normal distributed random numbers
   (`dist_decorr_b` omitted, or equal to `dist_decorr` for that generator) with `"reciprocal"`, the value does not change
   when the devices swap positions; with different ones without `"reciprocal"` and
   `spatial_freq_scale_b = dist_decorr / dist_decorr_b`
-- Each call with `seed = -1` gives a new realisation. With a seed >= 0 the phases are the same on all platforms: the
+- Each call with `seed = -1` gives a new realization. With a seed >= 0 the phases are the same on all platforms: the
   same positions give the same values and nearby positions similar values, also in separate calls. The kernel is chosen
   automatically, so values from machines with and without AVX2 differ by the tolerance stated in [[sos_val]]
 - A seed selects the phases, not the field: calls with the same seed but other decorrelation distances or another preset
@@ -224,7 +224,7 @@ Spatially correlated Uniform distributed random numbers
 - Phases: generator `g` uses column `g` of `sos_init( n_coeff, n_gen, seed, &sos_rotation )`, with or without a second
   device; the phases of a generator therefore do not depend on the number of generators
 - Frequencies: the preset rotated by `sos_rotation`, one rotation per seed for all generators of the call. The presets
-  are isotropic, so the direction-averaged ACF does not change; beyond the fitted range, one realisation keeps a
+  are isotropic, so the direction-averaged ACF does not change; beyond the fitted range, one realization keeps a
   residual of rms `1/sqrt(2·n_coeff)`, which averages out over seeds
 - A decorrelation distance of 0 is replaced by 0.1 m
 - One device (`pos_b` omitted): values of the generator at `pos`
@@ -233,7 +233,7 @@ Spatially correlated Uniform distributed random numbers
   when the devices swap positions; with different ones without `"reciprocal"` and
   `spatial_freq_scale_b = dist_decorr / dist_decorr_b`
 - The Normal distributed value `s` of the generator is mapped to `0.5 · erfc( -s / sqrt(2) )`
-- Each call with `seed = -1` gives a new realisation. With a seed >= 0 the phases are the same on all platforms: the
+- Each call with `seed = -1` gives a new realization. With a seed >= 0 the phases are the same on all platforms: the
   same positions give the same values and nearby positions similar values, also in separate calls. The kernel is chosen
   automatically, so values from machines with and without AVX2 differ by the tolerance stated in [[sos_val]]
 - A seed selects the phases, not the field: calls with the same seed but other decorrelation distances or another preset
@@ -296,7 +296,7 @@ Spatially correlated integer random numbers
 - Phases: generator `g` uses column `g` of `sos_init( n_coeff, n_gen, seed, &sos_rotation )`, with or without a second
   device; the phases of a generator therefore do not depend on the number of generators
 - Frequencies: the preset rotated by `sos_rotation`, one rotation per seed for all generators of the call. The presets
-  are isotropic, so the direction-averaged ACF does not change; beyond the fitted range, one realisation keeps a
+  are isotropic, so the direction-averaged ACF does not change; beyond the fitted range, one realization keeps a
   residual of rms `1/sqrt(2·n_coeff)`, which averages out over seeds
 - A decorrelation distance of 0 is replaced by 0.1 m
 - One device (`pos_b` omitted): values of the generator at `pos`
@@ -305,7 +305,7 @@ Spatially correlated integer random numbers
   when the devices swap positions; with different ones without `"reciprocal"` and
   `spatial_freq_scale_b = dist_decorr / dist_decorr_b`
 - The Uniform value `u` of [[sos_rand]] is mapped to `ceil( u · imax )`, limited to 1 ... `imax`
-- Each call with `seed = -1` gives a new realisation. With a seed >= 0 the phases are the same on all platforms: the
+- Each call with `seed = -1` gives a new realization. With a seed >= 0 the phases are the same on all platforms: the
   same positions give the same values and nearby positions similar values, also in separate calls. The kernel is chosen
   automatically, so values from machines with and without AVX2 differ by the tolerance stated in [[sos_val]], and an
   integer can then differ by 1 where the Uniform value lies at a step

@@ -629,13 +629,13 @@ chan, par = quadriga_lib.gbsm.channel( tx_array, rx_array, rays, *, flags, i_fre
   1 or `n_snap`
 
 ## See also:
-- [[gbsm_rays]] (the ray dict)
+- [[gbsm_rays]] (the input)
 - [[ssf_models]] (path model and validity limits)
 - [[ssf_paths]] (paths of one link at one position)
 - [[ssf_scatterers]] (scatterers for `"drift"`, `b_med` and `b_eff`)
 - [[gbsm.paths2rays]] (ray data from path data)
 - [[get_channels_from_rays]] (channels of the links of a layout from their rays)
-- [[channel]] (the returned channel dict)
+- [[channel]] (the output)
 MD!*/
 
 py::tuple gbsm_channel(const py::dict &tx_array,

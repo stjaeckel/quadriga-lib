@@ -113,13 +113,13 @@ SECTION!*/
 These functions generate **spatially correlated random numbers**: values that are random, but similar at
 nearby positions. Two positions that are much closer than the *decorrelation distance* get almost the same
 value, two positions that are far apart get uncorrelated values (see the presets below for the limit of one
-realisation). The decorrelation distance is the distance
+realization). The decorrelation distance is the distance
 at which the correlation has fallen to `exp(-1)`, about 0.37. Typical uses are shadow fading maps and the
 spatially consistent parameters of the 3GPP TR 38.901 channel model.<br><br>
 
 The values are a sum of sinusoids, `s(x) = sqrt(2/N) · sum_n cos( 2·pi · f_n·x + phi_n )`. The frequencies
 `f_n` set how the correlation falls with the distance, i.e. the autocorrelation function (ACF). The random
-phases `phi_n` select one realisation of the random field. The generator needs no map and no grid:
+phases `phi_n` select one realization of the random field. The generator needs no map and no grid:
 positions can be anywhere, in 1, 2 or 3 dimensions, and the same frequencies and phases always give the
 same field.<br><br>
 
@@ -197,9 +197,9 @@ quadriga_lib::sos_map<double>(spatial_freq, sos_phase, x, grid, y);
   38 dB for `Exp128` to `Exp1024` and 31, 35, 39 and 42 dB for `Comb128` to `Comb1024`. `"Comb256"` is a
   good default; take a larger table if the shape of the ACF matters, a smaller one if speed does.
 - **Far apart:** the errors above cover the fitted range, up to 5 decorrelation distances. Beyond it, the ACF of
-  one realisation does not fall to zero but keeps a residual of rms `1/sqrt(2·n_coeff)`, 0.044 for 256 sinusoids.
-  With fixed frequencies it is the same in every realisation. The rotation of [[sos_init]], new for each seed,
-  turns it into a random residual that averages out over realisations; [[sos_randn]], [[sos_rand]],
+  one realization does not fall to zero but keeps a residual of rms `1/sqrt(2·n_coeff)`, 0.044 for 256 sinusoids.
+  With fixed frequencies it is the same in every realization. The rotation of [[sos_init]], new for each seed,
+  turns it into a random residual that averages out over realizations; [[sos_randn]], [[sos_rand]],
   [[sos_randi]] and the layout functions use it, [[gbsm_init]] returns it on request.
 - **Both ends mobile:** if a value belongs to a link between two moving devices, pass both positions.
   The value then changes smoothly when either device moves, keeps the correlation of one device while the
@@ -213,7 +213,7 @@ quadriga_lib::sos_val<double>(spatial_freq, sos_phase, pos_tx, val_link, pos_rx)
 ```
 
 - **Mean over an area:** the values at positions that lie within a few decorrelation distances of each
-  other are similar, so their average is not zero for a single realisation. This is how a correlated
+  other are similar, so their average is not zero for a single realization. This is how a correlated
   field behaves. [[sos_remove_bias]] can force the average to zero if an application needs it. This
   removes variance: for 200 positions in a square with an edge of 20 decorrelation distances 2.5 %, for
   an edge of 5 decorrelation distances 14 %, for 2 already 44 %. It is meant for positions that spread

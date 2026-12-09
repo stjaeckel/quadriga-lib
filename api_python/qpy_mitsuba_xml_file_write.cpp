@@ -40,7 +40,7 @@ quadriga_lib.RTtools.mitsuba_xml_file_write( fn, vert_list, face_ind, obj_ind, m
   see [[obj_file_read]] for the field definitions; `(len(mtl_names), 17)`; default: `None` (no BSDF)
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
   `None` = none
-  - `"itu"`: map the material names to the ITU presets recognised by Sionna RT
+  - `"itu"`: map the material names to the ITU presets recognized by Sionna RT
 
 ## See also:
 - [[obj_file_read]] (source for mesh data and BSDF field layout)

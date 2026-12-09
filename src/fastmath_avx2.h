@@ -677,16 +677,16 @@ static inline void _fm256_absarg_ps(__m256 re, __m256 im, __m256 * abs, __m256 *
 
 // AVX2 accelerated spherical interpolation (SLERP) for complex value pairs
 // Processes 8 complex pairs simultaneously with per-lane interpolation weight.
-// Behaviour matches the scalar qd_slerp_complex<float> template except:
+// Behavior matches the scalar qd_slerp_complex<float> template except:
 //   - sin(Phase) computed via sqrt(1 - cos²Phase) instead of sincos polynomial
 //     (eliminates one full sincos call, improves accuracy by ~2 ULP)
 //   - Weighted direction sum computed in single precision, with one FMA per component
-//   - Nearly parallel directions (cos(Phase) > 0.99998, Phase < 0.0063) use the normalised linear interpolation of
+//   - Nearly parallel directions (cos(Phase) > 0.99998, Phase < 0.0063) use the normalized linear interpolation of
 //     the directions times the interpolated amplitude; its phase differs from SLERP by less than 4e-9 rad
 //   - Optionally (zero_if_both_tiny = false) the linear result instead of zero when both amplitudes are tiny
 //
 // Otherwise identical:
-//   - Spherical interpolation of normalised direction
+//   - Spherical interpolation of normalized direction
 //   - Linear interpolation of amplitude
 //   - Smooth transition to linear fallback for near-antipodal directions
 //   - Zero output when both input amplitudes are negligible (zero_if_both_tiny = true, as qd_slerp_complex)
@@ -743,13 +743,13 @@ static inline void _fm256_slerp_complex_ps(__m256 Ar, __m256 Ai, __m256 Br, __m2
     __m256 ampA = _mm256_mul_ps(mag_sq_A, inv_ampA);
     __m256 ampB = _mm256_mul_ps(mag_sq_B, inv_ampB);
 
-    // Normalised direction; zeroed where amplitude is tiny
+    // Normalized direction; zeroed where amplitude is tiny
     __m256 gAr = _mm256_andnot_ps(tinyA, _mm256_mul_ps(Ar, inv_ampA));
     __m256 gAi = _mm256_andnot_ps(tinyA, _mm256_mul_ps(Ai, inv_ampA));
     __m256 gBr = _mm256_andnot_ps(tinyB, _mm256_mul_ps(Br, inv_ampB));
     __m256 gBi = _mm256_andnot_ps(tinyB, _mm256_mul_ps(Bi, inv_ampB));
 
-    // ---- Cosine of phase angle between normalised directions ----
+    // ---- Cosine of phase angle between normalized directions ----
     // Set to -1 if either amplitude is tiny (forces linear path)
     __m256 cPhase = _mm256_fmadd_ps(gAr, gBr, _mm256_mul_ps(gAi, gBi));
     cPhase = _mm256_blendv_ps(cPhase, neg_one, either_tiny);
@@ -767,7 +767,7 @@ static inline void _fm256_slerp_complex_ps(__m256 Ar, __m256 Ai, __m256 Br, __m2
     // Linear interpolation of amplitude
     __m256 ampX = _mm256_fmadd_ps(wA, ampA, _mm256_mul_ps(wB, ampB));
 
-    // ---- Nearly parallel directions: normalised linear interpolation of the directions ----
+    // ---- Nearly parallel directions: normalized linear interpolation of the directions ----
     // For cos(Φ) > 0.99998 (Φ < 0.0063 rad) the direction of wA * gA + wB * gB differs from the SLERP direction by
     // less than Φ³/64 (< 4e-9 rad). Its length is sqrt(1 - 2 wA wB (1 - cos(Φ))), short by up to Φ²/8 (5e-6);
     // 1 + wA wB (1 - cos(Φ)) corrects that to 4e-11. (Linear interpolation of the complex values themselves would
@@ -823,7 +823,7 @@ static inline void _fm256_slerp_complex_ps(__m256 Ar, __m256 Ai, __m256 Br, __m2
     __m256 wp = _mm256_mul_ps(sinWB, sPhase);
     __m256 wn = _mm256_mul_ps(sinWA, sPhase);
 
-    // Spherical interpolation of normalised direction
+    // Spherical interpolation of normalized direction
     __m256 gXr = _mm256_fmadd_ps(wn, gAr, _mm256_mul_ps(wp, gBr));
     __m256 gXi = _mm256_fmadd_ps(wn, gAi, _mm256_mul_ps(wp, gBi));
 
@@ -844,7 +844,7 @@ static inline void _fm256_slerp_complex_ps(__m256 Ar, __m256 Ai, __m256 Br, __m2
     //   cPhase >= tS              →  pure spherical    (do_slerp & !linear_int)
     //   tL < cPhase < tS          →  transition blend  (do_slerp &  linear_int)
     //   cPhase <= tL              →  pure linear       (!do_slerp, linear_int is always true here)
-    //   cPhase > 0.99998          →  normalised linear (inside the pure spherical region)
+    //   cPhase > 0.99998          →  normalized linear (inside the pure spherical region)
     //   both amplitudes tiny      →  zero              (overrides everything, if zero_if_both_tiny)
     __m256 transition = _mm256_and_ps(do_slerp, linear_int);
     __m256 pure_slerp = _mm256_andnot_ps(linear_int, do_slerp);

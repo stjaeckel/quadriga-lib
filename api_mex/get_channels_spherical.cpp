@@ -76,7 +76,7 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation
 ```
 
 ## Inputs:
-- **`tx_array`**, **`rx_array`** — Tx and Rx array, struct, fields in [[arrayant]]; `n_tx` and `n_rx` ports
+- **`tx_array`**, **`rx_array`** — Tx and Rx array, see [[arrayant]]; `n_tx` and `n_rx` ports
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; 3 elements; vector form: 3 elements (all snapshots) or
   `[3, n_snap]`
 - **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation, Euler angles (bank, tilt, heading) in rad,
@@ -84,7 +84,7 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation
 - **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in m; `[3, n_path]`; vector form: cell
   arrays with `n_snap` entries, as [[qrt_file_read]] returns them
 - **`path_gain`** — Path gains, linear power, finite and >= 0; `[n_path, 1]`; vector form: cell array
-- **`path_length`** — Path lengths in m between the Tx and Rx phase centres; a value below the Tx-FBS-LBS-Rx polyline
+- **`path_length`** — Path lengths in m between the Tx and Rx phase centers; a value below the Tx-FBS-LBS-Rx polyline
   (e.g. 0) gives the polyline length (Notes); `[n_path, 1]`; vector form: cell array
 - **`polmat`** — Jones matrices, real and imaginary parts interleaved (section description); `[8, n_path]`; vector
   form: cell array
@@ -107,7 +107,7 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation
   `[n_rx, n_tx, n_out]`
 
 ## Notes:
-- **NLOS path length**: the length between the phase centres is $\max(\ell, d_\mathrm{poly})$ with `path_length`
+- **NLOS path length**: the length between the phase centers is $\max(\ell, d_\mathrm{poly})$ with `path_length`
   $\ell$ and the length $d_\mathrm{poly}$ of the Tx-FBS-LBS-Rx polyline; the excess, e.g. from more than two
   interactions as in [[qrt_file_read]], is added to the FBS-LBS segment
 - **LOS path**: the path whose length is closest to the Tx-Rx distance, within 0.1 mm; its element pairs use the
@@ -118,7 +118,7 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation
 - **0 paths** (all path inputs empty): outputs `[n_rx, n_tx, 0]`, or only the zero-power LOS path with
   `'losfirst'`
 - **Relative delays**: the delay of the Tx-Rx distance is subtracted from all delays. Element pairs closer to each other
-  than the phase centres then get negative delays, down to about $-(D_t + D_r) / (2c)$ with the array sizes $D$;
+  than the phase centers then get negative delays, down to about $-(D_t + D_r) / (2c)$ with the array sizes $D$;
   [[quantize_delays]] rejects delays at or below `-tap_spacing / 2`, so large arrays need absolute delays
 - **`center_freq` 0 or NaN**: the delay phase is 1, the antenna and polarization phases remain; the delays are unchanged
 - **Port weights**: the delays and angles of a port pair are means over its element pairs, weighted by the

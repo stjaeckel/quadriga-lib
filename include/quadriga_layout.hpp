@@ -51,7 +51,7 @@ namespace quadriga_lib
         std::string is_valid() const;                     // Empty string if valid, else an error message
     };
 
-    // State of the propagation links of one realisation; empty until it is set
+    // State of the propagation links of one realization; empty until it is set
     class layout_links
     {
       public:
@@ -88,7 +88,7 @@ namespace quadriga_lib
       public:
         std::string name;                                 // Name of the layout
         layout_nodes tx, rx;                              // BS/AP side and UT/STA side
-        layout_links links;                               // Link states of the current realisation
+        layout_links links;                               // Link states of the current realization
         arma::sword seed = -1;                            // Layout seed, -1 = not set
         arma::vec center_freq;                            // Simulation frequencies in [Hz], strictly ascending, [n_freq]
         std::vector<std::vector<arrayant<double>>> antenna;      // Evaluated antennas, [n_antenna][0, 1 or n_freq]; empty = not evaluated

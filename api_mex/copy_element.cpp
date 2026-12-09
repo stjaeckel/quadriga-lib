@@ -23,7 +23,7 @@ arrayant_out = quadriga_lib.copy_element( arrayant_in, i_source, i_target );
 ```
 
 ## Inputs:
-- **`arrayant_in`** — Arrayant struct ([[arrayant]]), or 1xN struct array for a multi-frequency array; the same
+- **`arrayant_in`** — [[arrayant]], or 1xN struct array for a multi-frequency array; the same
   copy is made in every entry
 - **`i_source`** — Index of the element to copy, 1-based, at most `n_elements`; scalar, or `[n_copy]` for pairwise
   copies from `i_source(k)` to `i_target(k)`

@@ -81,7 +81,7 @@ void quadriga_lib::get_channels_irs(
 - **`fbs_pos_1`**, **`lbs_pos_1`** — First- and last-bounce scatterer positions of the segment-1 paths in m;
   `[3, n_path_1]`
 - **`path_gain_1`** — Path gains of segment 1, linear power, finite and >= 0; `[n_path_1]`
-- **`path_length_1`** — Path lengths of segment 1 in m between the Tx and IRS phase centres, as in
+- **`path_length_1`** — Path lengths of segment 1 in m between the Tx and IRS phase centers, as in
   [[get_channels_spherical]]; `[n_path_1]`
 - **`polmat_1`** — Jones matrices of segment 1, the IRS receiving (section overview, "Terms");
   `[8, n_path_1]`

@@ -75,7 +75,7 @@ Optional changes to the scenario layout (defaults in Notes). Give only the value
 [[generate_layout]] describes all values:
 
 - **`spacing`** *(optional)* — Inter-site distance in m, e.g. `200`; indoor: BS spacing in x and y
-- **`grid`** *(optional)* — Rings of sites around the centre site, e.g. `0` = one site, `2` = 19 sites; the number of
+- **`grid`** *(optional)* — Rings of sites around the center site, e.g. `0` = one site, `2` = 19 sites; the number of
   sectors as third value, e.g. `{0, NAN, 1}`; indoor: BSs in x and y
 - **`area`** *(optional)* — Hall size in m, length, width, height (InH, InF)
 - **`bs`** *(optional)* — BS height in m, e.g. `30`; then the mechanical downtilt and an offset of the sector headings
@@ -118,7 +118,7 @@ Simulation settings:
 - **`bandwidth`**, **`n_ray_max`** *(optional)* — Bandwidth in Hz and upper limit of the rays per cluster of the `_LB`
   methods only (an error otherwise), from which the number of rays follows (see [[init_link_states]]); 0 = only the
   array size counts; wide bands need the flag `"rays"`: a tap sums rays of different delays
-- **`ut_pos`** *(optional)* — UTs at given positions in [m], in the layout coordinates (BS1 or the hall centre at the
+- **`ut_pos`** *(optional)* — UTs at given positions in [m], in the layout coordinates (BS1 or the hall center at the
   origin), e.g. a line of positions from a site. They come first (`UT1`, `UT2`, … in column order), followed by the
   `n_ut` random UTs (per cell, or in total with `"global"`); with `n_ut` = 0 there are only these. A NaN z gets the
   usual UT height (Notes); a UT within 1e-4 m of a site or of a wrap image throws; `[3, n_pos]`
@@ -218,7 +218,7 @@ auto c4 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", 3.5e9, 0, 1, {},
   `"drift"`, with fixed scatterers)
 - **Several frequencies**: by default, the clusters come from the same random values at all frequencies, scaled by the
   spreads of each frequency (method `"38.901_MF"`, TR 38.901 clause 7.6.5)
-- **Arrays per frequency**: one array is used unchanged at all frequencies (element positions in metres; a grip array
+- **Arrays per frequency**: one array is used unchanged at all frequencies (element positions in meters; a grip array
   holds the loss of its own band); one array per frequency sets each band, as [[set_antenna]] with `center_freq`
 - **Uplink**: the transposed downlink (reciprocal channel, the same Doppler shift), with the two ends swapped in all
   members and the name; `chan_ind` and `gain_dB` keep the downlink meaning. This is the uplink of a TDD system; for FDD,

@@ -1507,7 +1507,7 @@ Spatial frequencies and ACF of a predefined sum-of-sinusoids generator
   sinusoids. Sinusoid `n` points in direction `n` of the spiral lattice described in [[sos_calc_mse]]
 - The lower frequency limit means that no sinusoid has a wavelength above 20 decorrelation distances. The
   direction-averaged ACF of the tables therefore stays near zero beyond the fitted range (magnitude below 0.015 at
-  10, 20, 50 and 100 decorrelation distances; the ACF of one realisation keeps a residual, see [[sos_val]]), and the
+  10, 20, 50 and 100 decorrelation distances; the ACF of one realization keeps a residual, see [[sos_val]]), and the
   mean of the generator over a large area is not offset by sinusoids of nearly zero frequency
 
 ## Declaration:

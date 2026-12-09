@@ -23,7 +23,7 @@ Spatially correlated Uniform distributed random numbers
   second device; the phases of a generator therefore do not depend on the number of generators
 - Frequencies: the preset rotated by the second output of `sos_init`, one rotation per seed for all generators of
   the call. The presets are isotropic, so the direction-averaged ACF does not change; beyond the fitted range, one
-  realisation keeps a residual of rms `1/sqrt(2·n_coeff)`, which averages out over seeds
+  realization keeps a residual of rms `1/sqrt(2·n_coeff)`, which averages out over seeds
 - A decorrelation distance of 0 is replaced by 0.1 m
 - One device (`pos_b` omitted): values of the generator at `pos`
 - Two devices (`pos_b` given): the two-device generator of [[sos_val]]; with the same decorrelation distance
@@ -31,7 +31,7 @@ Spatially correlated Uniform distributed random numbers
   not change when the devices swap positions; with different ones without `'reciprocal'` and
   `spatial_freq_scale_b = dist_decorr / dist_decorr_b`
 - The Normal distributed value `s` of the generator is mapped to `0.5 · erfc( -s / sqrt(2) )`
-- Each call with `seed = -1` gives a new realisation. With a seed >= 0 the phases are the same on
+- Each call with `seed = -1` gives a new realization. With a seed >= 0 the phases are the same on
   all platforms: the same positions give the same values and nearby positions similar values,
   also in separate calls. The kernel is chosen automatically, so values from machines with and
   without AVX2 differ by the tolerance stated in [[sos_val]]. MATLAB's own random stream is not used

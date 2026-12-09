@@ -256,7 +256,7 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(
 - **`subdiv_flag_in`** *(optional)* — Flags that mark rays for subdivision; `[n_ray]`, indexed in the full ray
   set (unlike everything else, which is compacted first). When supplied it is the authority on what gets
   subdivided: a flagged ray is split regardless of whether it hit the mesh, how often it has already been
-  subdivided, or whether it is travelling inside a medium, and `subdivision_tolerance` is unused. Pass the
+  subdivided, or whether it is traveling inside a medium, and `subdivision_tolerance` is unused. Pass the
   output of [[ray_subdivide_flag]] to reproduce the internal decision exactly; a hand-built list overrides it.
   Requires beam mode; conflicts with `max_subdivisions` = 0
 
@@ -272,7 +272,7 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(
   col `1+f` = refracted distance at frequency `f`. The geometric column is shared because the traced polyline
   is the base-frequency geometry by construction; only the refracted length varies with frequency. Inside a
   medium both include the relaunch offset of the last event (a few float ulp of the coordinate, about 1 µm
-  per metre), so the leg the next event measures from `orig` adds up to the leg from the hit point
+  per meter), so the leg the next event measures from `orig` adds up to the leg from the hit point
 - **`paths`** — Per-ray [[path]] objects; `n_ray` entries. Frequency count and layout must match
   `center_freq` and `"scalar"`. Terminated paths are freed; surviving paths carry the appended
   interaction segment and the updated polarization product
@@ -663,7 +663,7 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(const arma::fmat &mesh,
         {
             const arma::uword i_ray = p_subdiv_ind[i_subdiv]; // Ray index, full ray set
             size_t n_seg = paths[i_ray].n_seg();
-            const bool outside = (cC[i_ray] == 0); // Travelling outside a medium
+            const bool outside = (cC[i_ray] == 0); // Traveling outside a medium
 
             // Create the 4 sub-beams
             for (arma::uword i_sub = 0; i_sub < 4; ++i_sub)
@@ -704,7 +704,7 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(const arma::fmat &mesh,
                 // gets its own recomputed direction and a cleared in-object accumulator. Inside a
                 // medium the tracked direction is the refracted one and deliberately differs from
                 // the geometric continuation, and the accumulator holds both in-layer distances
-                // travelled so far, so all are inherited from the parent. ray_subdivide_flag only
+                // traveled so far, so all are inherited from the parent. ray_subdivide_flag only
                 // ever flags rays outside a medium, but a delegated subdiv_flag_in is authoritative
                 // and may flag either state, so both branches are reachable.
                 const size_t dbase = 3 * (size_t)n_freq * i_out; // path_dir_prev, ray-major, 3 floats per frequency
@@ -863,7 +863,7 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(const arma::fmat &mesh,
                 size_t iY = (size_t)i_int + n_active;
                 size_t iZ = iY + n_active;
 
-                // Total source-to-FBS distance. A path with no segments has travelled a straight
+                // Total source-to-FBS distance. A path with no segments has traveled a straight
                 // line from the point source, so measure from O directly; after the first interaction
                 // the accumulated polyline plus the current leg is the only correct form.
                 float length = (paths[i_int].n_seg() == 0)

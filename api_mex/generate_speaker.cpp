@@ -53,7 +53,7 @@ arrayant = quadriga_lib.generate_speaker( driver_type, radius, lower_cutoff, upp
   `floor(360 / r)` azimuth and `floor(180 / r)` elevation steps; default: 5
 
 ## Output:
-- **`arrayant`** — Struct array with one arrayant per frequency, with `center_freq` set to that frequency; fields in
+- **`arrayant`** — Struct array with one arrayant per frequency, with `center_freq` set to that frequency; see
   [[arrayant]]; `[1, n_freq]`
 
 ## Notes:

@@ -23,7 +23,7 @@ Calculate the beamwidth and pointing angles of the elements of an antenna array 
 ```
 
 ## Inputs:
-- **`arrayant`** — Arrayant struct ([[arrayant]]), or 1xN struct array for a multi-frequency array with `n_freq`
+- **`arrayant`** — [[arrayant]], or 1xN struct array for a multi-frequency array with `n_freq`
   entries
 - **`i_element`** — Element indices, 1-based, duplicates allowed; `[n_out]`; default: all elements
 - **`threshold_dB`** — Threshold below the peak in dB, positive and finite; use 3 for widths defined at 3 dB, as in

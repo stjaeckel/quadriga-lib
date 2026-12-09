@@ -34,7 +34,7 @@ void quadriga_lib::channel_reverse(channel<dtype> &chan);
 
 ## Notes:
 - **Swapped**: `tx_pos` and `rx_pos`, `tx_orientation` and `rx_orientation`, `fbs_pos` and `lbs_pos`; the
-  departure and arrival columns of `path_angles`, to {AOA, EOA, AOD, EOD}; the cross-polarisation entries of
+  departure and arrival columns of `path_angles`, to {AOA, EOA, AOD, EOD}; the cross-polarization entries of
   `polmat` (the transpose of each Jones matrix); `coeff` and `delay` become `[n_tx, n_rx, n_path]`, delays
   `[1, 1, n_path]` stay
 - **Reversed**: the interaction points of each path in `interact_coord`; `n_interact` stays

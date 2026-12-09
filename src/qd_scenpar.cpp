@@ -493,7 +493,7 @@ static const char *const qd_conf_sections[] = {
     "Absolute time of arrival offset",
     "Path-loss model",
     "EoD offset (elevation of departure, TR: ZOD offset)",
-    "Optional modelling components"};
+    "Optional modeling components"};
 
 static const unsigned char qd_conf_section_order[] = {0, 1, 2, 3, 8, 4, 5, 6, 9, 7};
 static const unsigned char QD_CONF_SEC_CORR = 2, QD_CONF_SEC_PL = 7, QD_CONF_N_SEC = 10;

@@ -15,10 +15,10 @@ SECTION!*/
 Write a data matrix to a color-coded PNG file
 
 - Values are clipped to `[min_val, max_val]` before colormap mapping; auto-detected from data if `NaN`
-- The auto-detected range ignores `NaN` and `Inf`; `Inf` and `-Inf` values get the last and first colour
-- `NaN` values get the first colour of the map
+- The auto-detected range ignores `NaN` and `Inf`; `Inf` and `-Inf` values get the last and first color
+- `NaN` values get the first color of the map
 - A degenerate range (`max <= min` after auto-detection, e.g. constant or single-value data, all-`NaN` data, or log
-  input without a positive value) maps every value to the first colour
+  input without a positive value) maps every value to the first color
 - Raises an error for empty `data`, an infinite `min_val` or `max_val`, and for `min_val > max_val` (both given)
 - Uses [LodePNG](https://github.com/lvandeve/lodepng) for PNG encoding
 

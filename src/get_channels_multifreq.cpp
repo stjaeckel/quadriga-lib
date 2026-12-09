@@ -100,7 +100,7 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation at
   patterns and port weights), path gains and Jones matrices; for radio waves and, with `propagation_speed` = 343 m/s and
   scalar `polmat`, for sound
 - The geometry (element-pair path lengths, angles, LOS path) is computed once; at each output frequency, the patterns
-  and port weights of the arrays and `path_gain` and `polmat` are interpolated between their two neighbouring entries
+  and port weights of the arrays and `path_gain` and `polmat` are interpolated between their two neighboring entries
 - The coefficients follow the formula of [[get_channels_spherical]] with $f_c$ = `freq_new[k]` and $c$ =
   `propagation_speed`; the output has one cube per output frequency, a multi-frequency channel
 
@@ -135,7 +135,7 @@ void quadriga_lib::get_channels_multifreq(
   finite; `[3, 1]` or `[1, 3]`
 - **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in m; `[3, n_path]`
 - **`path_gain`** — Path gains at the frequencies `freq`, linear power, finite and >= 0; `[n_path, n_freq]`
-- **`path_length`** — Path lengths in m between the Tx and Rx phase centres, as in [[get_channels_spherical]];
+- **`path_length`** — Path lengths in m between the Tx and Rx phase centers, as in [[get_channels_spherical]];
   `[n_path]`
 - **`polmat`** — Jones matrices at the frequencies `freq` (section overview, "Terms"):
   `[8, n_path, n_freq]`, or `[2, n_path, n_freq]` for a scalar coefficient (real and imaginary part, sound)

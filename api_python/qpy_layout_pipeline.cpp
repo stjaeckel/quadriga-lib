@@ -57,7 +57,7 @@ channels, chan_ind = quadriga_lib.layout.get_channels_layout( layout, *, flags, 
   (missing: reject); default: `None`
 
 ## Outputs:
-- **`channels`** — Channels, Tx node fastest, then Rx node, then frequency; list of channel dicts, keys in
+- **`channels`** — Channels, Tx node fastest, then Rx node, then frequency; list of channel dicts, see
   [[channel]]
 - **`chan_ind`** — Indices of each channel, 0-based; int64; `(3, n_channel)`:
   - row 0: Tx node, the entry of `layout["tx"]`

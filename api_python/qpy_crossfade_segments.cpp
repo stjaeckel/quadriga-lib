@@ -15,7 +15,7 @@ Join the channels of consecutive segments of one link by a cross-fade
 - Joins the "rays" channels of the segments of one link, e.g. of a track whose scenario or indoor state changes, into
   one channel; consecutive segments share the snapshots of a ramp, over which the clusters of the old segment are
   exchanged for those of the new one
-- [[get_channels_from_rays]] joins the segments of tracks with this function, the ramp centred on the row of the change
+- [[get_channels_from_rays]] joins the segments of tracks with this function, the ramp centered on the row of the change
 
 ## Usage:
 ```
@@ -24,8 +24,8 @@ channel = quadriga_lib.channel.crossfade_segments( segments, *, flags, n_overlap
 
 ## Inputs:
 - **`segments`** — Channels of one link in track order, valid, with coefficients and path gains (`"rays"`), the same
-  number of paths in every snapshot, equal `n_rx`, `n_tx` and `center_freq` (at most one value); list of channel
-  dicts, keys in [[channel]]
+  number of paths in every snapshot, equal `n_rx`, `n_tx` and `center_freq` (at most one value); a list, see
+  [[channel]]
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
   default: none
   - `"rays"`: the weighted paths, one per path of the segments; without it, the paths summed per tap index (Notes)
@@ -41,7 +41,7 @@ channel = quadriga_lib.channel.crossfade_segments( segments, *, flags, n_overlap
   decides (missing: reject); default: `None`
 
 ## Outputs:
-- **`channel`** — The joined channel, dict, keys in [[channel]]
+- **`channel`** — The joined channel, see [[channel]]
 
 ## Notes:
 - **Snapshots**: segment $k$ starts with the `n_overlap[k]` snapshots of the ramp, which are also the last ones of

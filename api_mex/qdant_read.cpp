@@ -35,7 +35,7 @@ Read arrayant objects from a QDANT file
   has no layout; several entries must then form a multi-frequency array, otherwise an error asks to pass `ids`
 
 ## Outputs:
-- **`ant`** — Arrayant struct ([[arrayant]]) for one entry, 1xN struct array for several
+- **`ant`** — [[arrayant]] for one entry, 1xN struct array for several
 - **`layout`** — The file's layout matrix of entry IDs (0 = empty slot); uint32
 
 ## Notes:

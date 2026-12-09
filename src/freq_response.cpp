@@ -127,7 +127,7 @@ void quadriga_lib::freq_response(const arma::Cube<std::complex<dtype>> &coeff, /
     double *freq = freq_buf.memptr();
     float *Hr = Hr_buf.memptr(), *Hi = Hi_buf.memptr();
 
-    // Carrier frequencies relative to the centre frequency, negated: the phase of a path in cycles is freq * delay,
+    // Carrier frequencies relative to the center frequency, negated: the phase of a path in cycles is freq * delay,
     // computed and reduced to one period in double precision by the DFT kernels
     const dtype *p_carrier = pilot_grid.memptr();
     for (arma::uword i_carrier = 0; i_carrier < n_carrier; ++i_carrier)
@@ -219,7 +219,7 @@ Frequency response of a MIMO channel from coefficients sampled at several freque
 - The frequency response of one snapshot of a multi-frequency channel at the absolute carrier frequencies
   $f_k$ = `freq_new[k]`: the coefficients of each path are interpolated from the input frequencies `freq` to $f_k$
   and the delay phase is applied there, $H_k = \sum_l \tilde a_l(f_k) \, e^{-j 2\pi f_k \tau_l}$
-- Interpolation between the two neighbouring input frequencies: amplitude linear, phase along the shorter arc
+- Interpolation between the two neighboring input frequencies: amplitude linear, phase along the shorter arc
   ([[fast_slerp]]); constant outside the range of `freq`
 - Without the flag `"dephased"`, the envelope $a_l(f_i) \, e^{j 2\pi f_i \tau_l}$ is interpolated instead of
   $a_l(f_i)$, so that the delay phase the channel generators include is not interpolated

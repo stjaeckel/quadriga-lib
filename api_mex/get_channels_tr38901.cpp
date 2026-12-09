@@ -30,7 +30,7 @@ Generate the channels of a TR 38.901 scenario in one call
 ```
 
 ## Inputs:
-- **`bs_array`** — BS antenna array, struct, fields in [[arrayant]], or a struct array with one per frequency; every
+- **`bs_array`** — BS antenna array, see [[arrayant]], or a struct array with one per frequency; every
   sector uses it, turned to the sector heading
 - **`ut_array`** — UT antenna array, struct, or a struct array with one per frequency
 - **`scenario`** — `'UMa'`, `'UMi'`, `'RMa'`, `'SMa'`, `'InH_Open'`, `'InH_Mixed'`, `'InF_SL'`, `'InF_DL'`, `'InF_SH'`,
@@ -46,7 +46,7 @@ Optional changes to the scenario layout (defaults in Notes). Give only the value
 [[generate_layout]] describes all values:
 
 - **`spacing`** — Inter-site distance in m, e.g. `200`; indoor: BS spacing in x and y; default: `[]`
-- **`grid`** — Rings of sites around the centre site, e.g. `0` = one site, `2` = 19 sites; the number of sectors as
+- **`grid`** — Rings of sites around the center site, e.g. `0` = one site, `2` = 19 sites; the number of sectors as
   third value, e.g. `[0, NaN, 1]`; indoor: BSs in x and y; default: `[]`
 - **`area`** — Hall size in m, length, width, height (InH, InF); default: `[]`
 - **`bs`** — BS height in m, e.g. `30`; then the mechanical downtilt and an offset of the sector headings in degrees;
@@ -90,7 +90,7 @@ Simulation settings:
 - **`bandwidth`**, **`n_ray_max`** — Bandwidth in Hz and upper limit of the rays per cluster of the `_LB` methods only
   (an error otherwise), from which the number of rays follows (see [[init_link_states]]); 0 = only the array size
   counts; wide bands need the flag `'rays'`: a tap sums rays of different delays; default: 0, 100
-- **`ut_pos`** — UTs at given positions in [m], in the layout coordinates (BS1 or the hall centre at the origin), e.g. a
+- **`ut_pos`** — UTs at given positions in [m], in the layout coordinates (BS1 or the hall center at the origin), e.g. a
   line of positions from a site. They come first (`UT1`, `UT2`, … in column order), followed by the `n_ut` random UTs
   (per cell, or in total with `'global'`); with `n_ut` = 0 there are only these. A NaN z gets the usual UT height
   (Notes); a UT within 1e-4 m of a site or of a wrap image raises an error; `[3, n_pos]`; default: `[]`
@@ -101,7 +101,7 @@ Simulation settings:
 
 
 ## Outputs:
-- **`chan`** — Channels as struct array, fields in [[channel]]; what taps and rays hold: [[gbsm_channel]]
+- **`chan`** — Channels, a struct array (see [[channel]]); what taps and rays hold: [[gbsm_channel]]
   - `'serving'`: one channel per UT and frequency, all UTs at the first frequency, then at the next: `chan(i_ut + (i_freq - 1) * n_ut_total)`, 1-based
   - `'site'`, `'all'`: one channel per BS sector, UT and frequency; the sectors of the first UT one after the other,
     then those of the next UT, then the next frequency; `chan_ind` names the BS sector, UT, frequency and link of
@@ -118,7 +118,7 @@ Simulation settings:
   - for the first BS port, averaged over the UT ports
   - the serving sector of a UT is the column with the highest value; the SIR and SINR follow from the row of the UT
     ([[attach_terminals]], Notes)
-- **`layout`** — The simulated layout: BS and UT positions, link states, pairing; fields in [[layout]]
+- **`layout`** — The simulated layout: BS and UT positions, link states, pairing; see [[layout]]
 - **`chan_ind`** — Indices of each channel, 1-based; uint64; `[4, n_channel]`:
   - row 1: BS sector, the Tx node of `layout` and the column of `gain_dB`
   - row 2: UT, the Rx node of `layout` (`UT1` = 1) and the row of `gain_dB`
@@ -184,7 +184,7 @@ chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 0, 1, [], 0, [],
   `'drift'`, with fixed scatterers)
 - **Several frequencies**: by default, the clusters come from the same random values at all frequencies, scaled by the
   spreads of each frequency (method `'38.901_MF'`, TR 38.901 clause 7.6.5)
-- **Arrays per frequency**: one array is used unchanged at all frequencies (element positions in metres; a grip array
+- **Arrays per frequency**: one array is used unchanged at all frequencies (element positions in meters; a grip array
   holds the loss of its own band); one array per frequency sets each band, as [[set_antenna]] with `center_freq`
 - **Uplink**: the transposed downlink (reciprocal channel, the same Doppler shift), with the two ends swapped in all
   members and the name; `chan_ind` and `gain_dB` keep the downlink meaning. This is the uplink of a TDD system; for FDD,

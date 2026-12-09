@@ -39,7 +39,7 @@ quadriga_lib.mitsuba_xml_file_write( fn, vert_list, face_ind, obj_ind, mtl_ind, 
   see [[obj_file_read]] for the columns; `[numel(mtl_names), 17]`; default: `[]` (none)
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
-  - `'itu'`: map the material names to the ITU presets recognised by Sionna RT
+  - `'itu'`: map the material names to the ITU presets recognized by Sionna RT
 
 ## See also:
 - [[obj_file_read]] (source for mesh data and BSDF field layout)

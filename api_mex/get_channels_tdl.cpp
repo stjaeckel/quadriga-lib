@@ -18,8 +18,8 @@ Generate the channels of a TDL model of TR 38.901 or TR 38.811, or a 3GPP test p
   delays and powers, without antenna arrays. Each tap is one path with its own fading for every pair of Tx and Rx
   ports; the LOS path of TDL-D and TDL-E is the first one, if it is not removed
 - The table is scaled first: K-factor (eq. 7.7.6-1), delays to the RMS delay spread (7.7.3, LOS included), beams
-  (spatial filter of 7.7.4), delay window, power normalisation; rows without power are removed. Then the fading of
-  each path, port pair and realisation is a sum of waves with the classical Doppler spectrum, optionally correlated
+  (spatial filter of 7.7.4), delay window, power normalization; rows without power are removed. Then the fading of
+  each path, port pair and realization is a sum of waves with the classical Doppler spectrum, optionally correlated
   between the port pairs (7.7.5.2)
 - Also the NTN-TDL models of TR 38.811 clause 6.9.2 for satellite links, and the fixed test profiles of TS 38.101-4,
   TS 36.101 and TS 38.101-5 (e.g. TDLA30, EPA, NTN-TDLA100) with their delays and powers as printed
@@ -40,8 +40,8 @@ chan = quadriga_lib.get_channels_tdl( model, n_tx, n_rx, center_freq, n_drop, se
 - **`n_tx`**, **`n_rx`** — Number of Tx (BS) and Rx (UT) ports, >= 1; default: 1
 - **`center_freq`** — Carrier frequency in Hz, > 0, only stored in the channels; the TR models are meant for 0.5 to
   100 GHz (not checked) with a bandwidth of up to 2 GHz; default: 3.5e9
-- **`n_drop`** — Number of independent realisations, >= 1; default: 1
-- **`seed`** — Seed of the random numbers, >= 0; realisation i does not depend on `n_drop`; -1 = system random device;
+- **`n_drop`** — Number of independent realizations, >= 1; default: 1
+- **`seed`** — Seed of the random numbers, >= 0; realization i does not depend on `n_drop`; -1 = system random device;
   default: -1
 - **`ds_kf`** — `[ds, kf_dB]`: RMS delay spread in s, > 0 and at most 1e-4 (100 µs), default 100 ns; K-factor in dB, the
   LOS power over the sum of all fading powers (eq. 7.7.6-2), models with a LOS path only, default the model value (TDL-D
@@ -80,15 +80,15 @@ chan = quadriga_lib.get_channels_tdl( model, n_tx, n_rx, center_freq, n_drop, se
     sum to 1, LOS included
 
 ## Output:
-- **`chan`** — One channel per realisation, struct array `[1, n_drop]`, fields in [[channel]], named
+- **`chan`** — One channel per realization, struct array `[1, n_drop]`, see [[channel]], named
   `'TDL-A_0'`, `'TDL-A_1'`, … (`'TDLA30_0'`, … for TDLA30):
   - `coeff` `[n_rx, n_tx, n_path, n_snap]` (uplink `[n_tx, n_rx, n_path, n_snap]`) and `delay` `[1, 1, n_path, n_snap]`
   - `path_gain` `[n_path, n_snap]`: the path powers of the scaled table
-  - `tx_pos`, `rx_pos` `[3, 1]` (zeros) and `center_freq`; no angles, polarisation or orientations
+  - `tx_pos`, `rx_pos` `[3, 1]` (zeros) and `center_freq`; no angles, polarization or orientations
 
 ## Example:
 ```
-% TDL-B, 300 ns, 2 x 2 ports, 10 realisations, f_D = 100 Hz over 100 ms
+% TDL-B, 300 ns, 2 x 2 ports, 10 realizations, f_D = 100 Hz over 100 ms
 chan = quadriga_lib.get_channels_tdl( 'TDL-B', 2, 2, 3.5e9, 10, 1, 300e-9, [0.1, 1e-3], 100 );
 
 % TDL-D with K = 12 dB and a 60 x 30 degree Tx beam pointing at the strongest row
@@ -106,9 +106,9 @@ chan = quadriga_lib.get_channels_tdl( 'NTN-TDL-A', 1, 2, 2e9, 1, 1, 50e-9, [1e-3
 ## Notes:
 - **Fading** (7.7.2), with N = `n_sin` and the path power P:
   - A fading path of a port pair is `sqrt(P / N) · sum_k exp(j (2π f_D t cos(2π (k + u) / N) + φ_k))`, with u in
-    [0, 1) and the phases φ_k drawn anew for each path, port pair and realisation, so they are uncorrelated without
-    `corr`; averaged over realisations, the autocorrelation is J0(2π f_D τ)
-  - The LOS path is `sqrt(P) · los_matrix · exp(j (2π 0.7 f_D t + φ))`, with one random phase φ per realisation for
+    [0, 1) and the phases φ_k drawn anew for each path, port pair and realization, so they are uncorrelated without
+    `corr`; averaged over realizations, the autocorrelation is J0(2π f_D τ)
+  - The LOS path is `sqrt(P) · los_matrix · exp(j (2π 0.7 f_D t + φ))`, with one random phase φ per realization for
     all port pairs
   - Every coefficient is then multiplied by `exp(j 2π f_s t)`
 - **Spatial correlation**: with `corr`, the vector of the port pairs of each fading path is multiplied by the
@@ -142,9 +142,9 @@ chan = quadriga_lib.get_channels_tdl( 'NTN-TDL-A', 1, 2, 2e9, 1, 1, 50e-9, [1e-3
   - The first tap of TDLD30, TDLD10 and NTN-TDLC5 (Ricean in the TS) is a LOS path and a fading path at delay 0; the
     TS give no LOS Doppler shift, so the 0.7 f_D of TR 38.901 is used
   - TS 38.101-4 and TS 38.101-5 take the LOS matrix from their static channel, in TS 38.101-4 [1 j; 1 −j] for 2 x 2
-    ports (Example); for more ports, reorder the TS matrix to the port order of `corr` (polarisation fastest, see
+    ports (Example); for more ports, reorder the TS matrix to the port order of `corr` (polarization fastest, see
     [[spatial_correlation]])
-- **Uplink**: the transposed downlink (the same realisation with the same seed, the same Doppler shift)
+- **Uplink**: the transposed downlink (the same realization with the same seed, the same Doppler shift)
 
 ## See also:
 - [[channel]] (the fields of the channels)

@@ -27,14 +27,14 @@ chan_out = quadriga_lib.channel_reverse( chan );
 ```
 
 ## Input:
-- **`chan`** — Channels, valid, struct array, fields in [[channel]]
+- **`chan`** — Channels, valid, a struct array (see [[channel]])
 
 ## Output:
 - **`chan_out`** — The reversed channels, struct array of the size of `chan`
 
 ## Notes:
 - **Swapped**: `tx_pos` and `rx_pos`, `tx_orientation` and `rx_orientation`, `fbs_pos` and `lbs_pos`; the
-  departure and arrival columns of `path_angles`, to {AOA, EOA, AOD, EOD}; the cross-polarisation entries of
+  departure and arrival columns of `path_angles`, to {AOA, EOA, AOD, EOD}; the cross-polarization entries of
   `polmat` (the transpose of each Jones matrix); `coeff` and `delay` become `[n_tx, n_rx, n_path, n_snap]`, delays
   `[1, 1, n_path, n_snap]` stay
 - **Reversed**: the interaction points of each path in `interact_coord`; `n_interact` stays

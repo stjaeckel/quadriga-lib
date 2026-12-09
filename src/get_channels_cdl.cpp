@@ -24,9 +24,9 @@ Generate the channels of a CDL model of TR 38.901 or TR 38.811 with real antenna
 - Also the NTN-CDL models of TR 38.811 clause 6.9.1 for satellite links, at the satellite elevation of the tables
   (50 degrees) or another one set by `mean_deg` (Notes); the LOS path is the first one of NTN-CDL-C and NTN-CDL-D
 - The table is scaled first: K-factor (eq. 7.7.6-1), delays to the RMS delay spread (7.7.3, LOS included), angle
-  translation and scaling (7.7.5.1), delay window, power normalisation; rows without power are removed. Then each
-  cluster gets 20 rays with a random coupling of their angles and random polarisation phases, drawn anew for each of
-  the `n_drop` realisations; the ends can move
+  translation and scaling (7.7.5.1), delay window, power normalization; rows without power are removed. Then each
+  cluster gets 20 rays with a random coupling of their angles and random polarization phases, drawn anew for each of
+  the `n_drop` realizations; the ends can move
 - Clause, equation and table numbers without a document are those of TR 38.901
 
 ## Declaration:
@@ -58,8 +58,8 @@ std::vector<channel<double>> quadriga_lib::get_channels_cdl(
   TR 38.811 (C and D have a LOS path)
 - **`center_freq`** *(optional)* — Carrier frequency in Hz, > 0; the TR models are meant for 0.5 to 100 GHz (not
   checked) with a bandwidth of up to 2 GHz
-- **`n_drop`** *(optional)* — Number of independent realisations, >= 1
-- **`seed`** *(optional)* — Seed of the random numbers, >= 0; realisation i does not depend on `n_drop`; -1 = system
+- **`n_drop`** *(optional)* — Number of independent realizations, >= 1
+- **`seed`** *(optional)* — Seed of the random numbers, >= 0; realization i does not depend on `n_drop`; -1 = system
   random device
 - **`ds_kf`** *(optional)* — `{ds, kf_dB}`: RMS delay spread in s, > 0 and at most 1e-4 (100 µs), default 100 ns;
   K-factor in dB, the LOS power over the sum of all fading powers (eq. 7.7.6-2), models with a LOS path only, default
@@ -95,7 +95,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_cdl(
   (0-based) of the downlink, also with `"uplink"`; the input `corr` of [[get_channels_tdl]]; omitted = not computed
 
 ## Returns:
-- One [[channel]] per realisation, `[n_drop]`, named `"CDL-A_0"`, `"CDL-A_1"`, …:
+- One [[channel]] per realization, `[n_drop]`, named `"CDL-A_0"`, `"CDL-A_1"`, …:
   - `coeff` and `delay` per snapshot `[n_rx, n_tx, n_path]` (uplink `[n_tx, n_rx, n_path]`, with `n_tx` and `n_rx`
     still the ports of `tx_array` and `rx_array`); the TR has one delay per cluster, here the delay of a path is the
     mean over its rays for each port pair and includes the travel time across the arrays, so it can be slightly
@@ -110,7 +110,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_cdl(
 const auto bs = quadriga_lib::generate_antenna<double>("3gpp", 10.0, 3.5e9, {}, {4, 4}, {}, {3, 1});
 const auto ut = quadriga_lib::generate_antenna<double>("xpol");
 
-// CDL-C, 300 ns, 100 realisations over 10 ms, UT at 10 m/s
+// CDL-C, 300 ns, 100 realizations over 10 ms, UT at 10 m/s
 auto chan = quadriga_lib::get_channels_cdl(bs, ut, "CDL-C", 3.5e9, 100, 1, {300e-9}, {10e-3, 1e-3}, {},
                                            {10.0, 0.0, 0.0});
 
@@ -133,11 +133,11 @@ auto c4 = quadriga_lib::get_channels_tdl("TDL-C", 32, 2, 3.5e9, 1, 1, {300e-9},
 ## Notes:
 - **Rays** (7.7.1 steps 1 to 4): a fading row has 20 rays of equal power at the offsets of Table 7.5-3 times the
   cluster widths, without sub-clusters. The LOS path is one ray without a random phase, so it is the same in all
-  realisations. Rays continue over the poles: an elevation beyond 90 degrees is the same direction on the other side
+  realizations. Rays continue over the poles: an elevation beyond 90 degrees is the same direction on the other side
 - **K-factor**: a large K stretches the delays, e.g. at 60 dB and 100 ns the last CDL-D delay is 416 µs.
   [[calc_rician_k_factor]] counts all power at the LOS delay as LOS, also the fading row at delay 0 of CDL-D and CDL-E,
   and needs the distance of the ends, which the virtual positions do not have
-- **Uplink**: the transposed downlink (the same realisation with the same seed, the same Doppler shift), with the ends
+- **Uplink**: the transposed downlink (the same realization with the same seed, the same Doppler shift), with the ends
   swapped in all members. Keep the BS as `tx_array` and set `"uplink"`; swapping the arrays instead also swaps the
   angles of the model, which is not the reciprocal channel
 - **NTN** (TR 38.811 clause 6.9.1): the NTN-CDL tables hold a satellite elevation α = 50 degrees; the EOD entry of
@@ -156,7 +156,7 @@ auto c4 = quadriga_lib::get_channels_tdl("TDL-C", 32, 2, 3.5e9, 1, 1, {300e-9},
   - A moving satellite gives its Doppler shift through `tx_velocity`, e.g. [v_sat · R / (R + h), 0, 0] for the value
     of TR 38.811 clause 6.9.2 (Notes of [[get_channels_tdl]])
 - **Spatial correlation** `corr`: the exact mean of h · h^H / P over the random coupling and phases of the rays
-  - Fading paths: for each pair of polarisations, the Kronecker product of the Tx and the Rx port covariances over the
+  - Fading paths: for each pair of polarizations, the Kronecker product of the Tx and the Rx port covariances over the
     ray directions of the cluster, the cross-polar pairs weighted by 1 / XPR. The diagonal holds the array gains, so it
     is not 1 in general
   - LOS path: vec(l) · vec(l)^H, with l the LOS coefficients of the first snapshot over the square root of the LOS power

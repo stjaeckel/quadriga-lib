@@ -106,7 +106,7 @@ ant = quadriga_lib.arrayant.generate_antenna( '3GPP-UT', res, *, center_freq, el
   decides (missing: reject); default: `None`
 
 ## Output:
-- **`ant`** — Arrayant dict, keys in [[arrayant]]; panel arrays have `P·M·N·Mg·Ng` elements and
+- **`ant`** — [[arrayant]]; panel arrays have `P·M·N·Mg·Ng` elements and
   `P·M_P·N_P·n_beams·Mg·Ng` ports (`ula`, `3GPP`); with the flag `"combine"`, one element per active port
 
 ## Example:
@@ -260,7 +260,7 @@ irs = quadriga_lib.arrayant.generate_irs( *, res, center_freq, element, panel, s
   `(2,)`; one column: pan 0; default: `None`
 
 ## Output:
-- **`irs`** — Arrayant dict (keys in [[arrayant]]) with `P·M·N·Mg·Ng` elements and port weights
+- **`irs`** — [[arrayant]] with `P·M·N·Mg·Ng` elements and port weights
   `(n_elements, n_codebook)`; the polarizations at a position have the same weight
 
 ## Example:
@@ -282,7 +282,7 @@ irs = qd.arrayant.generate_irs( center_freq=28e9, panel=[32, 32], tx_pos=[40, 10
   element is capped up to about 0.53 by 0.53. With capped elements, the surface at 0 dB and normal incidence reflects
   each polarization of its elements like a metal plate of the covered area; larger cells reflect less. Other angles
   follow the element pattern: with the default element, the specular reflection stays within the projected area up to
-  about 60° and exceeds it towards grazing, with wide elements or a floor earlier. Mutual coupling is not modelled; a
+  about 60° and exceeds it towards grazing, with wide elements or a floor earlier. Mutual coupling is not modeled; a
   positive `gain` is an active surface
 - **Grid**: the patterns are smooth, so 5° is enough; very large surfaces of wide elements can use 10°
 
@@ -376,7 +376,7 @@ speaker = quadriga_lib.arrayant.generate_speaker( driver_type, *, radius, lower_
   `floor(360 / r)` azimuth and `floor(180 / r)` elevation steps; default: 5
 
 ## Output:
-- **`speaker`** — Arrayant dict ([[arrayant]]) with pattern arrays `(n_elevation, n_azimuth, 1, n_freq)` and
+- **`speaker`** — [[arrayant]] with pattern arrays `(n_elevation, n_azimuth, 1, n_freq)` and
   `center_freq` `(n_freq,)`; for `n_freq = 1` the pattern arrays are 3D and `center_freq` is a float
 
 ## Notes:

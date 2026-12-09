@@ -785,7 +785,7 @@ namespace
     // Hexagonal grid with wrap-around, flat-top site hexagons with circumradius ISD / sqrt(3). Sites q u + r v with
     // u = ISD (sqrt(3)/2, 1/2), v = ISD (0, 1) and max(|q|, |r|, |q + r|) <= rings, i.e. 3 n^2 + 3 n + 1 sites, ordered by ring
     // and by azimuth in (-30, 330] deg; boresights 30 deg + k 360 deg / n_sector (TR 38.901 Table 7.8-1: 30, 150 and 270 deg).
-    // Lattice a1 = n u + (n + 1) v, a2 = a1 rotated by +60 deg: the cluster and its 6 neighbour copies 0, +-a1, +-a2,
+    // Lattice a1 = n u + (n + 1) v, a2 = a1 rotated by +60 deg: the cluster and its 6 neighbor copies 0, +-a1, +-a2,
     // +-(a1 - a2) tile the plane exactly once (for n = 2: a1 = (sqrt(3), 4) ISD, a2 = (-3 sqrt(3) / 2, 7 / 2) ISD)
     void qd_build_hexagonal(const qd_preset &p, const qd_geometry_args &a, quadriga_lib::layout &L, qd_build_out &out)
     {
@@ -850,7 +850,7 @@ namespace
         out.bounds.reset();
     }
 
-    // Indoor grid centred at the origin: n_x by n_y BSs with the spacing d_x, d_y, ordered by y and then by x; the hall is
+    // Indoor grid centered at the origin: n_x by n_y BSs with the spacing d_x, d_y, ordered by y and then by x; the hall is
     // the drop area. TR 38.901 Figure 7.2-1 (InH), Table 7.8-7 (InF: D/2 from the walls); Report ITU-R M.2412-0 Figure 1
     // (the same 12 BSs as TR InH)
     void qd_build_indoor(const qd_preset &p, const qd_geometry_args &a, quadriga_lib::layout &L, qd_build_out &out)
@@ -998,10 +998,10 @@ namespace
         out.pd = d_min_micro;
     }
 
-    // Roads of TR 37.885 Annex A with vehicles, no BSs. Highway: a straight road along x, centred at the origin, wrapped
+    // Roads of TR 37.885 Annex A with vehicles, no BSs. Highway: a straight road along x, centered at the origin, wrapped
     // along its length by a one-vector 'wrap'. Urban grid: n_x = floor(length / d_x) streets along y and n_y = floor(width /
-    // d_y) streets along x (at least one each), the grid centred in the area, each street over the full area. A street has
-    // 'n_lane' lanes per direction of 'lane_width', centred on its axis; the lanes of a direction lie on its right side
+    // d_y) streets along x (at least one each), the grid centered in the area, each street over the full area. A street has
+    // 'n_lane' lanes per direction of 'lane_width', centered on its axis; the lanes of a direction lie on its right side
     // (right-hand traffic; the TR does not say). Urban streets have a sidewalk of 3 m on both sides (Table A-1, note 1), and
     // the streets must be narrower than the grid spacing. Vehicles (clause 6.1.2): passenger vehicles of type 2 (length 5 m,
     // antenna at 1.6 m) and, with the share 'p_truck', trucks of type 3 (length 13 m, antenna at 3 m); along a lane, the

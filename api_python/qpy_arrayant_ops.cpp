@@ -10,7 +10,7 @@ SECTION!*/
 
 /*!SECTION_DESC
 The functions of this section create, inspect, transform and store antenna and acoustic arrays. They share one data
-structure, the arrayant dict (keys in [[arrayant]]): complex polarimetric patterns of the elements on an azimuth
+structure, [[arrayant]]: complex polarimetric patterns of the elements on an azimuth
 and elevation grid, the element positions and the port weights. The channel functions take it as transmit and receive
 antenna.<br><br>
 
@@ -103,7 +103,7 @@ beamwidth_az_deg, beamwidth_el_deg, az_point_ang_deg, el_point_ang_deg = \
 ```
 
 ## Inputs:
-- **`arrayant`** — Arrayant dict ([[arrayant]]); 4D pattern arrays hold a multi-frequency array; only the
+- **`arrayant`** — [[arrayant]]; 4D pattern arrays hold a multi-frequency array; only the
   pattern arrays and the grids are needed
 - **`i_element`** — Element indices, 0-based, duplicates allowed; `(n_out,)`; default: `None` (all elements)
 - **`threshold_dB`** — Threshold below the peak in dB, positive and finite; use 3 for widths defined at 3 dB, as in
@@ -173,7 +173,7 @@ directivity_dBi = quadriga_lib.arrayant.calc_directivity( arrayant, *, i_element
 ```
 
 ## Inputs:
-- **`arrayant`** — Arrayant dict ([[arrayant]]); 4D pattern arrays hold a multi-frequency array; only the
+- **`arrayant`** — [[arrayant]]; 4D pattern arrays hold a multi-frequency array; only the
   pattern arrays and the grids are needed
 - **`i_element`** — Element indices, 0-based, duplicates allowed; `(n_out,)`; default: `None` (all elements)
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
@@ -216,7 +216,7 @@ py::array_t<double> calc_directivity(const py::dict &arrayant,
 # calc_aperture
 Size of an antenna array in m in its horizontal and vertical dimension
 
-- The span of the element positions between the outer element centres: `D_v` along the local z-axis, `D_h`
+- The span of the element positions between the outer element centers: `D_v` along the local z-axis, `D_h`
   along the horizontal direction in which the elements spread most (the local y-axis for an array that faces the local
   x-axis, as the generators build them; the local y-axis also when the elements spread equally, e.g. on a circle)
 - A single element, row or column gives 0 in the dimension it does not extend in: the size counts the distances between
@@ -230,7 +230,7 @@ size_m = quadriga_lib.arrayant.calc_aperture( arrayant, *, strict )
 ```
 
 ## Inputs:
-- **`arrayant`** — Arrayant dict ([[arrayant]]); 4D pattern arrays hold a multi-frequency array
+- **`arrayant`** — [[arrayant]]; 4D pattern arrays hold a multi-frequency array
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 
@@ -292,7 +292,7 @@ arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, flags="center
 ```
 
 ## Inputs:
-- **`arrayant`** — Arrayant dict ([[arrayant]]); 4D pattern arrays hold a multi-frequency array; with more than one
+- **`arrayant`** — [[arrayant]]; 4D pattern arrays hold a multi-frequency array; with more than one
   entry, each `center_freq` > 0
 - **`freq_new`** — Output frequencies in Hz, positive and finite; for a 3D input (one pattern, so that only the phase of
   the element positions follows `freq_new`) a scalar may also be 0 or NaN (no phase) and is stored as its `center_freq`;
@@ -381,7 +381,7 @@ arrayant_out = quadriga_lib.arrayant.join_arrays( arrayant1, arrayant2, *, stric
 ```
 
 ## Inputs:
-- **`arrayant1`** — First array; arrayant dict ([[arrayant]]), 3D or 4D (multi-frequency) pattern arrays; its
+- **`arrayant1`** — First array; [[arrayant]], 3D or 4D (multi-frequency) pattern arrays; its
   elements come first in the output
 - **`arrayant2`** — Second array with the same sampling grids; 4D input needs as many frequency entries as the first and
   matching `center_freq` values at each index
@@ -446,7 +446,7 @@ arrayant_out = quadriga_lib.arrayant.copy_element( arrayant, [0, 1], [2, 3] )
 ```
 
 ## Inputs:
-- **`arrayant`** — Arrayant dict ([[arrayant]]); 4D pattern arrays hold a multi-frequency array; the same copy
+- **`arrayant`** — [[arrayant]]; 4D pattern arrays hold a multi-frequency array; the same copy
   is made at every frequency
 - **`i_source`** — Index of the element to copy, 0-based, below `n_elements`; int, or list or array `(n_copy,)` for
   pairwise copies from `i_source[k]` to `i_target[k]`
@@ -506,7 +506,7 @@ arrayant_out = quadriga_lib.arrayant.rotate_pattern( arrayant, orientation, *, u
 ```
 
 ## Inputs:
-- **`arrayant`** — Arrayant dict ([[arrayant]]); 4D pattern arrays hold a multi-frequency array
+- **`arrayant`** — [[arrayant]]; 4D pattern arrays hold a multi-frequency array
 - **`orientation`** — Euler angles (bank, tilt, heading) in rad, finite; a positive tilt turns the main beam down, as in
   3GPP TR 38.901; 3 elements
 - **`usage`** — Rotation mode; default: 0. Modes 0 and 1 adjust the sampling grid of non-uniformly sampled patterns,

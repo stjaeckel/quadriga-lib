@@ -388,10 +388,10 @@ namespace
         return out;
     }
 
-    // Diameter of the largest ball found inside both objects, 0 if smaller than tol; pos is its centre
+    // Diameter of the largest ball found inside both objects, 0 if smaller than tol; pos is its center
     // - Places to look at: beside the face centroids, where faces of the two objects cross, and for each face of A, where
     //   parallel faces of B lie on it.
-    //   They are only starting points; a ball counts if its centre is inside both objects by the winding number, so
+    //   They are only starting points; a ball counts if its center is inside both objects by the winding number, so
     //   touching and degenerate faces do not cause a finding.
     // - A starting point moves away from the closest surface. No step is longer than the distance to that surface, so
     //   the point cannot leave the shared volume.
@@ -539,7 +539,7 @@ std::vector<mesh_finding> quadriga_lib::mesh_check(
   |--------|---------|
   | `.type` | `"open"`, `"inside_out"`, `"overlap"` or `"sheets"` |
   | `.obj` | IDs of all objects involved, ascending |
-  | `.pos` | Overlap: centre of the ball; open: centre of the object's bounding box, not the hole; inside out: centre of one of its faces; sheets: a point in the shared area; in [m]; `[3]` |
+  | `.pos` | Overlap: center of the ball; open: center of the object's bounding box, not the hole; inside out: center of one of its faces; sheets: a point in the shared area; in [m]; `[3]` |
   | `.size` | Overlap: diameter of the largest shared ball found, a lower bound for the largest one that fits; otherwise 0; in [m] |
 
 ## Notes:

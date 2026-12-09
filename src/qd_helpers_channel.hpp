@@ -224,11 +224,11 @@ static inline dtype qd_phase_center_freq(double center_freq)
 //   the LOS path, path i_out - 1 in slot i_out)
 // - Writes the departure and arrival angles and the element-pair path length in [m] of output path i_out and link
 //   R = t * n_rx + r to aod, eod, aoa, eoa, len at i_out * n_links + R; each [n_links, n_out]
-// - NLOS path length between the phase centres: max(path_length, TX-FBS-LBS-RX polyline); the extra length goes into
+// - NLOS path length between the phase centers: max(path_length, TX-FBS-LBS-RX polyline); the extra length goes into
 //   the FBS-LBS segment
 // - Element indices and local positions for qd_interpolate_pattern_dispatch: i_tx, i_rx [n_links];
 //   tx_pos_interp, rx_pos_interp [3, n_links]
-// - dist_rx_tx: distance between the TX and RX phase centres
+// - dist_rx_tx: distance between the TX and RX phase centers
 // - Returns the output slot of the path whose length is closest to dist_rx_tx, within qd_los_tolerance (the true LOS
 //   path); 0 if there is none; only this path uses the direct line between the elements
 // Used by:
@@ -269,9 +269,9 @@ static inline arma::uword qd_channels_spherical_geometry(const arma::Mat<dtype> 
 
     dist_rx_tx = qd_calc_length(Tx, Ty, Tz, Rx, Ry, Rz);
 
-    // Phase-centre length d_length of path i and the length of its FBS-LBS segment: the shortest possible length is the
+    // Phase-center length d_length of path i and the length of its FBS-LBS segment: the shortest possible length is the
     // TX-FBS-LBS-RX polyline; paths with more interactions than FBS and LBS are longer, and the extra length goes into
-    // the FBS-LBS segment, so that the phase-centre length equals d_length (= path_length)
+    // the FBS-LBS segment, so that the phase-center length equals d_length (= path_length)
     auto path_lengths = [&](arma::uword i, dtype &d_length, dtype &d_fbs_lbs)
     {
         const dtype *pf = &fbs[3 * i], *pl = &lbs[3 * i];
@@ -608,7 +608,7 @@ struct qd_link_level_table
 
 // Table of a CDL or TDL model: K-factor (eq. 7.7.6-1), delay scaling to the exact RMS delay spread (incl. LOS), angle
 // translation and scaling (7.7.5.1, Annex A.3 to A.5; NTN: satellite elevation of TR 38.811 clause 6.9.1), beams
-// (rectangular mask of 7.7.4 on the CDL rows of the same letter), delay window, power normalisation; defined in
+// (rectangular mask of 7.7.4 on the CDL rows of the same letter), delay window, power normalization; defined in
 // qd_helpers_channel.cpp
 // - model: "CDL-A" to "CDL-E", "NTN-CDL-A" to "NTN-CDL-D" (tdl = false) or "TDL-A" to "TDL-E", "NTN-TDL-A" to
 //   "NTN-TDL-D" (tdl = true); TDL rows carry the angles, widths and XPR of the CDL model of the same letter. With
@@ -626,17 +626,17 @@ qd_link_level_table qd_link_level_get_table(const std::string &model, bool tdl, 
                                             const arma::vec &mean_deg, const arma::vec &window, bool normalize,
                                             bool keep_los, bool scale_rays);
 
-// CDL channels of a table (TR 38.901 clause 7.7.1, steps 1 to 4), downlink, one per realisation; the caller sets the
+// CDL channels of a table (TR 38.901 clause 7.7.1, steps 1 to 4), downlink, one per realization; the caller sets the
 // names and the uplink; defined in qd_helpers_channel.cpp
 // - Fading rows (type 2): 20 rays of equal power with the offsets of Table 7.5-3 times the widths (not ssf_rays, which
 //   always splits the two strongest clusters), random coupling (AOD, EOD and EOA shuffled independently, AOA fixed),
-//   four random phases in [-pi, pi) and the XPR; LOS rows (type 0, at most one): one ray with the polarisation matrix
+//   four random phases in [-pi, pi) and the XPR; LOS rows (type 0, at most one): one ray with the polarization matrix
 //   diag(1, -1) and no random phase
-// - Realisation i draws from qd_rng(s_i), with s_i the i-th raw output of qd_rng(seed), sign bit cleared: the outputs
+// - Realization i draws from qd_rng(s_i), with s_i the i-th raw output of qd_rng(seed), sign bit cleared: the outputs
 //   of qd_rng(s_i) in order seed the rows of the printed table (t.row), each fading row from its own generator
 // - times: snapshot times in [s], [n_snap], empty = one snapshot at 0; velocities in [m/s] and orientations in [rad],
 //   [3] or empty (0); the ends start at the origin and move with their velocities
-// - Output per realisation: coeff and delay [n_rx, n_tx, n_row] (rows in table order), path_gain = t.power and
+// - Output per realization: coeff and delay [n_rx, n_tx, n_row] (rows in table order), path_gain = t.power and
 //   path_angles {AOD, EOD, AOA, EOA} in [rad] per snapshot, positions [3, n_snap], no par entries
 // - corr: the spatial correlation of get_channels_cdl, [n_rx*n_tx, n_rx*n_tx, n_row]; nullptr = not computed
 // - Trusts its inputs (assertions only)

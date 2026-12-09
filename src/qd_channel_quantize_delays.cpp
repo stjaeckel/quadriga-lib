@@ -161,7 +161,7 @@ SECTION!*/
 Map the path delays to a tap grid by two-tap interpolation
 
 - For time-domain processing with a tapped delay line: a path with delay $\tau$ and coefficient $a$ goes to the two
-  neighbouring taps $\lfloor \tau / \Delta \rfloor$ and $\lfloor \tau / \Delta \rfloor + 1$ of the grid with the
+  neighboring taps $\lfloor \tau / \Delta \rfloor$ and $\lfloor \tau / \Delta \rfloor + 1$ of the grid with the
   spacing $\Delta$ = `tap_spacing`, with the coefficients $a \, (1 - \delta)^\alpha$ and $a \, \delta^\alpha$, where
   $\delta$ is the fractional offset of $\tau / \Delta$ and $\alpha$ = `power_exponent`; the coefficients change smoothly
   when a delay crosses a tap
@@ -214,7 +214,7 @@ void quadriga_lib::quantize_delays(
 - Negative delays: delays in `(-tap_spacing / 2, 0)` count as 0, all their power goes to tap 0 (the error is below
   `tap_spacing / 2`, as for rounding to the nearest tap)
 - Relative delays (without the flag `"absolute"` of [[get_channels_spherical]], [[get_channels_planar]] and
-  [[get_channels_multifreq]]) are negative for element pairs that are closer to each other than the phase centres,
+  [[get_channels_multifreq]]) are negative for element pairs that are closer to each other than the phase centers,
   by up to (half the Tx array size + half the Rx array size) / propagation speed. They stay above
   `-tap_spacing / 2` only while these half sizes add up to less than about 0.75 m for radio at 5 ns taps, or 3.6 mm
   for sound at 48 kHz taps, i.e. practically never for acoustic arrays: use absolute delays then
@@ -308,7 +308,7 @@ void quadriga_lib::quantize_delays(const std::vector<arma::Cube<std::complex<dty
     arma::uword n_total = offset[n_snap];
 
     // Valid delays: above -tap_spacing / 2 and below 2^31 taps; this keeps every tap index (and index + 1) within
-    // the range of 'unsigned'. Small negative delays (relative delays of elements closer than the phase centre) are
+    // the range of 'unsigned'. Small negative delays (relative delays of elements closer than the phase center) are
     // mapped to tap 0.
     const dtype delay_min = (dtype)-0.5 * tap_spacing;
     const dtype tap_limit = (dtype)2147483648.0; // 2^31

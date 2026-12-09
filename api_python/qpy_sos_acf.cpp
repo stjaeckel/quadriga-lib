@@ -112,7 +112,7 @@ py::tuple sos_acf_approx(const py::array_t<double> &spatial_freq,
 # sos.acf_estimate
 Monte-Carlo estimate of the ACF of one generator
 
-- Estimates the autocorrelation function (ACF) of one realisation of a generator from its values at
+- Estimates the autocorrelation function (ACF) of one realization of a generator from its values at
   random positions
 - Draws `2·n_pos` positions, uniformly in a cube with half edge `0.4·max(bins)` around the origin,
   evaluates the generator there, and for each distance bin computes the mean of the product of the
@@ -130,9 +130,9 @@ Monte-Carlo estimate of the ACF of one generator
   positions. Two links form a pair if the distances between their first devices and between their second devices
   fall into the same bin; for the two-device generator of [[sos.val]] the estimate approximates the square of
   the ACF
-- The estimate describes one realisation and scatters around the ACF of the sinusoids, by about 0.25
+- The estimate describes one realization and scatters around the ACF of the sinusoids, by about 0.25
   at one decorrelation distance when `max(bins)` is 5 decorrelation distances; the mean over many
-  realisations (phases) approaches that ACF
+  realizations (phases) approaches that ACF
 - Run time grows with `n_pos^2`; the result does not depend on the number of threads
 
 ## Usage:

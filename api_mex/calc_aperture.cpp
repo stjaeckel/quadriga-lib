@@ -12,7 +12,7 @@ SECTION!*/
 # CALC_APERTURE
 Size of an antenna array in [m] in its horizontal and vertical dimension
 
-- The span of the element positions between the outer element centres: `D_v` along the local z-axis, `D_h`
+- The span of the element positions between the outer element centers: `D_v` along the local z-axis, `D_h`
   along the horizontal direction in which the elements spread most (the local y-axis for an array that faces the local
   x-axis, as the generators build them; the local y-axis also when the elements spread equally, e.g. on a circle)
 - A single element, row or column gives 0 in the dimension it does not extend in: the size counts the distances between
@@ -26,7 +26,7 @@ size_m = quadriga_lib.calc_aperture( arrayant );
 ```
 
 ## Input:
-- **`arrayant`** — Arrayant struct ([[arrayant]]), or 1xN struct array for a multi-frequency array with `n_freq`
+- **`arrayant`** — [[arrayant]], or 1xN struct array for a multi-frequency array with `n_freq`
   entries
 
 ## Output:

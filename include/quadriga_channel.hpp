@@ -539,7 +539,7 @@ namespace quadriga_lib
     // - For the LOS-Path, FBS and LBS must be on the direct line between Tx and Rx (i.e. FBS-Pos = TX-Pos, LBS-Pos = RX-Pos)
     // - LOS-Path delays and amplitudes are calculated including the individual element positions
     // - If path length is shorter than the shortest possible path (TX > FBS > LBS > RX), shortest possible path is used for delay calculation
-    // - If path length is longer (more interactions than FBS and LBS), it is used for the delay and phase of the phase centres;
+    // - If path length is longer (more interactions than FBS and LBS), it is used for the delay and phase of the phase centers;
     //   the extra length is added to the FBS-LBS segment, per-element offsets follow the FBS / LBS geometry
     // - Polarization transfer matrix: 2x2 Jones matrix (rows = RX pol. V/H, columns = TX pol. V/H), column-major, Re/Im
     //   interleaved: rows 0-1 = (V rx, V tx), 2-3 = (H rx, V tx), 4-5 = (V rx, H tx), 6-7 = (H rx, H tx)
@@ -769,14 +769,14 @@ namespace quadriga_lib
         double wall_loss_dB = 5.0);                       // Penetration loss for a single wall in dB; TGax defines 5.0 (default) or 7.0
 
     // Generate the channels of a CDL model of TR 38.901 clause 7.7.1 or TR 38.811 clause 6.9.1 with real antenna arrays
-    // - One channel per realisation; the model table is scaled by ds_kf, spread_deg, mean_deg and window first
+    // - One channel per realization; the model table is scaled by ds_kf, spread_deg, mean_deg and window first
     // - Angle tuples {AOD, AOA, EOD, EOA} in [deg], elevation = 90 - zenith (unlike channel::path_angles)
     std::vector<channel<double>> get_channels_cdl(
         const arrayant<double> &tx_array,      // Tx antenna array (departure side of the tables)
         const arrayant<double> &rx_array,      // Rx antenna array (arrival side of the tables)
         const std::string &model,              // "CDL-A" to "CDL-E" or "NTN-CDL-A" to "NTN-CDL-D"
         double center_freq = 3.5e9,            // Carrier frequency in [Hz], finite, > 0
-        arma::uword n_drop = 1,                // Number of independent realisations, >= 1
+        arma::uword n_drop = 1,                // Number of independent realizations, >= 1
         arma::sword seed = -1,                 // Seed >= 0; -1 = system random device
         const double_list &ds_kf = {},         // {ds, kf_dB}: RMS delay spread in [s], > 0, and K-factor in [dB], LOS over all fading power, may be +-Inf; NaN or missing = model default
         const double_list &time_grid = {},     // {T, dt} in [s], as get_channels_tr38901; empty = one snapshot
@@ -791,7 +791,7 @@ namespace quadriga_lib
         arma::cx_cube *corr = nullptr);        // Output: spatial correlation per path, [n_rx*n_tx, n_rx*n_tx, n_path]
 
     // Generate the channels of a TDL model of TR 38.901 clause 7.7.2 or TR 38.811 clause 6.9.2, or a 3GPP test profile
-    // - One channel per realisation; fading per path and port pair, independent or with the spatial correlation corr; the LOS path at 0.7 max_doppler
+    // - One channel per realization; fading per path and port pair, independent or with the spatial correlation corr; the LOS path at 0.7 max_doppler
     // - Fixed profiles of TS 38.101-4, TS 36.101 and TS 38.101-5: delays and powers as printed, no ds_kf and no beams
     // - All inputs describe the downlink (the BS is the Tx); the flag "uplink" reverses the finished channel
     std::vector<channel<double>> get_channels_tdl(
@@ -799,7 +799,7 @@ namespace quadriga_lib
         arma::uword n_tx = 1,                             // Number of Tx ports, >= 1
         arma::uword n_rx = 1,                             // Number of Rx ports, >= 1
         double center_freq = 3.5e9,                       // Carrier frequency in [Hz], finite, > 0; only stored in the channel
-        arma::uword n_drop = 1,                           // Number of independent realisations, >= 1
+        arma::uword n_drop = 1,                           // Number of independent realizations, >= 1
         arma::sword seed = -1,                            // Seed >= 0; -1 = system random device
         const double_list &ds_kf = {},                    // {ds, kf_dB}, as get_channels_cdl; fixed profiles: not allowed
         const double_list &time_grid = {},                // {T, dt} in [s], as get_channels_cdl
@@ -815,13 +815,13 @@ namespace quadriga_lib
         const flag_list &flags = {});                     // Options "uplink" (reversed channel), "raw" (table powers; without it, powers sum to 1, incl. LOS)
 
     // MIMO correlation matrix of TS 36.101 and TS 38.101-4 for get_channels_tdl, in library port order
-    // - Ports of each end in the order of generate_antenna: polarisation first, then rows, then columns; always the downlink
+    // - Ports of each end in the order of generate_antenna: polarization first, then rows, then columns; always the downlink
     arma::cx_cube spatial_correlation(  // Returns: correlation matrix, [n_rx*n_tx, n_rx*n_tx, 1]
-        const uint_list &bs_ports,     // BS ports {M_P, N_P, P}: per column (vertical), per row (horizontal), polarisations (1 or 2)
+        const uint_list &bs_ports,     // BS ports {M_P, N_P, P}: per column (vertical), per row (horizontal), polarizations (1 or 2)
         const uint_list &ut_ports,     // UT ports {M_P, N_P, P}
         const double_list &alpha = {}, // BS correlation {vertical, horizontal}, in [0, 1]; one value: both; empty = 0
         const double_list &beta = {},  // UT correlation {vertical, horizontal}, in [0, 1]; one value: both; empty = 0
-        double gamma = 0.0);           // Cross-polar correlation, in [-1, 1]; used for 2 BS polarisations
+        double gamma = 0.0);           // Cross-polar correlation, in [-1, 1]; used for 2 BS polarizations
 
 }
 

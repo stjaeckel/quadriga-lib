@@ -461,7 +461,7 @@ TEST_CASE("conf_file_write - layout of a written file")
         "absTOA_sigma =         0.3          % absolute time of arrival offset reference STD [log10(s)]\n"
         "\n"
         "% ==================================================================================================\n"
-        "% Optional modelling components\n"
+        "% Optional modeling components\n"
         "% See: Test reference; Table 10\n"
         "% ==================================================================================================\n"
         "\n"
@@ -719,7 +719,7 @@ TEST_CASE("conf_file_write - with write_defaults every key is written once")
         "% Model parameters", "% EoD offset (elevation of departure, TR: ZOD offset)",
         "% Decorrelation distance for the small-scale fading spatial consistency",
         "% Parameters for the ground reflection extension",
-        "% Absolute time of arrival offset", "% Optional modelling components"};
+        "% Absolute time of arrival offset", "% Optional modeling components"};
     size_t pos = 0;
     for (const auto &t : titles)
     {

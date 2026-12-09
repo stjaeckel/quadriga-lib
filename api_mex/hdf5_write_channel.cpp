@@ -27,7 +27,7 @@ code = quadriga_lib.hdf5_write_channel( fn, chan, par, ix, iy, iz, iw );
 
 ## Inputs:
 - **`fn`** — File name
-- **`chan`** — Channels to write, valid; struct array, fields in [[channel]]; `n_chan` entries, at least 1
+- **`chan`** — Channels to write, valid, a struct array (see [[channel]]); `n_chan` entries, at least 1
 - **`par`** — Unstructured data; struct array of `n_chan` entries: a field name is a dataset name (stored with the
   prefix `par_`), the values follow the type rules of [[hdf5_write_dset]], empty fields are skipped; default: `[]`
   (none)

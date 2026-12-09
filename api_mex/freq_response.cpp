@@ -19,7 +19,7 @@ Frequency response of a MIMO channel at the given subcarriers
   offset $f_k$ = `bandwidth` · `pilot_grid(k)` from the carrier
 - One snapshot is a 3D array; several snapshots are cell arrays with one array per snapshot (`coeff` and `delay`
   of the same length), computed in parallel; the number of paths may differ between them
-- A channel struct ([[channel]]) holds the snapshots on the 4th dimension, zero-padded;
+- A channel ([[channel]]) holds the snapshots on the 4th dimension, zero-padded;
   `num2cell(ch.coeff, [1 2 3])`, and the same for `delay`, gives the cell arrays (the zero-padded paths do not change
   the result)
 - For a multi-frequency channel and absolute carrier frequencies, use [[freq_response_mf]]

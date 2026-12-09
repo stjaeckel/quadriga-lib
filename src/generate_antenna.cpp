@@ -36,7 +36,7 @@ static void qd_steer_direction(double tilt, double pan, double *u)
     u[0] = std::cos(t) * std::cos(p), u[1] = std::cos(t) * std::sin(p), u[2] = -std::sin(t);
 }
 
-// Array factor of n elements with the phase step x (in cycles) and the phase reference at their centre, which makes it
+// Array factor of n elements with the phase step x (in cycles) and the phase reference at their center, which makes it
 // real: the sum of cos(2 pi l x) over l = -(n-1)/2 ... (n-1)/2, as sin(n pi r) / sin(pi r) with r = x - round(x)
 static inline double qd_array_factor(arma::uword n, double x)
 {
@@ -138,7 +138,7 @@ static qd_panel_par qd_panel_fill(const arma::uvec &panel, const arma::vec &spac
 
 // Fill rule of the TR element tuple [phi_3dB, theta_3dB, SLA_V, A_max, G_max] (TR 38.901 Table 7.3-1, Table 7.3-2)
 // with the defaults of a table: omitted or NaN entries take the default (theta_3dB = phi_3dB, A_max = SLA_V); an
-// omitted G_max takes the default, NaN stays NaN (normalisation to the directivity); writes par[5]
+// omitted G_max takes the default, NaN stays NaN (normalization to the directivity); writes par[5]
 static void qd_tr38901_element_fill(const arma::vec &element, double phi_3dB, double SLA_V, double G_max_dBi, double *par)
 {
     if (element.n_elem > 5)
@@ -397,7 +397,7 @@ static quadriga_lib::arrayant<dtype> qd_polarized_element(bool tr_element, const
 
 // Panel array of TR 38.901 clause 7.3 from the polarization set 'elem' (P elements, valid; only its radiation pattern
 // is used): positions, sub-array weights and the port order follow from the indices (p, m, n, mg, ng) and the beams, see
-// generate_antenna; 'apply_weights' gives the active ports as elements at their sub-array centres, each with the element
+// generate_antenna; 'apply_weights' gives the active ports as elements at their sub-array centers, each with the element
 // pattern times the array factor of the sub-array
 template <typename dtype>
 static quadriga_lib::arrayant<dtype> qd_arrayant_panel(const quadriga_lib::arrayant<dtype> &elem, double center_freq,
@@ -464,7 +464,7 @@ static quadriga_lib::arrayant<dtype> qd_arrayant_panel(const quadriga_lib::array
                 for (arma::uword n = 0; n < q.N; ++n)
                     for (arma::uword m = 0; m < q.M; ++m)
                     {
-                        // Element (k, l) of the sub-array (TXRU); eq. 7.3-1 with the phase reference at the sub-array centre
+                        // Element (k, l) of the sub-array (TXRU); eq. 7.3-1 with the phase reference at the sub-array center
                         const double k = double(m % K) - 0.5 * double(K - 1), l = double(n % L) - 0.5 * double(L - 1);
                         const double phase = -two_pi * (k * q.dV * u_z + l * q.dH * u_y);
                         const std::complex<dtype> w(dtype(w_abs * std::cos(phase)), dtype(w_abs * std::sin(phase)));
@@ -968,7 +968,7 @@ auto irs = quadriga_lib::generate_irs(5.0, 28.0e9, {}, {32, 32}, {}, {}, {40.0, 
   element is capped up to about 0.53 by 0.53. With capped elements, the surface at 0 dB and normal incidence reflects
   each polarization of its elements like a metal plate of the covered area; larger cells reflect less. Other angles
   follow the element pattern: with the default element, the specular reflection stays within the projected area up to
-  about 60° and exceeds it towards grazing, with wide elements or a floor earlier. Mutual coupling is not modelled; a
+  about 60° and exceeds it towards grazing, with wide elements or a floor earlier. Mutual coupling is not modeled; a
   positive `gain` is an active surface
 - **Grid**: the patterns are smooth, so 5° is enough; very large surfaces of wide elements can use 10°
 

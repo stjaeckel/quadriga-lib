@@ -47,7 +47,7 @@ Calculate MIMO channel coefficients and delays for paths over an intelligent ref
 ```
 
 ## Inputs:
-- **`tx_array`**, **`rx_array`** — Tx and Rx array, struct, fields in [[arrayant]]; `n_tx` and `n_rx` ports
+- **`tx_array`**, **`rx_array`** — Tx and Rx array, see [[arrayant]]; `n_tx` and `n_rx` ports
 - **`irs_array`** — IRS array with `n_irs` elements, struct, valid, with port weights `[n_irs, n_codebook]` that hold
   the reflection weights; its patterns serve both segments unless `irs_array_2` is given
 - **`tx_pos`**, **`rx_pos`**, **`irs_pos`** — Tx, Rx and IRS position in m, finite; 3 elements
@@ -56,7 +56,7 @@ Calculate MIMO channel coefficients and delays for paths over an intelligent ref
 - **`fbs_pos_1`**, **`lbs_pos_1`** — First- and last-bounce scatterer positions of the segment-1 paths in m;
   `[3, n_path_1]`
 - **`path_gain_1`** — Path gains of segment 1, linear power, finite and >= 0; `[n_path_1, 1]`
-- **`path_length_1`** — Path lengths of segment 1 in m between the Tx and IRS phase centres, as in
+- **`path_length_1`** — Path lengths of segment 1 in m between the Tx and IRS phase centers, as in
   [[get_channels_spherical]]; `[n_path_1, 1]`
 - **`polmat_1`** — Jones matrices of segment 1, the IRS receiving (section description); `[8, n_path_1]`
 - **`fbs_pos_2`**, **`lbs_pos_2`**, **`path_gain_2`**, **`path_length_2`**, **`polmat_2`** — The same for segment 2

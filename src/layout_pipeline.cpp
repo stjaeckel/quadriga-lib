@@ -351,7 +351,7 @@ struct qd_fnv
 
 // Hash of the members of a layout that determine its links; empty optional members hash as their default values. The
 // layout seed is not part of it: the links hold the master seed they were drawn with, so a stored copy of the links
-// stays usable after another realisation
+// stays usable after another realization
 static unsigned long long qd_links_hash(const quadriga_lib::layout &L)
 {
     qd_fnv H;
@@ -1364,7 +1364,7 @@ namespace
 
     // The array of node i of a side at frequency k: inner entry k of its antenna, entry 0 of one for all bands, or the
     // generic antenna for a node without antenna and for an antenna that is not evaluated. An antenna spaced in wavelengths
-    // that is not evaluated throws: its size in metres is not defined; so does one with a grip, whose loss the generic
+    // that is not evaluated throws: its size in meters is not defined; so does one with a grip, whose loss the generic
     // antenna would drop
     const quadriga_lib::arrayant<double> *qd_array(const quadriga_lib::layout &L, const quadriga_lib::layout_nodes &N, const char *side, arma::uword i,
                                                    arma::uword k, const std::vector<quadriga_lib::arrayant<double>> &xpol)
@@ -1572,8 +1572,8 @@ namespace
                       } });
 
         // The segments of each channel link with snapshots: the ramp between two segments has n_r = round(overlap n) snapshots,
-        // n the snapshots of the shorter one, centred on the first snapshot of the new segment (floor(n_r / 2) before it);
-        // each segment also covers the ramp snapshots of its neighbours, [first, last)
+        // n the snapshots of the shorter one, centered on the first snapshot of the new segment (floor(n_r / 2) before it);
+        // each segment also covers the ramp snapshots of its neighbors, [first, last)
         for (const qd_item &it : items)
         {
             long long prev = -1;

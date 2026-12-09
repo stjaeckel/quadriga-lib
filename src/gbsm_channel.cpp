@@ -832,7 +832,7 @@ quadriga_lib::channel<double> quadriga_lib::gbsm_channel(const arrayant<double> 
                 gr_pos.col(t) = fbs.col(i_gr(0));
         }
         if (taps) // sums per tap, power-weighted per-element delays; local cubes and raw pointers (Cube::slice()
-        {         // takes a lock, and writes to neighbouring cube objects of 'c' share cache lines)
+        {         // takes a lock, and writes to neighboring cube objects of 'c' share cache lines)
             arma::cx_cube tc(n_rx, n_tx, n_tap, arma::fill::zeros);
             arma::cube td(n_rx, n_tx, n_tap, arma::fill::zeros);
             const arma::uword n_e = n_rx * n_tx;

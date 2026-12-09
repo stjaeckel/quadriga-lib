@@ -19,8 +19,8 @@ Calculate MIMO channel coefficients and delays for planar wave propagation
   $$a_l = \sqrt{g_l} \; \mathbf{F}_r^T \mathbf{M}_l \, \mathbf{F}_t \; e^{-j 2\pi f_c d / c}, \quad \tau_l = d / c, \quad d = \ell_l + d_t + d_r$$
 
   with the path gain $g_l$, the Jones matrix $\mathbf{M}_l$ (`polmat`), the patterns $\mathbf{F} = (F_\theta, F_\phi)^T$
-  at the path angles, the path length $\ell_l$ between the phase centres (used as given), the distances $d_t$, $d_r$ of
-  the elements from the wavefront planes through the phase centres (`dist` of [[interpolate_pattern]]), the center
+  at the path angles, the path length $\ell_l$ between the phase centers (used as given), the distances $d_t$, $d_r$ of
+  the elements from the wavefront planes through the phase centers (`dist` of [[interpolate_pattern]]), the center
   frequency $f_c$ and the speed of light $c$; the port weights then combine the elements into ports
 - The positions enter only through the Tx-Rx distance (relative delays, LOS path)
 - Vector form: with cell arrays as path inputs, one cell per snapshot, the outputs are cell arrays; the snapshots are
@@ -34,7 +34,7 @@ Calculate MIMO channel coefficients and delays for planar wave propagation
 ```
 
 ## Inputs:
-- **`tx_array`**, **`rx_array`** — Tx and Rx array, struct, fields in [[arrayant]]; `n_tx` and `n_rx` ports
+- **`tx_array`**, **`rx_array`** — Tx and Rx array, see [[arrayant]]; `n_tx` and `n_rx` ports
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; 3 elements; vector form: 3 elements (all snapshots) or
   `[3, n_snap]`
 - **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation, Euler angles (bank, tilt, heading) in rad,
@@ -44,7 +44,7 @@ Calculate MIMO channel coefficients and delays for planar wave propagation
 - **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in rad, GCS (the direction from the Rx toward the incoming
   path); `[n_path, 1]`; vector form: cell arrays
 - **`path_gain`** — Path gains, linear power, finite and >= 0; `[n_path, 1]`; vector form: cell array
-- **`path_length`** — Path lengths in m between the Tx and Rx phase centres; `[n_path, 1]`; vector form: cell array
+- **`path_length`** — Path lengths in m between the Tx and Rx phase centers; `[n_path, 1]`; vector form: cell array
 - **`polmat`** — Jones matrices, real and imaginary parts interleaved (section description); `[8, n_path]`; vector
   form: cell array
 - **`center_freq`** — Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no delay phase (Notes); default: 0

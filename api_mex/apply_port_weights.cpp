@@ -10,7 +10,7 @@ SECTION!*/
 
 /*!SECTION_DESC
 The functions of this section create, inspect, transform and store antenna and acoustic arrays. They share one data
-structure, the arrayant struct (fields in [[arrayant]]): complex polarimetric patterns of the elements on an
+structure, [[arrayant]]: complex polarimetric patterns of the elements on an
 azimuth and elevation grid, the element positions and the port weights. The channel functions take it as transmit and
 receive antenna.<br><br>
 
@@ -100,7 +100,7 @@ arrayant_out = quadriga_lib.apply_port_weights( arrayant_in, freq_new, azimuth_g
 ```
 
 ## Inputs:
-- **`arrayant_in`** — Arrayant struct ([[arrayant]]), or 1xN struct array for a multi-frequency array; with more than
+- **`arrayant_in`** — [[arrayant]], or 1xN struct array for a multi-frequency array; with more than
   one entry, each `center_freq` > 0
 - **`freq_new`** — Output frequencies in Hz, positive and finite; for a 1x1 struct (one pattern, so that only the phase
   of the element positions follows `freq_new`) a single value may also be 0 or NaN (no phase) and is stored as its

@@ -425,7 +425,7 @@ Convert elementwise Cartesian coordinates to azimuth/elevation angles and vector
 
 - Conversion: len = sqrt(x² + y² + z²), az = atan2(y, x), el = asin(clamp(z / len, -1, 1))
 - Inputs are arbitrary 3D vectors (not required to be unit-length); `len` returns the Euclidean norm
-- z/len is clamped to [-1, 1] before asin to guard against len == 0 and FMA rounding artefacts pushing abs(z/len) slightly above 1
+- z/len is clamped to [-1, 1] before asin to guard against len == 0 and FMA rounding artifacts pushing abs(z/len) slightly above 1
 - All inputs must have the same length
 - AVX2 kernel computes the angles in single precision (double outputs are cast back from float); for `dtype=double`,
   `len` and z / len are computed in double precision, so very small or very large vectors keep their direction;

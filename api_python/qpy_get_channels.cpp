@@ -140,8 +140,8 @@ The paths come from a ray tracer (e.g. [[qrt_file_read]]), from the geometry-bas
 For complete channels of a network layout, see [[get_channels_layout]].<br><br>
 
 All functions of this section are in the submodule `quadriga_lib.channel`, without the prefix `get_channels_` of their
-C++ and MATLAB names: `get_channels_spherical` is called as `quadriga_lib.channel.spherical`. The arrays are arrayant
-dicts ([[arrayant]]); the coefficients are returned as complex arrays.<br><br>
+C++ and MATLAB names: `get_channels_spherical` is called as `quadriga_lib.channel.spherical`. The arrays are
+as in [[arrayant]]; the coefficients are returned as complex arrays.<br><br>
 
 **Terms**:
 
@@ -170,8 +170,8 @@ Calculate MIMO channel coefficients and delays for planar wave propagation
   $$a_l = \sqrt{g_l} \; \mathbf{F}_r^T \mathbf{M}_l \, \mathbf{F}_t \; e^{-j 2\pi f_c d / c}, \quad \tau_l = d / c, \quad d = \ell_l + d_t + d_r$$
 
   with the path gain $g_l$, the Jones matrix $\mathbf{M}_l$ (`polmat`), the patterns $\mathbf{F} = (F_\theta, F_\phi)^T$
-  at the path angles, the path length $\ell_l$ between the phase centres (used as given), the distances $d_t$, $d_r$ of
-  the elements from the wavefront planes through the phase centres (negative for elements closer to the other end of the
+  at the path angles, the path length $\ell_l$ between the phase centers (used as given), the distances $d_t$, $d_r$ of
+  the elements from the wavefront planes through the phase centers (negative for elements closer to the other end of the
   path), the center frequency $f_c$ and the speed of light $c$; the port weights then combine the elements into ports
 - The positions enter only through the Tx-Rx distance (relative delays, LOS path)
 - Vector form: with lists of arrays as path inputs, one per snapshot, the outputs are lists; the snapshots are computed
@@ -187,7 +187,7 @@ coeff, delay, rx_Doppler = quadriga_lib.channel.planar( tx_array, rx_array, tx_p
 ```
 
 ## Inputs:
-- **`tx_array`**, **`rx_array`** — Tx and Rx array, arrayant dict with 3D patterns, keys in [[arrayant]];
+- **`tx_array`**, **`rx_array`** — Tx and Rx array with 3D patterns, see [[arrayant]];
   `n_tx` and `n_rx` ports; a 4D (multi-frequency) dict raises `ValueError` (use [[channel.multifreq]])
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; `(3,)`; vector form: `(3,)` or `(3, 1)` (all
   snapshots) or `(3, n_snap)`
@@ -198,7 +198,7 @@ coeff, delay, rx_Doppler = quadriga_lib.channel.planar( tx_array, rx_array, tx_p
 - **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in rad, GCS (the direction from the Rx toward the incoming
   path); `(n_path,)`; vector form: lists
 - **`path_gain`** — Path gains, linear power, finite and >= 0; `(n_path,)` or `(n_path, n_freq)`; vector form: list
-- **`path_length`** — Path lengths in m between the Tx and Rx phase centres; `(n_path,)`; vector form: list
+- **`path_length`** — Path lengths in m between the Tx and Rx phase centers; `(n_path,)`; vector form: list
 - **`polmat`** — Jones matrices, real and imaginary parts interleaved (section description); `(8, n_path)` or
   `(8, n_path, n_freq)`; vector form: list
 - **`center_freq`** — Center frequency in Hz, finite and >= 0, or NaN, `(n_freq,)`; 0, NaN or `None`: no delay phase
@@ -372,7 +372,7 @@ coeff, delay, aod, eod, aoa, eoa = quadriga_lib.channel.spherical( ..., angles=T
 ```
 
 ## Inputs:
-- **`tx_array`**, **`rx_array`** — Tx and Rx array, arrayant dict with 3D patterns, keys in [[arrayant]];
+- **`tx_array`**, **`rx_array`** — Tx and Rx array with 3D patterns, see [[arrayant]];
   `n_tx` and `n_rx` ports; a 4D (multi-frequency) dict raises `ValueError` (use [[channel.multifreq]])
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; `(3,)`; vector form: `(3,)` or `(3, 1)` (all
   snapshots) or `(3, n_snap)`
@@ -381,7 +381,7 @@ coeff, delay, aod, eod, aoa, eoa = quadriga_lib.channel.spherical( ..., angles=T
 - **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in m; `(3, n_path)`; vector form: lists with
   `n_snap` entries, as [[qrt_file_read]] returns them
 - **`path_gain`** — Path gains, linear power, finite and >= 0; `(n_path,)` or `(n_path, n_freq)`; vector form: list
-- **`path_length`** — Path lengths in m between the Tx and Rx phase centres; a value below the Tx-FBS-LBS-Rx polyline
+- **`path_length`** — Path lengths in m between the Tx and Rx phase centers; a value below the Tx-FBS-LBS-Rx polyline
   (e.g. 0) gives the polyline length (Notes); `(n_path,)`; vector form: list
 - **`polmat`** — Jones matrices, real and imaginary parts interleaved (section description); `(8, n_path)` or
   `(8, n_path, n_freq)`; vector form: list
@@ -410,7 +410,7 @@ coeff, delay, aod, eod, aoa, eoa = quadriga_lib.channel.spherical( ..., angles=T
   `(n_rx, n_tx, n_out)`; only with `angles=True`
 
 ## Notes:
-- **NLOS path length**: the length between the phase centres is $\max(\ell, d_\mathrm{poly})$ with `path_length`
+- **NLOS path length**: the length between the phase centers is $\max(\ell, d_\mathrm{poly})$ with `path_length`
   $\ell$ and the length $d_\mathrm{poly}$ of the Tx-FBS-LBS-Rx polyline; the excess, e.g. from more than two
   interactions as in [[qrt_file_read]], is added to the FBS-LBS segment
 - **LOS path**: the path whose length is closest to the Tx-Rx distance, within 0.1 mm; its element pairs use the
@@ -421,7 +421,7 @@ coeff, delay, aod, eod, aoa, eoa = quadriga_lib.channel.spherical( ..., angles=T
 - **0 paths** (all path inputs empty): outputs `(n_rx, n_tx, 0)`, or only the zero-power LOS path with
   `"losfirst"`
 - **Relative delays**: the delay of the Tx-Rx distance is subtracted from all delays. Element pairs closer to each other
-  than the phase centres then get negative delays, down to about $-(D_t + D_r) / (2c)$ with the array sizes $D$;
+  than the phase centers then get negative delays, down to about $-(D_t + D_r) / (2c)$ with the array sizes $D$;
   [[quantize_delays]] rejects delays at or below `-tap_spacing / 2`, so large arrays need absolute delays
 - **`center_freq` 0 or NaN**: the delay phase is 1, the antenna and polarization phases remain; the delays are unchanged
 - **Port weights**: the delays and angles of a port pair are means over its element pairs, weighted by the
@@ -551,7 +551,7 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation at
   patterns and port weights), path gains and Jones matrices; for radio waves and, with `propagation_speed` = 343 m/s
   and scalar `polmat`, for sound
 - The geometry (element-pair path lengths, angles, LOS path) is computed once; at each output frequency, the patterns
-  and port weights of the arrays and `path_gain` and `polmat` are interpolated between their two neighbouring entries
+  and port weights of the arrays and `path_gain` and `polmat` are interpolated between their two neighboring entries
 - The coefficients follow the formula of [[channel.spherical]] with $f_c$ = `freq_new[k]` and $c$ =
   `propagation_speed`; the frequency is the last axis of the outputs, a multi-frequency channel
 
@@ -563,7 +563,7 @@ coeff, delay = quadriga_lib.channel.multifreq( tx_array, rx_array, tx_pos, tx_or
 ```
 
 ## Inputs:
-- **`tx_array`**, **`rx_array`** — Tx and Rx multi-frequency array, arrayant dict, keys in [[arrayant]]: 4D
+- **`tx_array`**, **`rx_array`** — Tx and Rx multi-frequency array, [[arrayant]]: 4D
   patterns with the frequency on the last axis and `center_freq` `(n,)`, or 3D patterns for one frequency; port
   weights 2D (all frequencies) or 3D `(n_elements, n_ports, n)`; frequencies in any order; with more than one entry,
   each `center_freq` > 0; `n_tx` and `n_rx` ports
@@ -572,7 +572,7 @@ coeff, delay = quadriga_lib.channel.multifreq( tx_array, rx_array, tx_pos, tx_or
   finite; `(3,)`
 - **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in m; `(3, n_path)`
 - **`path_gain`** — Path gains at the frequencies `freq`, linear power, finite and >= 0; `(n_path, n_freq)`
-- **`path_length`** — Path lengths in m between the Tx and Rx phase centres, as in [[channel.spherical]]; `(n_path,)`
+- **`path_length`** — Path lengths in m between the Tx and Rx phase centers, as in [[channel.spherical]]; `(n_path,)`
 - **`polmat`** — Jones matrices at the frequencies `freq` (section description): `(8, n_path, n_freq)`, or
   `(2, n_path, n_freq)` for a scalar coefficient (real and imaginary part, sound)
 - **`freq`** — Sample frequencies of `path_gain` and `polmat` in Hz, > 0, in any order; `(n_freq,)`, at least one
@@ -697,7 +697,7 @@ coeff, delay, active_path_out, aod, eod, aoa, eoa = quadriga_lib.channel.irs( ..
 ```
 
 ## Inputs:
-- **`tx_array`**, **`rx_array`** — Tx and Rx array, arrayant dict, keys in [[arrayant]]; `n_tx` and `n_rx` ports
+- **`tx_array`**, **`rx_array`** — Tx and Rx array, [[arrayant]]; `n_tx` and `n_rx` ports
 - **`irs_array`** — IRS array with `n_irs` elements, arrayant dict, valid, with port weights `(n_irs, n_codebook)` that
   hold the reflection weights; its patterns serve both segments unless `irs_array_2` is given
 - **`tx_pos`**, **`rx_pos`**, **`irs_pos`** — Tx, Rx and IRS position in m, finite; `(3,)`
@@ -706,7 +706,7 @@ coeff, delay, active_path_out, aod, eod, aoa, eoa = quadriga_lib.channel.irs( ..
 - **`fbs_pos_1`**, **`lbs_pos_1`** — First- and last-bounce scatterer positions of the segment-1 paths in m;
   `(3, n_path_1)`
 - **`path_gain_1`** — Path gains of segment 1, linear power, finite and >= 0; `(n_path_1,)`
-- **`path_length_1`** — Path lengths of segment 1 in m between the Tx and IRS phase centres, as in
+- **`path_length_1`** — Path lengths of segment 1 in m between the Tx and IRS phase centers, as in
   [[channel.spherical]]; `(n_path_1,)`
 - **`polmat_1`** — Jones matrices of segment 1, the IRS receiving (section description); `(8, n_path_1)`
 - **`fbs_pos_2`**, **`lbs_pos_2`**, **`path_gain_2`**, **`path_length_2`**, **`polmat_2`** — The same for segment 2
@@ -870,7 +870,7 @@ chan = quadriga_lib.channel.ieee_indoor( ap_array, sta_array, channel_type, cent
 ```
 
 ## Inputs:
-- **`ap_array`**, **`sta_array`** — AP and station array, arrayant dict, keys in [[arrayant]]; `n_ap` and
+- **`ap_array`**, **`sta_array`** — AP and station array, [[arrayant]]; `n_ap` and
   `n_sta` ports
 - **`channel_type`** — Model: `"A"`, `"B"`, `"C"`, `"D"`, `"E"` or `"F"`
 - **`center_freq`** — Carrier frequency in Hz, finite, above 100 MHz; default: 5.25e9
@@ -906,7 +906,7 @@ chan = quadriga_lib.channel.ieee_indoor( ap_array, sta_array, channel_type, cent
   (missing: reject); default: `None`
 
 ## Output:
-- **`chan`** — Channels, list of `n_users` dicts, keys in [[channel]]: `name` (`"AP1_STA<i>"`, uplink
+- **`chan`** — Channels, a list of `n_users`, see [[channel]]: `name` (`"AP1_STA<i>"`, uplink
   `"STA<i>_AP1"`, users from 1), `center_freq`, `initial_position`, the positions and orientations (station positions
   `(3, n_snap)`), `coeff` and `delay` `(n_rx, n_tx, n_path)` per snapshot (downlink `(n_sta, n_ap, n_path)`) and
   `path_gain` `(n_path,)` per snapshot: the path powers without antennas, with path loss and shadow fading, whose mean
@@ -928,8 +928,9 @@ chan = quadriga_lib.channel.ieee_indoor( ap_array, sta_array, channel_type, cent
   returned
 - **Paths**: one per tap of the model tables with non-zero power, plus the LOS path; each tap sums `n_subpath` sub-paths
   with Laplacian angular spreads. Below 10 ns `tap_spacing`, the taps are interpolated (TGac)
-- **Path loss** in dB at the distance $d$ = `dist`: $20 \lg(4\pi f_c / c) + 20 \lg d$ below the breakpoint distance
-  $d_\mathrm{BP}$, $20 \lg(4\pi f_c / c) + 20 \lg d_\mathrm{BP} + 35 \lg(d / d_\mathrm{BP})$ beyond, plus the floor
+- **Path loss** in dB at the distance $d$ = `dist`: $20 \log_{10}(4\pi f_c / c) + 20 \log_{10} d$ below the
+  breakpoint distance $d_\mathrm{BP}$,
+  $20 \log_{10}(4\pi f_c / c) + 20 \log_{10} d_\mathrm{BP} + 35 \log_{10}(d / d_\mathrm{BP})$ beyond, plus the floor
   loss (TGah below 1 GHz, TGax above) and `n_walls` times `wall_loss_dB`. The shadow fading uses the LOS value below
   the breakpoint, else the NLOS value; below 1 GHz on another floor, the TGah floor values replace it
 - **Geometry**: the AP at the origin, the station at the distance `dist` in the direction of the AoD LOS offset and
@@ -1022,7 +1023,7 @@ chan, gain_dB, layout, chan_ind = quadriga_lib.channel.tr38901( bs_array, ut_arr
 ```
 
 ## Inputs:
-- **`bs_array`** — BS antenna array, arrayant dict, keys in [[arrayant]], or a list of them with one per frequency;
+- **`bs_array`** — BS antenna array, [[arrayant]], or a list of them with one per frequency;
   every sector uses it, turned to the sector heading
 - **`ut_array`** — UT antenna array, arrayant dict, or a list of them with one per frequency
 - **`scenario`** — `"UMa"`, `"UMi"`, `"RMa"`, `"SMa"`, `"InH_Open"`, `"InH_Mixed"`, `"InF_SL"`, `"InF_DL"`,
@@ -1038,7 +1039,7 @@ Optional changes to the scenario layout (defaults in Notes). Give only the value
 [[generate_layout]] describes all values:
 
 - **`spacing`** — Inter-site distance in m, e.g. `[200]`; indoor: BS spacing in x and y; default: None
-- **`grid`** — Rings of sites around the centre site, e.g. `[0]` = one site, `[2]` = 19 sites; the
+- **`grid`** — Rings of sites around the center site, e.g. `[0]` = one site, `[2]` = 19 sites; the
   number of sectors as third value, e.g. `[0, nan, 1]`; indoor: BSs in x and y; default: None
 - **`area`** — Hall size in m, length, width, height (InH, InF); default: None
 - **`bs`** — BS height in m, e.g. `[30]`; then the mechanical downtilt and an offset of the sector
@@ -1082,7 +1083,7 @@ Simulation settings:
   default: nan
 - **`bandwidth`**, **`n_ray_max`** — Bandwidth in Hz and upper limit of the rays per cluster of the `_LB` methods only (an error otherwise), from which the number of rays follows (see [[init_link_states]]); 0 = only the
   array size counts; wide bands need the flag `"rays"`: a tap sums rays of different delays; default: 0, 100
-- **`ut_pos`** — UTs at given positions in [m], in the layout coordinates (BS1 or the hall centre at the origin), e.g. a
+- **`ut_pos`** — UTs at given positions in [m], in the layout coordinates (BS1 or the hall center at the origin), e.g. a
   line of positions from a site. They come first (`UT1`, `UT2`, … in column order), followed by the `n_ut` random UTs
   (per cell, or in total with `"global"`); with `n_ut` = 0 there are only these. A NaN z gets the usual UT height
   (Notes); a UT within 1e-4 m of a site or of a wrap image raises an error; `(3, n_pos)` or `(3,)`; default: None
@@ -1096,7 +1097,7 @@ Simulation settings:
   (missing: reject); default: `None`
 
 ## Outputs:
-- **`chan`** — Channels as channel dicts, keys in [[channel]]; what taps and rays hold: [[gbsm.channel]]
+- **`chan`** — Channels, a list, see [[channel]]; what taps and rays hold: [[gbsm.channel]]
   - `"serving"`: one channel per UT and frequency, all UTs at the first frequency, then at the next: `chan[i_ut + i_freq * n_ut_total]`, 0-based
   - `"site"`, `"all"`: one channel per BS sector, UT and frequency; the sectors of the first UT one after the other,
     then those of the next UT, then the next frequency; `chan_ind` names the BS sector, UT, frequency and link of
@@ -1114,7 +1115,7 @@ Simulation settings:
   - for the first BS port, averaged over the UT ports
   - the serving sector of a UT is the column with the highest value; the SIR and SINR follow from the row of the UT
     ([[attach_terminals]], Notes)
-- **`layout`** — The simulated layout: BS and UT positions, link states, pairing; keys in [[layout]]
+- **`layout`** — The simulated layout: BS and UT positions, link states, pairing; see [[layout]]
 - **`chan_ind`** — Indices of each channel, 0-based; int64; `(4, n_channel)`:
   - row 0: BS sector, the Tx node of `layout` and the column of `gain_dB`
   - row 1: UT, the Rx node of `layout` (`UT1` = 0) and the row of `gain_dB`
@@ -1183,7 +1184,7 @@ chan, gain_dB, layout, chan_ind = qd.channel.tr38901( bs, ut, "UMa", 3.5e9, n_ut
   `"drift"`, with fixed scatterers)
 - **Several frequencies**: by default, the clusters come from the same random values at all frequencies, scaled by the
   spreads of each frequency (method `"38.901_MF"`, TR 38.901 clause 7.6.5)
-- **Arrays per frequency**: one array is used unchanged at all frequencies (element positions in metres; a grip array
+- **Arrays per frequency**: one array is used unchanged at all frequencies (element positions in meters; a grip array
   holds the loss of its own band); one array per frequency sets each band, as [[set_antenna]] with `center_freq`
 - **Uplink**: the transposed downlink (reciprocal channel, the same Doppler shift), with the two ends swapped in all
   members and the name; `chan_ind` and `gain_dB` keep the downlink meaning. This is the uplink of a TDD system; for FDD,

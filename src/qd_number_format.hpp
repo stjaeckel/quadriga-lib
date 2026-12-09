@@ -111,7 +111,7 @@ inline void ryu(float value, std::uint32_t &output, int &exp10)
     const int e2 = (E == 0 ? 1 : E) - 127 - 23 - 2;
     const std::uint32_t m2 = E == 0 ? mant : (mant | 0x800000U);
     const bool accept_bounds = (m2 & 1) == 0;
-    const std::uint32_t mm_shift = (mant != 0 || E <= 1) ? 1 : 0; // 0: the lower neighbour is closer
+    const std::uint32_t mm_shift = (mant != 0 || E <= 1) ? 1 : 0; // 0: the lower neighbor is closer
     const std::uint32_t mv = 4 * m2, mp = 4 * m2 + 2, mm = 4 * m2 - 1 - mm_shift;
 
     std::uint32_t vr, vp, vm;

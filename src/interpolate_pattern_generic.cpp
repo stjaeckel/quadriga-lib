@@ -196,7 +196,7 @@ void qd_interpolate_pattern_GENERIC(const dtype *e_theta, const dtype *e_phi,
             size_t iB = i_un * n_elevation + i_vp + offset;
             size_t iC = i_up * n_elevation + i_vn + offset;
             size_t iD = i_un * n_elevation + i_vn + offset;
-            dtype Vr = zero, Vi = zero, Hr = zero, Hi = zero; // Initialised for -Wmaybe-uninitialized
+            dtype Vr = zero, Vi = zero, Hr = zero, Hi = zero; // Initialized for -Wmaybe-uninitialized
 
             for (size_t VH = 0; VH < 2; ++VH)
             {

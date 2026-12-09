@@ -26,7 +26,7 @@ quadriga_lib.export_pattern_obj( fn, arrayant, directivity_range_dB, colormap, o
 ## Inputs:
 - **`fn`** — Output OBJ file name, must end in `.obj`; the colormap is written to a `.mtl` file of the same name;
   existing files are overwritten
-- **`arrayant`** — Arrayant struct ([[arrayant]]), or 1xN struct array for a multi-frequency array; the exported
+- **`arrayant`** — [[arrayant]], or 1xN struct array for a multi-frequency array; the exported
   elements must have finite field values and must not be zero in all directions
 - **`directivity_range_dB`** — Range of the plot below the peak in dB, finite and not 0; the sign is ignored; default:
   30

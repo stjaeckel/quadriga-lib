@@ -14,8 +14,8 @@ SECTION!*/
 # SOS_REMOVE_BIAS
 Remove the sample mean of sum-of-sinusoids generators over a set of positions
 
-- One realisation of a spatially correlated random field has a non-zero mean over a finite set of
-  positions. Its variance over the realisations is the mean of the autocorrelation function (ACF)
+- One realization of a spatially correlated random field has a non-zero mean over a finite set of
+  positions. Its variance over the realizations is the mean of the autocorrelation function (ACF)
   over all pairs of positions, which is much larger than `1 / n_pos` when the positions lie within
   a few decorrelation distances of each other. This is a property of any correlated field, not an
   error of the generator

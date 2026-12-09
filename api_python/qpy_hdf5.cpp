@@ -15,7 +15,7 @@ channels in files, turn them into frequency responses, prepare them for link-lev
 and show the paths in 3D. The channels themselves come from the functions of section "Channel generators" or from
 [[get_channels_layout]].<br><br>
 
-**What a channel holds** (a dict, keys in [[channel]]):
+**What a channel holds** ([[channel]]):
 
 - The positions and orientations of the transmitter and the receiver, per snapshot or fixed
 - The complex **coefficients** `coeff` and the **delays** `delay` of each snapshot, `(n_rx, n_tx, n_path)`
@@ -178,7 +178,7 @@ chan, par = quadriga_lib.channel.hdf5_read_channel( fn, ix, iy, iz, iw, *, i_sna
   snapshot on the last axis, zero-padded to the largest number of paths; default: `False`
 
 ## Outputs:
-- **`chan`** — Channels, one per selected slot that holds data; list of dicts, keys in [[channel]]
+- **`chan`** — Channels, one per selected slot that holds data; a list, see [[channel]]
 - **`par`** — Unstructured data, one dict per entry of `chan` (empty if the slot has none); keys are the dataset
   names without the prefix `par_`, values as [[hdf5_read_dset]] returns them
 
@@ -421,7 +421,7 @@ code = quadriga_lib.channel.hdf5_write_channel( fn, chan, par, ix, iy, iz, iw, *
 
 ## Inputs:
 - **`fn`** — File name, str or path-like
-- **`chan`** — Channels to write, valid; a channel dict or a non-empty list of `n_chan` dicts, keys in
+- **`chan`** — Channels to write, valid; a channel dict or a non-empty list of `n_chan` dicts, see
   [[channel]]. Members with one entry per snapshot as a list of arrays or as one array with the snapshot on
   the last axis (`stack = True` of [[hdf5_read_channel]]), detected per key; the coefficients as complex `coeff`
 - **`par`** — Unstructured data; a dict or a list of `n_chan` dicts: a key is a dataset name (stored with the prefix

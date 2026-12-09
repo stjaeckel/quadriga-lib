@@ -535,7 +535,7 @@ Channel coefficients of one link at one frequency over one segment
   1 or `n_snap`
 
 ## See also:
-- [[gbsm_rays]] (the ray struct)
+- [[gbsm_rays]] (the input)
 - [[ssf_models]] (path model and validity limits)
 - [[ssf_paths]] (paths of one link at one position)
 - [[ssf_scatterers]] (scatterers for `'drift'`, `b_med` and `b_eff`)

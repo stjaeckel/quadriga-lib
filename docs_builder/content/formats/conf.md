@@ -151,7 +151,6 @@ $$e + e_\gamma \log_{10} f + \Delta_b + \Delta_\mathrm{cl}$$
 - $f$: carrier frequency in GHz, not limited by `LSP_fc_min`
 - $d_3$, $d_2$: 3D and 2D distance in m, at least 0.1 m
 - $h_\mathrm{BS}$, $h_\mathrm{UT}$: heights (z coordinates) of the Tx and the Rx in m
-- $\lg = \log_{10}$
 - key names are upright, e.g. $\mathrm{A1}$; $\mathrm{B}_j$ stands for the key `B1`, `B2` or `B3`
 
 ### constant {#conf-pl-constant}
@@ -164,29 +163,29 @@ $$\mathrm{PL} = \mathrm{A}, \qquad \sigma_\mathrm{SF} = \text{default}$$
 
 Log-distance law with a frequency term. Keys: `A`, `B`, `C`; optional `SF`.
 
-$$\mathrm{PL} = \mathrm{A} \cdot \lg d_3 + \mathrm{B} + \mathrm{C} \cdot \lg f, \qquad \sigma_\mathrm{SF} = \mathrm{SF}$$
+$$\mathrm{PL} = \mathrm{A} \cdot \log_{10} d_3 + \mathrm{B} + \mathrm{C} \cdot \log_{10} f, \qquad \sigma_\mathrm{SF} = \mathrm{SF}$$
 
 ### logdist_simple {#conf-pl-logdist-simple}
 
 Log-distance law without a frequency term. Keys: `A`, `B`.
 
-$$\mathrm{PL} = \mathrm{A} \cdot \lg d_3 + \mathrm{B}, \qquad \sigma_\mathrm{SF} = \text{default}$$
+$$\mathrm{PL} = \mathrm{A} \cdot \log_{10} d_3 + \mathrm{B}, \qquad \sigma_\mathrm{SF} = \text{default}$$
 
 ### winner_pathloss {#conf-pl-winner-pathloss}
 
 WINNER II path-loss formula (WINNER II D1.1.2, eq. (4.23)). Keys: `A`, `B`, `C`, `X`; optional `SF`.
 
-$$\mathrm{PL} = \mathrm{A} \cdot \lg d_3 + \mathrm{B} + \mathrm{C} \cdot \lg(f/5) + \mathrm{X}, \qquad \sigma_\mathrm{SF} = \mathrm{SF}$$
+$$\mathrm{PL} = \mathrm{A} \cdot \log_{10} d_3 + \mathrm{B} + \mathrm{C} \cdot \log_{10}(f/5) + \mathrm{X}, \qquad \sigma_\mathrm{SF} = \mathrm{SF}$$
 
 ### winner_los {#conf-pl-winner-los}
 
-WINNER+ LOS with breakpoint (WINNER+ D5.3, Table 4-1, frequency term $\lg f$). The breakpoint is where the two lines without the $\mathrm{F}_j \cdot h_m$ terms cross (the loss is continuous for F1 = F2), not the breakpoint distance $d'_\mathrm{BP}$ of the WINNER+ table. Keys: `A1`, `A2`, `B1`, `B2`, `C1`, `C2`, `D1`, `D2`, `E1`, `E2`, `F1`, `F2`, `sig1`, `sig2`, with `A1` different from `A2`.
+WINNER+ LOS with breakpoint (WINNER+ D5.3, Table 4-1, frequency term $\log_{10} f$). The breakpoint is where the two lines without the $\mathrm{F}_j \cdot h_m$ terms cross (the loss is continuous for F1 = F2), not the breakpoint distance $d'_\mathrm{BP}$ of the WINNER+ table. Keys: `A1`, `A2`, `B1`, `B2`, `C1`, `C2`, `D1`, `D2`, `E1`, `E2`, `F1`, `F2`, `sig1`, `sig2`, with `A1` different from `A2`.
 
 With $h_b = \max(h_\mathrm{BS}, 1.5)$, $h_m = \max(h_\mathrm{UT}, 1.5)$ and $j = 1, 2$:
 
-$$G_j = \mathrm{B}_j + \mathrm{C}_j \cdot \lg f + \mathrm{D}_j \cdot \lg h_b + \mathrm{E}_j \cdot \lg h_m, \qquad d_\mathrm{BP} = 10^{(G_2 - G_1)/(\mathrm{A1} - \mathrm{A2})}$$
+$$G_j = \mathrm{B}_j + \mathrm{C}_j \cdot \log_{10} f + \mathrm{D}_j \cdot \log_{10} h_b + \mathrm{E}_j \cdot \log_{10} h_m, \qquad d_\mathrm{BP} = 10^{(G_2 - G_1)/(\mathrm{A1} - \mathrm{A2})}$$
 
-$$\mathrm{PL} = \mathrm{A}_j \cdot \lg d_2 + G_j + \mathrm{F}_j \cdot h_m, \quad \sigma_\mathrm{SF} = \mathrm{sig}_j, \quad j = 1 \text{ for } d_2 \le d_\mathrm{BP}, \text{ else } j = 2$$
+$$\mathrm{PL} = \mathrm{A}_j \cdot \log_{10} d_2 + G_j + \mathrm{F}_j \cdot h_m, \quad \sigma_\mathrm{SF} = \mathrm{sig}_j, \quad j = 1 \text{ for } d_2 \le d_\mathrm{BP}, \text{ else } j = 2$$
 
 ### winner_nlos {#conf-pl-winner-nlos}
 
@@ -194,17 +193,17 @@ WINNER+ NLOS in three frequency bands (WINNER+ D5.3, Table 4-1 and clause 3.1.1.
 
 With $h_b$, $h_m$ as for `winner_los`:
 
-$$\mathrm{PL} = (\mathrm{A}_j + \mathrm{Ah}_j \cdot \lg h_b) \cdot \lg d_2 + \mathrm{B}_j + \mathrm{C}_j \cdot \lg f + \mathrm{D}_j \cdot \lg h_b + \mathrm{E}_j \cdot \lg h_m + \mathrm{F}_j \cdot h_m, \qquad \sigma_\mathrm{SF} = \text{default}$$
+$$\mathrm{PL} = (\mathrm{A}_j + \mathrm{Ah}_j \cdot \log_{10} h_b) \cdot \log_{10} d_2 + \mathrm{B}_j + \mathrm{C}_j \cdot \log_{10} f + \mathrm{D}_j \cdot \log_{10} h_b + \mathrm{E}_j \cdot \log_{10} h_m + \mathrm{F}_j \cdot h_m, \qquad \sigma_\mathrm{SF} = \text{default}$$
 
 ### dual_slope {#conf-pl-dual-slope}
 
 TR 38.901 LOS with breakpoint (Table 7.4.1-1). Keys: `A1` (or `A`), `B`, `E`; optional `A2` = A1, `C` = 0, `D` = 0, `hE` = 0, `hE_rand` = 0, `sig1`, `sig2`.
 
-With $h_b = \max(h_\mathrm{BS}, 1.1 \cdot \mathrm{hE}, 0.1)$, $h_m = \max(h_\mathrm{UT}, 1.1 \cdot \mathrm{hE}, 0.1)$ and $\mathrm{PL}_1(x) = \mathrm{A1} \cdot \lg x + \mathrm{B} + \mathrm{C} \cdot \lg f + \mathrm{D} \cdot x$:
+With $h_b = \max(h_\mathrm{BS}, 1.1 \cdot \mathrm{hE}, 0.1)$, $h_m = \max(h_\mathrm{UT}, 1.1 \cdot \mathrm{hE}, 0.1)$ and $\mathrm{PL}_1(x) = \mathrm{A1} \cdot \log_{10} x + \mathrm{B} + \mathrm{C} \cdot \log_{10} f + \mathrm{D} \cdot x$:
 
 $$d_\mathrm{BP} = \mathrm{E} \cdot f \cdot (h_b - \mathrm{hE})(h_m - \mathrm{hE}), \qquad d_\mathrm{BP3} = \sqrt{d_\mathrm{BP}^2 + (h_b - h_m)^2}$$
 
-$$\mathrm{PL} = \begin{cases} \mathrm{PL}_1(d_3), \quad \sigma_\mathrm{SF} = \mathrm{sig1} & d_2 \le d_\mathrm{BP} \\ \mathrm{PL}_1(d_\mathrm{BP3}) + \mathrm{A2} \cdot \lg(d_3 / d_\mathrm{BP3}), \quad \sigma_\mathrm{SF} = \mathrm{sig2} & \text{else} \end{cases}$$
+$$\mathrm{PL} = \begin{cases} \mathrm{PL}_1(d_3), \quad \sigma_\mathrm{SF} = \mathrm{sig1} & d_2 \le d_\mathrm{BP} \\ \mathrm{PL}_1(d_\mathrm{BP3}) + \mathrm{A2} \cdot \log_{10}(d_3 / d_\mathrm{BP3}), \quad \sigma_\mathrm{SF} = \mathrm{sig2} & \text{else} \end{cases}$$
 
 With `hE_rand` not 0 and the input `rnd_he` of [path_loss](cpp_api.html#path_loss) given (the layout functions pass it), $\mathrm{hE}$ is the random environment height of TR 38.901 Table 7.4.1-1 note 1, one per link, and $h_m$ is at least $\mathrm{hE} + 0.1$ instead of $1.1 \cdot \mathrm{hE}$; without `rnd_he`, the key `hE` and the $1.1 \cdot \mathrm{hE}$ clamp are used. Above $h_\mathrm{UT}$ = 23 m, where the note ends, the height factor $((h_\mathrm{UT} - 13)/10)^{1.5}$ of $C(d_\mathrm{2D}, h_\mathrm{UT})$ is 1, its value at 23 m.
 
@@ -216,7 +215,7 @@ With $h_b = \max(h_\mathrm{BS}, 1.1 \cdot \mathrm{hE1}, 1.1 \cdot \mathrm{hE2}, 
 
 $$d_\mathrm{BP2} = \mathrm{E2} \cdot f \cdot (h_b - \mathrm{hE2})(h_m - \mathrm{hE2}), \qquad d_\mathrm{BP1} = \min\big(\mathrm{E1} \cdot f \cdot (h_b - \mathrm{hE1})(h_m - \mathrm{hE1}),\ d_\mathrm{BP2}\big)$$
 
-$$\mathrm{PL} = \begin{cases} \mathrm{PL}_1(d_3), \quad \sigma_\mathrm{SF} = \mathrm{sig1} & d_2 \le d_\mathrm{BP1} \\ \mathrm{PL}_1(d_\mathrm{BP13}) + \mathrm{A2} \cdot \lg(d_3 / d_\mathrm{BP13}), \quad \sigma_\mathrm{SF} = \mathrm{sig2} & d_2 \le d_\mathrm{BP2} \\ \mathrm{PL}_1(d_\mathrm{BP13}) + \mathrm{A2} \cdot \lg(d_\mathrm{BP23} / d_\mathrm{BP13}) + \mathrm{A3} \cdot \lg(d_3 / d_\mathrm{BP23}), \quad \sigma_\mathrm{SF} = \mathrm{sig3} & \text{else} \end{cases}$$
+$$\mathrm{PL} = \begin{cases} \mathrm{PL}_1(d_3), \quad \sigma_\mathrm{SF} = \mathrm{sig1} & d_2 \le d_\mathrm{BP1} \\ \mathrm{PL}_1(d_\mathrm{BP13}) + \mathrm{A2} \cdot \log_{10}(d_3 / d_\mathrm{BP13}), \quad \sigma_\mathrm{SF} = \mathrm{sig2} & d_2 \le d_\mathrm{BP2} \\ \mathrm{PL}_1(d_\mathrm{BP13}) + \mathrm{A2} \cdot \log_{10}(d_\mathrm{BP23} / d_\mathrm{BP13}) + \mathrm{A3} \cdot \log_{10}(d_3 / d_\mathrm{BP23}), \quad \sigma_\mathrm{SF} = \mathrm{sig3} & \text{else} \end{cases}$$
 
 ### nlos {#conf-pl-nlos}
 
@@ -224,9 +223,9 @@ NLOS, at least the LOS loss (the NLOS form of TR 38.901 Table 7.4.1-1). Keys: `A
 
 With $h_b = \max(h_\mathrm{BS}, 0.1)$ and $h_m = \max(h_\mathrm{UT}, 0.1)$:
 
-$$\begin{aligned} \mathrm{PL}_\mathrm{n} = {} & \mathrm{An} \cdot \lg d_3 + \mathrm{Bn} + \mathrm{Cn} \cdot \lg f + \mathrm{Dn} \cdot \lg h_b + \mathrm{D1n} \cdot \lg(h_b)/h_b + \mathrm{D2n} \cdot \lg(h_b)/h_b^2 + \mathrm{D3n} \cdot h_b \\ & + \mathrm{En} \cdot \lg h_m + \mathrm{E1n} \cdot \lg(h_m)/h_m + \mathrm{E2n} \cdot \lg(h_m)/h_m^2 + \mathrm{E3n} \cdot h_m + \mathrm{Fn} \cdot \lg h_b \cdot \lg d_3 + \mathrm{G1n} \cdot \big(\lg(\mathrm{G2n} \cdot h_m)\big)^2 \end{aligned}$$
+$$\begin{aligned} \mathrm{PL}_\mathrm{n} = {} & \mathrm{An} \cdot \log_{10} d_3 + \mathrm{Bn} + \mathrm{Cn} \cdot \log_{10} f + \mathrm{Dn} \cdot \log_{10} h_b + \mathrm{D1n} \cdot \log_{10}(h_b)/h_b + \mathrm{D2n} \cdot \log_{10}(h_b)/h_b^2 + \mathrm{D3n} \cdot h_b \\ & + \mathrm{En} \cdot \log_{10} h_m + \mathrm{E1n} \cdot \log_{10}(h_m)/h_m + \mathrm{E2n} \cdot \log_{10}(h_m)/h_m^2 + \mathrm{E3n} \cdot h_m + \mathrm{Fn} \cdot \log_{10} h_b \cdot \log_{10} d_3 + \mathrm{G1n} \cdot \big(\log_{10}(\mathrm{G2n} \cdot h_m)\big)^2 \end{aligned}$$
 
-$$\mathrm{PL} = \max\big(\mathrm{PL}_\mathrm{n},\ \mathrm{PL}_\mathrm{LOS},\ \mathrm{Ax} \cdot \lg d_3 + \mathrm{Bx} + \mathrm{Cx} \cdot \lg f\big), \qquad \sigma_\mathrm{SF} = \mathrm{sig}$$
+$$\mathrm{PL} = \max\big(\mathrm{PL}_\mathrm{n},\ \mathrm{PL}_\mathrm{LOS},\ \mathrm{Ax} \cdot \log_{10} d_3 + \mathrm{Bx} + \mathrm{Cx} \cdot \log_{10} f\big), \qquad \sigma_\mathrm{SF} = \mathrm{sig}$$
 
 $\mathrm{PL}_\mathrm{LOS}$ is the `dual_slope` loss of the same file, left out if `LOSmax` is 0; the last term is left out if none of `Ax`, `Bx`, `Cx` is set.
 
@@ -236,7 +235,7 @@ Log-distance law with an elevation term and the zenith attenuation of atmospheri
 
 With $s = \min(h_\mathrm{BS} / d_3, 1)$:
 
-$$\mathrm{PL} = \mathrm{A} \cdot \lg d_3 + \mathrm{B} + \mathrm{C} \cdot \lg f + \mathrm{D} \cdot \lg(\arcsin s) + \mathrm{PL}_\mathrm{a} / s, \qquad \sigma_\mathrm{SF} = \text{default}$$
+$$\mathrm{PL} = \mathrm{A} \cdot \log_{10} d_3 + \mathrm{B} + \mathrm{C} \cdot \log_{10} f + \mathrm{D} \cdot \log_{10}(\arcsin s) + \mathrm{PL}_\mathrm{a} / s, \qquad \sigma_\mathrm{SF} = \text{default}$$
 
 $\arcsin s$ is in rad. $s$ uses the absolute Tx height, so it is the sine of the elevation only for a UT at z = 0. $\mathrm{PL}_\mathrm{a}$ is the zenith attenuation by atmospheric gases (1 to 100 GHz, constant outside), 0 if `usePLa` is 0; $\mathrm{PL} = +\infty$ for $s \le 0$.
 

@@ -172,7 +172,7 @@ namespace quadriga_lib
         const double_mat &element_pos,              // New (x, y, z) positions; [3, n_update]; [1, 3] is one position
         const uint_list &i_element = {});           // Indices of elements to update; empty = all elements are replaced
 
-    // Export the patterns as a coloured mesh to a Wavefront OBJ file for 3D visualization
+    // Export the patterns as a colored mesh to a Wavefront OBJ file for 3D visualization
     template <typename dtype>
     void export_pattern_obj(
         const std::string &fn,               // Output OBJ filename; must end in .obj

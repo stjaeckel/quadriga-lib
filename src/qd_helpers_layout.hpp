@@ -119,7 +119,7 @@ static inline arma::u32 qd_wrap_nearest(const arma::mat &wrap, double dx, double
     { return std::hypot(dx - ((double)i * ax + (double)j * bx), dy - ((double)i * ay + (double)j * by)); };
     double d = dist(m, n);
     unsigned long long id = qd_wrap_index(m, n, two);
-    // Steps to the best neighbour of ring 1 by distance, then index, until none is better: with a reduced basis, a local
+    // Steps to the best neighbor of ring 1 by distance, then index, until none is better: with a reduced basis, a local
     // minimum over +-a1, +-a2, +-(a1 - a2) is the nearest point, and equidistant points are reached through each other
     static const long long nb[6][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, -1}, {-1, 1}};
     for (int step = 0; step < 64; ++step)

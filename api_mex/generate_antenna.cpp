@@ -101,7 +101,7 @@ ant = quadriga_lib.generate_antenna( '3GPP-UT', res, center_freq, element, [], [
     needs no memory for the element patterns
 
 ## Output:
-- **`ant`** — Arrayant struct, fields in [[arrayant]]; panel arrays have `P·M·N·Mg·Ng` elements and
+- **`ant`** — [[arrayant]]; panel arrays have `P·M·N·Mg·Ng` elements and
   `P·M_P·N_P·n_beams·Mg·Ng` ports (`ula`, `3GPP`); with the flag `'combine'`, one element per active port
 
 ## Example:

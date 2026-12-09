@@ -190,7 +190,7 @@ namespace
     // Changes against the paper: the LOS direction is added to the scaled offsets (azimuth wrapped, elevation
     // mirrored at the poles) instead of the 3-D rotation, which widens the departure elevation spread; the EoD offset
     // of TR eq. (7.5-19) on the NLOS departures of NLOS scenarios; no weakening of the arrival elevations for large
-    // height differences; the elevation centre is not pulled towards the ground reflection in NLOS scenarios (it has
+    // height differences; the elevation center is not pulled towards the ground reflection in NLOS scenarios (it has
     // zero power there); no fixed angles for one or two NLOS clusters.
     // Properties: without ground reflection the delay spread of the output equals DS at one frequency; with ground
     // reflection the scaling uses the split K/(K+1)·(1 - R², R²) of the LOS power while the output carries the
@@ -217,7 +217,7 @@ namespace
                 at[a * N_l + n] = 0.5 * pi * std::erf(x[(5 + a) * N + n] / std::sqrt(2.0));
         }
 
-        // Centres: LOS azimuths; elevations weighted between the LOS and the ground reflection (weight 0 in NLOS)
+        // Centers: LOS azimuths; elevations weighted between the LOS and the ground reflection (weight 0 in NLOS)
         double w = 0.0, mx[5], mn[5];
         for (arma::uword k = 0; k < F && gr && los; ++k)
             w += r2[k] / (double)F;

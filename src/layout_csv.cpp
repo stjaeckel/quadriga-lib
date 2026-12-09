@@ -328,7 +328,7 @@ struct side_data
     bool has_pairing = false;
 };
 
-// Path of a QDANT file relative to the folder of the CSV file, as a normalised absolute path with '/' separators
+// Path of a QDANT file relative to the folder of the CSV file, as a normalized absolute path with '/' separators
 std::string qd_resolve_qdant(const std::string &csv_fn, const std::string &cell)
 {
     fs::path p(cell);
@@ -1263,7 +1263,7 @@ std::string qd_csv_stem(const std::string &fn)
     return s;
 }
 
-// A path as a normalised absolute path with '/' separators
+// A path as a normalized absolute path with '/' separators
 std::string qd_abs(const fs::path &p) { return fs::absolute(p).lexically_normal().generic_string(); }
 
 // The antenna lines of the written files and the QDANT files that they need. Each band that is an evaluated array

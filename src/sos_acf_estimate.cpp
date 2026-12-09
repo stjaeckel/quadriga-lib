@@ -28,7 +28,7 @@ SECTION!*/
 # sos_acf_estimate
 Monte-Carlo estimate of the ACF of one generator
 
-- Estimates the autocorrelation function (ACF) of one realisation of a generator from its values at random
+- Estimates the autocorrelation function (ACF) of one realization of a generator from its values at random
   positions, without using the frequencies other than through [[sos_val]]
 - Draws `2·n_pos` positions, uniformly in a cube with half edge `0.4·max(bins)` around the origin, evaluates
   the generator there, and for each distance bin computes the mean of the product of the two values of all
@@ -45,8 +45,8 @@ Monte-Carlo estimate of the ACF of one generator
   positions. Two links form a pair if the distances between their first devices and between their second devices
   fall into the same bin; for the two-device generator of [[sos_val]] the estimate approximates the square of
   the ACF
-- The estimate describes one realisation and scatters around the ACF of the sinusoids, by about 0.25 at one
-  decorrelation distance when `max(bins)` is 5 decorrelation distances; the mean over many realisations (phases)
+- The estimate describes one realization and scatters around the ACF of the sinusoids, by about 0.25 at one
+  decorrelation distance when `max(bins)` is 5 decorrelation distances; the mean over many realizations (phases)
   approaches that ACF
 - The pairs are searched in parallel and added in a fixed order; the result does not depend on the number
   of threads. Run time and memory: `2·n_pos^2` pairs for one device, at most 36 MB for the pairs of a block
@@ -158,7 +158,7 @@ arma::Col<dtype> quadriga_lib::sos_acf_estimate(const arma::Mat<dtype> &spatial_
     };
 
     // Sums of each bin: count, x·y, distance. The estimate is the mean of x·y: the generator has zero mean and unit
-    // variance, so this is the ACF without the bias that the mean and variance of one realisation would add
+    // variance, so this is the ACF without the bias that the mean and variance of one realization would add
     auto correlate = [&](const std::vector<double> &acc, arma::uword b, double &coeff, double &mean_dist)
     {
         const double *a = &acc[3 * b];

@@ -28,8 +28,8 @@ Calculate MIMO channel coefficients and delays for planar wave propagation
   $$a_l = \sqrt{g_l} \; \mathbf{F}_r^T \mathbf{M}_l \, \mathbf{F}_t \; e^{-j 2\pi f_c d / c}, \quad \tau_l = d / c, \quad d = \ell_l + d_t + d_r$$
 
   with the path gain $g_l$, the Jones matrix $\mathbf{M}_l$ (`polmat`), the patterns $\mathbf{F} = (F_\theta, F_\phi)^T$
-  at the path angles, the path length $\ell_l$ between the phase centres (used as given), the distances $d_t$, $d_r$ of
-  the elements from the wavefront planes through the phase centres (`dist` of [[interpolate_pattern]]), the center
+  at the path angles, the path length $\ell_l$ between the phase centers (used as given), the distances $d_t$, $d_r$ of
+  the elements from the wavefront planes through the phase centers (`dist` of [[interpolate_pattern]]), the center
   frequency $f_c$ and the speed of light $c$; the port weights then combine the elements into ports
 - The positions enter only through the Tx-Rx distance (relative delays, LOS path)
 - Vector form: the path inputs and the outputs have one entry per snapshot; the snapshots are computed in parallel
@@ -91,7 +91,7 @@ void quadriga_lib::get_channels_planar(
 - **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in rad, GCS (the direction from the Rx toward the incoming
   path); `[n_path]`
 - **`path_gain`** — Path gains, linear power, finite and >= 0; `[n_path]`
-- **`path_length`** — Path lengths in m between the Tx and Rx phase centres; `[n_path]`
+- **`path_length`** — Path lengths in m between the Tx and Rx phase centers; `[n_path]`
 - **`polmat`** — Jones matrices, real and imaginary parts interleaved (section overview, "Terms"); `[8, n_path]`
 - **`center_freq`** *(optional)* — Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no delay phase (Notes)
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none

@@ -452,7 +452,7 @@ py::tuple ssf_scatterers(const py::dict &rays, double d_min, const py::handle &s
     auto fbs_pos_py = qd_python_init_output(n3, n_ray, &rays_a.fbs_pos);
     auto lbs_pos_py = qd_python_init_output(n3, n_ray, &rays_a.lbs_pos);
     auto fallback_py = qd_python_init_output(n_ray, &rays_a.fallback);
-    rays_a.fbs_pos.zeros(), rays_a.lbs_pos.zeros(), rays_a.fallback.zeros(); // numpy memory is not initialised
+    rays_a.fbs_pos.zeros(), rays_a.lbs_pos.zeros(), rays_a.fallback.zeros(); // numpy memory is not initialized
 
     quadriga_lib::ssf_scatterers(rays_a, d_min);
 

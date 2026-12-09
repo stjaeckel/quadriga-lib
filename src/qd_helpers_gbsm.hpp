@@ -7,7 +7,7 @@
 // Units: positions in [m], rows {x, y, z}; carrier frequencies in [Hz].
 //
 // LSP order of the mean / std values and of the cross-correlation matrix: 0 DS, 1 KF, 2 SF, 3 ASD, 4 ASA, 5 ESD,
-// 6 ESA, 7 XPR. Units of mean and std: DS in lg(s); ASD, ASA, ESD, ESA in lg(deg); KF, SF, XPR in dB.
+// 6 ESA, 7 XPR. Units of mean and std: DS in log10(s); ASD, ASA, ESD, ESA in log10(deg); KF, SF, XPR in dB.
 
 #ifndef qd_helpers_gbsm_hpp
 #define qd_helpers_gbsm_hpp
@@ -207,7 +207,7 @@ static inline void qd_gbsm_ray_layout(const std::unordered_map<std::string, doub
 
 // Cluster delay spread c_DS in [s] of a completed scenpar at the frequency 'fc' in [Hz] (TR 38.901 Table 7.5-6):
 // 3.91 ns if PerClusterDS = 0 (no value in the TR), else
-// max(PerClusterDS_min, PerClusterDS + PerClusterDS_gamma·lg(max(fc / 1e9, PerClusterDS_fc_min))) ns
+// max(PerClusterDS_min, PerClusterDS + PerClusterDS_gamma·log10(max(fc / 1e9, PerClusterDS_fc_min))) ns
 // Used by:
 // - gbsm_phases.cpp (gbsm_draw)
 // - ssf_rays.cpp (ssf_rays)
@@ -294,10 +294,10 @@ static inline void qd_gbsm_specular_point(const double *T, const double *R, doub
 // LSP mean and std per link and frequency of a completed scenpar
 // - Per link and frequency, with P the key prefix of the LSP (DS, KF, SF, AS_D, AS_A, ES_D, ES_A, XPR):
 //     d = max(d2D, 1e-4), h = max(hBS, 1e-4), a = atan(h / d), f' = max(center_freq / 1e9, LSP_fc_min)
-//     mu    = P_mu + P_gamma·lg(P_omega + f') + P_epsilon·lg(d) + P_zeta·lg(h) + P_alpha·lg(a)
-//     s     = max(0, P_sigma + P_delta·lg(P_omega + f'))
-//     sigma = max(0, s + P_kappa·lg(d) + P_tau·lg(h) + P_beta·lg(a))
-//   DS: mu += lg(DS_VS_a·DS_VS + DS_VS_b) if DS_VS > 0
+//     mu    = P_mu + P_gamma·log10(P_omega + f') + P_epsilon·log10(d) + P_zeta·log10(h) + P_alpha·log10(a)
+//     s     = max(0, P_sigma + P_delta·log10(P_omega + f'))
+//     sigma = max(0, s + P_kappa·log10(d) + P_tau·log10(h) + P_beta·log10(a))
+//   DS: mu += log10(DS_VS_a·DS_VS + DS_VS_b) if DS_VS > 0
 //   ESD: mu += ES_D_mu_A·d/1000 + ES_D_mu_B·hUT + ES_D_mu_C·abs(hUT - h) + ES_D_mu_D·max(hUT - h, 0), then
 //        mu = max(mu, ES_D_mu_min)
 // - The inner limit at 0 is QuaDRiGa's; the outer one is the library's: QuaDRiGa added the distance, height and
@@ -404,7 +404,7 @@ public:
     }
 
 private:
-    std::vector<double> gamma_f, s_f; // P_gamma·lg(P_omega + f') and s per frequency, [n_freq · 8], index k · 8 + i
+    std::vector<double> gamma_f, s_f; // P_gamma·log10(P_omega + f') and s per frequency, [n_freq · 8], index k · 8 + i
     double c[8][7];                   // P_mu, P_epsilon, P_zeta, P_alpha, P_kappa, P_tau, P_beta
     double ds_term = 0.0, esd[5];     // DS V/S term; ES_D_mu_A, _B, _C, _D, _min
     double d = 1.0, h = 1.0, h_ut = 0.0, lg_d = 0.0, lg_h = 0.0, lg_a = 0.0;

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block full_title %}Quadriga-Lib{% endblock %}
 {% block title %}Quadriga-Lib{% endblock %}
-{% block description %}%%GAP: Open-source radio channel modelling: 3GPP TR 38.901 and IEEE 802.11 channel models, array antennas and site-specific simulation, with C++, MATLAB, Octave and Python interfaces.%%{% endblock %}
+{% block description %}%%GAP: Open-source radio channel modeling: 3GPP TR 38.901 and IEEE 802.11 channel models, array antennas and site-specific simulation, with C++, MATLAB, Octave and Python interfaces.%%{% endblock %}
 {% macro figure(name, alt, caption) %}
 {% set base = figure_base(name) %}
 <figure><div class="frame{% if not figures[name] %} frame-empty{% endif %}">{% if figures[name] %}<picture><source media="(prefers-color-scheme: dark)" srcset="{{ base }}-dark.webp"><img src="{{ base }}-light.webp" width="1600" height="1200" alt="{{ alt }}" decoding="async"{% if name != figure_names[0] %} loading="lazy"{% endif %}></picture>{% else %}<span>{{ alt }}</span>{% endif %}</div><figcaption>{{ caption|safe }}</figcaption></figure>
@@ -38,7 +38,7 @@
   <h2 id="paths" class="visually-hidden">Where to start</h2>
   <div class="grid-2">
     <a class="card" href="{{ url("download") }}"><span class="go">For engineers →</span><p>%%GAP: Install with pip, MATLAB or from source, run a first example, then find any function in the C++, MATLAB and Python references.%%</p></a>
-    <a class="card" href="#covers"><span class="go">For team leads →</span><p>%%GAP: What the models cover, the publications behind them, the Apache-2.0 licence and how to cite the library.%%</p></a>
+    <a class="card" href="#covers"><span class="go">For team leads →</span><p>%%GAP: What the models cover, the publications behind them, the Apache-2.0 license and how to cite the library.%%</p></a>
   </div>
 </section>
 
@@ -102,7 +102,7 @@ int main()
 
 <section class="section" aria-labelledby="open">
   <h2 id="open">Open source</h2>
-  <p class="sub">Apache-2.0 licence. Source, issues and discussions on GitHub.</p>
+  <p class="sub">Apache-2.0 license. Source, issues and discussions on GitHub.</p>
   <div class="grid-3">
     <a class="card" href="{{ github_url }}" target="_blank" rel="noopener"><span class="go">GitHub →</span><p>%%GAP: Source code, issue tracker, discussions.%%</p></a>
     <a class="card" href="{{ url("publications") }}"><span class="go">Publications →</span><p>%%GAP: Papers and IEEE 802.11 contributions behind the models.%%</p></a>

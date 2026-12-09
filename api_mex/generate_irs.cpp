@@ -50,7 +50,7 @@ irs = quadriga_lib.generate_irs( res, center_freq, element, panel, spacing, pol,
   `[1, 2]`; one column: pan 0; default: `[]`
 
 ## Output:
-- **`irs`** — Arrayant struct (fields in [[arrayant]]) with `P·M·N·Mg·Ng` elements and port weights
+- **`irs`** — [[arrayant]] with `P·M·N·Mg·Ng` elements and port weights
   `[n_elements, n_codebook]`; the polarizations at a position have the same weight
 
 ## Example:
@@ -71,7 +71,7 @@ irs = quadriga_lib.generate_irs( [], 28e9, [], [32, 32], [], [], [40; 10; 10], r
   capped up to about 0.53 by 0.53. With capped elements, the surface at 0 dB and normal incidence reflects each
   polarization of its elements like a metal plate of the covered area; larger cells reflect less. Other angles follow
   the element pattern: with the default element, the specular reflection stays within the projected area up to about 60°
-  and exceeds it towards grazing, with wide elements or a floor earlier. Mutual coupling is not modelled; a positive
+  and exceeds it towards grazing, with wide elements or a floor earlier. Mutual coupling is not modeled; a positive
   `gain` is an active surface
 - **Grid**: the patterns are smooth, so 5° is enough; very large surfaces of wide elements can use 10°
 

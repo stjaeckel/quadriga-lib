@@ -1093,7 +1093,7 @@ static inline void qd_ll_tuple4(const arma::vec &v, const char *name, const char
 
 static inline std::string qd_ll_num(double x) { return qd_num::format_message(x, 6); } // For messages
 
-// Power-weighted mean phasor of the angles x * a [deg], normalised by the total power: its argument is the mean angle
+// Power-weighted mean phasor of the angles x * a [deg], normalized by the total power: its argument is the mean angle
 // of Annex A.4, its magnitude r gives the angular spread of Annex A.3, sqrt(-2 ln r), in [rad]
 static inline std::complex<double> qd_ll_phasor(const arma::vec &a, const arma::vec &p, double x)
 {
@@ -1115,7 +1115,7 @@ static inline double qd_ll_spread(const arma::vec &a, const arma::vec &p, double
     return std::sqrt(-2.0 * std::log(r)) * 180.0 / arma::datum::pi;
 }
 
-// Scale factor s of Annex A.5: the smallest x >= 0 with AS(x) = target (eq. A-6), for the centred angles d [deg].
+// Scale factor s of Annex A.5: the smallest x >= 0 with AS(x) = target (eq. A-6), for the centered angles d [deg].
 // AS(x) is not monotonic, so a plain bisection may find a later crossing or none. Instead, x is sampled in steps of
 // 0.002, and the first step that reaches the target is refined by bisection. The search ends at x = 60 (Table
 // 7.7.5.1-1 needs up to 27.3, other K-factors more); then -1 is returned, with the largest spread found in as_max.
@@ -1295,7 +1295,7 @@ qd_link_level_table qd_link_level_get_table(const std::string &model, bool tdl, 
     }
 
     // K-factor (eq. 7.7.6-1): the fading powers change by K_model - K in dB, the LOS power stays. If one side is at
-    // most 2^-53 times the other (|K| >= 10 lg 2^53 = 159.5 dB), it is set to 0. With normalize, the common factor of
+    // most 2^-53 times the other (|K| >= 10 log10 2^53 = 159.5 dB), it is set to 0. With normalize, the common factor of
     // the fading powers drops out, so they keep the table values when the LOS is removed.
     if (!std::isnan(kf_dB))
     {
@@ -1314,7 +1314,7 @@ qd_link_level_table qd_link_level_get_table(const std::string &model, bool tdl, 
     }
 
     // Delays: divided by the RMS delay spread over all rows (LOS included), times ds; with only the LOS left, there is
-    // no delay spread to normalise. The fixed profiles keep their delays.
+    // no delay spread to normalize. The fixed profiles keep their delays.
     if (!f)
     {
         // Threshold Inf: the default leaves out rows 100 dB below the peak, which gives wrong spreads from K about 80 dB
@@ -1332,7 +1332,7 @@ qd_link_level_table qd_link_level_get_table(const std::string &model, bool tdl, 
             continue;
         arma::vec a = t.angles.col(k);
         const double mu = qd_ll_mean(a, t.power); // Model mean
-        // A.5 needs centred angles: the printed CDL-B AOA give s = 0.2100 instead of the 0.5417 of Table 7.7.5.1-1
+        // A.5 needs centered angles: the printed CDL-B AOA give s = 0.2100 instead of the 0.5417 of Table 7.7.5.1-1
         arma::vec d = a - mu;
         d -= 360.0 * arma::ceil((d - 180.0) / 360.0); // WrapTo180: (-180, 180]
 
@@ -1440,13 +1440,13 @@ std::vector<quadriga_lib::channel<double>> qd_link_level_cdl(const quadriga_lib:
     for (arma::uword i = 0; i < n_row; ++i)
         n_ray += t.type[i] == 0 ? 1 : 20;
 
-    // Per-snapshot data of all realisations: profile powers and cluster angles {AOD, EOD, AOA, EOA} in [rad]
+    // Per-snapshot data of all realizations: profile powers and cluster angles {AOD, EOD, AOA, EOA} in [rad]
     arma::mat path_angles(n_row, 4);
     path_angles.col(0) = t.angles.col(0) * d, path_angles.col(1) = t.angles.col(2) * d;
     path_angles.col(2) = t.angles.col(1) * d, path_angles.col(3) = t.angles.col(3) * d;
 
-    // Random numbers: one seed per realisation (the raw outputs of one generator in order, so that realisation i does
-    // not depend on n_drop); per realisation, one seed per row of the printed table, so that a cluster keeps its random
+    // Random numbers: one seed per realization (the raw outputs of one generator in order, so that realization i does
+    // not depend on n_drop); per realization, one seed per row of the printed table, so that a cluster keeps its random
     // numbers when the window or the K-factor removes other rows
     std::mt19937_64 rng0 = qd_rng(seed);
     const arma::uword n_seed = t.row.max() + 1;
@@ -1458,7 +1458,7 @@ std::vector<quadriga_lib::channel<double>> qd_link_level_cdl(const quadriga_lib:
             row_seed[r * n_seed + i] = (arma::sword)(rng() & 0x7FFFFFFFFFFFFFFFULL);
     }
 
-    // Realisations in parallel from 4 on (measured: 0.5 ms each with 1 x 1 ports and CDL-A, 2.2 times faster with 4
+    // Realizations in parallel from 4 on (measured: 0.5 ms each with 1 x 1 ports and CDL-A, 2.2 times faster with 4
     // than serial; 6.5 ms each with 32 x 2 ports and CDL-C); each has its own generator, so the result does not
     // depend on the number of threads
     std::vector<quadriga_lib::channel<double>> out(n_drop);
@@ -1517,17 +1517,17 @@ std::vector<quadriga_lib::channel<double>> qd_link_level_cdl(const quadriga_lib:
     });
     if (corr == nullptr)
         return out;
-    assert(n_drop > 0); // The LOS slice reads realisation 0
+    assert(n_drop > 0); // The LOS slice reads realization 0
 
     // Spatial correlation (see get_channels_cdl): for each fading row, the mean of h h^H / P over the random coupling
-    // and the random phases. The phases make the rays, the four polarisation entries and the two polarisations of
+    // and the random phases. The phases make the rays, the four polarization entries and the two polarizations of
     // each end uncorrelated, and the coupling gives each ray independent departure (AOD, EOD) and arrival (AOA, EOA)
     // offsets, each uniform over the 20 x 20 combinations of Table 7.5-3. So the mean is sum over x, y of
-    // w_xy kron(T_y, R_x), with T_y = G_y G_y^H / 400 of the Tx ports in polarisation y over the 400 departure
+    // w_xy kron(T_y, R_x), with T_y = G_y G_y^H / 400 of the Tx ports in polarization y over the 400 departure
     // directions, R_x likewise at the Rx, and w_xy = 1 for x = y, 1 / kappa otherwise.
     // G_y comes from get_channels_planar, the call that gives the coefficients in gbsm_channel: one end
     // with its orientation, the other a vertical isotropic element at the origin (V = 1, H = 0 in every direction,
-    // no element phase), and a polarisation matrix that passes only polarisation y of the end. The patterns, element
+    // no element phase), and a polarization matrix that passes only polarization y of the end. The patterns, element
     // phases, port weights and directions beyond the poles are then those of the channel. The isotropic end and the
     // phases common to all ports of one direction (path length, Doppler, random phases) drop out of G_y G_y^H.
     const arma::uword n_tx = tx_array.n_ports(), n_rx = rx_array.n_ports(), n_dir = 400;
@@ -1547,7 +1547,7 @@ std::vector<quadriga_lib::channel<double>> qd_link_level_cdl(const quadriga_lib:
             }
         a.tail(n_dir) = a.head(n_dir), e.tail(n_dir) = e.head(n_dir);
         arma::mat M(8, 2 * n_dir, arma::fill::zeros); // Entries 0, 1 = VV, 2, 3 = HV, 4, 5 = VH (qd_jones)
-        M.row(0).head(n_dir).ones();                  // First half: polarisation V (theta) of the end
+        M.row(0).head(n_dir).ones();                  // First half: polarization V (theta) of the end
         M.row(tx_end ? 4 : 2).tail(n_dir).ones();      // Second half: H (phi)
         arma::cx_cube c;
         arma::cube dl;

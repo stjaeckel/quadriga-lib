@@ -478,7 +478,7 @@ void quadriga_lib::trim_pattern(arrayant<dtype> &ant)
     const dtype *grid_ptr = ant.azimuth_grid.memptr();
     for (auto ia = 0ULL; ia < n_az; ++ia)
     {
-        // Spacing to the previous and the next grid point; the first and the last point are neighbours across +/- 180 deg
+        // Spacing to the previous and the next grid point; the first and the last point are neighbors across +/- 180 deg
         dtype p = ia == 0 ? *grid_ptr - grid_ptr[n_az - 1] + two_pi : grid_ptr[ia] - grid_ptr[ia - 1];
         dtype n = ia == n_az - 1 ? *grid_ptr + two_pi - grid_ptr[ia] : grid_ptr[ia + 1] - grid_ptr[ia];
 

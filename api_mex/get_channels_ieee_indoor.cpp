@@ -29,7 +29,7 @@ chan = quadriga_lib.get_channels_ieee_indoor( ap_array, sta_array, channel_type,
 ```
 
 ## Inputs:
-- **`ap_array`**, **`sta_array`** — AP and station array, struct, fields in [[arrayant]]; `n_ap` and `n_sta`
+- **`ap_array`**, **`sta_array`** — AP and station array, see [[arrayant]]; `n_ap` and `n_sta`
   ports
 - **`channel_type`** — Model: `'A'`, `'B'`, `'C'`, `'D'`, `'E'` or `'F'`
 - **`center_freq`** — Carrier frequency in Hz, finite, above 100 MHz; default: 5.25e9
@@ -60,7 +60,7 @@ chan = quadriga_lib.get_channels_ieee_indoor( ap_array, sta_array, channel_type,
 - **`wall_loss_dB`** — Loss of one wall in dB, finite; TGax: 5 or 7; default: 5
 
 ## Output:
-- **`chan`** — Channels, struct array `[1, n_users]`, fields in [[channel]]: `name` (`'AP1_STA<i>'`, uplink
+- **`chan`** — Channels, struct array `[1, n_users]`, see [[channel]]: `name` (`'AP1_STA<i>'`, uplink
   `'STA<i>_AP1'`, users from 1), `center_freq`, the positions and orientations (station positions `[3, n_snap]`),
   `coeff`, `delay` `[n_rx, n_tx, n_path, n_snap]` (downlink `[n_sta, n_ap, n_path, n_snap]`) and `path_gain`
   `[n_path, n_snap]`: the path powers without antennas, with path loss and shadow fading, whose mean over the snapshots
@@ -82,8 +82,9 @@ chan = quadriga_lib.get_channels_ieee_indoor( ap_array, sta_array, channel_type,
   returned
 - **Paths**: one per tap of the model tables with non-zero power, plus the LOS path; each tap sums `n_subpath` sub-paths
   with Laplacian angular spreads. Below 10 ns `tap_spacing`, the taps are interpolated (TGac)
-- **Path loss** in dB at the distance $d$ = `dist`: $20 \lg(4\pi f_c / c) + 20 \lg d$ below the breakpoint distance
-  $d_\mathrm{BP}$, $20 \lg(4\pi f_c / c) + 20 \lg d_\mathrm{BP} + 35 \lg(d / d_\mathrm{BP})$ beyond, plus the floor
+- **Path loss** in dB at the distance $d$ = `dist`: $20 \log_{10}(4\pi f_c / c) + 20 \log_{10} d$ below the
+  breakpoint distance $d_\mathrm{BP}$,
+  $20 \log_{10}(4\pi f_c / c) + 20 \log_{10} d_\mathrm{BP} + 35 \log_{10}(d / d_\mathrm{BP})$ beyond, plus the floor
   loss (TGah below 1 GHz, TGax above) and `n_walls` times `wall_loss_dB`. The shadow fading uses the LOS value below
   the breakpoint, else the NLOS value; below 1 GHz on another floor, the TGah floor values replace it
 - **Geometry**: the AP at the origin, the station at the distance `dist` in the direction of the AoD LOS offset and

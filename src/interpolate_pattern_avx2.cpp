@@ -558,7 +558,7 @@ void qd_interpolate_pattern_AVX2(const dtype *e_theta, const dtype *e_phi,
 
     // Uniform-grid detection: the step is fitted over the whole grid in double precision, and the grid counts as
     // uniform when every value lies within 1e-6 rad of the fitted grid; the O(1) index of the grid search is then off
-    // by at most that much (a step from two neighbouring values would carry their rounding into every index). Other
+    // by at most that much (a step from two neighboring values would carry their rounding into every index). Other
     // grids use the binary search. Returns 1 / step, or 0 for a grid that is not uniform.
     auto uniform_step_rinv = [](const dtype *g, size_t n) -> float
     {

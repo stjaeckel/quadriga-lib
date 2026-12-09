@@ -17,7 +17,7 @@ Join the channels of consecutive segments of one link by a cross-fade
 - Joins the "rays" channels of the segments of one link, e.g. of a track whose scenario or indoor state changes, into
   one channel; consecutive segments share the snapshots of a ramp, over which the clusters of the old segment are
   exchanged for those of the new one
-- [[get_channels_from_rays]] joins the segments of tracks with this function, the ramp centred on the row of the change
+- [[get_channels_from_rays]] joins the segments of tracks with this function, the ramp centered on the row of the change
 
 ## Usage:
 ```
@@ -26,8 +26,8 @@ channel = quadriga_lib.crossfade_segments( segments, flags, n_overlap, par );
 
 ## Inputs:
 - **`segments`** — Channels of one link in track order, valid, with coefficients and path gains (`'rays'`), the same
-  number of paths in every snapshot, equal `n_rx`, `n_tx` and `center_freq` (at most one value); struct array, fields
-  in [[channel]]; `[1, n_segment]`
+  number of paths in every snapshot, equal `n_rx`, `n_tx` and `center_freq` (at most one value); struct array,
+  see [[channel]]; `[1, n_segment]`
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'rays'`: the weighted paths, one per path of the segments; without it, the paths summed per tap index (Notes)
@@ -40,7 +40,7 @@ channel = quadriga_lib.crossfade_segments( segments, flags, n_overlap, par );
   `[]` = all paths NLOS, each its own cluster; default: `[]`
 
 ## Outputs:
-- **`channel`** — The joined channel, 1x1 struct, fields in [[channel]]; `par` is not carried
+- **`channel`** — The joined channel, 1x1, see [[channel]]; `par` is not carried
 
 ## Notes:
 - **Snapshots**: segment $k$ starts with the `n_overlap(k)` snapshots of the ramp, which are also the last ones of

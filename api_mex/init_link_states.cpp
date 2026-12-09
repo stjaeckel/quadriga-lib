@@ -15,7 +15,7 @@ SECTION!*/
 Draw the discrete state of the propagation links of a layout (stage 1 of the channel pipeline)
 
 - Draws for each propagation link (one site, one terminal, one segment) the state that the later stages need: the wrap
-  image, the scenario (conf file), the LOS and indoor state and the seeds, stored in `layout_out.links` (fields in
+  image, the scenario (conf file), the LOS and indoor state and the seeds, stored in `layout_out.links` (see
   [[layout]])
 - The states follow from the seeds and the positions, so adding a terminal does not change the states of the others
 - `layout.pairing` does not limit the links; it selects at the output of the channel functions

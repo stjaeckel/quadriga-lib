@@ -16,7 +16,7 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation at
   patterns and port weights), path gains and Jones matrices; for radio waves and, with `propagation_speed` = 343 m/s
   and scalar `polmat`, for sound
 - The geometry (element-pair path lengths, angles, LOS path) is computed once; at each output frequency, the patterns
-  and port weights of the arrays and `path_gain` and `polmat` are interpolated between their two neighbouring entries
+  and port weights of the arrays and `path_gain` and `polmat` are interpolated between their two neighboring entries
 - The coefficients follow the formula of [[get_channels_spherical]] with $f_c$ = `freq_new(k)` and $c$ =
   `propagation_speed`; the frequency is the 4th dimension of the outputs, a multi-frequency channel
 
@@ -29,14 +29,14 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation at
 
 ## Inputs:
 - **`tx_array`**, **`rx_array`** — Tx and Rx multi-frequency array, struct array `[1, n]` with one entry per frequency
-  in any order, fields in [[arrayant]], valid, at least one entry; with more than one entry, each `center_freq` > 0;
+  in any order, see [[arrayant]], valid, at least one entry; with more than one entry, each `center_freq` > 0;
   `n_tx` and `n_rx` ports
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; 3 elements
 - **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation, Euler angles (bank, tilt, heading) in rad,
   finite; 3 elements
 - **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in m; `[3, n_path]`
 - **`path_gain`** — Path gains at the frequencies `freq`, linear power, finite and >= 0; `[n_path, n_freq]`
-- **`path_length`** — Path lengths in m between the Tx and Rx phase centres, as in [[get_channels_spherical]];
+- **`path_length`** — Path lengths in m between the Tx and Rx phase centers, as in [[get_channels_spherical]];
   `[n_path, 1]`
 - **`polmat`** — Jones matrices at the frequencies `freq` (section description): `[8, n_path, n_freq]`, or
   `[2, n_path, n_freq]` for a scalar coefficient (real and imaginary part, sound)

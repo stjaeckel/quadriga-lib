@@ -62,7 +62,7 @@ void quadriga_lib::ray_subdivide_flag(
 - **`max_subdivisions`** *(optional)* — Number of subdivisions per ray, 0 to 255. 0 disables subdivision and 
   all flags are `false`
 - **`subdivision_tolerance`** *(optional)* — Maximum beam-tube edge length before a ray is split, in
-  metres; must be greater than 0
+  meters; must be greater than 0
 
 ## Output:
 - **`subdiv_flag`** — `true` where the ray must be split; `n_ray` entries. Rays that miss the mesh

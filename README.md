@@ -5,7 +5,7 @@
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 [![Docs](https://img.shields.io/badge/docs-quadriga--lib.org-informational)](http://quadriga-lib.org)
 
-C++ library with MATLAB, Octave and Python interfaces for radio channel modelling and simulation.
+C++ library with MATLAB, Octave and Python interfaces for radio channel modeling and simulation.
 
 Quadriga-Lib generates channel impulse responses for system-level studies of mobile radio networks. It also provides tools for antenna arrays, channel data storage and processing, and site-specific (ray-tracing) simulations. Documentation and API reference: **[quadriga-lib.org](http://quadriga-lib.org)**.
 

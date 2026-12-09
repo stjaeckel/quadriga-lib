@@ -25,7 +25,7 @@ chan_out = quadriga_lib.channel.reverse( chan, *, stack, strict )
 ```
 
 ## Inputs:
-- **`chan`** — Channel dict or list of channel dicts, valid, keys in [[channel]]
+- **`chan`** — Channel or list of channels, valid, see [[channel]]
 - **`stack`** — Snapshot layout of the output as in [[channel]]; default: `False`
 - **`strict`** — `True` / `False`: reject / ignore unknown keys of `chan`; `None`: the key `strict` of each dict
   decides (missing: reject); default: `None`
@@ -35,7 +35,7 @@ chan_out = quadriga_lib.channel.reverse( chan, *, stack, strict )
 
 ## Notes:
 - **Swapped**: `tx_pos` and `rx_pos`, `tx_orientation` and `rx_orientation`, `fbs_pos` and `lbs_pos`; the
-  departure and arrival columns of `path_angles`, to {AOA, EOA, AOD, EOD}; the cross-polarisation entries of
+  departure and arrival columns of `path_angles`, to {AOA, EOA, AOD, EOD}; the cross-polarization entries of
   `polmat` (the transpose of each Jones matrix); `coeff` and `delay` become `(n_tx, n_rx, n_path)`, delays
   `(1, 1, n_path)` stay
 - **Reversed**: the interaction points of each path in `interact_coord`; `n_interact` stays

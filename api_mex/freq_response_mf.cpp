@@ -18,7 +18,7 @@ Frequency response of a MIMO channel from coefficients sampled at several freque
 - The frequency response of one snapshot of a multi-frequency channel at the absolute carrier frequencies
   $f_k$ = `freq_new(k)`: the coefficients of each path are interpolated from the input frequencies `freq` to $f_k$
   and the delay phase is applied there, $H_k = \sum_l \tilde a_l(f_k) \, e^{-j 2\pi f_k \tau_l}$
-- Interpolation between the two neighbouring input frequencies: amplitude linear, phase along the shorter arc
+- Interpolation between the two neighboring input frequencies: amplitude linear, phase along the shorter arc
   (SLERP); constant outside the range of `freq`
 - Without the flag `'dephased'`, the envelope $a_l(f_i) \, e^{j 2\pi f_i \tau_l}$ is interpolated instead of
   $a_l(f_i)$, so that the delay phase the channel generators include is not interpolated

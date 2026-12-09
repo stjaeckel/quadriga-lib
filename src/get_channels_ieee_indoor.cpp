@@ -104,8 +104,9 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_ieee_indoo
   returned
 - **Paths**: one per tap of the model tables with non-zero power, plus the LOS path; each tap sums `n_subpath` sub-paths
   with Laplacian angular spreads. Below 10 ns `tap_spacing`, the taps are interpolated (TGac)
-- **Path loss** in dB at the distance $d$ = `dist`: $20 \lg(4\pi f_c / c) + 20 \lg d$ below the breakpoint distance
-  $d_\mathrm{BP}$, $20 \lg(4\pi f_c / c) + 20 \lg d_\mathrm{BP} + 35 \lg(d / d_\mathrm{BP})$ beyond, plus the floor
+- **Path loss** in dB at the distance $d$ = `dist`: $20 \log_{10}(4\pi f_c / c) + 20 \log_{10} d$ below the
+  breakpoint distance $d_\mathrm{BP}$,
+  $20 \log_{10}(4\pi f_c / c) + 20 \log_{10} d_\mathrm{BP} + 35 \log_{10}(d / d_\mathrm{BP})$ beyond, plus the floor
   loss (TGah below 1 GHz, TGax above) and `n_walls` times `wall_loss_dB`. The shadow fading uses the LOS value below
   the breakpoint, else the NLOS value; below 1 GHz on another floor, the TGah floor values replace it
 - **Geometry**: the AP at the origin, the station at the distance `dist` in the direction of the AoD LOS offset and

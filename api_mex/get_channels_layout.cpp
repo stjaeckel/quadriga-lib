@@ -58,7 +58,7 @@ Channel coefficients of a layout in one call
 
 
 ## Outputs:
-- **`channels`** — Channels, Tx node fastest, then Rx node, then frequency; struct array, fields in
+- **`channels`** — Channels, Tx node fastest, then Rx node, then frequency; struct array, see
   [[channel]]; `[1, n_channel]`
 - **`chan_ind`** — Indices of each channel, 1-based; uint64; `[3, n_channel]`:
   - row 1: Tx node, the entry of `layout.tx`

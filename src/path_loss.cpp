@@ -39,7 +39,7 @@ namespace
     // - Returns the loss in [dB]; 'beyond' is true beyond the breakpoint
     // - Beyond the breakpoint PL2 uses the 3D breakpoint distance for every scenario, as Table 7.4.1-1 does for UMa,
     //   UMi, InH and InF. For RMa and SMa LOS the TR uses the 2D breakpoint distance; the difference
-    //   (A1 - A2)·lg(dBP3/dBP) + D·(dBP3 - dBP) is at most 0.034 dB over the TR ranges (RMa 0.0341 dB at 0.5 GHz and
+    //   (A1 - A2)·log10(dBP3/dBP) + D·(dBP3 - dBP) is at most 0.034 dB over the TR ranges (RMa 0.0341 dB at 0.5 GHz and
     //   hUT 1 m; SMa 0.0313 dB), which does not justify a key and a second branch
     // - Random hE: the UT clamp hE + 0.1 replaces 1.1·hE because the TR set of hE ends at hUT - 1.5, while 1.1·hE
     //   would act at the TR UT heights of floors 7 and 8 (loss beyond the breakpoint 1.4 or 2.6 dB too low); for

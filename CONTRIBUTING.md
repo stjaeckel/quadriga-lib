@@ -22,7 +22,7 @@
 Fixes #N | Part of #N
 ```
 
-**Area.** One lowercase prefix for the layer where the change originates. `cpp`: a change in the C++ core, including wrapper pass-through edits. `api`: the public interface changes (new function, renamed argument, changed default) in C++ and both wrappers. `mex`, `python`: a change in that wrapper only. `docs`: text only, no change in behaviour. Others: `tests`, `build`, `website`, `notes`. If two fit, prefer `api` over `cpp` and `cpp` over `mex` or `python`. Never combine prefixes.
+**Area.** One lowercase prefix for the layer where the change originates. `cpp`: a change in the C++ core, including wrapper pass-through edits. `api`: the public interface changes (new function, renamed argument, changed default) in C++ and both wrappers. `mex`, `python`: a change in that wrapper only. `docs`: text only, no change in behavior. Others: `tests`, `build`, `website`, `notes`. If two fit, prefer `api` over `cpp` and `cpp` over `mex` or `python`. Never combine prefixes.
 
 **Subject.** Imperative mood ("Fix", "Add", "Make"), saying what changes for a user of the library. Details go in the body.
 
@@ -59,8 +59,8 @@ All commands use the GitHub CLI (`gh`), run from the repository root.
 
 1. Search for an existing issue: `gh issue list --state all --search "<keywords>"`. If one exists, add the new information as a comment (`gh issue comment <N> --body-file <file>`) instead of opening a second issue.
 2. Write the body to a file outside the repository, with these sections:
-   - **What happens.** The wrong behaviour in plain terms, physical meaning first.
-   - **Expected.** The correct behaviour and the reference it comes from (measurement, published data, analytic case, another tool).
+   - **What happens.** The wrong behavior in plain terms, physical meaning first.
+   - **Expected.** The correct behavior and the reference it comes from (measurement, published data, analytic case, another tool).
    - **How to reproduce.** The smallest example, the function and inputs, the commit on `main` or the release it was seen on.
    - **Size and impact.** How large the error is and which typical use cases meet it.
    - **Notes.** Suspected cause (marked as not proven), workaround, related code (`src/<file>.cpp`, function name).

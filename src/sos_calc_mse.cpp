@@ -72,7 +72,7 @@ dtype quadriga_lib::sos_calc_mse(
 - Error along the test directions in [dB]
 
 ## See also:
-- [[sos_generate]] (finds the frequencies; minimises the error returned here, in 1-D plus a tail term)
+- [[sos_generate]] (finds the frequencies; minimizes the error returned here, in 1-D plus a tail term)
 - [[sos_acf_approx]], [[sos_acf_2d]] (the two grids that are compared)
 MD!*/
 

@@ -534,7 +534,7 @@ namespace
             double loss = dist_refract * 8.686 * fGHz * std::abs(std::imag(std::sqrt(eta(fGHz) * mu(fGHz)))) / 0.0477135;
             loss += dist_refract * alpha * std::pow(fGHz / fRef, alphaB);
 
-            // The floor mass_min_path drops the mass term on a sub-millimetre traced path (a meshing artifact); the
+            // The floor mass_min_path drops the mass term on a sub-millimeter traced path (a meshing artifact); the
             // sheet path passes 0 and always keeps it.
             //
             // The panel impedance and the air's admittance enter as one product x = X0 cos(theta): X0 the impedance
@@ -1200,7 +1200,7 @@ namespace
     //              where nothing propagates behind, the pair rule on the reflectance at an open mass-law face.
     //   att        once per layer entered on the transmit port, and the far medium's where it is newly
     //              entered; on the reflect port once per layer entered and left (the second recursion Ge).
-    //   alpha      dB per metre over the path thk / |Re c|, a real factor on phi.
+    //   alpha      dB per meter over the path thk / |Re c|, a real factor on phi.
     //   m > 0      a lumped plate: it ends the coherent segment in front as a half-space of its own
     //              admittance, adds one real amplitude factor and starts the next segment; nothing returns
     //              across it and it displaces nothing. Mass-law layers with no coherent layer between are one
@@ -1372,7 +1372,7 @@ namespace
         const Material *far2 = nullptr;           // the same for the far medium
     };
 
-    // Reflection r_te, r_tm at slab | adj, seen from the slab at the in-slab cosine cs. A sheet neighbour is a
+    // Reflection r_te, r_tm at slab | adj, seen from the slab at the in-slab cosine cs. A sheet neighbor is a
     // layer, not a half-space (an ordered stack both its layers, adj2 the second), resolved by qd_stack_resolve
     // with backing behind it where the caller knows it and air otherwise, within the host thickness host_thk; a
     // mass-law sheet keeps its half-space face. A bare face takes tf as interact_with does: the pad where it is
@@ -1398,7 +1398,7 @@ namespace
         if (adj.thk > 0.0 && !(adj.m > 0.0))
         {
             // Seen from the slab a lining lies in the air beyond it; a sheet inside the slab
-            // has the slab on both sides and the solver centres it, within the leg.
+            // has the slab on both sides and the solver centers it, within the leg.
             Material air_backing;
             StackOpts opt;
             opt.disp_far = true, opt.host_near = host_thk;
@@ -4098,7 +4098,7 @@ void quadriga_lib::ray_state_update(int interaction_type,
             const bool walk_off = !refracted;
 
             // The exact form wherever the recovered cosine exists (not in mass-law media: their index is an
-            // impedance mapping, their term not per metre)
+            // impedance mapping, their term not per meter)
             const std::complex<double> cs = (!walk_off && m == mtl_current && !(mtl.m > 0.0)) ? in_medium_cosine() : std::complex<double>(0.0, 0.0);
             if (std::abs(cs) > 0.0)
             {

@@ -18,9 +18,9 @@ Generate the channels of a CDL model of TR 38.901 or TR 38.811 with real antenna
 - Also the NTN-CDL models of TR 38.811 clause 6.9.1 for satellite links, at the satellite elevation of the tables
   (50 degrees) or another one set by `mean_deg` (Notes); the LOS path is the first one of NTN-CDL-C and NTN-CDL-D
 - The table is scaled first: K-factor (eq. 7.7.6-1), delays to the RMS delay spread (7.7.3, LOS included), angle
-  translation and scaling (7.7.5.1), delay window, power normalisation; rows without power are removed. Then each
-  cluster gets 20 rays with a random coupling of their angles and random polarisation phases, drawn anew for each of
-  the `n_drop` realisations; the ends can move
+  translation and scaling (7.7.5.1), delay window, power normalization; rows without power are removed. Then each
+  cluster gets 20 rays with a random coupling of their angles and random polarization phases, drawn anew for each of
+  the `n_drop` realizations; the ends can move
 - Clause, equation and table numbers without a document are those of TR 38.901
 
 ## Usage:
@@ -34,15 +34,15 @@ chan, corr = quadriga_lib.channel.cdl( ..., return_corr=True )
 ```
 
 ## Inputs:
-- **`tx_array`** — Tx antenna array, the BS (the departure side of the tables), arrayant dict, keys in
-  [[arrayant]], `n_tx` ports
+- **`tx_array`** — Tx antenna array, the BS (the departure side of the tables), see [[arrayant]],
+  `n_tx` ports
 - **`rx_array`** — Rx antenna array, the UT (the arrival side), arrayant dict, `n_rx` ports
 - **`model`** — `"CDL-A"` to `"CDL-E"` of TR 38.901 (D and E have a LOS path), `"NTN-CDL-A"` to `"NTN-CDL-D"` of
   TR 38.811 (C and D have a LOS path)
 - **`center_freq`** — Carrier frequency in Hz, > 0; the TR models are meant for 0.5 to 100 GHz (not checked) with a
   bandwidth of up to 2 GHz; default: 3.5e9
-- **`n_drop`** — Number of independent realisations, >= 1; default: 1
-- **`seed`** — Seed of the random numbers, >= 0; realisation i does not depend on `n_drop`; -1 = system random device;
+- **`n_drop`** — Number of independent realizations, >= 1; default: 1
+- **`seed`** — Seed of the random numbers, >= 0; realization i does not depend on `n_drop`; -1 = system random device;
   default: -1
 - **`ds_kf`** — `[ds, kf_dB]` or `ds`: RMS delay spread in s, > 0 and at most 1e-4 (100 µs), default 100 ns; K-factor in
   dB, the LOS power over the sum of all fading powers (eq. 7.7.6-2), models with a LOS path only, default the model
@@ -78,7 +78,7 @@ chan, corr = quadriga_lib.channel.cdl( ..., return_corr=True )
   (missing: reject); default: `None`
 
 ## Outputs:
-- **`chan`** — One channel dict per realisation, a list of `n_drop`, keys in [[channel]], named `"CDL-A_0"`,
+- **`chan`** — One channel dict per realization, a list of `n_drop`, see [[channel]], named `"CDL-A_0"`,
   `"CDL-A_1"`, …:
   - `coeff` and `delay` lists of `n_snap` arrays `(n_rx, n_tx, n_path)` (one array with `stack`; uplink
     `(n_tx, n_rx, n_path)`, with `n_tx` and `n_rx` still the ports of `tx_array` and `rx_array`); the TR has one
@@ -101,7 +101,7 @@ import quadriga_lib as qd
 bs = qd.arrayant.generate_antenna( "3gpp", 10.0, center_freq=3.5e9, panel=[4, 4], pol=[3, 1] )
 ut = qd.arrayant.generate_antenna( "xpol" )
 
-# CDL-C, 300 ns, 100 realisations over 10 ms, UT at 10 m/s
+# CDL-C, 300 ns, 100 realizations over 10 ms, UT at 10 m/s
 chan = qd.channel.cdl( bs, ut, "CDL-C", 3.5e9, n_drop=100, seed=1, ds_kf=300e-9, time_grid=[10e-3, 1e-3],
                        rx_velocity=[10, 0, 0] )
 
@@ -121,11 +121,11 @@ chan = qd.channel.tdl( "TDL-C", 32, 2, ds_kf=300e-9, time_grid=[1, 1e-3], max_do
 ## Notes:
 - **Rays** (7.7.1 steps 1 to 4): a fading row has 20 rays of equal power at the offsets of Table 7.5-3 times the
   cluster widths, without sub-clusters. The LOS path is one ray without a random phase, so it is the same in all
-  realisations. Rays continue over the poles: an elevation beyond 90 degrees is the same direction on the other side
+  realizations. Rays continue over the poles: an elevation beyond 90 degrees is the same direction on the other side
 - **K-factor**: a large K stretches the delays, e.g. at 60 dB and 100 ns the last CDL-D delay is 416 µs.
   [[calc_rician_k_factor]] counts all power at the LOS delay as LOS, also the fading row at delay 0 of CDL-D and CDL-E,
   and needs the distance of the ends, which the virtual positions do not have
-- **Uplink**: the transposed downlink (the same realisation with the same seed, the same Doppler shift), with the ends
+- **Uplink**: the transposed downlink (the same realization with the same seed, the same Doppler shift), with the ends
   swapped in all members. Keep the BS as `tx_array` and set `"uplink"`; swapping the arrays instead also swaps the
   angles of the model, which is not the reciprocal channel
 - **NTN** (TR 38.811 clause 6.9.1): the NTN-CDL tables hold a satellite elevation α = 50 degrees; the EOD entry of
@@ -144,7 +144,7 @@ chan = qd.channel.tdl( "TDL-C", 32, 2, ds_kf=300e-9, time_grid=[1, 1e-3], max_do
   - A moving satellite gives its Doppler shift through `tx_velocity`, e.g. [v_sat · R / (R + h), 0, 0] for the value
     of TR 38.811 clause 6.9.2 (Notes of [[channel.tdl]])
 - **Spatial correlation** `corr`: the exact mean of h · h^H / P over the random coupling and phases of the rays
-  - Fading paths: for each pair of polarisations, the Kronecker product of the Tx and the Rx port covariances over the
+  - Fading paths: for each pair of polarizations, the Kronecker product of the Tx and the Rx port covariances over the
     ray directions of the cluster, the cross-polar pairs weighted by 1 / XPR. The diagonal holds the array gains, so it
     is not 1 in general
   - LOS path: vec(l) · vec(l)^H, with l the LOS coefficients of the first snapshot over the square root of the LOS power
@@ -214,8 +214,8 @@ Generate the channels of a TDL model of TR 38.901 or TR 38.811, or a 3GPP test p
   delays and powers, without antenna arrays. Each tap is one path with its own fading for every pair of Tx and Rx
   ports; the LOS path of TDL-D and TDL-E is the first one, if it is not removed
 - The table is scaled first: K-factor (eq. 7.7.6-1), delays to the RMS delay spread (7.7.3, LOS included), beams
-  (spatial filter of 7.7.4), delay window, power normalisation; rows without power are removed. Then the fading of
-  each path, port pair and realisation is a sum of waves with the classical Doppler spectrum, optionally correlated
+  (spatial filter of 7.7.4), delay window, power normalization; rows without power are removed. Then the fading of
+  each path, port pair and realization is a sum of waves with the classical Doppler spectrum, optionally correlated
   between the port pairs (7.7.5.2)
 - Also the NTN-TDL models of TR 38.811 clause 6.9.2 for satellite links, and the fixed test profiles of TS 38.101-4,
   TS 36.101 and TS 38.101-5 (e.g. TDLA30, EPA, NTN-TDLA100) with their delays and powers as printed
@@ -236,8 +236,8 @@ chan = quadriga_lib.channel.tdl( model, n_tx, n_rx, *, center_freq, n_drop, seed
 - **`n_tx`**, **`n_rx`** — Number of Tx (BS) and Rx (UT) ports, >= 1; default: 1
 - **`center_freq`** — Carrier frequency in Hz, > 0, only stored in the channels; the TR models are meant for 0.5 to
   100 GHz (not checked) with a bandwidth of up to 2 GHz; default: 3.5e9
-- **`n_drop`** — Number of independent realisations, >= 1; default: 1
-- **`seed`** — Seed of the random numbers, >= 0; realisation i does not depend on `n_drop`; -1 = system random device;
+- **`n_drop`** — Number of independent realizations, >= 1; default: 1
+- **`seed`** — Seed of the random numbers, >= 0; realization i does not depend on `n_drop`; -1 = system random device;
   default: -1
 - **`ds_kf`** — `[ds, kf_dB]` or `ds`: RMS delay spread in s, > 0 and at most 1e-4 (100 µs), default 100 ns; K-factor in
   dB, the LOS power over the sum of all fading powers (eq. 7.7.6-2), models with a LOS path only, default the model
@@ -277,19 +277,19 @@ chan = quadriga_lib.channel.tdl( model, n_tx, n_rx, *, center_freq, n_drop, seed
 - **`stack`** — Snapshot layout of the channels as in [[channel]]; default: `False`
 
 ## Output:
-- **`chan`** — One channel dict per realisation, a list of `n_drop`, keys in [[channel]], named `"TDL-A_0"`,
+- **`chan`** — One channel dict per realization, a list of `n_drop`, see [[channel]], named `"TDL-A_0"`,
   `"TDL-A_1"`, … (`"TDLA30_0"`, … for TDLA30):
   - `coeff` lists of `n_snap` arrays `(n_rx, n_tx, n_path)` (one array with `stack`; uplink `(n_tx, n_rx, n_path)`)
     and `delay` arrays `(1, 1, n_path)`
   - `path_gain` `(n_path,)` per snapshot: the path powers of the scaled table
-  - `tx_pos`, `rx_pos` `(3, 1)` (zeros) and `center_freq`; no angles, polarisation or orientations
+  - `tx_pos`, `rx_pos` `(3, 1)` (zeros) and `center_freq`; no angles, polarization or orientations
 
 ## Example:
 ```
 import numpy as np
 import quadriga_lib as qd
 
-# TDL-B, 300 ns, 2 x 2 ports, 10 realisations, f_D = 100 Hz over 100 ms
+# TDL-B, 300 ns, 2 x 2 ports, 10 realizations, f_D = 100 Hz over 100 ms
 chan = qd.channel.tdl( "TDL-B", 2, 2, n_drop=10, seed=1, ds_kf=300e-9, time_grid=[0.1, 1e-3],
                        max_doppler=100 )
 
@@ -308,9 +308,9 @@ chan = qd.channel.tdl( "NTN-TDL-A", 1, 2, center_freq=2e9, ds_kf=50e-9, time_gri
 ## Notes:
 - **Fading** (7.7.2), with N = `n_sin` and the path power P:
   - A fading path of a port pair is `sqrt(P / N) · sum_k exp(j (2π f_D t cos(2π (k + u) / N) + φ_k))`, with u in
-    [0, 1) and the phases φ_k drawn anew for each path, port pair and realisation, so they are uncorrelated without
-    `corr`; averaged over realisations, the autocorrelation is J0(2π f_D τ)
-  - The LOS path is `sqrt(P) · los_matrix · exp(j (2π 0.7 f_D t + φ))`, with one random phase φ per realisation for
+    [0, 1) and the phases φ_k drawn anew for each path, port pair and realization, so they are uncorrelated without
+    `corr`; averaged over realizations, the autocorrelation is J0(2π f_D τ)
+  - The LOS path is `sqrt(P) · los_matrix · exp(j (2π 0.7 f_D t + φ))`, with one random phase φ per realization for
     all port pairs
   - Every coefficient is then multiplied by `exp(j 2π f_s t)`
 - **Spatial correlation**: with `corr`, the vector of the port pairs of each fading path is multiplied by the
@@ -343,9 +343,9 @@ chan = qd.channel.tdl( "NTN-TDL-A", 1, 2, center_freq=2e9, ds_kf=50e-9, time_gri
   - The first tap of TDLD30, TDLD10 and NTN-TDLC5 (Ricean in the TS) is a LOS path and a fading path at delay 0; the
     TS give no LOS Doppler shift, so the 0.7 f_D of TR 38.901 is used
   - TS 38.101-4 and TS 38.101-5 take the LOS matrix from their static channel, in TS 38.101-4 [1 j; 1 −j] for 2 x 2
-    ports (Example); for more ports, reorder the TS matrix to the port order of `corr` (polarisation fastest, see
+    ports (Example); for more ports, reorder the TS matrix to the port order of `corr` (polarization fastest, see
     [[channel.spatial_correlation]])
-- **Uplink**: the transposed downlink (the same realisation with the same seed, the same Doppler shift)
+- **Uplink**: the transposed downlink (the same realization with the same seed, the same Doppler shift)
 
 ## See also:
 - [[channel]] (the keys of the channels)

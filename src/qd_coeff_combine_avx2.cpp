@@ -18,7 +18,7 @@
 //   re += U*Tx_re - V*Tx_im
 //   im += V*Tx_re + U*Tx_im
 //
-// This factorisation needs 10 mul + 22 FMA for all four terms.
+// This factorization needs 10 mul + 22 FMA for all four terms.
 static inline void jones_product_8(__m256 Vrr, __m256 Vri, __m256 Hrr, __m256 Hri,
                                    __m256 Vtr, __m256 Vti, __m256 Htr, __m256 Hti,
                                    __m256 M0, __m256 M1, __m256 M2, __m256 M3,

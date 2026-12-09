@@ -149,7 +149,7 @@ namespace quadriga_lib
         arma::vec *abs_toa = nullptr,                           // Optional output: Absolute TOA offset in [s], 0 if disabled, [n_link]
         arma::cx_mat *gr_eps = nullptr,                         // Optional output: Ground permittivity, imaginary part <= 0 (TR eq. 7.6-40), [n_link, n_freq]
         arma::mat *eod_offset_deg = nullptr,                    // Optional output: EoD offset in [deg], positive = up, [n_link, n_freq]
-        arma::cube *lsp_mu = nullptr,                           // Optional output: Mean in the log domain (lg or dB), [n_link, n_freq, 8]
+        arma::cube *lsp_mu = nullptr,                           // Optional output: Mean in the log domain (log10 or dB), [n_link, n_freq, 8]
         arma::cube *lsp_sigma = nullptr);                       // Optional output: Std in the log domain, [n_link, n_freq, 8]
 
     // LOS probability of a set of links, TR 38.901 Table 7.4.2-1 and other named models
@@ -271,7 +271,7 @@ namespace quadriga_lib
         const arma::cube &aoa,                                  // Cluster AOA from ssf_clusters, size as 'delay'
         const arma::cube &eoa,                                  // Cluster EOA from ssf_clusters, size as 'delay'
         const arma::cube &rnd_ray,                              // "ray" sets from gbsm_draw, [n_link, n_gen, n_freq] (TR methods: slice k = set k), [n_link, n_gen, 1] (TR methods: set i_freq; quadriga: set -1)
-        const flag_list &flags = {},                            // Options "nophase" (all initial phases 0), "polvar" (TR 7.6.16 polarisation power variability; TR methods only), "sns" (visibility regions at the Tx, TR 7.6.14.1.3: writes rays.vis_region)
+        const flag_list &flags = {},                            // Options "nophase" (all initial phases 0), "polvar" (TR 7.6.16 polarization power variability; TR methods only), "sns" (visibility regions at the Tx, TR 7.6.14.1.3: writes rays.vis_region)
         const std::string &method = "38.901",                   // "38.901", "38.901_MF", "38.901_LB", "38.901_MF_LB" or "quadriga"
         arma::uword i_freq = 0,                                 // TR methods: index into center_freq and slice of rnd_ray, 0-based; quadriga: must be 0
         const arma::cx_mat &gr_eps = {},                        // Optional: Ground permittivity from lsp_generate, [n_link, n_freq]; required if GR_enabled
@@ -289,7 +289,7 @@ namespace quadriga_lib
         arma::vec &path_length,               // Output: Path lengths in [m], [n_path]
         arma::cube &polmat,                   // Output: Polarization transfer matrices, [8, n_path, n_freq]
         const flag_list &flags = {},          // Options "phase", "drift" (mobility; neither: phase for the TR methods, drift for quadriga), "oxygen" (TR 7.6.1 oxygen absorption from each path's own length)
-        const double_list &link_gain_dB = {}, // Optional: Link gain -PL - O2I + 10·lg(SF) at the position in [dB], [n_freq]; empty = 0 dB
+        const double_list &link_gain_dB = {}, // Optional: Link gain -PL - O2I + 10·log10(SF) at the position in [dB], [n_freq]; empty = 0 dB
         const double_mat &tx_pos = {},        // Optional: Tx position in [m], [3, 1] or [1, 3]; empty = rays.tx_pos
         const double_mat &rx_pos = {},        // Optional: Rx position in [m], [3, 1] or [1, 3]; empty = rays.rx_pos
         const double_list &kf_ratio = {},     // Optional: K(position) / K(drop), [n_freq]; empty = 1
@@ -330,7 +330,7 @@ namespace quadriga_lib
         const gbsm_rays &rays,                 // Ray data of the link
         const flag_list &flags = {},           // Options "rays" (one path per ray; without it, taps), "phase", "drift" (mobility; without them, phase for the TR methods, drift for quadriga), "oxygen" (TR 7.6.1 oxygen absorption from each path's own length), "absolute" (LOS delay in all delays, as get_channels_*)
         arma::uword i_freq = 0,                // Frequency index in rays.center_freq, 0-based; TR methods: 0 (one entry)
-        const double_list &link_gain_dB = {},  // Optional: Link gain -PL - O2I + 10·lg(SF) at rays.center_freq(i_freq) in [dB], [n_snap] or [1]; empty = 0 dB
+        const double_list &link_gain_dB = {},  // Optional: Link gain -PL - O2I + 10·log10(SF) at rays.center_freq(i_freq) in [dB], [n_snap] or [1]; empty = 0 dB
         const double_mat &tx_pos = {},         // Optional: Tx positions in [m], [3, n_snap], [3, 1] or [1, 3]; empty = rays.tx_pos
         const double_mat &rx_pos = {},         // Optional: Rx positions in [m], [3, n_snap], [3, 1] or [1, 3]; empty = rays.rx_pos
         const double_mat &tx_orientation = {}, // Optional: Tx Euler angles (bank, tilt, heading) in [rad], [3, n_snap], [3, 1] or [1, 3]; empty = 0
@@ -350,7 +350,7 @@ namespace quadriga_lib
         const double_mat &rx_pos,            // Rx position in [m], [3, 1] or [1, 3]
         const arma::vec &aoa,                // Azimuth of arrival in [rad], GCS, [n_ray]
         const arma::vec &eoa,                // Elevation of arrival in [rad], GCS, [n_ray]
-        const double_mat &screen_pos,        // Screen centres in [m], [3, n_screen]
+        const double_mat &screen_pos,        // Screen centers in [m], [3, n_screen]
         const double_mat &screen_size,       // Width and height in [m], [2, n_screen]
         const arma::u32_vec &path_type = {}, // Optional: Path type, 0 = LOS, 1 = GR, 2 = NLOS, [n_ray]; empty = all NLOS
         const arma::mat &lbs_pos = {});      // Optional: Last-bounce scatterer positions in [m], [3, n_ray]; empty = TR plane-wave form for NLOS and GR
