@@ -70,7 +70,7 @@ assertEqual( size( rq{1}.fbs_pos ), [ 3, numel( rq{1}.delay ) ] );
 %% Empty result: a terminal at the position of the only site has no propagation link
 write_text( fn_tx, 'name,x,y,z,scenario\nA,0,0,25,UMa\n' );
 write_text( fn_rx, 'name,x,y,z,indoor\nU1,0,0,25,0\n' );
-Le = quadriga_lib.init_link_states( quadriga_lib.layout_csv_read( fn_tx, fn_rx, 2e9 ), '38.901', [], [], 2e9, 0, 100, '', 5 );
+Le = quadriga_lib.init_link_states( quadriga_lib.layout_csv_read( fn_tx, fn_rx, '', 2e9 ), '38.901', [], [], 2e9, 0, 100, '', 5 );
 assertEqual( numel( Le.links.i_tx ), 0 );
 re = quadriga_lib.generate_rays( Le );
 assertTrue( iscell( re ) );
@@ -103,7 +103,7 @@ end
 function L = make_layout(fn_tx, fn_rx, freq)
 write_text( fn_tx, 'name,x,y,z,scenario\nA,0,0,25,UMa\nB,1000,0,25,UMa\n' );
 write_text( fn_rx, 'name,x,y,z,indoor,speed,direction_az\nU1,100,0,1.5,0,2,90\nU2,900,0,1.5,0,,\n' );
-L = quadriga_lib.layout_csv_read( fn_tx, fn_rx, freq );
+L = quadriga_lib.layout_csv_read( fn_tx, fn_rx, '', freq );
 end
 
 % Request 2 outputs so that the output-count guard fires

@@ -16,7 +16,7 @@ write_text( fn_tx, [ 'name,sector,x,y,z,scenario,heading\n', ...
     'A,1,,,,,180\n', ...
     'B,0,1000,0,25,UMa,0\n' ] );
 write_text( fn_rx, 'name,x,y,z,indoor\nU1,100,0,1.5,0\nU2,900,0,1.5,0\n' );
-L = quadriga_lib.layout_csv_read( fn_tx, fn_rx, [ 2e9, 3.5e9 ] );
+L = quadriga_lib.layout_csv_read( fn_tx, fn_rx, '', [ 2e9, 3.5e9 ] );
 L2 = quadriga_lib.init_link_states( L, '38.901', [], [], 2e9, 0, 100, '', 5 );
 
 %% Basic call: the serving Tx node and site of each terminal, 1-based; the coupling gain of all Tx nodes
@@ -82,7 +82,7 @@ end
 assertElementsAlmostEqual( g1, rsrp, 'absolute', 1e-10 );
 write_text( fn_tx, 'name,x,y,z,scenario\nA,0,0,25,UMa\n' );                   % a terminal at the only site: no link
 write_text( fn_rx, 'name,x,y,z,indoor\nU1,0,0,25,0\n' );
-Le = quadriga_lib.init_link_states( quadriga_lib.layout_csv_read( fn_tx, fn_rx, 3.5e9 ), '38.901', [], [], 2e9, 0, 100, '', 5 );
+Le = quadriga_lib.init_link_states( quadriga_lib.layout_csv_read( fn_tx, fn_rx, '', 3.5e9 ), '38.901', [], [], 2e9, 0, 100, '', 5 );
 [ ne, se, ge ] = quadriga_lib.attach_terminals( Le, 'rsrp' );
 assertEqual( ne, uint64( 1 ) );                                                 % node 1, gain -Inf
 assertEqual( se, uint64( 1 ) );

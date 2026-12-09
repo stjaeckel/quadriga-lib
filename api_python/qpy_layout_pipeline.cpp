@@ -393,8 +393,8 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
   coefficients with the antennas and the motion of the nodes and the link gain; one channel per Tx node, Rx node and
   frequency
 - [[get_channels_layout]] runs all three stages in one call. Use the stages one by one to inspect or edit rays, to
-  generate rays in batches, or to compute several Tx-node selections from the same rays. The layout functions take no
-  loss per ray: for blockage by screens ([[screen_loss]]), compute the channel of a link with [[gbsm.channel]]
+  generate rays in batches, or to compute several Tx-node selections from the same rays. Blockage screens of the
+  layout (`layout["screens"]`, see [[layout]]) act on each ray in stage 3
 - Only the channel links of the given propagation links and of the pairs in `layout["pairing"]` (empty: all) are
   computed; the sectors of a site share the rays of their propagation link; `i_tx_node` selects one Tx node per terminal
 - Tracks with several segments are joined by the cross-fade of [[crossfade_segments]], over a ramp centered on the
@@ -460,6 +460,8 @@ channels, chan_ind = quadriga_lib.layout.get_channels_from_rays( layout, rays, *
   Nodes without an antenna use the generic antenna, as do antennas that are not evaluated, except the antennas listed
   under **Evaluation** in [[eval_antennas]]. Rays with `vis_region` apply the visibility regions at the Tx array of each
   node in its own orientation, so the sectors of a site share the regions of their link
+- **Screens** (`layout["screens"]`, see [[layout]]): each path loses the loss of [[screen_loss]] at its snapshot, with
+  the screens at the snapshot time, also in the cross-fade ramps
 - **Frequencies**: rays with `n_freq` entries are used as entry `i_freq` (TR methods), rays with one entry at frequency
   `i_freq` (`"quadriga"`)
 - **Segments**: the snapshots of a segment are those whose row (see [[sample_track]]) is in it; each segment is also
@@ -572,6 +574,8 @@ chan_site, chan_ind_site = qd.layout.get_channels_layout( layout )   # all secto
   it; no rays
 - **`"rsrp"`** (TR 36.873 eq. (8.1-1)): per Rx port the sum of $\lvert h \rvert^2$ over the rays of
   [[gbsm.channel]] (flags `"rays"` and `"phase"`), link gain included, transmit power 1
+- **Screens** (`layout["screens"]`, see [[layout]]): `"rsrp"` includes their loss, with the screens at the time of
+  the first row of the Rx node; the coupling gain has no rays and ignores them
 - **Rays**: without `rays`, `"rsrp"` generates the rays of the first segment of each link, at all frequencies of the
   layout and at the cost of one [[generate_rays]] call, from the current `layout["links"]` (also when edited), in
   batches of up to 4096 links that it discards after use. Edited rays must be passed. Passing the rays avoids generating
@@ -662,6 +666,7 @@ shift = quadriga_lib.layout.export_rays_qrt( fn, layout, *, rays, strict )
   link gain and the K-factor ratio of [[get_channels_from_rays]] at the row, [[ssf_paths]] with `"drift"`. A CIR read
   back gives the channel of [[get_channels_from_rays]] (flags `"rays"` and `"drift"`) at the row within float32
   accuracy, outside the cross-fade ramps between segments
+- **Screens**: the loss of `layout["screens"]` at the time of each row is in the path gains
 - **Reading back**: [[gbsm.paths2rays]] with the method of the links and the `n_interact` of the file as
   `path_type`, then [[gbsm.channel]] with link gain 0 and path model `"drift"`
 - **Point drops with speed**: one CIR; the motion is applied at the evaluation, at the link gain of the segment start

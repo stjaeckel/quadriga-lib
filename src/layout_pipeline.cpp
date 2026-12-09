@@ -191,6 +191,24 @@ static bool qd_row_time(const quadriga_lib::layout_nodes &N, arma::uword i, arma
     return timed;
 }
 
+// Times of all rows of node i in one pass, as qd_row_time gives them; all 0 for a track with neither 'time' nor 'speed'
+static arma::vec qd_row_times(const quadriga_lib::layout_nodes &N, arma::uword i)
+{
+    const arma::uword first = N.offset[i], n = N.n_row(i);
+    arma::vec t(n, arma::fill::zeros);
+    double t0 = 0.0;
+    if (!qd_row_time(N, i, first, t0)) // untimed
+        return t;
+    if (!N.time.is_empty() && !std::isnan(N.time[first]))
+        return arma::vec(N.time.subvec(first, first + n - 1));
+    for (arma::uword k = 1; k < n; ++k)
+    {
+        const double len = arma::norm(N.pos.col(first + k) - N.pos.col(first + k - 1)), v = N.speed.is_empty() ? 0.0 : N.speed[first + k - 1];
+        t[k] = t[k - 1] + ((len > 0.0 && v > 0.0) ? len / v : 0.0);
+    }
+    return t;
+}
+
 // Position of Tx node i_tx paired with Rx row r of node i_rx (the start of a segment), without the wrap image: a static
 // node its row; a moving one sampled at the time of the row if both nodes have times, else (the pairing of snapshots
 // without times) the Tx row with the index of r in its node, the last one for a shorter Tx track; [3]
@@ -910,6 +928,9 @@ namespace
             const std::string msg = L.is_valid();
             throw std::invalid_argument("Input 'layout' is not valid: " + (msg.empty() ? std::string("the sizes of its members do not match.") : msg));
         }
+        const std::string msg = L.screens.is_valid(); // screens are often set after init_link_states
+        if (!msg.empty())
+            throw std::invalid_argument("Input 'layout' is not valid: screens: " + msg);
     }
 
     // Checks of the arguments shared by the channel functions
@@ -1494,6 +1515,59 @@ namespace
         }
     }
 
+    // Blockage screens of a layout (TR 38.901 clause 7.6.4.2, model B): the loss [n_ray, n_freq] in [dB] of the screens at
+    // their positions at 'time' that are within their range of the terminal R; screen_loss with the LBS as source where
+    // 'lbs' is given, else the plane wave
+    arma::mat qd_screen_loss(const quadriga_lib::layout_screens &S, double time, const arma::vec &fc, const arma::vec &T, const arma::vec &R,
+                             const arma::vec &aoa, const arma::vec &eoa, const arma::u32_vec &path_type, const arma::mat *lbs)
+    {
+        const arma::uword n = S.n_screen();
+        std::vector<arma::uword> act;
+        arma::mat P(3, n);
+        for (arma::uword s = 0; s < n; ++s)
+        {
+            const double d = S.speed.is_empty() ? 0.0 : S.speed[s] * time, az = S.direction.is_empty() ? 0.0 : S.direction[s];
+            P(0, s) = S.pos(0, s) + d * std::cos(az), P(1, s) = S.pos(1, s) + d * std::sin(az), P(2, s) = S.pos(2, s);
+            if (S.range.is_empty() || std::hypot(std::hypot(P(0, s) - R[0], P(1, s) - R[1]), P(2, s) - R[2]) <= S.range[s])
+                act.push_back(s);
+        }
+        if (act.empty())
+            return arma::mat(aoa.n_elem, fc.n_elem, arma::fill::zeros);
+        const arma::uvec a(act);
+        return quadriga_lib::screen_loss(fc, T, R, aoa, eoa, arma::mat(P.cols(a)), arma::mat(S.size.cols(a)), path_type,
+                                         lbs != nullptr ? *lbs : arma::mat());
+    }
+
+    // The loss of the screens for qd_gbsm_channel at one frequency, with the time of each snapshot of the call [n_snap]
+    struct qd_screen_hook : qd_ray_loss_hook
+    {
+        const quadriga_lib::layout_screens &S;
+        const arma::vec fc, time;
+        qd_screen_hook(const quadriga_lib::layout_screens &S, double fc, const arma::vec &time) : S(S), fc{fc}, time(time) {}
+        void loss(arma::uword t, const arma::vec &T, const arma::vec &R, const arma::vec &aoa, const arma::vec &eoa,
+                  const arma::u32_vec &path_type, const arma::mat *lbs, arma::vec &loss_dB) const override
+        {
+            loss_dB = qd_screen_loss(S, time[time.n_elem == 1 ? 0 : t], fc, T, R, aoa, eoa, path_type, lbs).col(0);
+        }
+    };
+
+    // Time in [s] of each snapshot of a link [n_snap] for moving screens: 'times' if given, else the time of the row of the
+    // terminal (of the Tx node when only the Tx moves), 0 for a node without row times
+    arma::vec qd_snap_times(const quadriga_lib::layout &L, arma::uword nt, arma::uword nr, const arma::vec &times, const arma::uvec &i_rx_row,
+                            const arma::uvec &i_tx_row, bool tx_track)
+    {
+        if (!times.is_empty())
+            return times;
+        const arma::uvec &rows = tx_track ? i_tx_row : i_rx_row;
+        const quadriga_lib::layout_nodes &N = tx_track ? L.tx : L.rx;
+        const arma::uword node = tx_track ? nt : nr;
+        const arma::vec rt = qd_row_times(N, node);
+        arma::vec ts(rows.n_elem);
+        for (arma::uword s = 0; s < rows.n_elem; ++s)
+            ts[s] = rt[rows[s] - N.offset[node]];
+        return ts;
+    }
+
     // Stage 3 for the channel links 'items' of the propagation links 'sel' with their rays; channels [n_freq * n_item],
     // frequency slowest
     std::vector<quadriga_lib::channel<double>> qd_channels(qd_pipe &P, const std::vector<std::vector<quadriga_lib::gbsm_rays>> &rays,
@@ -1528,6 +1602,7 @@ namespace
         // Positions per propagation link over all snapshots, and the snapshots [own0, own1) of its segment
         const size_t n_sel = sel.size();
         std::vector<arma::mat> T(n_sel), R(n_sel), G(n_sel), KF(n_sel);
+        std::vector<arma::vec> TS(n_sel); // Snapshot times for moving screens
         std::vector<arma::uword> own0(n_sel, 0), own1(n_sel, 0), first(n_sel, 0), last(n_sel, 0), n_lead(n_sel, 0);
         std::vector<char> used(n_sel, 0);
         for (const qd_item &it : items)
@@ -1539,9 +1614,11 @@ namespace
                           return;
                       const arma::uword l = sel[j], t = K.i_rx[l], nt = P.S.site_nodes[K.i_tx[l]][0], nr = P.S.term_nodes[t][0];
                       arma::mat o;
-                      arma::uvec i_row;
-                      quadriga_lib::sample_track(L.tx, nt, times, T[j], o);
+                      arma::uvec i_row, i_tx_row;
+                      quadriga_lib::sample_track(L.tx, nt, times, T[j], o, &i_tx_row);
                       quadriga_lib::sample_track(L.rx, nr, times, R[j], o, &i_row);
+                      if (L.screens.n_screen() != 0)
+                          TS[j] = qd_snap_times(L, nt, nr, times, i_row, i_tx_row, R[j].n_cols == 1 && T[j].n_cols > 1);
                       if (T[j].n_cols != R[j].n_cols)
                       {
                           if (T[j].n_cols == 1)
@@ -1611,7 +1688,11 @@ namespace
                           return;
                       const arma::uword l = sel[j];
                       if (first[j] != 0 || last[j] != R[j].n_cols)
+                      {
+                          if (TS[j].n_elem == R[j].n_cols)
+                              TS[j] = TS[j].subvec(first[j], last[j] - 1);
                           T[j] = T[j].cols(first[j], last[j] - 1), R[j] = R[j].cols(first[j], last[j] - 1);
+                      }
                       auto fixed = [](const arma::mat &X)
                       {
                           for (arma::uword i = 1; i < X.n_cols; ++i)
@@ -1665,10 +1746,13 @@ namespace
                                        const quadriga_lib::gbsm_rays &ray = r.size() == n_freq ? r[k] : r[0];
                                        const arma::uword i_freq = r.size() == n_freq ? 0 : k;
                                        const bool abs_delays = absolute || (merge && drift);
-                                       parts[q] = quadriga_lib::gbsm_channel(
+                                       const bool scr = L.screens.n_screen() != 0;
+                                       const double fc = L.center_freq[k];
+                                       const qd_screen_hook hp(L.screens, fc, scr ? TS[j] : arma::vec{0.0});
+                                       parts[q] = qd_gbsm_channel(
                                                *atx[it.tx * n_freq + k], *arx[it.rx * n_freq + k], ray,
                                                qd_flags({{"rays", !taps}, {"phase", mobility == "phase"}, {"drift", mobility == "drift"}, {"oxygen", oxygen}, {"absolute", abs_delays}}),
-                                               i_freq, G[j].col(k), T[j], R[j], ot, orr, KF[j].col(k));
+                                               i_freq, G[j].col(k), T[j], R[j], ot, orr, KF[j].col(k), {}, scr ? &hp : nullptr);
                                        if (!merge)
                                            continue;
                                        // Ray statistics of the ramp snapshots with isotropic arrays (path gains, delays and angles
@@ -1685,17 +1769,19 @@ namespace
                                            continue;
                                        auto pick = [&idx](const arma::mat &M) { return M.n_cols == 1 ? M : arma::mat(M.cols(idx)); };
                                        auto pickv = [&idx](const arma::vec &v) { return v.n_elem <= 1 ? v : arma::vec(v.elem(idx)); };
-                                       st[q] = quadriga_lib::gbsm_channel(
+                                       const arma::vec ts = scr ? pickv(TS[j]) : arma::vec{0.0};
+                                       const qd_screen_hook hs(L.screens, fc, ts), h0(L.screens, L.center_freq[0], ts);
+                                       st[q] = qd_gbsm_channel(
                                                iso[k], iso[k], ray,
                                                qd_flags({{"rays", true}, {"phase", mobility == "phase"}, {"drift", mobility == "drift"}, {"oxygen", oxygen}, {"absolute", absolute}}),
                                                i_freq, pickv(G[j].col(k)), pick(T[j]), pick(R[j]), pick(ot), pick(orr),
-                                               pickv(KF[j].col(k)));
+                                               pickv(KF[j].col(k)), {}, scr ? &hs : nullptr);
                                        if (shared)
-                                           st0[q] = quadriga_lib::gbsm_channel(
+                                           st0[q] = qd_gbsm_channel(
                                                    iso[0], iso[0], ray,
                                                    qd_flags({{"rays", true}, {"phase", mobility == "phase"}, {"drift", mobility == "drift"}, {"oxygen", oxygen}, {"absolute", absolute}}),
                                                    0, pickv(G[j].col(0)), pick(T[j]), pick(R[j]), pick(ot), pick(orr),
-                                                   pickv(KF[j].col(0)));
+                                                   pickv(KF[j].col(0)), {}, scr ? &h0 : nullptr);
                                    }
                                    if (!merge)
                                    {
@@ -1919,13 +2005,19 @@ namespace
         P.link_gain(l, arma::repmat(T, 1, R.n_cols), R, g, kfr);
         const arma::mat tx = qd_local(T, E.shift);
         std::vector<quadriga_lib::path> out;
+        const quadriga_lib::layout_screens &S = P.L.screens;
+        const arma::vec rt = S.n_screen() != 0 ? qd_row_times(P.L.rx, P.S.term_nodes[t][0]) : arma::vec();
         for (arma::uword i = 0; i < R.n_cols; ++i)
         {
-            arma::vec len;
+            arma::vec len, aoa, eoa;
             arma::cube pm;
             arma::u32_vec type;
             quadriga_lib::ssf_paths(*r, pg, len, pm, "drift", g.row(i).t(), T, R.col(i), kfr.row(i).t(), nullptr,
-                                    nullptr, nullptr, nullptr, &fbs, &lbs, &type);
+                                    nullptr, S.n_screen() != 0 ? &aoa : nullptr, S.n_screen() != 0 ? &eoa : nullptr, &fbs, &lbs, &type);
+            if (S.n_screen() != 0 && pg.n_rows != 0) // the screens at the time of the row
+            {
+                pg %= arma::exp10(-0.1 * qd_screen_loss(S, rt[r0 + i], P.L.center_freq, T, R.col(i), aoa, eoa, type, &lbs));
+            }
             std::vector<quadriga_lib::path> q = quadriga_lib::qrt_paths_from_scatterers(P.L.center_freq, tx, qd_local(R.col(i), E.shift), qd_local(fbs, E.shift),
                                                                                         qd_local(lbs, E.shift), pg, pm, type, E.cir_offset[t] + (unsigned)(r0 + i));
             out.insert(out.end(), std::make_move_iterator(q.begin()), std::make_move_iterator(q.end()));
@@ -2089,8 +2181,8 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
   coefficients with the antennas and the motion of the nodes and the link gain; one channel per Tx node, Rx node and
   frequency
 - [[get_channels_layout]] runs all three stages in one call. Use the stages one by one to inspect or edit rays, to
-  generate rays in batches, or to compute several Tx-node selections from the same rays. The layout functions take no
-  loss per ray: for blockage by screens ([[screen_loss]]), compute the channel of a link with [[gbsm_channel]]
+  generate rays in batches, or to compute several Tx-node selections from the same rays. Blockage screens of the
+  layout (`layout.screens`, see [[layout_screens]]) act on each ray in stage 3
 - Only the channel links of the given propagation links and of the pairs in `layout.pairing` (empty: all) are computed;
   the sectors of a site share the rays of their propagation link; `i_tx_node` selects one Tx node per terminal
 - Tracks with several segments are joined by the cross-fade of [[crossfade_segments]], over a ramp centered on the
@@ -2160,6 +2252,8 @@ std::vector<channel<double>> quadriga_lib::get_channels_from_rays(
   use the generic antenna, as do antennas that are not evaluated, except the antennas listed under **Evaluation** in
   [[layout]]. Rays with `vis_region` apply the visibility regions at the Tx array of each node in its own orientation,
   so the sectors of a site share the regions of their link
+- **Screens** (`layout.screens`, see [[layout_screens]]): each path loses the loss of [[screen_loss]] at its snapshot,
+  with the screens at the snapshot time, also in the cross-fade ramps
 - **Frequencies**: rays with `n_freq` entries are used as entry `i_freq` (TR methods), rays with one entry at frequency
   `i_freq` (`"quadriga"`)
 - **Segments**: the snapshots of a segment are those whose row (see [[sample_track]]) is in it; each segment is also
@@ -2443,6 +2537,8 @@ auto chan_site = quadriga_lib::get_channels_layout(L);   // all sectors of the s
   gives it; no rays
 - **`"rsrp"`** (TR 36.873 eq. (8.1-1)): per Rx port the sum of $\lvert h \rvert^2$ over the rays of [[gbsm_channel]]
   (flags `"rays"` and `"phase"`), link gain included, transmit power 1
+- **Screens** (`layout.screens`, see [[layout_screens]]): `"rsrp"` includes their loss, with the screens at the time of
+  the first row of the Rx node; the coupling gain has no rays and ignores them
 - **Rays**: without `rays`, `"rsrp"` generates the rays of the first segment of each link, at all frequencies of the
   layout and at the cost of one [[generate_rays]] call, from the current `layout.links` (also when edited), in batches
   of up to 4096 links that it discards after use. Edited rays must be passed. Passing the rays avoids generating them
@@ -2615,10 +2711,15 @@ arma::uvec quadriga_lib::attach_terminals(const layout &layout, const flag_list 
                                            const auto &y = own ? gen[at[l]] : rays[l];
                                            const bool per_freq = y.size() == n_freq; // as in stage 3
                                            const gbsm_rays &ray = per_freq ? y[i_freq] : y[0];
-                                           const channel<double> ch = gbsm_channel(
+                                           double t0 = 0.0; // screens at the time of the first row
+                                           if (!qd_row_time(layout.rx, r, layout.rx.offset[r], t0))
+                                               t0 = 0.0;
+                                           const qd_screen_hook h(layout.screens, layout.center_freq[i_freq], arma::vec{t0});
+                                           const channel<double> ch = qd_gbsm_channel(
                                                    *atx[i], *arx[r], ray,
                                                    qd_flags({{"rays", true}, {"phase", true}, {"oxygen", oxygen}}),
-                                                   per_freq ? 0 : i_freq, lg[l], T, R, otx.col(i), orx.col(r));
+                                                   per_freq ? 0 : i_freq, lg[l], T, R, otx.col(i), orx.col(r), {}, {},
+                                                   layout.screens.n_screen() != 0 ? &h : nullptr);
                                            V(r, i) = 10.0 * std::log10(qd_rsrp(ch, i_tx_port));
                                        }
                                    }); });
@@ -2689,7 +2790,8 @@ arma::vec quadriga_lib::export_rays_qrt(
   link gain and the K-factor ratio of [[get_channels_from_rays]] at the row, [[ssf_paths]] with `"drift"`,
   [[qrt_paths_from_scatterers]]. A CIR read back gives the channel of [[get_channels_from_rays]] (flags `"rays"` and
   `"drift"`) at the row within float32 accuracy, outside the
-  cross-fade ramps between segments
+  cross-fade ramps between segments. The loss of `layout.screens` ([[layout_screens]]) at the time of the row is in the
+  path gains
 - **Reading back**: [[gbsm_paths2rays]] with the method of the links and the `n_interact` of the file as
   `path_type`, then [[gbsm_channel]] with link gain 0 and path model `"drift"`
 - **Point drops with speed**: one CIR; the motion is applied at the evaluation, at the link gain of the segment start

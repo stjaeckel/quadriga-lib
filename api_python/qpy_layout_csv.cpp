@@ -68,6 +68,7 @@ elements with vertical and horizontal polarization.
 | Channel link | one Tx node and one Rx node; it applies their antennas to the rays of its propagation link, which the sectors of a site share |
 | Scenario, family | a scenario is one conf file (e.g. `UMa_NLOS`), as in [Geometry-based stochastic model](python_api.html#sec-geometry-based-stochastic-model); a scenario family (e.g. `UMa`) holds the scenarios of one environment for the LOS and indoor states. The `scenario` value of a row is a family, which draws the states of each link, or a scenario, which fixes them |
 | Wrap-around | copies (images) of the sites, displaced by `layout["wrap"]`, so that a cluster of cells tiles the plane; each link uses one image, see the Notes of [[layout]] |
+| Screen | a rectangle on the map that stands for a blocker (a person, a vehicle) and attenuates the rays of nearby terminals (TR 38.901 blockage model B), see `screens` in [[layout]] |
 
 **Conventions.** Angles are in radians in the dicts and in degrees in the CSV files. Indices are 0-based, as in C++,
 except `i_antenna`, the antenna of a node, where 0 is the generic antenna and 1 the first antenna of the layout. Random
@@ -104,8 +105,26 @@ Layout dict
 | `antenna` | list `[n_antenna]` of lists | Evaluated arrays ([[arrayant]]), one for all bands or one per band; empty = not evaluated |
 | `antenna_cols` | list of str | Names of the antenna columns of the lines in `antenna_args` |
 | `antenna_args` | list `[n_antenna]` of lists of str | Antenna descriptions, one line for all bands or one per band (see [[eval_antennas]]) |
-| `wrap` | `(2, 1)` or `(2, 2)` | Lattice vectors of the wrap-around in [m], one per column (see Notes); empty = none |
+| `wrap` | `(2, 1)` or `(2, 2)` | Lattice vectors of the wrap-around in [m], one per column (see below); empty = none |
 | `pairing` | int64, `(2, n_pair)` | Site index and terminal index of the linked pairs, 0-based; empty = all pairs |
+| `screens` | dict | Blockage screens near the terminals, keys below; `{}` = none |
+
+- **Inputs**: a key that is missing or None counts as empty. Unknown keys raise `ValueError` unless `strict` is `False`
+  (argument of the call or key of the dict; see [General usage notes](python_api.html#sec-general-usage-notes)); each
+  nested dict has its own `strict`
+- **Wrap vectors**: two vectors form a reduced basis,
+  $0 \le a_1 \cdot a_2 \le \min(\lvert a_1 \rvert^2, \lvert a_2 \rvert^2) / 2$, so that $\pm a_1$, $\pm a_2$ and
+  $\pm(a_1 - a_2)$ are the shortest lattice vectors
+- **Wrap-around**: a cluster of a few rings of sites is finite, so the cells at its edge lack the interferers that
+  surround them in a large network. With `wrap`, the cluster is repeated periodically by the lattice vectors, and each
+  link uses the copy (image) of its site nearest to the first position of the terminal, kept for the whole track, which
+  the channel generation treats as a site of its own (TR 38.901 Table 7.8-1: geographical distance based wrapping;
+  clause 7.5, step 1). Every terminal then has neighbors on all sides, as in the middle of a network. One vector
+  repeats the cluster along one direction, e.g. along a road
+- **Validity**: the functions that need a valid layout check both node dicts (sizes, `offset`, finite positions and
+  orientations, names, ranges and the rules of the [columns](formats.html#layout-csv-columns)) and `links`, the values
+  that the nodes of one site or terminal share ([Nodes and rows](formats.html#layout-csv-rows)), the antenna lists (a
+  node with a band that is not set is reported), the frequencies, `wrap`, `pairing` and `screens`
 
 **Keys of the node dicts `layout["tx"]` and `layout["rx"]`:**
 
@@ -132,6 +151,9 @@ Layout dict
 | `extra_names` | list of str `[n_extra]` | Names of unknown CSV columns |
 | `extra` | list `[n_extra]` of lists `[n_row]` of str | Their cells as text |
 
+- **Rows of a node**: the rows of node `i` are `offset[i]` to `offset[i + 1] - 1` (the last node to the end), so each
+  node has at least one row
+
 **Keys of `layout["links"]`:**
 
 | Key | Shape | Description |
@@ -157,42 +179,55 @@ Layout dict
 | `conf_files` | list of str | Resolved paths of the conf files; empty = not resolved |
 | `layout_hash` | int | Hash of the layout keys that determine the links (see [[init_link_states]]) |
 
-- **Rows of a node**: the rows of node `i` are `offset[i]` to `offset[i + 1] - 1` (the last node to the end), so each
-  node has at least one row
-- **Inputs**: a key that is missing or None counts as empty. Unknown keys raise `ValueError` unless `strict` is `False`
-  (argument of the call or key of the dict; see [General usage notes](python_api.html#sec-general-usage-notes)); each
-  nested dict has its own `strict`
-- **Wrap vectors**: two vectors form a reduced basis,
-  $0 \le a_1 \cdot a_2 \le \min(\lvert a_1 \rvert^2, \lvert a_2 \rvert^2) / 2$, so that $\pm a_1$, $\pm a_2$ and
-  $\pm(a_1 - a_2)$ are the shortest lattice vectors
-- **Wrap-around**: a cluster of a few rings of sites is finite, so the cells at its edge lack the interferers that
-  surround them in a large network. With `wrap`, the cluster is repeated periodically by the lattice vectors, and each
-  link uses the copy (image) of its site nearest to the first position of the terminal, kept for the whole track, which
-  the channel generation treats as a site of its own (TR 38.901 Table 7.8-1: geographical distance based wrapping;
-  clause 7.5, step 1). Every terminal then has neighbors on all sides, as in the middle of a network. One vector
-  repeats the cluster along one direction, e.g. along a road
-- **Validity**: the functions that need a valid layout check both node dicts (sizes, `offset`, finite positions and
-  orientations, names, ranges and the rules of the [columns](formats.html#layout-csv-columns)) and `links`, the values
-  that the nodes of one site or terminal share ([Nodes and rows](formats.html#layout-csv-rows)), the antenna lists (a
-  node with a band that is not set is reported), the frequencies, `wrap` and `pairing`
+**Keys of `layout["screens"]`:**
+
+| Key | Shape | Description |
+| --- | --- | --- |
+| `pos` | `(3, n_screen)` | Centers at time 0 in [m] |
+| `size` | `(2, n_screen)` | Width, height in [m], > 0 |
+| `speed` | `(n_screen,)` | Speed in [m/s], >= 0; empty = 0 |
+| `direction` | `(n_screen,)` | Azimuth of travel in [rad]; empty = 0 |
+| `range` | `(n_screen,)` | Range in [m], > 0 (see below); empty = Inf |
+
+- **Screens**: rectangular screens on the map that block rays at the terminals (TR 38.901 clause 7.6.4.2, blockage
+  model B); recommended sizes are in Table 7.6.4.2-5, e.g. 0.3 × 1.7 m for a person or 4.8 × 1.4 m for a vehicle
+  - **Applied by**: the channels of the layout ([[get_channels_layout]], [[get_channels_from_rays]]),
+    [[attach_terminals]] with `"rsrp"` and [[export_rays_qrt]], to each ray with [[screen_loss]]; the coupling-gain
+    attachment ignores them
+  - **Motion**: each screen moves on a straight horizontal line: from `pos` at time 0 by `speed` · t toward the azimuth
+    `direction`
+  - **Time**: a snapshot has the screens at its time: `times`, else the row time of the terminal (from `time`, or from
+    the arc length and `speed`; 0 without); `"rsrp"` takes the time of the first row
+  - **Rays**: the screens act at the Rx end of each link (the terminals). LOS rays arrive from the Tx; NLOS and GR rays
+    use their last-bounce scatterer as source where the rays have scatterers (`"drift"`, or rays from [[generate_rays]]
+    with `"scatterers"`), else the plane wave of the TR
+  - **Range**: the largest distance from the terminal at which a screen acts. The loss falls slowly with the distance,
+    e.g. 6 dB at 100 m for a vehicle on the ray at 30 GHz; a finite value leaves out distant screens to save time (about
+    45 ns per ray, screen and snapshot), at the cost of their loss
+  - **Uplink**: the layout channels are downlink channels; their reverse ([[channel.reverse]]) has the screens at the
+    terminal as well
+  - **Storage**: [[layout.csv_write]] writes them to a CSV file of their own
+    ([Layout CSV files](formats.html#layout-csv-screens))
 SECTION_DESC!*/
 
 /*!MD
 # layout.csv_read
-Read the Tx and Rx CSV files of a layout
+Read the Tx, Rx and screens CSV files of a layout
 
-- Reads the Tx file and the Rx file of a layout in the [Layout CSV format](formats.html#layout_csv) and returns the
-  layout, with angles in rad
+- Reads the Tx file, the Rx file and optionally the screens file of a layout in the
+  [Layout CSV format](formats.html#layout_csv) and returns the layout, with angles in rad
 - Generates the antennas of the nodes from their antenna columns, unless the flag `"noeval"` is given
-- Keeps unknown columns and returns their names, so that a typo in a column name is visible
+- Keeps unknown columns of the node files and returns their names, so that a typo in a column name is visible; the
+  screens file has fixed columns and rejects others
 
 ## Usage:
 ```
-layout, extra_tx, extra_rx = quadriga_lib.layout.csv_read( fn_tx, fn_rx, *, center_freq, flags )
+layout, extra_tx, extra_rx = quadriga_lib.layout.csv_read( fn_tx, fn_rx, fn_screens, *, center_freq, flags )
 ```
 
 ## Inputs:
 - **`fn_tx`**, **`fn_rx`** — Tx and Rx CSV files, str or path-like; `""` = no Tx nodes or no Rx nodes
+- **`fn_screens`** — Screens CSV file (`screens` in [[layout]]), str or path-like; `""` = no screens; default: `""`
 - **`center_freq`** — Simulation frequencies in [Hz], strictly ascending and positive; `None` = from the files;
   `(n_freq,)`; default: None
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
@@ -222,39 +257,43 @@ layout, extra_tx, extra_rx = quadriga_lib.layout.csv_read( fn_tx, fn_rx, *, cent
 MD!*/
 py::tuple layout_csv_read(const py::handle &fn_tx,
                           const py::handle &fn_rx,
+                          const py::handle &fn_screens,
                           py::handle center_freq,
                           py::handle flags)
 {
     const std::string fn_tx_s = qd_python_path(fn_tx, "fn_tx");
     const std::string fn_rx_s = qd_python_path(fn_rx, "fn_rx");
+    const std::string fn_screens_s = qd_python_path(fn_screens, "fn_screens");
     const auto center_freq_a = qd_python_numpy2arma_Col<double>(center_freq, true);
     const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
 
     std::vector<std::string> extra_tx, extra_rx;
-    const auto lay = quadriga_lib::layout_csv_read(fn_tx_s, fn_rx_s, center_freq_a, flags_l, &extra_tx, &extra_rx);
+    const auto lay = quadriga_lib::layout_csv_read(fn_tx_s, fn_rx_s, fn_screens_s, center_freq_a, flags_l, &extra_tx, &extra_rx);
     return py::make_tuple(qd_python_layout2dict(lay), qd_python_copy2list(extra_tx), qd_python_copy2list(extra_rx));
 }
 
 /*!MD
 # layout.csv_write
-Write a layout to the Tx and Rx CSV files
+Write a layout to the Tx, Rx and screens CSV files
 
-- Writes the Tx nodes to the Tx file and the Rx nodes to the Rx file in the
-  [Layout CSV format](formats.html#layout_csv); reading the files back gives the same layout within the written digits
-  (single precision), except for `name` and `links`, which are not stored
-- Antennas without a description, e.g. a measured array set with [[set_antenna_array]], are written to QDANT files next
-  to the CSV file
-- A failed call leaves the existing files unchanged
+- Writes a layout to CSV files in the [Layout CSV format](formats.html#layout_csv): the Tx nodes to the Tx file, the Rx
+  nodes to the Rx file and the screens to the screens file
+- Reading the files back with [[layout.csv_read]] gives the same layout, except for `name` and `links`, which are not
+  stored, and for numbers, which are stored in single precision
+- Antennas without a description, e.g. a measured array set with [[set_antenna_array]], go to QDANT files next to the
+  CSV file
+- All files are replaced together; a failed call leaves the existing files unchanged
 
 ## Usage:
 ```
-quadriga_lib.layout.csv_write( fn_tx, fn_rx, layout, *, flags, strict )
+quadriga_lib.layout.csv_write( layout, fn_tx, fn_rx, fn_screens, *, flags, strict )
 ```
 
 ## Inputs:
-- **`fn_tx`**, **`fn_rx`** — Tx and Rx CSV files, str or path-like; `""` = not written; different files (also if the
-  paths are spelled differently)
 - **`layout`** — Layout, must be valid, see [[layout]]
+- **`fn_tx`**, **`fn_rx`** — Tx and Rx CSV files, str or path-like; `""` = not written
+- **`fn_screens`** — Screens CSV file (`screens` in [[layout]]), str or path-like; `""` = not written; a layout without
+  screens gives a file with the header line only; default: `""`
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
   default: none
   - `"full"`: every cell is written; without it, cells that the reader fills in are left empty
@@ -262,6 +301,7 @@ quadriga_lib.layout.csv_write( fn_tx, fn_rx, layout, *, flags, strict )
   (missing: reject); default: `None`
 
 ## Notes:
+- **Files**: the written files must be different files, also if their paths are spelled differently
 - **Rules of the writer**: the columns written, the number format, the compact form, the names of the QDANT files and
   what cannot be written are described in [Writing](formats.html#layout-csv-writing)
 - **QDANT files**: one file `<stem>_<k>.qdant` per antenna without description, with one entry per band. Files of this
@@ -272,15 +312,17 @@ quadriga_lib.layout.csv_write( fn_tx, fn_rx, layout, *, flags, strict )
 ## See also:
 - [[layout.csv_read]] (reads a layout)
 MD!*/
-void layout_csv_write(const py::handle &fn_tx,
+void layout_csv_write(const py::dict &layout,
+                      const py::handle &fn_tx,
                       const py::handle &fn_rx,
-                      const py::dict &layout,
+                      const py::handle &fn_screens,
                       py::handle flags,
                       const py::handle &strict)
 {
     const std::string fn_tx_s = qd_python_path(fn_tx, "fn_tx");
     const std::string fn_rx_s = qd_python_path(fn_rx, "fn_rx");
+    const std::string fn_screens_s = qd_python_path(fn_screens, "fn_screens");
     const auto lay = qd_python_dict2layout(layout, true, "layout", strict);
     const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
-    quadriga_lib::layout_csv_write(fn_tx_s, fn_rx_s, lay, flags_l);
+    quadriga_lib::layout_csv_write(lay, fn_tx_s, fn_rx_s, fn_screens_s, flags_l);
 }

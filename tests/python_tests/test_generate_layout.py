@@ -24,7 +24,7 @@ if package_path not in sys.path:
 import quadriga_lib
 
 
-LAYOUT_KEYS = ["name", "tx", "rx", "links", "seed", "center_freq", "antenna", "antenna_cols", "antenna_args", "wrap", "pairing"]
+LAYOUT_KEYS = ["name", "tx", "rx", "links", "seed", "center_freq", "antenna", "antenna_cols", "antenna_args", "wrap", "pairing", "screens"]
 
 
 def same(a, b):

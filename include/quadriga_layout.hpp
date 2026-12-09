@@ -82,6 +82,21 @@ namespace quadriga_lib
         std::string is_valid() const;                     // Empty string if valid, else an error message
     };
 
+    // Rectangular screens on the map that block rays at the terminals (TR 38.901 clause 7.6.4.2, blockage model B)
+    // - Each screen moves on a straight horizontal line: its center at time t is pos + speed · t · (cos(direction), sin(direction), 0)
+    class layout_screens
+    {
+      public:
+        arma::mat pos;                                    // Screen centers at time 0 in [m], [3, n_screen]
+        arma::mat size;                                   // Width and height in [m], [2, n_screen]
+        arma::vec speed;                                  // Speed in [m/s], [n_screen]; empty = all 0
+        arma::vec direction;                              // Azimuth of travel in [rad], [n_screen]; empty = all 0
+        arma::vec range;                                  // Largest distance from the terminal at which a screen acts in [m], [n_screen]; empty = all Inf
+
+        arma::uword n_screen() const;                     // Number of screens
+        std::string is_valid() const;                     // Empty string if valid, else an error message
+    };
+
     // A network layout: Tx and Rx nodes with tracks, scenarios and antennas
     class layout
     {
@@ -96,33 +111,36 @@ namespace quadriga_lib
         std::vector<std::vector<std::string>> antenna_args;      // CSV lines of the antenna columns, [n_antenna][0, 1 or n_freq]; "" = evaluated array
         arma::mat wrap;                                   // Lattice vectors in [m], one per column, [2, 1] or [2, 2]; empty = none
         arma::umat pairing;                               // Tx site index and Rx terminal index of each linked pair, 0-based, [2, n_pair]; empty = all pairs
+        layout_screens screens;                           // Blockage screens; empty = none
 
         arma::uword n_antenna() const;                    // Length of antenna_args, or of antenna if there are no arguments
         void eval_antennas(const double_list &center_freq = {}); // Generates 'antenna' from 'antenna_args'; a given list in [Hz] replaces center_freq
         std::string is_valid() const;                     // Empty string if valid, else an error message
     };
 
-    // Read the Tx and Rx CSV files of a layout
-    // - Either file name may be "" for no nodes on that side
+    // Read the Tx, Rx and screens CSV files of a layout
+    // - Any file name may be "" for no nodes on that side, or no screens
     // - Antenna columns are composed into antenna_args, antenna_cols and i_antenna; equal descriptions share one entry
     // - Without "noeval", the arrays are generated as by layout.eval_antennas()
     layout layout_csv_read(
         const std::string &fn_tx,                         // Tx CSV file, "" = no Tx nodes
         const std::string &fn_rx,                         // Rx CSV file, "" = no Rx nodes
+        const std::string &fn_screens = {},               // Screens CSV file, "" = no screens
         const double_list &center_freq = {},              // Simulation frequencies in [Hz]; empty = from the files
         const flag_list &flags = {},                       // Options "noeval" (antenna stays empty; without it, the antennas are generated)
         std::vector<std::string> *extra_tx = nullptr,     // Optional output: names of unknown Tx columns
         std::vector<std::string> *extra_rx = nullptr);    // Optional output: names of unknown Rx columns
 
-    // Write a layout to the Tx and Rx CSV files
-    // - Either file name may be "" for not written; all files are composed and written to temporary files first, and
+    // Write a layout to the Tx, Rx and screens CSV files
+    // - Any file name may be "" for not written; all files are composed and written to temporary files first, and
     //   only then are the existing files replaced
     // - Antenna bands that are evaluated arrays without text go to QDANT files <stem>_<k>.qdant next to the CSV file;
     //   such files that the new CSV files do not reference are deleted
     void layout_csv_write(
+        const layout &layout,                             // Layout
         const std::string &fn_tx,                         // Tx CSV file, "" = not written
         const std::string &fn_rx,                         // Rx CSV file, "" = not written
-        const layout &layout,                             // Layout
+        const std::string &fn_screens = {},               // Screens CSV file, "" = not written
         const flag_list &flags = {});                      // Options "full" (every cell written; without it, empty cells where the format allows)
 
     // Set the antenna of nodes from the arguments of generate_antenna; the layout stores them as an antenna line

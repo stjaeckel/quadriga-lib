@@ -43,7 +43,7 @@ def same(a, b):
     return a == b
 
 
-LAYOUT_KEYS = ["name", "tx", "rx", "links", "seed", "center_freq", "antenna", "antenna_cols", "antenna_args", "wrap", "pairing"]
+LAYOUT_KEYS = ["name", "tx", "rx", "links", "seed", "center_freq", "antenna", "antenna_cols", "antenna_args", "wrap", "pairing", "screens"]
 
 
 class test_case(unittest.TestCase):
@@ -142,7 +142,7 @@ class test_case(unittest.TestCase):
 
     def test_errors(self):
         with self.assertRaisesRegex(TypeError, "incompatible function arguments"):  # center_freq is keyword-only
-            quadriga_lib.layout.csv_read(self.fn_tx, self.fn_rx, [2e9, 3.5e9])
+            quadriga_lib.layout.csv_read(self.fn_tx, self.fn_rx, "", [2e9, 3.5e9])
         with self.assertRaises(TypeError):
             quadriga_lib.layout.csv_read(self.fn_tx)
         with self.assertRaisesRegex(TypeError, "Input 'fn_tx' must be a str or path-like object"):

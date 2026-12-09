@@ -991,7 +991,8 @@ static inline py::object qd_pl_wr(const std::string &x) { return py::str(x); }
     X(anchor_freq, 1) X(polvar, 1) X(sns, 1) X(bandwidth, 1) X(n_ray_max, 1) X(conf_files, 0) X(layout_hash, 1)
 #define QD_PL_LAYOUT(X)                                                                                                \
     X(name, 0) X(tx, 1) X(rx, 1) X(links, 1) X(seed, 1) X(center_freq, 0) X(antenna, 1) X(antenna_cols, 0)             \
-    X(antenna_args, 1) X(wrap, 0) X(pairing, 0)
+    X(antenna_args, 1) X(wrap, 0) X(pairing, 0) X(screens, 1)
+#define QD_PL_SCREENS(X) X(pos, 0) X(size, 0) X(speed, 0) X(direction, 0) X(range, 0)
 
 #define QD_PL_NAME(m, k) #m,
 #define QD_PL_READ_0(m) qd_pl_rd(d, #m, o.m, var_name, view);
@@ -1113,6 +1114,26 @@ static inline py::dict qd_python_links2dict(const quadriga_lib::layout_links &o)
     return qd_pl_ordered(d, qd_pl_links_keys);
 }
 
+// -------------------------------- layout_screens --------------------------------
+
+static const std::vector<std::string> qd_pl_screens_keys = {QD_PL_SCREENS(QD_PL_NAME)};
+
+static inline quadriga_lib::layout_screens qd_python_dict2screens(const py::dict &d, bool view, const std::string &var_name,
+                                                                  const py::handle &strict)
+{
+    qd_python_check_keys(d, qd_pl_screens_keys, var_name, strict);
+    quadriga_lib::layout_screens o;
+    QD_PL_SCREENS(QD_PL_READ)
+    return o;
+}
+
+static inline py::dict qd_python_screens2dict(const quadriga_lib::layout_screens &o)
+{
+    py::dict d;
+    QD_PL_SCREENS(QD_PL_WRITE)
+    return d;
+}
+
 // -------------------------------- layout --------------------------------
 
 static const std::vector<std::string> qd_pl_layout_keys = {QD_PL_LAYOUT(QD_PL_NAME)};
@@ -1132,6 +1153,8 @@ static inline quadriga_lib::layout qd_python_dict2layout(const py::dict &d, bool
         o.rx = qd_python_dict2nodes(sub, view, var_name + ".rx", strict);
     if (qd_pl_get_dict(d, "links", sub, var_name))
         o.links = qd_python_dict2links(sub, view, var_name + ".links", strict);
+    if (qd_pl_get_dict(d, "screens", sub, var_name))
+        o.screens = qd_python_dict2screens(sub, view, var_name + ".screens", strict);
     py::object v = qd_pl_item(d, "seed");
     if (!v.is_none())
         o.seed = qd_pl_seed(v, var_name + ".seed");
@@ -1175,6 +1198,7 @@ static inline py::dict qd_python_layout2dict(const quadriga_lib::layout &o)
     d["tx"] = qd_python_nodes2dict(o.tx);
     d["rx"] = qd_python_nodes2dict(o.rx);
     d["links"] = qd_python_links2dict(o.links);
+    d["screens"] = qd_python_screens2dict(o.screens);
     d["seed"] = (long long)o.seed;
     py::list antenna;
     for (const auto &bands : o.antenna)
@@ -1192,6 +1216,7 @@ static inline py::dict qd_python_layout2dict(const quadriga_lib::layout &o)
 #undef QD_PL_NODES
 #undef QD_PL_LINKS
 #undef QD_PL_LAYOUT
+#undef QD_PL_SCREENS
 #undef QD_PL_NAME
 #undef QD_PL_READ_0
 #undef QD_PL_READ_1

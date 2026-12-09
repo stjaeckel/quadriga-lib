@@ -1,10 +1,10 @@
 +++
 title = "Layout CSV files"
-summary = "Two CSV files that hold a network layout: the Tx and Rx nodes with their tracks, scenarios and antennas"
+summary = "CSV files that hold a network layout: the Tx and Rx nodes with their tracks, scenarios and antennas, and the blockage screens"
 order = 3
 +++
 
-A network layout is stored in two CSV files of the same format: the Tx file holds the Tx nodes (base stations, access points), the Rx file the Rx nodes (user terminals). Each line is one row of a node: a position with an orientation and the values that apply from there on. Each column is one parameter; only `name`, `x`, `y` and `z` are required, the others are optional and may come in any order. The terms (node, site, terminal, row, band) are those of the section "Network layouts and mobility" of the API pages.
+A network layout is stored in two CSV files of the same format: the Tx file holds the Tx nodes (base stations, access points), the Rx file the Rx nodes (user terminals). Each line is one row of a node: a position with an orientation and the values that apply from there on. Each column is one parameter; only `name`, `x`, `y` and `z` are required, the others are optional and may come in any order. The terms (node, site, terminal, row, band) are those of the section "Network layouts and mobility" of the API pages. A third, optional file holds the blockage screens of the layout ([Screens file](#layout-csv-screens)).
 
 Related functions:
 
@@ -129,6 +129,29 @@ BS2,,,,28e9,,
 ```
 
 `BS1` has its own array per band; `BS2` uses the same design in both bands, with half-wavelength spacing in each. Rx nodes without `center_freq` take both bands.
+
+## Screens file {#layout-csv-screens}
+
+The screens file holds the blockage screens of a layout (`layout.screens`, TR 38.901 blockage model B), one screen per line. The syntax is that of the node files ([Syntax](#layout-csv-syntax)); its columns are fixed:
+
+| Column | Unit | Required | Meaning | Empty cell or omitted column |
+| --- | --- | --- | --- | --- |
+| `x`, `y`, `z` | m | yes | Center of the screen at time 0 | not allowed |
+| `width`, `height` | m | yes | Size of the screen, > 0 | not allowed |
+| `speed` | m/s | no | Speed of a straight horizontal motion, >= 0 | 0 |
+| `direction_az` | deg | no | Azimuth of the motion | 0 |
+| `range` | m | no | Largest distance from a terminal at which the screen acts, > 0 | Inf |
+
+Example: a person standing beside a terminal and a vehicle that drives along the x-axis at 10 m/s:
+
+```text
+x,y,z,width,height,speed,direction_az
+52,18,0.85,0.3,1.7,,
+0,25,0.7,4.8,1.4,10,0
+```
+
+- Another column name is an error.
+- The writer leaves out an optional column whose values are all the default, unless the flag `"full"` is given. A layout without screens gives a file with the header line only.
 
 ## Reading {#layout-csv-reading}
 

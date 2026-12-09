@@ -121,6 +121,18 @@ assert_throws( @() call( true ), 'Input ''flags'' must be a char array, a string
 assert_throws( @() call( 'y' ), 'Input ''flags'' has the unknown flag ''y''; allowed: ''rays'', ''phase'', ''drift'', ''oxygen'', ''nolinkgain''.' );   % C++
 assert_throws( @() call( { 'oxygen', 'oxygen' } ), 'Input ''flags'' has the flag ''oxygen'' more than once.' );       % C++
 
+%% Screens: a screen 2 m in front of the UT on the LOS ray of a LOS link lowers the power
+fn_tx_l = 'test_get_channels_layout_tx_los.csv';
+fn_rx_l = 'test_get_channels_layout_rx_los.csv';
+cleanup_l = onCleanup( @() delete_files( { fn_tx_l, fn_rx_l } ) ); %#ok<NASGU>
+write_text( fn_tx_l, 'name,x,y,z,scenario\nA,0,0,25,UMa_LOS\n' );
+write_text( fn_rx_l, 'name,x,y,z,indoor\nU1,100,0,1.5,0\n' );
+Ll = quadriga_lib.layout_csv_read( fn_tx_l, fn_rx_l, '', 3.5e9 );
+c0 = quadriga_lib.get_channels_layout( Ll, [], [], [], 0.5, '', 5 );
+Ll.screens = struct( 'pos', [ 98; 0; 1.5 ], 'size', [ 1; 4 ] );
+c1 = quadriga_lib.get_channels_layout( Ll, [], [], [], 0.5, '', 5 );
+assertTrue( power( c1(1) ) < 0.5 * power( c0(1) ) );
+
 %% Outputs: none and fewer
 quadriga_lib.get_channels_layout( L2 );
 assertTrue( isequaln( ans, ch2 ) );
@@ -172,7 +184,7 @@ end
 function L = make_layout(fn_tx, fn_rx, freq)
 write_text( fn_tx, 'name,x,y,z,scenario\nA,0,0,25,UMa\nB,1000,0,25,UMa\n' );
 write_text( fn_rx, 'name,x,y,z,indoor,speed,direction_az\nU1,100,0,1.5,0,2,90\nU2,900,0,1.5,0,,\n' );
-L = quadriga_lib.layout_csv_read( fn_tx, fn_rx, freq );
+L = quadriga_lib.layout_csv_read( fn_tx, fn_rx, '', freq );
 end
 
 % Layout: sites A and B with two sectors each (headings 20, 200, 100 and 220 deg) and directional antennas; terminals U1
@@ -180,7 +192,7 @@ end
 function L = make_sectors(fn_tx, fn_rx, freq)
 write_text( fn_tx, 'name,sector,x,y,z,heading,scenario\nA,0,0,0,25,20,UMa\nA,1,,,,200,\nB,0,1000,0,25,100,UMa\nB,1,,,,220,\n' );
 write_text( fn_rx, 'name,sector,x,y,z,indoor\nU1,0,100,30,1.5,0\nU1,1,,,,\nU2,0,900,-40,1.5,0\n' );
-L = quadriga_lib.layout_csv_read( fn_tx, fn_rx, freq );
+L = quadriga_lib.layout_csv_read( fn_tx, fn_rx, '', freq );
 L.tx.scenpar_override = struct( 'NumClusters', 5 * ones( 4, 1 ), 'NumSubPaths', 4 * ones( 4, 1 ), 'NumClusters_min', zeros( 4, 1 ) );
 L = quadriga_lib.set_antenna( L, '3GPP', struct( 'panel', [ 2, 1, 1, 1 ] ) );
 end

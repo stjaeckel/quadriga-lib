@@ -198,7 +198,8 @@ TEST_CASE("screen_loss - random rays and screens equal the transcription")
         {
             double e = 0.0;
             for (arma::uword s = 0; s < n_scr; ++s)
-                e += ref_one(fc(k), tx, rx, az(i), el(i), pos.col(s), size(0, s), size(1, s), type(i) == 0);
+                e += type(i) == 0 ? ref_one(fc(k), tx, rx, az(0), el(0), pos.col(s), size(0, s), size(1, s), true) // LOS: from the Tx
+                                  : ref_one(fc(k), tx, rx, az(i), el(i), pos.col(s), size(0, s), size(1, s), false);
             INFO("ray " << i << ", frequency " << k);
             CHECK(std::abs(L(i, k) - e) <= 1e-9);
             n_pos += (e > 1.0) ? 1 : 0;
@@ -291,4 +292,22 @@ TEST_CASE("screen_loss - input validation")
                          std::invalid_argument, Message("Input 'lbs_pos' must have 3 rows and n_ray columns."));
     CHECK_THROWS_MATCHES(quadriga_lib::screen_loss(fc, tx, rx, a, a, c, s, {}, arma::mat{{1.0, nan_v}, {0.0, 0.0}, {0.0, 0.0}}),
                          std::invalid_argument, Message("Input 'lbs_pos' must be finite."));
+}
+
+TEST_CASE("screen_loss - a LOS ray arrives from the Tx, whatever its angles say")
+{
+    // UT moved 5 m from the position of its ray data: the stale LOS angles point beside a person standing 3 m from the UT
+    // on the true LOS line; the loss equals that with the true angles
+    const arma::vec T = {0.0, 0.0, 25.0}, R = {60.0, 5.0, 1.5}, d = T - R;
+    const double az = std::atan2(d(1), d(0)), el = std::asin(d(2) / arma::norm(d));
+    const arma::vec P = R + 3.0 / arma::norm(d) * d;
+    const arma::mat pos = arma::mat(arma::vec{P(0), P(1), 1.5 + 3.0 * d(2) / arma::norm(d)}), size = arma::mat(arma::vec{0.3, 1.7});
+    const arma::u32_vec los = {0};
+    const arma::mat good = quadriga_lib::screen_loss({28.0e9}, T, R, arma::vec{az}, arma::vec{el}, pos, size, los);
+    const arma::mat stale = quadriga_lib::screen_loss({28.0e9}, T, R, arma::vec{std::atan2(-1.5, -60.0) + 3.14159265358979}, arma::vec{0.3}, pos, size, los);
+    CHECK(good(0, 0) > 5.0);
+    CHECK(std::abs(stale(0, 0) - good(0, 0)) < 1e-12);
+    // An NLOS ray keeps its angles: the same angles as the stale LOS ray miss the screen
+    const arma::mat nlos = quadriga_lib::screen_loss({28.0e9}, T, R, arma::vec{std::atan2(-1.5, -60.0) + 3.14159265358979}, arma::vec{0.3}, pos, size, arma::u32_vec{2});
+    CHECK(nlos(0, 0) < 1.0);
 }

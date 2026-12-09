@@ -25,8 +25,8 @@ write_text( fn_rx, [ 'name,x,y,z,heading,speed,direction_az,scenario,pairing\n',
 d2r = pi / 180;
 
 %% Basic call: fields, sizes, classes and values
-L = quadriga_lib.layout_csv_read( fn_tx, fn_rx, [ 2e9, 3.5e9 ] );
-assertEqual( fieldnames( L )', { 'name', 'tx', 'rx', 'links', 'seed', 'center_freq', 'antenna', 'antenna_cols', 'antenna_args', 'wrap', 'pairing' } );
+L = quadriga_lib.layout_csv_read( fn_tx, fn_rx, '', [ 2e9, 3.5e9 ] );
+assertEqual( fieldnames( L )', { 'name', 'tx', 'rx', 'links', 'seed', 'center_freq', 'antenna', 'antenna_cols', 'antenna_args', 'wrap', 'pairing', 'screens' } );
 assertEqual( L.name, '' );
 assertEqual( L.seed, int64( -1 ) );
 assertEqual( L.center_freq, [ 2e9; 3.5e9 ] );
@@ -67,17 +67,17 @@ assertEqual( T.offset, uint64( [ 1; 2; 3 ] ) );
 assertEqual( R.offset, uint64( [ 1; 2 ] ) );
 
 %% Optional inputs: center_freq and flags
-L3 = quadriga_lib.layout_csv_read( fn_tx, fn_rx, [ 2e9, 3.5e9 ], 'noeval');         % lines and indices are kept, no arrays
+L3 = quadriga_lib.layout_csv_read( fn_tx, fn_rx, '', [ 2e9, 3.5e9 ], 'noeval');     % lines and indices are kept, no arrays
 assertEqual( size( L3.antenna ), [ 0, 1 ] );
 assertEqual( L3.antenna_args, L.antenna_args );
 assertEqual( L3.tx.i_antenna, T.i_antenna );
-assertEqual( quadriga_lib.layout_csv_read( fn_tx, fn_rx, [ 2e9, 3.5e9 ] ), L );
+assertEqual( quadriga_lib.layout_csv_read( fn_tx, fn_rx, '', [ 2e9, 3.5e9 ] ), L );
 write_text( fn_tx, 'name,x,y,z,center_freq\nA,0,0,10,1e9\nA,,,,2e9\n' );          % frequencies from the file
 Lf = quadriga_lib.layout_csv_read( fn_tx, '' );
 assertEqual( Lf.center_freq, [ 1e9; 2e9 ] );
-Lf = quadriga_lib.layout_csv_read( fn_tx, '', [], 'noeval');
+Lf = quadriga_lib.layout_csv_read( fn_tx, '', '', [], 'noeval');
 assertEqual( Lf.center_freq, [ 1e9; 2e9 ] );
-Lf = quadriga_lib.layout_csv_read( fn_tx, '', [ 1e9, 2e9 ] );
+Lf = quadriga_lib.layout_csv_read( fn_tx, '', '', [ 1e9, 2e9 ] );
 assertEqual( Lf.center_freq, [ 1e9; 2e9 ] );
 
 %% Outputs: none and fewer, extra columns
@@ -85,17 +85,17 @@ write_text( fn_tx, [ 'name,sector,x,y,z,heading,tilt,antenna,panel,note\n', ...
     'BS1,0,0,0,25,30,10,3gpp,"2,2,1,2",a\n', ...
     'BS1,1,,,,150,,,,\n', ...
     'BS2,0,500,0,25,90,0,dipole,,b\n' ] );
-quadriga_lib.layout_csv_read( fn_tx, fn_rx, [ 2e9, 3.5e9 ] );
+quadriga_lib.layout_csv_read( fn_tx, fn_rx, '', [ 2e9, 3.5e9 ] );
 assertEqual( ans, L );
-[ L5, extra_tx, extra_rx ] = quadriga_lib.layout_csv_read( fn_tx, fn_rx, [ 2e9, 3.5e9 ] );
+[ L5, extra_tx, extra_rx ] = quadriga_lib.layout_csv_read( fn_tx, fn_rx, '', [ 2e9, 3.5e9 ] );
 assertEqual( L5, L );
 assertEqual( extra_tx, { 'note' } );
 assertEqual( extra_rx, cell( 0, 1 ) );
-[ ~, extra_tx2 ] = quadriga_lib.layout_csv_read( fn_tx, fn_rx, [ 2e9, 3.5e9 ] );
+[ ~, extra_tx2 ] = quadriga_lib.layout_csv_read( fn_tx, fn_rx, '', [ 2e9, 3.5e9 ] );
 assertEqual( extra_tx2, extra_tx );
 
 %% Type handling: single and column frequencies, one side only
-assertEqual( quadriga_lib.layout_csv_read( fn_tx, fn_rx, single( [ 2e9; 3.5e9 ] ) ), L );
+assertEqual( quadriga_lib.layout_csv_read( fn_tx, fn_rx, '', single( [ 2e9; 3.5e9 ] ) ), L );
 write_text( fn_rx2, 'name,x,y,z\nU1,1,2,1.5\nU2,3,4,1.5\n' );
 Lr = quadriga_lib.layout_csv_read( '', fn_rx2 );
 assertEqual( numel( Lr.tx.name ), 0 );
@@ -104,10 +104,10 @@ assertEqual( Lr.pairing, zeros( 0, 0, 'uint64' ) );                             
 
 %% Errors
 assert_throws( @() quadriga_lib.layout_csv_read( fn_tx ), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.layout_csv_read( fn_tx, fn_rx, [], [], 1 ), 'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.layout_csv_read( fn_tx, fn_rx, '', [], [], 1 ), 'Wrong number of input arguments.' );
 assert_throws( @() out4( fn_tx, fn_rx ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.layout_csv_read( 1, fn_rx ), 'Input ''fn_tx'' must be a string' );
-assert_throws( @() quadriga_lib.layout_csv_read( fn_tx, fn_rx, [ 3.5e9, 2e9 ] ), 'center_freq' );                   % C++
+assert_throws( @() quadriga_lib.layout_csv_read( fn_tx, fn_rx, '', [ 3.5e9, 2e9 ] ), 'center_freq' );               % C++
 assert_throws( @() quadriga_lib.layout_csv_read( fn_tx, fn_rx ), 'frequenc' );                                       % C++: array spaced in wavelengths
 assert_throws( @() quadriga_lib.layout_csv_read( 'test_layout_csv_read_missing.csv', '' ), 'test_layout_csv_read_missing.csv' );   % C++
 

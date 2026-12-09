@@ -40,7 +40,7 @@ arma::mat quadriga_lib::screen_loss(
 - **`center_freq`** — Carrier frequencies in [Hz], finite and > 0; `[n_freq]`
 - **`tx_pos`** — Tx position in [m]; used by LOS rays; `[3, 1]` or `[1, 3]`
 - **`rx_pos`** — Rx position in [m]; `[3, 1]` or `[1, 3]`
-- **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in [rad], GCS; `[n_ray]`
+- **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in [rad], GCS; not used by LOS rays; `[n_ray]`
 - **`screen_pos`** — Screen centers in [m]; `[3, n_screen]`, `n_screen = 0` allowed; one screen also `[1, 3]`
 - **`screen_size`** — Width and height of each screen in [m], finite and > 0; `[2, n_screen]`; one screen also `[1, 2]`
 - **`path_type`** *(optional)* — Path type, 0 = LOS, 1 = GR, 2 = NLOS; omitted: all NLOS; `[n_ray]`
@@ -55,7 +55,8 @@ arma::mat quadriga_lib::screen_loss(
   distances are those of the screen center in ray coordinates: along the direction from the Rx toward the source of the
   ray (`aoa`, `eoa`), horizontal across it (along `(-sin(aoa), cos(aoa), 0)`, also for a vertical ray), and
   perpendicular to both
-- **Path types**: LOS rays (`path_type` 0) use the path difference over both ends, with the Tx as the source on the ray.
+- **Path types**: LOS rays (`path_type` 0) arrive from the Tx, whatever `aoa` and `eoa` say (e.g. angles of ray data at
+  other positions), and use the path difference over both ends with the Tx as the source.
   NLOS and GR rays use, as in the TR, the distance to the receiver only (a plane wave: screens beyond the last scatterer
   also attenuate), or with `lbs_pos` the path difference over both ends with their last-bounce scatterer as the source
   (GR: the specular point). GR rays are not covered by the TR. A screen behind the receiver, and in the two-end forms
@@ -70,6 +71,7 @@ arma::mat quadriga_lib::screen_loss(
 
 ## See also:
 - [[gbsm_channel]] (applies the loss per ray and snapshot)
+- [[layout_screens]] (screens in a layout, applied by its channel functions)
 - [[ssf_paths]] (arrival angles at moved positions)
 MD!*/
 
@@ -132,12 +134,16 @@ arma::mat quadriga_lib::screen_loss(const double_list &center_freq_in,
     arma::mat loss(n_ray, n_freq, arma::fill::zeros);
     for (arma::uword i = 0; i < n_ray; ++i)
     {
-        // Ray coordinates: u along the arrival direction, y horizontal across it, z perpendicular to both
-        const double ca = std::cos(aoa(i)), sa = std::sin(aoa(i)), ce = std::cos(eoa(i)), se = std::sin(eoa(i));
+        // Ray coordinates: u along the arrival direction, y horizontal across it, z perpendicular to both. A LOS ray
+        // arrives from the Tx, whatever 'aoa' and 'eoa' say (e.g. the angles of ray data at other positions)
+        const bool is_los = !path_type.empty() && path_type(i) == 0;
+        double az = aoa(i), el = eoa(i);
+        if (is_los && r_tx > 0.0)
+            az = std::atan2(T[1] - R[1], T[0] - R[0]), el = std::asin(std::max(-1.0, std::min(1.0, (T[2] - R[2]) / r_tx)));
+        const double ca = std::cos(az), sa = std::sin(az), ce = std::cos(el), se = std::sin(el);
         const double u[3] = {ce * ca, ce * sa, se}, y[3] = {-sa, ca, 0.0}, z[3] = {-se * ca, -se * sa, ce};
         // Both ends (D1 + D2 - r) for LOS with the Tx as source, and for NLOS and GR with their last-bounce scatterer
         // (plane wave of the TR: source at infinity, the far-end term is 0)
-        const bool is_los = !path_type.empty() && path_type(i) == 0;
         const double r = is_los ? r_tx : lbs_pos.empty() ? arma::datum::inf : dist(lbs_pos.colptr(i));
         for (arma::uword s = 0; s < n_scr; ++s)
         {

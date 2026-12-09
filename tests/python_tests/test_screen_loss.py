@@ -37,8 +37,11 @@ class test_case(unittest.TestCase):
         L1 = gbsm.screen_loss(FC.astype(np.float32), TX, RX, np.array([AZ]), np.array([EL]),
                               (RX + 2 * U)[:, None], np.array([[0.3], [1.7]]), path_type=[2])
         npt.assert_allclose(L1, L, rtol=1e-6)
-        # LOS beyond the Tx, NLOS not limited; no screens
-        L2 = gbsm.screen_loss(FC, TX, RX, [AZ, AZ], [EL, EL], (RX + 40 * U)[:, None], [[0.3], [1.7]], path_type=[0, 2])
+        # Rays along the direction of the Tx, a screen beyond it: LOS ends at the Tx, NLOS not limited; no screens
+        D = np.asarray(TX, float) - np.asarray(RX, float)
+        azl, ell = np.arctan2(D[1], D[0]), np.arcsin(D[2] / np.linalg.norm(D))
+        P = (RX + 40 / np.linalg.norm(D) * D)[:, None]
+        L2 = gbsm.screen_loss(FC, TX, RX, [azl, azl], [ell, ell], P, [[0.3], [1.7]], path_type=[0, 2])
         npt.assert_array_equal(L2[0], [0.0, 0.0])
         self.assertTrue(np.all(L2[1] > 0.0))
         npt.assert_array_equal(gbsm.screen_loss(FC, TX, RX, [AZ], [EL], np.zeros((3, 0)), np.zeros((2, 0))), [[0.0, 0.0]])

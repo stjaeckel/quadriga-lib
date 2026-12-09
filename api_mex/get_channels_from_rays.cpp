@@ -19,8 +19,8 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
   coefficients with the antennas and the motion of the nodes and the link gain; one channel per Tx node, Rx node and
   frequency
 - [[get_channels_layout]] runs all three stages in one call. Use the stages one by one to inspect or edit rays, to
-  generate rays in batches, or to compute several Tx-node selections from the same rays. The layout functions take no
-  loss per ray: for blockage by screens ([[screen_loss]]), compute the channel of a link with [[gbsm_channel]]
+  generate rays in batches, or to compute several Tx-node selections from the same rays. Blockage screens of the
+  layout (`layout.screens`, see [[layout]]) act on each ray in stage 3
 - Only the channel links of the given propagation links and of the pairs in `layout.pairing` (empty: all) are computed;
   the sectors of a site share the rays of their propagation link; `i_tx_node` selects one Tx node per terminal
 - Tracks with several segments are joined by the cross-fade of [[crossfade_segments]], over a ramp centered on the
@@ -83,6 +83,8 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
   link. Nodes without an antenna use the generic antenna, as do antennas that are not evaluated, except the antennas
   listed under **Evaluation** in [[eval_antennas]]. Rays with `vis_region` apply the visibility regions at the Tx array
   of each node in its own orientation, so the sectors of a site share the regions of their link
+- **Screens** (`layout.screens`, see [[layout]]): each path loses the loss of [[screen_loss]] at its snapshot, with the
+  screens at the snapshot time, also in the cross-fade ramps
 - **Frequencies**: rays with `n_freq` entries are used as entry `i_freq` (TR methods), rays with one entry at frequency
   `i_freq` (`'quadriga'`)
 - **Segments**: the snapshots of a segment are those whose row (see [[sample_track]]) is in it; each segment is also

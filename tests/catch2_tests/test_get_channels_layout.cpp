@@ -321,7 +321,7 @@ TEST_CASE("get_channels_layout - a layout written with its seeds gives the same 
     L.tx.seed = {-1, -1, 77};
     quadriga_lib::init_link_states(L);
     qd_layout_files F("get_channels_layout_csv");
-    quadriga_lib::layout_csv_write(F.path("tx.csv"), F.path("rx.csv"), L);
+    quadriga_lib::layout_csv_write(L, F.path("tx.csv"), F.path("rx.csv"));
     quadriga_lib::layout M = quadriga_lib::layout_csv_read(F.path("tx.csv"), F.path("rx.csv"));
     quadriga_lib::init_link_states(M);
     REQUIRE(M.links.n_link() == L.links.n_link());
@@ -585,4 +585,246 @@ TEST_CASE("get_channels_layout - errors of i_tx_node, with and without link stat
         CHECK(thr({2, 0, 5}) == "Entry 2: Input 'i_tx_node' must be the index of a Tx node.");
         quadriga_lib::init_link_states(L);
     }
+}
+
+namespace
+{
+// One UMa site and one UT on a five-row track at 1 m/s (row times 0 to 4 s), LOS by name; small random sets
+quadriga_lib::layout screen_layout()
+{
+    quadriga_lib::layout L;
+    L.tx = qd_layout_points({"BS"}, {0}, arma::mat(arma::vec{0.0, 0.0, 25.0}));
+    L.tx.scenario = {"UMa"};
+    L.tx.scenpar_override["NumClusters"] = {5.0};
+    L.tx.scenpar_override["NumSubPaths"] = {4.0};
+    L.tx.scenpar_override["NumClusters_min"] = {0.0};
+    L.rx = qd_layout_nodes_from({arma::mat{{60.0, 60.0, 60.0, 60.0, 60.0}, {-2.0, -1.0, 0.0, 1.0, 2.0}, {1.5, 1.5, 1.5, 1.5, 1.5}}});
+    L.rx.speed = arma::vec(5, arma::fill::ones);
+    L.rx.scenario = {"UMa_LOS", "UMa_LOS", "UMa_LOS", "UMa_LOS", "UMa_LOS"};
+    L.rx.indoor = arma::s32_vec(5, arma::fill::zeros);
+    L.center_freq = {28.0e9};
+    L.seed = 815;
+    return L;
+}
+
+// A tall screen that moves across the LOS ray (0.5 m/s along y) and a static wide one beside the UT
+quadriga_lib::layout_screens two_screens()
+{
+    quadriga_lib::layout_screens S;
+    S.pos = arma::mat{{57.0, 58.0}, {-1.0, 4.0}, {1.5, 1.0}};
+    S.size = arma::mat{{1.0, 4.8}, {4.0, 2.0}};
+    S.speed = {0.5, 0.0};
+    S.direction = {1.5707963267948966, 0.0};
+    return S;
+}
+
+// Per path and snapshot, path_gain with screens / path_gain without = 10^(-loss / 10), the loss from screen_loss with
+// the paths of the channel without screens (screens do not move the paths); 'lbs': use the LBS of the channel
+// ("drift") or of the kept rays ('rays'), else the plane wave
+void check_screen_gains(const quadriga_lib::channel<double> &c0, const quadriga_lib::channel<double> &c1, const quadriga_lib::layout_screens &S,
+                        const arma::vec &times, const arma::mat *lbs_rays = nullptr)
+{
+    const arma::u32_vec type = qd_layout_par<arma::u32_vec>(c0, "path_type");
+    REQUIRE(c0.path_gain.size() == times.n_elem);
+    double max_loss = 0.0;
+    for (size_t t = 0; t < c0.path_gain.size(); ++t)
+    {
+        arma::mat P = S.pos;
+        for (arma::uword s = 0; s < S.n_screen(); ++s)
+            P(0, s) += S.speed(s) * times(t) * std::cos(S.direction(s)), P(1, s) += S.speed(s) * times(t) * std::sin(S.direction(s));
+        const arma::mat &A = c0.path_angles[t];
+        const arma::mat lbs = !c0.lbs_pos.empty() ? c0.lbs_pos[t] : lbs_rays != nullptr ? *lbs_rays : arma::mat();
+        const arma::mat loss = quadriga_lib::screen_loss(c0.center_freq, c0.tx_pos.col(t), c0.rx_pos.col(t), A.col(2), A.col(3), P, S.size, type, lbs);
+        max_loss = std::max(max_loss, loss.max());
+        const arma::vec expected = c0.path_gain[t] % arma::exp10(-0.1 * loss.col(0));
+        CHECK(arma::approx_equal(c1.path_gain[t], expected, "reldiff", 1e-10));
+    }
+    CHECK(max_loss > 3.0); // the screens block
+}
+} // namespace
+
+TEST_CASE("get_channels_layout - screens: the loss of screen_loss on each path, moving with the row times")
+{
+    quadriga_lib::layout L = screen_layout();
+    quadriga_lib::init_link_states(L);
+    const arma::vec times = {0.0, 1.0, 2.0, 3.0, 4.0};
+    for (const char *mob : {"phase", "drift"})
+    {
+        const std::vector<std::string> flags = {"rays", mob};
+        const auto c0 = quadriga_lib::get_channels_layout(L, flags);
+        quadriga_lib::layout Ls = L;
+        Ls.screens = two_screens();
+        const auto c1 = quadriga_lib::get_channels_layout(Ls, flags);
+        REQUIRE(c0.size() == 1);
+        REQUIRE(c1.size() == 1);
+        check_screen_gains(c0[0], c1[0], Ls.screens, times);
+    }
+}
+
+TEST_CASE("get_channels_from_rays - screens: LBS of the rays in phase, given times, range, taps and two segments")
+{
+    quadriga_lib::layout L = screen_layout();
+    quadriga_lib::init_link_states(L);
+    const auto rays = quadriga_lib::generate_rays(L, {}, "scatterers");
+    quadriga_lib::layout Ls = L;
+    Ls.screens = two_screens();
+
+    // "phase" with scatterers: the LBS of the kept rays; given times move the screens
+    const arma::vec times = {0.0, 0.7, 1.9, 3.2};
+    const auto c0 = quadriga_lib::get_channels_from_rays(L, rays, {"rays", "phase"}, {}, {}, times);
+    const auto c1 = quadriga_lib::get_channels_from_rays(Ls, rays, {"rays", "phase"}, {}, {}, times);
+    const quadriga_lib::gbsm_rays &y = rays[0][0];
+    std::vector<arma::uword> kept;
+    for (arma::uword i = 0; i < y.n_ray(); ++i)
+        if (y.path_type(i) != 2 || y.power(i, 0) > 0.0)
+            kept.push_back(i);
+    const arma::mat lbs = y.lbs_pos.cols(arma::uvec(kept));
+    check_screen_gains(c0[0], c1[0], Ls.screens, times, &lbs);
+
+    // A range shorter than the distance of the screens gives the channels without screens; Inf those with all screens
+    quadriga_lib::layout Lr = Ls;
+    Lr.screens.range = {0.5, 0.5};
+    CHECK(diff(quadriga_lib::get_channels_from_rays(Lr, rays, "drift"), quadriga_lib::get_channels_from_rays(L, rays, "drift")) == "");
+    Lr.screens.range = {arma::datum::inf, arma::datum::inf};
+    CHECK(diff(quadriga_lib::get_channels_from_rays(Lr, rays, "drift"), quadriga_lib::get_channels_from_rays(Ls, rays, "drift")) == "");
+    // Only the first screen in range at the first row: the loss of that screen alone
+    Lr.screens.range = {4.0, 0.5};
+    quadriga_lib::layout L1 = L;
+    L1.screens = two_screens();
+    L1.screens.pos = L1.screens.pos.col(0), L1.screens.size = L1.screens.size.col(0);
+    L1.screens.speed = {0.5}, L1.screens.direction = {L1.screens.direction(0)};
+    const auto a = quadriga_lib::get_channels_from_rays(Lr, rays, {"rays", "drift"}, {}, {}, arma::vec{0.0});
+    const auto b = quadriga_lib::get_channels_from_rays(L1, rays, {"rays", "drift"}, {}, {}, arma::vec{0.0});
+    CHECK(arma::approx_equal(a[0].path_gain[0], b[0].path_gain[0], "reldiff", 1e-12));
+
+    // Two segments (LOS, then NLOS) with taps and the cross-fade: the screens lower the power of every snapshot, and the
+    // call equals the manual path
+    quadriga_lib::layout T2 = screen_layout();
+    T2.rx.scenario = {"UMa_LOS", "UMa_LOS", "UMa_NLOS", "UMa_NLOS", "UMa_NLOS"};
+    quadriga_lib::init_link_states(T2);
+    REQUIRE(T2.links.n_link() == 2);
+    quadriga_lib::layout T2s = T2;
+    T2s.screens = two_screens();
+    const auto t0 = quadriga_lib::get_channels_layout(T2);
+    const auto t1 = quadriga_lib::get_channels_layout(T2s);
+    CHECK(diff(t1, manual(T2s)) == "");
+    REQUIRE(t0[0].coeff.size() == 5);
+    for (size_t s = 0; s < 5; ++s)
+        CHECK(arma::accu(arma::square(arma::abs(t1[0].coeff[s]))) < arma::accu(arma::square(arma::abs(t0[0].coeff[s]))));
+}
+
+TEST_CASE("layout - screens: validity")
+{
+    quadriga_lib::layout L = screen_layout();
+    CHECK(L.is_valid() == "");
+    L.screens = two_screens();
+    CHECK(L.is_valid() == "");
+    CHECK(L.screens.n_screen() == 2);
+    auto msg = [&](auto f)
+    {
+        quadriga_lib::layout M = L;
+        f(M.screens);
+        return M.is_valid();
+    };
+    using S = quadriga_lib::layout_screens;
+    CHECK(msg([](S &s) { s.pos = s.pos.rows(0, 1); }) == "screens: Member 'pos' must have 3 rows.");
+    CHECK(msg([](S &s) { s.size = s.size.col(0); }) == "screens: Member 'size' must have 2 rows and one column per screen.");
+    CHECK(msg([](S &s) { s.speed = {1.0}; }) == "screens: Member 'speed' must be empty or have one entry per screen.");
+    CHECK(msg([](S &s) { s.range = {1.0, 2.0, 3.0}; }) == "screens: Member 'range' must be empty or have one entry per screen.");
+    CHECK(msg([](S &s) { s.pos(0, 1) = arma::datum::nan; }) == "screens: Member 'pos' must be finite.");
+    CHECK(msg([](S &s) { s.size(1, 0) = 0.0; }) == "screens: Member 'size' must be finite and > 0.");
+    CHECK(msg([](S &s) { s.speed = {-1.0, 0.0}; }) == "screens: Member 'speed' must be finite and >= 0.");
+    CHECK(msg([](S &s) { s.direction = {arma::datum::inf, 0.0}; }) == "screens: Member 'direction' must be finite.");
+    CHECK(msg([](S &s) { s.range = {0.0, arma::datum::inf}; }) == "screens: Member 'range' must be > 0 (Inf allowed).");
+    CHECK(msg([](S &s) { s.range = {arma::datum::nan, 1.0}; }) == "screens: Member 'range' must be > 0 (Inf allowed).");
+    CHECK(msg([](S &s) { s = S(); }) == "");
+    CHECK(qd_layout_throws([&] { quadriga_lib::layout M = L; M.screens.size(0, 0) = -1.0; quadriga_lib::get_channels_layout(M); }) ==
+          "Input 'layout' is not valid: screens: Member 'size' must be finite and > 0.");
+}
+
+TEST_CASE("get_channels_layout - screens: the cross-fade of two segments equals crossfade_segments of the screened segments")
+{
+    // Isotropic antennas at both ends, so that the ray statistics of the ramp equal the channels; two NLOS segments
+    // (UMa_NLOS, then UMi_NLOS), no link gain; ramp of one snapshot at row 2. Oracle: gbsm_channel per segment over its
+    // snapshots with ray_loss_dB from screen_loss (screens at the row times), joined by crossfade_segments
+    quadriga_lib::layout L = screen_layout();
+    L.rx.scenario = {"UMa_NLOS", "UMa_NLOS", "UMi_NLOS", "UMi_NLOS", "UMi_NLOS"};
+    quadriga_lib::set_antenna(L, "iso");
+    quadriga_lib::set_antenna(L, "iso", {}, "rx");
+    L.screens = two_screens();
+    L.screens.pos(0, 0) = 58.5, L.screens.pos(1, 0) = 0.0, L.screens.size(1, 0) = 1.0; // a low screen next to the track
+    quadriga_lib::init_link_states(L);
+    REQUIRE(L.links.n_link() == 2);
+    const auto rays = quadriga_lib::generate_rays(L);
+    const auto iso = quadriga_lib::generate_antenna<double>("iso", NAN, 28.0e9);
+    const arma::mat R = L.rx.pos, T = arma::repmat(L.tx.pos.col(0), 1, 5);
+    std::vector<quadriga_lib::channel<double>> seg(2);
+    for (arma::uword q = 0; q < 2; ++q)
+    {
+        const arma::uword l = L.links.i_segment[0] == q ? 0 : 1, a = q == 0 ? 0 : 2, b = q == 0 ? 2 : 4;
+        const quadriga_lib::gbsm_rays &y = rays[l][0];
+        arma::mat loss(y.n_ray(), b - a + 1);
+        for (arma::uword s = a; s <= b; ++s)
+        {
+            arma::mat P = L.screens.pos;
+            for (arma::uword k = 0; k < P.n_cols; ++k)
+                P(0, k) += L.screens.speed(k) * (double)s * std::cos(L.screens.direction(k)), P(1, k) += L.screens.speed(k) * (double)s * std::sin(L.screens.direction(k));
+            loss.col(s - a) = quadriga_lib::screen_loss(y.center_freq, T.col(s), R.col(s), y.aoa, y.eoa, P, L.screens.size, y.path_type).col(0);
+        }
+        seg[q] = quadriga_lib::gbsm_channel(iso, iso, y, {"rays", "phase"}, 0, {}, T.cols(a, b), R.cols(a, b), {}, {}, {}, loss);
+    }
+    const quadriga_lib::channel<double> oracle = quadriga_lib::crossfade_segments(seg, "rays", arma::uvec{0, 1});
+    const auto c = quadriga_lib::get_channels_layout(L, {"rays", "phase", "nolinkgain"});
+    REQUIRE(c.size() == 1);
+    REQUIRE(c[0].n_snap() == oracle.n_snap());
+    for (arma::uword s = 0; s < oracle.n_snap(); ++s)
+    {
+        CHECK(arma::approx_equal(c[0].path_gain[s], oracle.path_gain[s], "reldiff", 1e-9));
+        CHECK(arma::approx_equal(arma::abs(arma::vectorise(c[0].coeff[s])), arma::abs(arma::vectorise(oracle.coeff[s])), "absdiff", 1e-9 * arma::abs(oracle.coeff[s]).max()));
+    }
+}
+
+TEST_CASE("get_channels_from_rays - screens: two frequencies, a track on the Tx side only, invalid screens")
+{
+    // Two frequencies (TR method, rays per frequency): each channel has the loss at its own frequency
+    quadriga_lib::layout L = screen_layout();
+    L.center_freq = {3.5e9, 28.0e9};
+    quadriga_lib::init_link_states(L);
+    const arma::vec times = {0.0, 1.0, 2.0, 3.0, 4.0};
+    quadriga_lib::layout Ls = L;
+    Ls.screens = two_screens();
+    for (const char *mob : {"phase", "drift"})
+    {
+        const auto c0 = quadriga_lib::get_channels_layout(L, {"rays", mob});
+        const auto c1 = quadriga_lib::get_channels_layout(Ls, {"rays", mob});
+        REQUIRE(c0.size() == 2);
+        for (size_t k = 0; k < 2; ++k)
+            check_screen_gains(c0[k], c1[k], Ls.screens, times);
+    }
+
+    // The Tx moves along a track at 1 m/s (row times 0 to 4 s), the UT stands: the snapshots take the Tx row times
+    quadriga_lib::layout T = screen_layout();
+    T.tx = qd_layout_nodes_from({arma::mat{{0.0, 0.0, 0.0, 0.0, 0.0}, {-2.0, -1.0, 0.0, 1.0, 2.0}, {25.0, 25.0, 25.0, 25.0, 25.0}}});
+    T.tx.scenario = {"UMa", "UMa", "UMa", "UMa", "UMa"};
+    T.tx.speed = arma::vec(5, arma::fill::ones);
+    T.tx.scenpar_override = L.tx.scenpar_override;
+    T.rx = qd_layout_points({"UT"}, {0}, arma::mat(arma::vec{60.0, 0.0, 1.5}));
+    T.rx.scenario = {"UMa_LOS"};
+    T.rx.indoor = {0};
+    quadriga_lib::init_link_states(T);
+    quadriga_lib::layout Ts = T;
+    Ts.screens = two_screens();
+    const auto d0 = quadriga_lib::get_channels_layout(T, {"rays", "phase"});
+    const auto d1 = quadriga_lib::get_channels_layout(Ts, {"rays", "phase"});
+    REQUIRE(d0.size() == 1);
+    check_screen_gains(d0[0], d1[0], Ts.screens, times);
+
+    // Screens set after init_link_states are checked by stage 3
+    quadriga_lib::layout B = Ls;
+    B.screens.speed = {1.0};
+    const auto rays = quadriga_lib::generate_rays(L);
+    CHECK(qd_layout_throws([&] { quadriga_lib::get_channels_from_rays(B, rays); }) ==
+          "Input 'layout' is not valid: screens: Member 'speed' must be empty or have one entry per screen.");
+    CHECK(qd_layout_throws([&] { quadriga_lib::attach_terminals(B, "rsrp"); }) ==
+          "Input 'layout' is not valid: screens: Member 'speed' must be empty or have one entry per screen.");
 }

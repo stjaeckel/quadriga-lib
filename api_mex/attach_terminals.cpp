@@ -69,6 +69,8 @@ chan_site = quadriga_lib.get_channels_layout( layout );   % all sectors of the s
   gives it; no rays
 - **`'rsrp'`** (TR 36.873 eq. (8.1-1)): per Rx port the sum of $\lvert h \rvert^2$ over the rays of [[gbsm_channel]]
   (flags `'rays'` and `'phase'`), link gain included, transmit power 1
+- **Screens** (`layout.screens`, see [[layout]]): `'rsrp'` includes their loss, with the screens at the time of the
+  first row of the Rx node; the coupling gain has no rays and ignores them
 - **Rays**: without `rays`, `'rsrp'` generates the rays of the first segment of each link, at all frequencies of the
   layout and at the cost of one [[generate_rays]] call, from the current `layout.links` (also when edited), in batches
   of up to 4096 links that it discards after use. Edited rays must be passed. Passing the rays avoids generating them

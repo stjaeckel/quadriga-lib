@@ -92,6 +92,17 @@ class test_case(unittest.TestCase):
         ch2, _ = quadriga_lib.layout.get_channels_layout(self.L2)  # the same with filled links
         self.assertTrue(same(ch2, ch))
 
+    def test_screens(self):
+        # A screen 2 m in front of the UT on the LOS ray of a LOS link lowers the power
+        fn_tx, fn_rx = os.path.join(self.tmp.name, "tx_los.csv"), os.path.join(self.tmp.name, "rx_los.csv")
+        write_text(fn_tx, "name,x,y,z,scenario\nA,0,0,25,UMa_LOS\n")
+        write_text(fn_rx, "name,x,y,z,indoor\nU1,100,0,1.5,0\n")
+        L = quadriga_lib.layout.csv_read(fn_tx, fn_rx, center_freq=[3.5e9])[0]
+        S = {"pos": np.array([[98.0], [0.0], [1.5]]), "size": np.array([[1.0], [4.0]])}
+        p0 = np.sum(np.abs(quadriga_lib.layout.get_channels_layout(L, seed=5)[0][0]["coeff"][0]) ** 2)
+        p1 = np.sum(np.abs(quadriga_lib.layout.get_channels_layout(dict(L, screens=S), seed=5)[0][0]["coeff"][0]) ** 2)
+        self.assertLess(p1, 0.5 * p0)
+
     def test_optional_inputs(self):
         L, L2 = self.L, self.L2
         ch, _ = quadriga_lib.layout.get_channels_layout(L2, times=[0, 1, 2])

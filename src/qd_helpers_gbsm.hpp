@@ -482,4 +482,43 @@ std::vector<std::string> qd_conf_file_list(const std::vector<std::string> &dirs,
                                            bool parse_shortnames,
                                            const std::string &shipped_dir);
 
+// ---- Extra per-ray loss of gbsm_channel ----
+
+namespace quadriga_lib
+{
+    template <typename dtype>
+    class arrayant;
+    template <typename dtype>
+    class channel;
+    class gbsm_rays;
+    class flag_list;
+    class double_list;
+    class double_mat;
+}
+
+// Loss per kept ray and snapshot, applied by qd_gbsm_channel after the K rescale and 'ray_loss_dB' (e.g. the blockage
+// screens of a layout). Called once per snapshot, possibly from several threads at once. Inputs: snapshot index t,
+// positions T, R [3], arrival angles and path types of the kept rays [n_kept] (the ray data in "phase", the moved paths
+// in "drift"), their last-bounce scatterers [3, n_kept] or nullptr; output loss_dB [n_kept] in [dB]
+// Used by:
+// - gbsm_channel.cpp
+// - layout_pipeline.cpp
+struct qd_ray_loss_hook
+{
+    virtual ~qd_ray_loss_hook() = default;
+    virtual void loss(arma::uword t, const arma::vec &T, const arma::vec &R, const arma::vec &aoa, const arma::vec &eoa,
+                      const arma::u32_vec &path_type, const arma::mat *lbs, arma::vec &loss_dB) const = 0;
+};
+
+// gbsm_channel with an optional hook (nullptr = none); defined in gbsm_channel.cpp
+// Used by:
+// - gbsm_channel.cpp
+// - layout_pipeline.cpp
+quadriga_lib::channel<double> qd_gbsm_channel(const quadriga_lib::arrayant<double> &tx_array, const quadriga_lib::arrayant<double> &rx_array,
+                                              const quadriga_lib::gbsm_rays &rays, const quadriga_lib::flag_list &flags, arma::uword i_freq,
+                                              const quadriga_lib::double_list &link_gain_dB, const quadriga_lib::double_mat &tx_pos,
+                                              const quadriga_lib::double_mat &rx_pos, const quadriga_lib::double_mat &tx_orientation,
+                                              const quadriga_lib::double_mat &rx_orientation, const quadriga_lib::double_list &kf_ratio,
+                                              const quadriga_lib::double_mat &ray_loss_dB, const qd_ray_loss_hook *hook);
+
 #endif

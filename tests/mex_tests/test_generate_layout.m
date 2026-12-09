@@ -12,7 +12,7 @@ d2r = pi / 180;
 L = quadriga_lib.generate_layout( 'UMa', 2, [], [], [ 1, NaN, 3 ], [], [], [], [], [], [], [], [], 42 );
 
 %% Basic call: sizes, classes and values of the preset
-assertEqual( fieldnames( L )', { 'name', 'tx', 'rx', 'links', 'seed', 'center_freq', 'antenna', 'antenna_cols', 'antenna_args', 'wrap', 'pairing' } );
+assertEqual( fieldnames( L )', { 'name', 'tx', 'rx', 'links', 'seed', 'center_freq', 'antenna', 'antenna_cols', 'antenna_args', 'wrap', 'pairing', 'screens' } );
 assertEqual( size( L.tx.pos ), [ 3, 21 ] );
 assertEqual( size( L.rx.pos ), [ 3, 42 ] );                                     % 2 UTs in each of the 21 cells
 assertEqual( L.tx.name(1:4)', { 'BS1', 'BS1', 'BS1', 'BS2' } );

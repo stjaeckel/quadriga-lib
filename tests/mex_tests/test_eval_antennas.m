@@ -13,7 +13,7 @@ fn_rx = 'test_eval_antennas_rx.csv';
 cleanup = onCleanup( @() delete_files( { fn_tx, fn_rx } ) ); %#ok<NASGU>
 write_text( fn_tx, 'name,x,y,z,antenna,panel\nA,0,0,25,3gpp,"2,2,1,2"\nB,500,0,25,3gpp,"2,2,1,2"\n' );
 write_text( fn_rx, 'name,x,y,z,antenna\nU1,10,20,1.5,dipole\nU2,30,40,1.5,\n' );
-L = quadriga_lib.layout_csv_read( fn_tx, fn_rx, [], 'noeval');
+L = quadriga_lib.layout_csv_read( fn_tx, fn_rx, '', [], 'noeval');
 assertEqual( size( L.antenna ), [ 0, 1 ] );
 assertTrue( isempty( L.center_freq ) );
 
@@ -51,7 +51,7 @@ write_text( fn_rx, [ 'name,x,y,z,heading,speed,direction_az,direction_el,time,in
     'U1,100,0,1.5,0,,,,0,0,,,1,\n', ...
     'U1,110,0,1.5,,,,,1,,,,,\n', ...
     'U2,900,0,1.5,90,2,45,10,,0,,,,A\n' ] );
-Lr = quadriga_lib.layout_csv_read( fn_tx, fn_rx, [ 2e9, 3.5e9 ] );
+Lr = quadriga_lib.layout_csv_read( fn_tx, fn_rx, '', [ 2e9, 3.5e9 ] );
 Lr = quadriga_lib.init_link_states( Lr, '38.901', [], [], 2e9, 0, 100, '', 5 );
 Lr.name = 'rich';
 assertEqual( Lr.tx.seed, int64( [ 7; 7; -1 ] ) );

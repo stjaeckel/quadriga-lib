@@ -53,6 +53,8 @@ POSITIONAL_OPTIONAL = {
     "channel.qrt_file_read": ("i_cir", "i_orig"),
     "gbsm.conf_file_write": ("plpar",),
     "gbsm.scenpar_validate": ("scenpar_in",),
+    "layout.csv_read": ("fn_screens",),
+    "layout.csv_write": ("fn_screens",),
     "layout.generate_layout": ("n_ut", "center_freq"),
     "layout.set_antenna": ("args",),
     "layout.set_grip": ("args",),

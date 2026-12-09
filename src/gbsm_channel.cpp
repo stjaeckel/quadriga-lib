@@ -527,14 +527,33 @@ quadriga_lib::channel<double> quadriga_lib::gbsm_channel(const arrayant<double> 
                                                          const gbsm_rays &rays,
                                                          const flag_list &flags,
                                                          arma::uword i_freq,
-                                                         const double_list &link_gain_dB_in,
-                                                         const double_mat &tx_pos_in,
-                                                         const double_mat &rx_pos_in,
-                                                         const double_mat &tx_orientation_in,
-                                                         const double_mat &rx_orientation_in,
-                                                         const double_list &kf_ratio_in,
-                                                         const double_mat &ray_loss_dB_in)
+                                                         const double_list &link_gain_dB,
+                                                         const double_mat &tx_pos,
+                                                         const double_mat &rx_pos,
+                                                         const double_mat &tx_orientation,
+                                                         const double_mat &rx_orientation,
+                                                         const double_list &kf_ratio,
+                                                         const double_mat &ray_loss_dB)
 {
+    return qd_gbsm_channel(tx_array, rx_array, rays, flags, i_freq, link_gain_dB, tx_pos, rx_pos, tx_orientation, rx_orientation, kf_ratio,
+                           ray_loss_dB, nullptr);
+}
+
+quadriga_lib::channel<double> qd_gbsm_channel(const quadriga_lib::arrayant<double> &tx_array,
+                                              const quadriga_lib::arrayant<double> &rx_array,
+                                              const quadriga_lib::gbsm_rays &rays,
+                                              const quadriga_lib::flag_list &flags,
+                                              arma::uword i_freq,
+                                              const quadriga_lib::double_list &link_gain_dB_in,
+                                              const quadriga_lib::double_mat &tx_pos_in,
+                                              const quadriga_lib::double_mat &rx_pos_in,
+                                              const quadriga_lib::double_mat &tx_orientation_in,
+                                              const quadriga_lib::double_mat &rx_orientation_in,
+                                              const quadriga_lib::double_list &kf_ratio_in,
+                                              const quadriga_lib::double_mat &ray_loss_dB_in,
+                                              const qd_ray_loss_hook *hook)
+{
+    using namespace quadriga_lib;
     const arma::mat tx_pos = tx_pos_in.view<double>();
     const arma::mat rx_pos = rx_pos_in.view<double>();
     const arma::mat tx_orientation = tx_orientation_in.view<double>();
@@ -794,6 +813,12 @@ quadriga_lib::channel<double> quadriga_lib::gbsm_channel(const arrayant<double> 
             M = arma::mat(rr.polmat.slice_memptr(0), 8, n_kept), pg = g, pl = L_ph;
             if (!loss_lin.empty() && n_kept > 0)
                 pg %= loss_lin.col(loss_lin.n_cols == 1 ? 0 : t);
+            if (hook != nullptr && n_kept > 0)
+            {
+                arma::vec ld;
+                hook->loss(t, c.tx_pos.col(t), c.rx_pos.col(t), rr.aoa, rr.eoa, rr.path_type, rr.lbs_pos.n_cols == n_kept ? &rr.lbs_pos : nullptr, ld);
+                pg %= arma::exp10(-0.1 * ld);
+            }
             double dT[3], dR[3];
             for (int j = 0; j < 3; ++j)
                 dT[j] = c.tx_pos(j, t) - rays.tx_pos(j), dR[j] = c.rx_pos(j, t) - rays.rx_pos(j);
@@ -824,6 +849,12 @@ quadriga_lib::channel<double> quadriga_lib::gbsm_channel(const arrayant<double> 
             M = arma::mat(pM.slice_memptr(0), 8, n_kept);
             if (!loss_lin.empty() && n_kept > 0)
                 pg.col(0) %= loss_lin.col(loss_lin.n_cols == 1 ? 0 : t);
+            if (hook != nullptr && n_kept > 0)
+            {
+                arma::vec ld;
+                hook->loss(t, T, R, aoa, eoa, rr.path_type, &lbs, ld);
+                pg.col(0) %= arma::exp10(-0.1 * ld);
+            }
             const arma::vec g = (n_kept > 0) ? arma::vec(pg.col(0)) : arma::vec();
             const arma::vec To = c.tx_orientation.col(t), Ro = c.rx_orientation.col(t);
             get_channels_spherical<double>(tx_array, rx_array, T, To, R, Ro, fbs, lbs, g, pl, M, cc, dl, fc,

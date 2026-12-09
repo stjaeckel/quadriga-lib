@@ -21,8 +21,11 @@ assertElementsAlmostEqual( L, [ 3.5, 9.5 ], 'absolute', 0.05 );
 assertEqual( quadriga_lib.screen_loss( fc', tx', rx', az, el, rx + 2 * u, [ 0.3; 1.7 ], 2 ), L );
 assertEqual( quadriga_lib.screen_loss( fc, tx, rx, az, el, ( rx + 2 * u )', [ 0.3, 1.7 ] ), L );     % one screen as rows
 
-%% Several rays, LOS beyond the Tx, no screens
-L2 = quadriga_lib.screen_loss( fc, tx, rx, [ az; az ], [ el; el ], rx + 40 * u, [ 0.3; 1.7 ], uint32( [ 0; 2 ] ) );
+%% Several rays along the direction of the Tx, a screen beyond it: LOS ends at the Tx, NLOS not limited; no screens
+d = tx - rx;
+azl = atan2( d(2), d(1) );
+ell = asin( d(3) / norm( d ) );
+L2 = quadriga_lib.screen_loss( fc, tx, rx, [ azl; azl ], [ ell; ell ], rx + 40 / norm( d ) * d, [ 0.3; 1.7 ], uint32( [ 0; 2 ] ) );
 assertEqual( size(L2), [ 2, 2 ] );
 assertEqual( L2(1, :), [ 0, 0 ] );
 assertTrue( all( L2(2, :) > 0 ) );

@@ -622,3 +622,34 @@ TEST_CASE("export_rays_qrt - the O2I loss has no step at the first row of an ind
     for (size_t i = 1; i + 1 < pg.size(); ++i)
         CHECK(std::abs(10.0 * std::log10(arma::accu(pg[i]) / arma::accu(pg[i + 1]))) < 3.0);
 }
+
+TEST_CASE("export_rays_qrt - screens: the CIRs read back give the channels of stage 3 with the screens")
+{
+    // A static screen beside UT1 and a moving one across the track of UT2, which moves at 1.5 m/s; the file holds the loss
+    // at the row times
+    quadriga_lib::layout L = make_layout();
+    L.rx.speed.zeros(L.rx.pos.n_cols);
+    for (arma::uword r = 0; r < L.rx.n_row(2); ++r)
+        L.rx.speed[L.rx.offset[2] + r] = 1.5;
+    quadriga_lib::init_link_states(L);
+    quadriga_lib::layout Ls = L;
+    Ls.screens.pos = arma::mat{{118.0, 290.0}, {40.0, -62.0}, {1.0, 1.5}};
+    Ls.screens.size = arma::mat{{4.8, 2.0}, {1.4, 6.0}};
+    Ls.screens.speed = {0.0, 1.5};
+    Ls.screens.direction = {0.0, 1.5707963267948966};
+    const qd_layout_files F("export_rays_qrt_screens");
+    const std::string fn = F.path("a.qrt");
+    const arma::vec shift = quadriga_lib::export_rays_qrt(fn, Ls);
+    const auto rays = quadriga_lib::generate_rays(Ls, {}, "scatterers");
+    size_t n_compared = 0, n_empty = 0;
+    CHECK(compare_all(fn, Ls, shift, rays, n_compared, n_empty) <= 1.0);
+    CHECK(n_compared == 3 * 2 + 3 * 3 * 1 + 3 * 1);
+    // The screens act: the stage-3 power with screens is lower
+    const auto c0 = quadriga_lib::get_channels_from_rays(L, rays, "drift");
+    const auto c1 = quadriga_lib::get_channels_from_rays(Ls, rays, "drift");
+    double ratio = 0.0; // largest power ratio without / with screens of a CIR
+    for (size_t c = 0; c < c0.size(); ++c)
+        for (size_t s = 0; s < c0[c].coeff.size(); ++s)
+            ratio = std::max(ratio, arma::accu(arma::square(arma::abs(c0[c].coeff[s]))) / arma::accu(arma::square(arma::abs(c1[c].coeff[s]))));
+    CHECK(ratio > 2.0);
+}

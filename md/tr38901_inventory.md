@@ -241,7 +241,7 @@ The scenario files hold the values of Table 7.5-6 and Tables 7.5-7 to 7.5-12; th
 | Feature | TR ref | Covered | Function, location | Comment |
 |---|---|---|---|---|
 | Blockage model A | 7.6.4.1, eq. 7.6-20 to 7.6-28 | No | – | |
-| Blockage model B | 7.6.4.2, eq. 7.6-29, 7.6-30 | No | – | No dedicated model. Screens could be meshed and evaluated with `calc_diffraction_gain` (one Tx–Rx line, not per ray) or the ray tracer. |
+| Blockage model B | 7.6.4.2, eq. 7.6-29, 7.6-30 | Yes | `screen_loss` (`src/screen_loss.cpp`), `layout.screens` (`layout_screens`, `src/qd_layout.cpp`), applied per ray and snapshot in `src/layout_pipeline.cpp` | Loss per ray; NLOS and GR rays use the last-bounce scatterer as source where the ray data have it (non-TR), else the TR plane wave. Screens move on straight lines; an optional range per screen leaves out distant ones. The coupling-gain attachment ignores them. |
 
 #### 3.6.5 Correlation modelling for multi-frequency simulations (7.6.5)
 

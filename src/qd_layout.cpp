@@ -79,6 +79,7 @@ generic antenna: two co-located isotropic elements with vertical and horizontal 
 | Channel link | one Tx node and one Rx node; it applies their antennas to the rays of its propagation link, which the sectors of a site share |
 | Scenario, family | a scenario is one conf file (e.g. `UMa_NLOS`), as in [Geometry-based stochastic model](cpp_api.html#sec-geometry-based-stochastic-model); a scenario family (e.g. `UMa`) holds the scenarios of one environment for the LOS and indoor states. The `scenario` value of a row is a family, which draws the states of each link, or a scenario, which fixes them |
 | Wrap-around | copies (images) of the sites, displaced by `layout.wrap`, so that a cluster of cells tiles the plane; each link uses one image, see the Notes of [[layout]] |
+| Screen | a rectangle on the map that stands for a blocker (a person, a vehicle) and attenuates the rays of nearby terminals (TR 38.901 blockage model B), see [[layout_screens]] |
 
 **Conventions.** Angles are in radians in the classes and in degrees in the CSV files. Indices are 0-based, except
 `i_antenna`, the antenna of a node, where 0 is the generic antenna and 1 the first antenna of the layout. Random values
@@ -108,6 +109,7 @@ Class for a network layout: Tx and Rx nodes, antennas, frequencies and link stat
 | `std::vector<std::vector<std::string>> antenna_args` | `[n_antenna][0, 1 or n_freq]` | Antenna descriptions, one line for all bands or one per band (see Notes) |
 | `arma::mat wrap` | `[2, 1]` or `[2, 2]` | Lattice vectors of the wrap-around in [m], one per column (see Notes); empty = none |
 | `arma::umat pairing` | `[2, n_pair]` | Site index and terminal index of the linked pairs, 0-based; empty = all pairs |
+| `layout_screens screens` | | Blockage screens near the terminals, see [[layout_screens]]; empty = none |
 
 ## Member functions:<br>
 | Function | Description |
@@ -141,14 +143,62 @@ Class for a network layout: Tx and Rx nodes, antennas, frequencies and link stat
   $\pm(a_1 - a_2)$ are the shortest lattice vectors
 - **Validity** (`is_valid()`): checks both node tables and `links`, the values that the nodes of one site or terminal
   share ([Layout CSV files](formats.html#layout-csv-rows)), the antenna lists (a node with a band that is not set is
-  reported), the frequencies, `wrap` and `pairing`
+  reported), the frequencies, `wrap`, `pairing` and `screens`
 
 ## See also:
 - [[layout_nodes]] (the Tx nodes and the Rx nodes)
 - [[layout_links]] (link states)
+- [[layout_screens]] (blockage screens)
 - [[get_link_lsp]] (large-scale parameters of the links)
 - [[layout_csv_read]], [[layout_csv_write]] (load and store a layout)
 - [[set_antenna]] (sets the antennas of nodes)
+MD!*/
+
+/*!MD
+# layout_screens
+Rectangular screens on the map that block rays at the terminals
+
+- People, vehicles and other objects near a terminal block some of its rays. `layout.screens` places them as
+  rectangular screens (TR 38.901 clause 7.6.4.2, blockage model B); recommended sizes are in Table 7.6.4.2-5, e.g.
+  0.3 × 1.7 m for a person or 4.8 × 1.4 m for a vehicle
+- The Notes say which functions apply them, how they move and which rays they act on
+
+## Attributes:<br>
+| Attribute | Size | Description |
+| --------- | ---- | ----------- |
+| `arma::mat pos` | `[3, n_screen]` | Centers at time 0 in [m] |
+| `arma::mat size` | `[2, n_screen]` | Width, height in [m], > 0 |
+| `arma::vec speed` | `[n_screen]` | Speed in [m/s], >= 0; empty = 0 |
+| `arma::vec direction` | `[n_screen]` | Azimuth of travel in [rad]; empty = 0 |
+| `arma::vec range` | `[n_screen]` | Range in [m], > 0 (Notes); empty = Inf |
+
+## Member functions:<br>
+| Function | Description |
+| -------- | ----------- |
+| `.n_screen()` | Number of screens (columns of `pos`) |
+| `.is_valid()` | `std::string`: empty if the object is valid, else an error message |
+
+## Notes:
+- **Applied by**: the channels of the layout ([[get_channels_layout]], [[get_channels_from_rays]]), [[attach_terminals]]
+  with `"rsrp"` and [[export_rays_qrt]], to each ray with [[screen_loss]]; the coupling-gain attachment ignores them
+- **Motion**: each screen moves on a straight horizontal line: from `pos` at time 0 by `speed` · t toward the azimuth
+  `direction`
+- **Time**: a snapshot has the screens at its time: `times`, else the row time of the terminal (from `time`, or from the
+  arc length and `speed`; 0 without); `"rsrp"` takes the time of the first row
+- **Rays**: the screens act at the Rx end of each link (the terminals). LOS rays arrive from the Tx; NLOS and GR rays
+  use their last-bounce scatterer as source where the rays have scatterers (`"drift"`, or rays from [[generate_rays]]
+  with `"scatterers"`), else the plane wave of the TR
+- **Range**: the largest distance from the terminal at which a screen acts. The loss falls slowly with the distance,
+  e.g. 6 dB at 100 m for a vehicle on the ray at 30 GHz; a finite value leaves out distant screens to save time (about
+  45 ns per ray, screen and snapshot), at the cost of their loss
+- **Uplink**: the layout channels are downlink channels; their reverse ([[channel_reverse]]) has the screens at the
+  terminal as well
+- **Storage**: [[layout_csv_write]] writes them to a CSV file of their own
+  ([Layout CSV files](formats.html#layout-csv-screens))
+
+## See also:
+- [[layout]] (holds the screens)
+- [[screen_loss]] (the loss of one link)
 MD!*/
 
 /*!MD
@@ -352,6 +402,36 @@ std::string quadriga_lib::layout_nodes::is_valid() const
     return "";
 }
 
+// ---- Screens ----
+
+arma::uword quadriga_lib::layout_screens::n_screen() const { return pos.n_cols; }
+
+std::string quadriga_lib::layout_screens::is_valid() const
+{
+    const arma::uword n = pos.n_cols;
+    if (pos.is_empty() && size.is_empty() && speed.is_empty() && direction.is_empty() && range.is_empty())
+        return "";
+    if (pos.n_rows != 3)
+        return "Member 'pos' must have 3 rows.";
+    if (size.n_rows != 2 || size.n_cols != n)
+        return "Member 'size' must have 2 rows and one column per screen.";
+    const std::pair<const arma::vec *, const char *> opt[3] = {{&speed, "speed"}, {&direction, "direction"}, {&range, "range"}};
+    for (const auto &o : opt)
+        if (!o.first->is_empty() && o.first->n_elem != n)
+            return "Member '" + std::string(o.second) + "' must be empty or have one entry per screen.";
+    if (!pos.is_finite())
+        return "Member 'pos' must be finite.";
+    if (!size.is_finite() || arma::any(arma::vectorise(size) <= 0.0))
+        return "Member 'size' must be finite and > 0.";
+    if (!speed.is_finite() || arma::any(speed < 0.0))
+        return "Member 'speed' must be finite and >= 0.";
+    if (!direction.is_finite())
+        return "Member 'direction' must be finite.";
+    if (range.has_nan() || arma::any(range <= 0.0))
+        return "Member 'range' must be > 0 (Inf allowed).";
+    return "";
+}
+
 // ---- Layout ----
 
 arma::uword quadriga_lib::layout::n_antenna() const
@@ -432,6 +512,8 @@ std::string quadriga_lib::layout::is_valid() const
         return "tx: " + msg;
     if (!(msg = qd_check_groups(rx, false)).empty())
         return "rx: " + msg;
+    if (!(msg = screens.is_valid()).empty())
+        return "screens: " + msg;
 
     // The scenario of a Tx site is constant along its rows
     for (arma::uword i = 0; i < tx.n_node(); ++i)

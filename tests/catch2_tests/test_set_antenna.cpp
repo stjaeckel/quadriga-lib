@@ -121,9 +121,9 @@ TEST_CASE("set_antenna - a steer cell lists one beam per ';'-part")
     CHECK(qd_layout_diff_array(L.antenna[0][0], ref, gen_tol) == "");
 
     // Written and read
-    quadriga_lib::layout_csv_write(dir.path("tx.csv"), "", L);
+    quadriga_lib::layout_csv_write(L, dir.path("tx.csv"), "");
     CHECK(has(dir.read("tx.csv"), ",\"12,0,0;6,-20,-3\"\n"));
-    const quadriga_lib::layout L2 = quadriga_lib::layout_csv_read(dir.path("tx.csv"), "", {3.5e9});
+    const quadriga_lib::layout L2 = quadriga_lib::layout_csv_read(dir.path("tx.csv"), "", "", {3.5e9});
     REQUIRE(L2.antenna.size() == 1);
     REQUIRE(L2.antenna[0].size() == 1);
     CHECK(qd_layout_diff_array(L2.antenna[0][0], ref, gen_tol) == "");
@@ -454,7 +454,7 @@ TEST_CASE("layout_csv_write - evaluated arrays are exported to QDANT files")
     // Files of the stems: "rx_1.qdant" is replaced, "rx_7.qdant" and "tx_3.qdant" are deleted, other names are kept
     for (const char *f : {"rx_1.qdant", "rx_7.qdant", "tx_3.qdant", "rx_x.qdant", "rx_07.qdant", "other_1.qdant", "rx_2.qdant.bak"})
         dir.write(f, "x");
-    quadriga_lib::layout_csv_write(dir.path("tx.csv"), dir.path("rx.csv"), L);
+    quadriga_lib::layout_csv_write(L, dir.path("tx.csv"), dir.path("rx.csv"));
     CHECK(qd_layout_folder(dir.dir) == std::vector<std::string>{"other_1.qdant", "rx.csv", "rx_07.qdant", "rx_1.qdant", "rx_2.qdant", "rx_2.qdant.bak", "rx_x.qdant", "tx.csv"});
     const std::string rx = dir.read("rx.csv");
     CHECK(has(rx, "name,x,y,z,heading,direction_az,speed,center_freq,antenna,qdant_file,qdant_id\n"));
@@ -487,7 +487,7 @@ TEST_CASE("layout_csv_write - evaluated arrays are exported to QDANT files")
 
     // Writing the read layout to the same names keeps the referenced files as they are
     const std::string q1 = dir.read("rx_1.qdant"), q2 = dir.read("rx_2.qdant");
-    quadriga_lib::layout_csv_write(dir.path("tx.csv"), dir.path("rx.csv"), L2);
+    quadriga_lib::layout_csv_write(L2, dir.path("tx.csv"), dir.path("rx.csv"));
     CHECK(dir.read("rx.csv") == rx);
     CHECK(dir.read("rx_1.qdant") == q1);
     CHECK(dir.read("rx_2.qdant") == q2);
@@ -496,7 +496,7 @@ TEST_CASE("layout_csv_write - evaluated arrays are exported to QDANT files")
     // An exported name that a qdant line of the layout uses is skipped: the new band goes to rx_3.qdant
     quadriga_lib::layout L5 = L2;
     quadriga_lib::set_antenna(L5, B, "rx", {1}, 3.5e9);
-    quadriga_lib::layout_csv_write(dir.path("tx.csv"), dir.path("rx.csv"), L5);
+    quadriga_lib::layout_csv_write(L5, dir.path("tx.csv"), dir.path("rx.csv"));
     CHECK(has(dir.read("rx.csv"), "\nUT2,-50,70,1.5,45,120,1.5,3.5e9,qdant,rx_3.qdant,1\nUT2,,,,,,,28e9,qdant,rx_2.qdant,2\n"));
     CHECK(dir.read("rx_1.qdant") == q1);
     CHECK(dir.read("rx_2.qdant") == q2);
@@ -506,7 +506,7 @@ TEST_CASE("layout_csv_write - evaluated arrays are exported to QDANT files")
     quadriga_lib::layout L3 = L2;
     quadriga_lib::set_antenna(L3, "dipole", args_t{{"res", {45.0}}}, "rx", {0});
     quadriga_lib::set_antenna(L3, A, {}, {2});
-    quadriga_lib::layout_csv_write(dir.path("tx.csv"), dir.path("rx.csv"), L3);
+    quadriga_lib::layout_csv_write(L3, dir.path("tx.csv"), dir.path("rx.csv"));
     CHECK(qd_layout_folder(dir.dir) == std::vector<std::string>{"other_1.qdant", "rx.csv", "rx_07.qdant", "rx_2.qdant", "rx_2.qdant.bak", "rx_x.qdant", "tx.csv", "tx_1.qdant"});
     CHECK(dir.read("rx_2.qdant") == q2);
     const quadriga_lib::layout L4 = quadriga_lib::layout_csv_read(dir.path("tx.csv"), dir.path("rx.csv"));
@@ -518,7 +518,7 @@ TEST_CASE("layout_csv_write - evaluated arrays are exported to QDANT files")
     L7.antenna[1][0].e_phi.reset();
     const std::vector<std::string> folder = qd_layout_folder(dir.dir);
     const std::string rx_now = dir.read("rx.csv");
-    CHECK(has(qd_layout_throws([&] { quadriga_lib::layout_csv_write(dir.path("tx.csv"), dir.path("rx.csv"), L7); }), "Rx node 'UT1', sector 0: the evaluated array is not valid"));
+    CHECK(has(qd_layout_throws([&] { quadriga_lib::layout_csv_write(L7, dir.path("tx.csv"), dir.path("rx.csv")); }), "Rx node 'UT1', sector 0: the evaluated array is not valid"));
     CHECK(qd_layout_folder(dir.dir) == folder);
     CHECK(dir.read("rx.csv") == rx_now);
 
@@ -526,7 +526,7 @@ TEST_CASE("layout_csv_write - evaluated arrays are exported to QDANT files")
     quadriga_lib::layout L6 = L;
     L6.antenna.clear();
     const std::string rx_before = dir.read("rx.csv");
-    CHECK(has(qd_layout_throws([&] { quadriga_lib::layout_csv_write(dir.path("tx.csv"), dir.path("rx.csv"), L6); }), "nothing to write"));
+    CHECK(has(qd_layout_throws([&] { quadriga_lib::layout_csv_write(L6, dir.path("tx.csv"), dir.path("rx.csv")); }), "nothing to write"));
     CHECK(dir.read("rx.csv") == rx_before);
 }
 
@@ -539,7 +539,7 @@ TEST_CASE("layout_csv_write - QDANT paths are relative to the CSV file")
     L.rx.i_antenna = {1, 0}; // The Rx node UT1 shares the array
     std::filesystem::create_directories(dir.path("a"));
     std::filesystem::create_directories(dir.path("b"));
-    quadriga_lib::layout_csv_write(dir.path("a/tx.csv"), dir.path("b/rx.csv"), L);
+    quadriga_lib::layout_csv_write(L, dir.path("a/tx.csv"), dir.path("b/rx.csv"));
     CHECK(qd_layout_folder(dir.path("a")) == std::vector<std::string>{"tx.csv", "tx_1.qdant"});
     CHECK(qd_layout_folder(dir.path("b")) == std::vector<std::string>{"rx.csv"});
     CHECK(has(dir.read("a/tx.csv"), "\nBS2,0,-300,50,30,,270,qdant,tx_1.qdant,1\n"));
@@ -552,7 +552,7 @@ TEST_CASE("layout_csv_write - QDANT paths are relative to the CSV file")
     CHECK(qd_layout_diff_array(L2.antenna[0][0], A, qdant_tol) == "");
 
     // Only the Rx file: the array goes next to it
-    quadriga_lib::layout_csv_write("", dir.path("b/rx2.csv"), L);
+    quadriga_lib::layout_csv_write(L, "", dir.path("b/rx2.csv"));
     CHECK(qd_layout_folder(dir.path("b")) == std::vector<std::string>{"rx.csv", "rx2.csv", "rx2_1.qdant"});
     CHECK(has(dir.read("b/rx2.csv"), "\nUT1,100,200,1.5,,,,qdant,rx2_1.qdant,1\n"));
 }
@@ -590,12 +590,12 @@ TEST_CASE("layout_csv_read - the antennas are evaluated")
     CHECK(qd_layout_diff_array(L.antenna[3][0], Y, qdant_tol) == "");
 
     // Without evaluation: the same lists, no arrays; written and read again, the layout is the same
-    const quadriga_lib::layout M = quadriga_lib::layout_csv_read(tx, rx, {}, "noeval");
+    const quadriga_lib::layout M = quadriga_lib::layout_csv_read(tx, rx, "", {}, "noeval");
     CHECK(M.antenna.empty());
     CHECK(M.antenna_args == L.antenna_args);
     CHECK(qd_layout_diff(M, L) == "");
-    quadriga_lib::layout_csv_write(dir.path("tx_w.csv"), dir.path("rx_w.csv"), M);
-    const quadriga_lib::layout M2 = quadriga_lib::layout_csv_read(dir.path("tx_w.csv"), dir.path("rx_w.csv"), {}, "noeval");
+    quadriga_lib::layout_csv_write(M, dir.path("tx_w.csv"), dir.path("rx_w.csv"));
+    const quadriga_lib::layout M2 = quadriga_lib::layout_csv_read(dir.path("tx_w.csv"), dir.path("rx_w.csv"), "", {}, "noeval");
     CHECK(qd_layout_diff(M2, M) == "");
     CHECK(M2.antenna.empty());
 
@@ -603,8 +603,8 @@ TEST_CASE("layout_csv_read - the antennas are evaluated")
     CHECK(has(qd_layout_throws([&] { quadriga_lib::layout_csv_read(dir.write("t2.csv", "name,x,y,z,center_freq,antenna\nA,0,0,0,1e9,omni\nA,,,,2e9,dipole\nB,1,0,0,1e9,omni\n"), ""); }), "defines 1 of 2 bands"));
     const std::string t3 = dir.write("t3.csv", "name,x,y,z,antenna,panel\nA,0,0,0,3gpp,\"2,1\"\n");
     CHECK(has(qd_layout_throws([&] { quadriga_lib::layout_csv_read(t3, ""); }), "wavelengths"));
-    CHECK(quadriga_lib::layout_csv_read(t3, "", {}, "noeval").antenna.empty());
-    CHECK(quadriga_lib::layout_csv_read(t3, "", arma::vec{2e9}).antenna[0].size() == 1);
+    CHECK(quadriga_lib::layout_csv_read(t3, "", "", {}, "noeval").antenna.empty());
+    CHECK(quadriga_lib::layout_csv_read(t3, "", "", arma::vec{2e9}).antenna[0].size() == 1);
     // A QDANT file that is missing
     CHECK(has(qd_layout_throws([&] { quadriga_lib::layout_csv_read("", dir.write("r2.csv", "name,x,y,z,antenna,qdant_file\nU,0,0,0,qdant,none.qdant\n")); }), "none.qdant"));
 }
@@ -613,16 +613,16 @@ TEST_CASE("set_antenna - columns are merged")
 {
     qd_layout_files dir("set_antenna_merge");
     const std::string tx = dir.write("tx.csv", "name,x,y,z,antenna,panel\nBS1,0,0,25,3gpp,\"4,4\"\nBS2,9,0,25,dipole,\n");
-    quadriga_lib::layout L = quadriga_lib::layout_csv_read(tx, "", arma::vec{3.5e9}, "noeval");
+    quadriga_lib::layout L = quadriga_lib::layout_csv_read(tx, "", "", arma::vec{3.5e9}, "noeval");
     REQUIRE(L.antenna_cols == std::vector<std::string>{"antenna", "panel"});
     quadriga_lib::set_antenna(L, "3gpp", args_t{{"panel", {2.0, 2.0}}, {"spacing", {0.6}}, {"pol", {3.0}}}, "noeval", {1}, NAN);
     CHECK(L.antenna_cols == std::vector<std::string>{"antenna", "panel", "spacing", "pol"});
     CHECK(L.antenna_args == std::vector<std::vector<std::string>>{{"3gpp,\"4,4\",,"}, {"3gpp,\"2,2\",0.6,3"}});
     CHECK(arma::all(L.tx.i_antenna == arma::u32_vec{1, 2}));
     CHECK(L.is_valid() == "");
-    quadriga_lib::layout_csv_write(dir.path("w.csv"), "", L);
+    quadriga_lib::layout_csv_write(L, dir.path("w.csv"), "");
     CHECK(has(dir.read("w.csv"), "name,x,y,z,center_freq,antenna,panel,spacing,pol\nBS1,0,0,25,3.5e9,3gpp,\"4,4\",,\nBS2,9,0,25,,3gpp,\"2,2\",0.6,3\n"));
-    CHECK(qd_layout_diff(L, quadriga_lib::layout_csv_read(dir.path("w.csv"), "", {}, "noeval")) == "");
+    CHECK(qd_layout_diff(L, quadriga_lib::layout_csv_read(dir.path("w.csv"), "", "", {}, "noeval")) == "");
 }
 
 TEST_CASE("set_antenna - input validation")
@@ -863,12 +863,12 @@ TEST_CASE("layout_csv_write - a QDANT file of one stem that only the other CSV f
     // rx_1.qdant, then used only by a Tx node
     quadriga_lib::layout L = qd_layout_build();
     quadriga_lib::set_antenna(L, A, "rx", {0});
-    quadriga_lib::layout_csv_write("", dir.path("rx.csv"), L);
+    quadriga_lib::layout_csv_write(L, "", dir.path("rx.csv"));
     quadriga_lib::layout M = quadriga_lib::layout_csv_read("", dir.path("rx.csv"));
     M.tx = qd_layout_build().tx;
     M.tx.i_antenna = {0, 0, 1};
     M.rx.i_antenna = {0, 0};
-    quadriga_lib::layout_csv_write(dir.path("tx.csv"), dir.path("rx.csv"), M);
+    quadriga_lib::layout_csv_write(M, dir.path("tx.csv"), dir.path("rx.csv"));
     CHECK(qd_layout_folder(dir.dir) == std::vector<std::string>{"rx.csv", "rx_1.qdant", "tx.csv"});
     CHECK(has(dir.read("tx.csv"), ",qdant,rx_1.qdant,1\n"));
     const quadriga_lib::layout M2 = quadriga_lib::layout_csv_read(dir.path("tx.csv"), dir.path("rx.csv"));
@@ -879,12 +879,12 @@ TEST_CASE("layout_csv_write - a QDANT file of one stem that only the other CSV f
     qd_layout_files dir2("set_antenna_cross2");
     quadriga_lib::layout N = qd_layout_build();
     quadriga_lib::set_antenna(N, A, {}, {2});
-    quadriga_lib::layout_csv_write(dir2.path("tx.csv"), "", N);
+    quadriga_lib::layout_csv_write(N, dir2.path("tx.csv"), "");
     quadriga_lib::layout P = quadriga_lib::layout_csv_read(dir2.path("tx.csv"), "");
     P.rx = qd_layout_build().rx;
     P.rx.i_antenna = {1, 0};
     P.tx.i_antenna = {0, 0, 0};
-    quadriga_lib::layout_csv_write(dir2.path("tx.csv"), dir2.path("rx.csv"), P);
+    quadriga_lib::layout_csv_write(P, dir2.path("tx.csv"), dir2.path("rx.csv"));
     CHECK(qd_layout_folder(dir2.dir) == std::vector<std::string>{"rx.csv", "tx.csv", "tx_1.qdant"});
     CHECK(has(dir2.read("rx.csv"), ",qdant,tx_1.qdant,1\n"));
 }
@@ -898,7 +898,7 @@ TEST_CASE("layout_csv_write - exported arrays with every cell written")
     quadriga_lib::set_antenna(L, A, "rx", {0});
     quadriga_lib::set_antenna(L, B, "rx", {1}, 3.5e9);
     quadriga_lib::set_antenna(L, C, "rx", {1}, 28e9);
-    quadriga_lib::layout_csv_write(dir.path("tx.csv"), dir.path("rx.csv"), L, "full");
+    quadriga_lib::layout_csv_write(L, dir.path("tx.csv"), dir.path("rx.csv"), "", "full");
     CHECK(qd_layout_folder(dir.dir) == std::vector<std::string>{"rx.csv", "rx_1.qdant", "rx_2.qdant", "tx.csv"});
     const std::string rx = dir.read("rx.csv");
     size_t n = 0;
@@ -924,7 +924,7 @@ TEST_CASE("set_antenna - the antenna type none")
     CHECK(L.antenna_args == std::vector<std::vector<std::string>>{{"dipole,45"}});
     for (bool compact : {true, false})
     {
-        quadriga_lib::layout_csv_write(dir.path("w.csv"), "", L, qdt_flags({{"full", !compact}}));
+        quadriga_lib::layout_csv_write(L, dir.path("w.csv"), "", "", qdt_flags({{"full", !compact}}));
         CHECK(has(dir.read("w.csv"), "\nA,1,0,0,10,none,\nB,0,5,0,10,,\n"));
         CHECK(qd_layout_diff(L, quadriga_lib::layout_csv_read(dir.path("w.csv"), "")) == "");
     }
@@ -1014,7 +1014,7 @@ TEST_CASE("set_antenna - an entry of a QDANT file is stored as a reference")
     }
 
     // The writer refers to the file, relative to the CSV file, and exports nothing
-    quadriga_lib::layout_csv_write(dir.path("out/tx.csv"), dir.path("out/rx.csv"), L);
+    quadriga_lib::layout_csv_write(L, dir.path("out/tx.csv"), dir.path("out/rx.csv"));
     CHECK(qd_layout_folder(dir.path("out")) == std::vector<std::string>{"rx.csv", "tx.csv"});
     CHECK(has(dir.read("out/rx.csv"), ",qdant,../ant/meas.qdant,2\n"));
     const quadriga_lib::layout L2 = quadriga_lib::layout_csv_read(dir.path("out/tx.csv"), dir.path("out/rx.csv"));
@@ -1093,7 +1093,7 @@ TEST_CASE("set_antenna - input validation of the QDANT form")
     // A large entry id is written exactly
     quadriga_lib::layout Q = base;
     quadriga_lib::set_antenna(Q, dir.path("meas.qdant"), args_t{{"id", {1234567891.0}}}, {"rx", "noeval"}, {}, NAN);
-    quadriga_lib::layout_csv_write(dir.path("q_tx.csv"), dir.path("q_rx.csv"), Q);
+    quadriga_lib::layout_csv_write(Q, dir.path("q_tx.csv"), dir.path("q_rx.csv"));
     CHECK(has(dir.read("q_rx.csv"), ",qdant,meas.qdant,1234567891\n"));
 
     // The file name ends in ".qdant" in any case
@@ -1221,7 +1221,7 @@ TEST_CASE("set_antenna - grip: written and read back, CPE and argument errors")
     quadriga_lib::layout L = qd_layout_build();
     L.center_freq = {7e9, 15e9};
     quadriga_lib::set_antenna(L, "3GPP-UT", args_t{{"res", {30.0}}, {"locations", {1.0, 4.0}}, {"grip", {2.0}}}, "rx");
-    quadriga_lib::layout_csv_write(dir.path("tx.csv"), dir.path("rx.csv"), L);
+    quadriga_lib::layout_csv_write(L, dir.path("tx.csv"), dir.path("rx.csv"));
     const std::string text = dir.read("rx.csv");
     CHECK(has(text, "antenna,res,locations,grip"));
     const quadriga_lib::layout M = quadriga_lib::layout_csv_read(dir.path("tx.csv"), dir.path("rx.csv"));
@@ -1238,9 +1238,9 @@ TEST_CASE("set_antenna - grip: written and read back, CPE and argument errors")
         CHECK(qd_layout_throws([&] { quadriga_lib::set_antenna(C, "3GPP-CPE", args_t{{"grip", {g}}}, {"rx", "noeval"}, {}, NAN); }) ==
               "Input 'args': the argument 'grip' is not used by the antenna type '3GPP-CPE'.");
     const std::string rx = dir.write("cpe.csv", "name,x,y,z,center_freq,antenna,grip\nCPE1,0,0,1.5,7e9,3GPP-CPE,1\n");
-    CHECK(has(qd_layout_throws([&] { quadriga_lib::layout_csv_read("", rx, {}, "noeval"); }), "is not used by the antenna type '3GPP-CPE'"));
+    CHECK(has(qd_layout_throws([&] { quadriga_lib::layout_csv_read("", rx, "", {}, "noeval"); }), "is not used by the antenna type '3GPP-CPE'"));
     const std::string bad = dir.write("bad.csv", "name,x,y,z,center_freq,antenna,grip\nUT1,0,0,1.5,7e9,3GPP-UT,4\n");
-    CHECK(has(qd_layout_throws([&] { quadriga_lib::layout_csv_read("", bad, {}, "noeval"); }), "outside the allowed range"));
+    CHECK(has(qd_layout_throws([&] { quadriga_lib::layout_csv_read("", bad, "", {}, "noeval"); }), "outside the allowed range"));
     const std::string ok = dir.write("ok.csv", "name,x,y,z,center_freq,antenna,res,grip\nUT1,0,0,1.5,7e9,3GPP-UT,30,3\n");
     const quadriga_lib::layout K = quadriga_lib::layout_csv_read("", ok);
     REQUIRE(K.antenna.size() == 1);

@@ -151,7 +151,7 @@ end
 function L = make_layout(fn_tx, fn_rx, freq)
 write_text( fn_tx, 'name,x,y,z,scenario\nA,0,0,25,UMa\nB,1000,0,25,UMa\n' );
 write_text( fn_rx, 'name,x,y,z,indoor,speed,direction_az\nU1,100,0,1.5,0,2,90\nU2,900,0,1.5,0,,\n' );
-L = quadriga_lib.layout_csv_read( fn_tx, fn_rx, freq );
+L = quadriga_lib.layout_csv_read( fn_tx, fn_rx, '', freq );
 end
 
 % Request 2 outputs so that the output-count guard fires

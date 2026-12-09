@@ -975,3 +975,62 @@ TEST_CASE("attach_terminals - sns: regions in the rays, the rest unchanged, no Q
         CHECK_THROWS_AS(quadriga_lib::export_rays_qrt("sns_export.qrt", A, rb), std::invalid_argument);
     }
 }
+
+TEST_CASE("attach_terminals - RSRP with screens: the power of the phase channel of the first row, screens at its time")
+{
+    // One site, one UT on a five-row track from (60, -2, 1.5) at 1 m/s; a tall screen on the LOS ray of the first row at
+    // time 0, which moves away along y; the LOS state fixed by name at 28 GHz
+    quadriga_lib::layout L;
+    L.tx = qd_layout_points({"BS"}, {0}, arma::mat(arma::vec{0.0, 0.0, 25.0}));
+    L.tx.scenario = {"UMa"};
+    L.tx.scenpar_override["NumClusters"] = {5.0};
+    L.tx.scenpar_override["NumSubPaths"] = {4.0};
+    L.tx.scenpar_override["NumClusters_min"] = {0.0};
+    L.rx = qd_layout_nodes_from({arma::mat{{60.0, 60.0, 60.0, 60.0, 60.0}, {-2.0, -1.0, 0.0, 1.0, 2.0}, {1.5, 1.5, 1.5, 1.5, 1.5}}});
+    L.rx.speed = arma::vec(5, arma::fill::ones);
+    L.rx.scenario = {"UMa_LOS", "UMa_LOS", "UMa_LOS", "UMa_LOS", "UMa_LOS"};
+    L.rx.indoor = arma::s32_vec(5, arma::fill::zeros);
+    L.center_freq = {28.0e9};
+    L.seed = 815;
+    quadriga_lib::init_link_states(L);
+    const auto rays = quadriga_lib::generate_rays(L);
+    quadriga_lib::layout Ls = L;
+    Ls.screens.pos = arma::mat(arma::vec{57.0, -1.9, 1.5});
+    Ls.screens.size = arma::mat(arma::vec{1.0, 4.0});
+    Ls.screens.speed = {3.0};
+    Ls.screens.direction = {1.5707963267948966};
+
+    arma::mat g0, g1, g2;
+    quadriga_lib::attach_terminals(L, "rsrp", {}, rays, nullptr, &g0);
+    quadriga_lib::attach_terminals(Ls, "rsrp", {}, rays, nullptr, &g1);
+    quadriga_lib::attach_terminals(Ls, "rsrp", {}, {}, nullptr, &g2); // own rays
+    const auto ch = quadriga_lib::get_channels_from_rays(Ls, rays, {"rays", "phase"});
+    REQUIRE(ch.size() == 1);
+    double p = 0.0;
+    for (arma::uword i = 0; i < ch[0].coeff[0].n_slices; ++i)
+        for (arma::uword r = 0; r < ch[0].coeff[0].n_rows; ++r)
+            p += std::norm(ch[0].coeff[0](r, 0, i));
+    CHECK(std::abs(g1(0, 0) - 10.0 * std::log10(p / (double)ch[0].coeff[0].n_rows)) < 1e-9);
+    CHECK(std::abs(g2(0, 0) - g1(0, 0)) < 1e-9);
+    CHECK(g0(0, 0) - g1(0, 0) > 3.0); // the screen blocks the LOS ray at the first row
+
+    // Row times from a 'time' column that starts at 5 s: the screen is placed so that it blocks at 5 s
+    quadriga_lib::layout Lt = L;
+    Lt.rx.speed.reset();
+    Lt.rx.time = {5.0, 6.0, 7.0, 8.0, 9.0};
+    quadriga_lib::init_link_states(Lt);
+    const auto rays_t = quadriga_lib::generate_rays(Lt);
+    quadriga_lib::layout Lts = Lt;
+    Lts.screens = Ls.screens;
+    Lts.screens.pos(1, 0) -= 5.0 * 3.0;
+    arma::mat h0, h1;
+    quadriga_lib::attach_terminals(Lt, "rsrp", {}, rays_t, nullptr, &h0);
+    quadriga_lib::attach_terminals(Lts, "rsrp", {}, rays_t, nullptr, &h1);
+    CHECK(h0(0, 0) - h1(0, 0) > 3.0);
+
+    // The coupling gain ignores the screens
+    arma::mat c0, c1;
+    quadriga_lib::attach_terminals(L, {}, {}, {}, nullptr, &c0);
+    quadriga_lib::attach_terminals(Ls, {}, {}, {}, nullptr, &c1);
+    CHECK(c0(0, 0) == c1(0, 0));
+}

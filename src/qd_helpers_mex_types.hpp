@@ -785,7 +785,8 @@ inline void qd_mex_layout_put(mxArray *, const char *, const T &, std::integral_
     X(polvar, 2) X(sns, 2) X(bandwidth, 2) X(n_ray_max, 2) X(conf_files, 0) X(layout_hash, 2)
 #define QD_ML_LAYOUT(X)                                                                                                   \
     X(name, 0) X(tx, 2) X(rx, 2) X(links, 2) X(seed, 2) X(center_freq, 0) X(antenna, 2) X(antenna_cols, 0) X(antenna_args, 2) \
-    X(wrap, 0) X(pairing, 2)
+    X(wrap, 0) X(pairing, 2) X(screens, 2)
+#define QD_ML_SCREENS(X) X(pos, 0) X(size, 0) X(speed, 0) X(direction, 0) X(range, 0)
 
 #define QD_ML_NAME(m, k) #m,
 #define QD_ML_READ(m, k) qd_mex_layout_rd(s, #m, o.m, var_name, std::integral_constant<int, k>());
@@ -877,6 +878,26 @@ inline mxArray *qd_mex_links2struct(const quadriga_lib::layout_links &o)
     return s;
 }
 
+// -------------------------------- layout_screens --------------------------------
+
+inline const std::vector<std::string> qd_mex_layout_screens_fields = {QD_ML_SCREENS(QD_ML_NAME)};
+
+// 1x1 struct -> layout_screens; an empty struct gives no screens
+inline quadriga_lib::layout_screens qd_mex_struct2screens(const mxArray *s, const std::string &var_name)
+{
+    qd_mex_check_fields(s, qd_mex_layout_screens_fields, var_name, true);
+    quadriga_lib::layout_screens o;
+    QD_ML_SCREENS(QD_ML_READ)
+    return o;
+}
+
+inline mxArray *qd_mex_screens2struct(const quadriga_lib::layout_screens &o)
+{
+    mxArray *s = qd_mex_make_struct(qd_mex_layout_screens_fields);
+    QD_ML_SCREENS(QD_ML_WRITE)
+    return s;
+}
+
 // -------------------------------- layout --------------------------------
 
 inline const std::vector<std::string> qd_mex_layout_fields = {QD_ML_LAYOUT(QD_ML_NAME)};
@@ -945,6 +966,8 @@ inline quadriga_lib::layout qd_mex_struct2layout(const mxArray *s, bool copy, co
         const arma::uvec v = qd_mex_get_index_Col<arma::uword>(a, name);
         o.pairing = arma::umat(v.memptr(), 2, v.n_elem / 2);
     }
+    if (const mxArray *a = qd_mex_layout_get(s, "screens"))
+        o.screens = qd_mex_struct2screens(a, var_name + ".screens");
     return o;
 }
 
@@ -966,12 +989,14 @@ inline mxArray *qd_mex_layout2struct(const quadriga_lib::layout &o)
     qd_mex_set_field(s, "antenna_args", args);
     const arma::umat pairing = o.pairing + 1; // 0-based -> 1-based
     qd_mex_set_field(s, "pairing", qd_mex_copy2matlab(&pairing));
+    qd_mex_set_field(s, "screens", qd_mex_screens2struct(o.screens));
     return s;
 }
 
 #undef QD_ML_NODES
 #undef QD_ML_LINKS
 #undef QD_ML_LAYOUT
+#undef QD_ML_SCREENS
 #undef QD_ML_NAME
 #undef QD_ML_READ
 #undef QD_ML_WRITE

@@ -47,6 +47,7 @@ shift = quadriga_lib.export_rays_qrt( fn, layout, rays );
   link gain and the K-factor ratio of [[get_channels_from_rays]] at the row, [[ssf_paths]] with `'drift'`. A CIR read
   back gives the channel of [[get_channels_from_rays]] (flags `'rays'` and `'drift'`) at the row within
   float32 accuracy, outside the cross-fade ramps between segments
+- **Screens**: the loss of `layout.screens` at the time of each row is in the path gains
 - **Reading back**: [[gbsm_paths2rays]] with the method of the links and the `n_interact` of the file as
   `path_type`, then [[gbsm_channel]] with link gain 0 and path model `'drift'`
 - **Point drops with speed**: one CIR; the motion is applied at the evaluation, at the link gain of the segment start

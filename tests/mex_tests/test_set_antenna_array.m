@@ -13,7 +13,7 @@ fn_rx = 'test_set_antenna_array_rx.csv';
 cleanup = onCleanup( @() delete_files( { fn_tx, fn_rx } ) ); %#ok<NASGU>
 write_text( fn_tx, 'name,x,y,z\nA,0,0,25\nB,500,0,25\n' );
 write_text( fn_rx, 'name,x,y,z\nU1,10,20,1.5\nU2,30,40,1.5\n' );
-L = quadriga_lib.layout_csv_read( fn_tx, fn_rx, [ 2e9, 3.5e9 ] );
+L = quadriga_lib.layout_csv_read( fn_tx, fn_rx, '', [ 2e9, 3.5e9 ] );
 ant = quadriga_lib.generate_antenna( 'omni', 10 );
 
 %% Basic call: the array is stored for all bands of the Tx nodes

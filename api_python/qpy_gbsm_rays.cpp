@@ -699,7 +699,7 @@ loss_dB = quadriga_lib.gbsm.screen_loss( center_freq, tx_pos, rx_pos, aoa, eoa, 
 - **`center_freq`** — Carrier frequencies in Hz, finite and > 0; `(n_freq,)`
 - **`tx_pos`** — Tx position in m; used by LOS rays; `(3,)`
 - **`rx_pos`** — Rx position in m; `(3,)`
-- **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in rad, GCS; `(n_ray,)`
+- **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in rad, GCS; not used by LOS rays; `(n_ray,)`
 - **`screen_pos`** — Screen centers in m; `(3, n_screen)`, `n_screen = 0` allowed; one screen also `(3,)` or `(1, 3)`
 - **`screen_size`** — Width and height of each screen in m, finite and > 0; `(2, n_screen)`; one screen also `(2,)` or
   `(1, 2)`
@@ -715,7 +715,8 @@ loss_dB = quadriga_lib.gbsm.screen_loss( center_freq, tx_pos, rx_pos, aoa, eoa, 
   distances are those of the screen center in ray coordinates: along the direction from the Rx toward the source of the
   ray (`aoa`, `eoa`), horizontal across it (along `(-sin(aoa), cos(aoa), 0)`, also for a vertical ray), and
   perpendicular to both
-- **Path types**: LOS rays (`path_type` 0) use the path difference over both ends, with the Tx as the source on the ray.
+- **Path types**: LOS rays (`path_type` 0) arrive from the Tx, whatever `aoa` and `eoa` say (e.g. angles of ray data at
+  other positions), and use the path difference over both ends with the Tx as the source.
   NLOS and GR rays use, as in the TR, the distance to the receiver only (a plane wave: screens beyond the last scatterer
   also attenuate), or with `lbs_pos` the path difference over both ends with their last-bounce scatterer as the source
   (GR: the specular point). GR rays are not covered by the TR. A screen behind the receiver, and in the two-end forms

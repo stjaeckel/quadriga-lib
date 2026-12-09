@@ -13,7 +13,7 @@ fn_rx = 'test_get_link_lsp_rx.csv';
 cleanup = onCleanup( @() delete_files( { fn_tx, fn_rx } ) ); %#ok<NASGU>
 write_text( fn_tx, 'name,x,y,z,scenario\nA,0,0,25,UMa\nB,1000,0,25,UMa\n' );
 write_text( fn_rx, 'name,x,y,z,indoor\nU1,100,0,1.5,0\nU2,900,0,1.5,0\n' );
-L = quadriga_lib.layout_csv_read( fn_tx, fn_rx, [ 2e9, 3.5e9 ] );
+L = quadriga_lib.layout_csv_read( fn_tx, fn_rx, '', [ 2e9, 3.5e9 ] );
 L2 = quadriga_lib.init_link_states( L, '38.901', [], [], 2e9, 0, 100, '', 5 );
 
 %% Basic call: links, bands, DS KF SF ASD ASA ESD ESA XPR
