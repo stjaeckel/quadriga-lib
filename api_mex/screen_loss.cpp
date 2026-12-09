@@ -31,7 +31,7 @@ loss_dB = quadriga_lib.screen_loss( center_freq, tx_pos, rx_pos, aoa, eoa, scree
 - **`tx_pos`** — Tx position in [m]; used by LOS rays; `[3, 1]`
 - **`rx_pos`** — Rx position in [m]; `[3, 1]`
 - **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in [rad], GCS; `[n_ray]`
-- **`screen_pos`** — Screen centres in [m]; `[3, n_screen]`, `n_screen = 0` allowed; one screen also `[1, 3]`
+- **`screen_pos`** — Screen centers in [m]; `[3, n_screen]`, `n_screen = 0` allowed; one screen also `[1, 3]`
 - **`screen_size`** — Width and height of each screen in [m], finite and > 0; `[2, n_screen]`; one screen also `[1, 2]`
 - **`path_type`** — Path type, 0 = LOS, 1 = GR, 2 = NLOS; `[n_ray]`; default: all NLOS
 - **`lbs_pos`** — Last-bounce scatterer positions in [m], one column per ray as the path data of [[ssf_paths]] and
@@ -41,8 +41,8 @@ loss_dB = quadriga_lib.screen_loss( center_freq, tx_pos, rx_pos, aoa, eoa, scree
 - **`loss_dB`** — Loss in [dB], >= 0 (used by [[gbsm_channel]] as `ray_loss_dB`); `[n_ray, n_freq]`
 
 ## Notes:
-- **Geometry**: each screen is turned about its centre to face the ray, with horizontal top and bottom edges. The edge
-  distances are those of the screen centre in ray coordinates: along the direction from the Rx towards the source of the
+- **Geometry**: each screen is turned about its center to face the ray, with horizontal top and bottom edges. The edge
+  distances are those of the screen center in ray coordinates: along the direction from the Rx toward the source of the
   ray (`aoa`, `eoa`), horizontal across it (along `(-sin(aoa), cos(aoa), 0)`, also for a vertical ray), and
   perpendicular to both
 - **Path types**: LOS rays (`path_type` 0) use the path difference over both ends, with the Tx as the source on the ray.

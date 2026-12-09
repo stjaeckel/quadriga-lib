@@ -18,7 +18,7 @@ Large-scale parameters of the propagation links of a layout, as drawn for their 
   for each link from its conf file before it draws the clusters and rays, without drawing the rays: the output of
   [[lsp_generate]] for the random values ([[gbsm_draw]], `'lsf'`) and the SF standard deviation ([[path_loss]]) of each
   link
-- The values at the drop: the first row of the segment of the terminal and the site at its wrap image, as in
+- The values at the segment start: the first row of the segment of the terminal and the site at its wrap image, as in
   [[generate_rays]]; the values of a link do not depend on the other requested links
 
 ## Usage:
@@ -27,8 +27,8 @@ lsp = quadriga_lib.get_link_lsp( layout, i_link );
 ```
 
 ## Inputs:
-- **`layout`** — Layout struct with links from [[init_link_states]]; fields in [[layout]]; raises an error if a
-  member that determines the links changed since then, or if the sizes of its members do not match
+- **`layout`** — Layout with links from [[init_link_states]], see [[layout]]; raises an error if a field that determines
+  the links changed since then, or if the sizes of its fields do not match
 - **`i_link`** — Propagation links, 1-based, without repetition; `[]` = all; default: `[]`; `[n_out]`
 
 ## Outputs:
@@ -48,7 +48,8 @@ los = layout.links.los( chan_ind(4, :) );                               % 1 = LO
 
 ## Notes:
 - **KF**: the power of the LOS ray over that of the other rays; 1e-10 for links whose conf file has no LOS ray
-  (`KF_mu` = -100 dB: NLOS and O2I). **SF**: the shadow fading of the link gain at the drop, $10 \log_{10} \mathrm{SF}$ in dB
+  (`KF_mu` = -100 dB: NLOS and O2I). **SF**: the shadow fading of the link gain at the segment start,
+  $10 \log_{10} \mathrm{SF}$ in dB
 - **Drawn and measured**: how the rays reproduce these values
   - `'quadriga'`: the drawn KF and DS, at one frequency (several frequencies share the delays)
   - TR methods: random cluster delays and powers; the DS is 0.75 to 1.2 times the drawn value for 80 % of the UMa NLOS

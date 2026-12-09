@@ -25,12 +25,12 @@ Draw a grip for each terminal of a layout and set its 3GPP-UT antenna and orient
 ```
 
 ## Inputs:
-- **`layout_in`** — Layout struct, fields in [[layout]]
+- **`layout_in`** — Layout, see [[layout]]
 - **`args`** — Struct with the arguments of the `3GPP-UT` antenna, as in [[set_antenna]], e.g.
   `struct( 'locations', [1 7 3 5] )`; without `grip` and `center_freq`; default: `[]` (none)
 - **`i_node`** — Rx node indices, 1-based; all nodes with the name of a given node are set; `[]` = all; default: `[]`
 - **`share`** — Weights of no grip, one hand, dual hand, and head and one hand, 4 values >= 0 with a positive sum,
-  normalised; `[]` = 0.1, 0.522, 0.261, 0.117 (Table 7.6.14.2-1: 90 % with a grip, of these 58 %, 29 %, 13 %); e.g.
+  normalized; `[]` = 0.1, 0.522, 0.261, 0.117 (Table 7.6.14.2-1: 90 % with a grip, of these 58 %, 29 %, 13 %); e.g.
   `[0 0 1 0]` gives all terminals the dual-hand grip; default: `[]`
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none

@@ -44,7 +44,8 @@ scenarios, file_names, file_dirs = quadriga_lib.gbsm.conf_file_list( dirs, *, fl
 - **Shipped files** (without `"nobuiltin"`): their folder is searched last, by the same rules, so a file in `dirs`
   overrides the shipped file of the same name. A short name of a shipped file that equals a file name or short name
   found in `dirs` is skipped. [[conf_file_read]] reads a file of that name in `dirs` by it, but the shipped file where
-  `dirs` only has a short name of that name
+  `dirs` only has a short name of that name. The shipped files are found at their install path of the build, so a
+  library moved after the installation does not find them
 - **Short names** (without `"files"`): every line `ShortName = name` that is not a comment adds an entry right after its
   file, unless the name is that of its own file (as in a copy of a shipped file saved under its short name); other lines
   are not examined
@@ -237,7 +238,7 @@ quadriga_lib.gbsm.conf_file_write( fn, scenpar, plpar, *, flags, short_names, re
   - 6: absolute TOA
   - 7: path-loss model
   - 8: EoD offset
-  - 9: optional modelling components
+  - 9: optional modeling components
 - **`valid_range`** — Validity range, written as header comments, e.g. `% Valid frequency range: 0.5 to 100 GHz`; one
   row per quantity, columns lower and upper end; equal ends are written once, a row with `NaN` is left out; `(4, 2)`;
   default: None (no range lines); rows:
@@ -254,7 +255,11 @@ quadriga_lib.gbsm.conf_file_write( fn, scenpar, plpar, *, flags, short_names, re
 - **Validation** before the file is opened: the checks of [[scenpar_validate]]; `model`, the other keys of `plpar` and
   the short names are names, the short names distinct; every `plpar` key has at least one value and no `NaN`; `fn`,
   `ref` and `ref_sec` have no line break
-- **Safe write**: a failed call creates no file and leaves an existing file unchanged; the directory must be writable
+- **Safe write**: the text is written to a temporary file in the same directory, which must be writable, and renamed to
+  `fn`: a failed call creates no file and leaves an existing file unchanged; an existing file keeps its permissions, a
+  symbolic link `fn` is written through
+- **Errors**: raises `ValueError` for invalid input; `RuntimeError` if the file cannot be written, or if `fn` exists and
+  is not a regular file that can be opened for writing
 
 ## See also:
 - [[conf_file_read]] (read the file back)

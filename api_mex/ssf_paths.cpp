@@ -16,7 +16,7 @@ Antenna-free paths of one link at one position
 
 - Turns the rays of one link ([[gbsm_rays]]) into propagation paths at new Tx and Rx positions near the ray-data
   positions: path gains with the link gain, lengths, polarization matrices, angles and scatterers
-- How the paths follow the moved ends is set by the mobility flags `'phase'` and `'drift'`, described with their
+- How the paths follow the moved ends is set by the path-model flags `'phase'` and `'drift'`, described with their
   validity limits in [[ssf_models]]; beyond the limits, draw new rays
 - `'phase'`: use the outputs with [[get_channels_planar]] and the arrays at the positions of `rays`. `'drift'`: use them
   at the new positions with [[get_channels_spherical]] or [[get_channels_multifreq]]. [[gbsm_channel]] does
@@ -29,17 +29,16 @@ Antenna-free paths of one link at one position
 ```
 
 ## Inputs:
-- **`rays`** — Ray data of the link (from [[ssf_rays]], [[ssf_scatterers]] or [[gbsm_paths2rays]]), see [[gbsm_rays]];
-  `[1, 1]` struct
+- **`rays`** — Ray data of the link (from [[ssf_rays]], [[ssf_scatterers]], [[gbsm_paths2rays]] or [[generate_rays]]),
+  see [[gbsm_rays]]; `[1, 1]` struct
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
-  - `'phase'`: mobility with plane waves; the default for the TR methods
-  - `'drift'`: mobility with spherical waves, needs rays with scatterers ([[ssf_scatterers]]); the default for
+  - `'phase'`: path model with plane waves; the default for the TR methods
+  - `'drift'`: path model with spherical waves, needs rays with scatterers ([[ssf_scatterers]]); the default for
     `'quadriga'`; not together with `'phase'`
   - `'oxygen'`: oxygen absorption of each path over its length, TR 38.901 clause 7.6.1 (see [[ssf_models]])
-- **`link_gain_dB`** — Link gain in [dB] at the position, per frequency, finite: `-pl_dB - loss_dB + 10·lg(SF)` (from
-  [[path_loss]], [[o2i_loss]] and [[lsp_generate]], as for [[gbsm_channel]]); `[n_freq]`; default: 0 dB, which suits
-  rays from path data
+- **`link_gain_dB`** — Link gain $G$ in [dB] at the position, per frequency, finite: the link gain of [[lsf_models]]
+  (from [[path_loss]], [[o2i_loss]] and [[lsp_generate]]); `[n_freq]`; default: 0 dB, which suits rays from path data
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx position in [m]; `[3]`; default: the positions of `rays`
 - **`kf_ratio`** — KF(position) / KF(drop), >= 0, per frequency (from [[lsp_generate]], slice 2 of `lsp`, at the
   position); `[n_freq]`; default: 1, the K-factor of the rays
@@ -49,28 +48,30 @@ Antenna-free paths of one link at one position
 - **`path_length`** — Path lengths in [m]; `[n_path, 1]`
 - **`polmat`** — Polarization transfer matrices, layout as in [[gbsm_rays]]; `[8, n_path, n_freq]`
 - **`aod`**, **`eod`** — Azimuth and elevation of departure in [rad], GCS; `[n_path, 1]`
-- **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in [rad], GCS; `[n_path, 1]`
-- **`fbs_pos`**, **`lbs_pos`** — Scatterer positions in [m]; `[3, n_path]`, `[3, 0]` in `'phase'`
+- **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in [rad], GCS (used by [[screen_loss]]); `[n_path, 1]`
+- **`fbs_pos`**, **`lbs_pos`** — Scatterer positions in [m], `lbs_pos` used by [[screen_loss]]; `[3, n_path]`, `[3, 0]`
+  in `'phase'`
 - **`path_type`** — Path type, 0 = LOS, 1 = GR, 2 = NLOS; uint32; `[n_path, 1]`
-- **`ray_ind`** — Index of the ray in `rays`, 1-based, e.g. for `rays.tap(ray_ind)`; uint64; `[n_path, 1]`
+- **`ray_ind`** — Index of the ray in `rays`, 1-based, e.g. for `rays.tap(ray_ind)` or to place the rows of
+  [[screen_loss]]; uint64; `[n_path, 1]`
 
 ## Notes:
-- **Kept rays**: LOS and GR rays always (also at zero power) and NLOS rays with power > 0 at some frequency; paths in
-  ray order
-- **Path quantities** per mobility:
+- **Kept rays** ([[ssf_models]]): one path per kept ray, in ray order
+- **Path quantities** per path model:
 
 | Quantity | `'phase'` | `'drift'` |
 | --- | --- | --- |
 | Path length | Tx-Rx distance of `rays` + c·delay | Polyline Tx, FBS, LBS, Rx; LOS direct line; GR via the specular point |
-| Angles | Ray data | Geometry: towards FBS and LBS, LOS direct line, GR towards the image points |
+| Angles | Ray data | Geometry: toward FBS and LBS, LOS direct line, GR toward the image points |
 | `polmat` | Ray `polmat` times the displacement phase | Ray `polmat`; GR recomputed when an end moved |
 | `fbs_pos`, `lbs_pos` | `[3, 0]` | Scatterers of the rays; LOS midpoint of the direct line; GR specular point |
 
 - **Arrays in `'phase'`**: with the arrays at the new positions instead of those of `rays`, the LOS path is no longer
   identified and the displacement phase counts twice, without an error
-- **Path gain** per frequency: the coefficient power $P$ of the ray; with `kf_ratio` $r$, LOS and GR are rescaled
-  against NLOS so that the K-factor changes by $r$ and LOS + NLOS keep their sum; times $10^{\,g/10}$ with $g$ =
-  `link_gain_dB`
+- **Path gain** per frequency: the coefficient power $P$ of the ray; rescaled with $r$ = `kf_ratio` so that the K-factor
+  changes by $r$ and LOS + NLOS keep their sum: LOS and GR by $a_L = r (S_L + S_N) / (r S_L + S_N)$, NLOS by
+  $a_N = (S_L + S_N) / (r S_L + S_N)$, with $S_L$ the LOS and $S_N$ the NLOS power of the rays at that frequency (GR not
+  counted); times $10^{G/10}$ with the link gain $G$ (`link_gain_dB`)
 - **Ground reflection and oxygen absorption**: see [[ssf_models]]; fallback rays keep their longer polyline, also at the
   positions of `rays`
 - **Validity**: in `'drift'` each path length changes by at most the displacement; [[gbsm_channel]] reports the
@@ -79,7 +80,7 @@ Antenna-free paths of one link at one position
   without permittivity in `rays` or with an end below z = 0
 
 ## See also:
-- [[ssf_models]] (mobility and validity limits)
+- [[ssf_models]] (path model and validity limits)
 - [[ssf_scatterers]] (scatterers for `'drift'`, validity scales `b_eff` and `b_med`)
 - [[gbsm_channel]] (channel coefficients of one link over a segment)
 - [[gbsm_paths2rays]] (ray data from path data, e.g. of a QRT file)

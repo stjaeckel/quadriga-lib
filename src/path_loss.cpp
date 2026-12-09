@@ -151,8 +151,9 @@ const arma::mat pl_dB = quadriga_lib::path_loss(pl_model, plpar, scenpar, {3.5e9
 - **SF standard deviation** where the model gives none (an `SF` or `sig` key not set, or a model without one): the SF
   std of [[lsp_generate]] at the geometric distance, so that passing `sf_sigma_dB` to [[lsp_generate]] is neutral
 - **Random environment height**: `rnd_he` gives the environment height hE of a model with `hE_rand != 0`, which makes it
-  spatially consistent at the decorrelation distance `SF_lambda` (the TR draws it independently per link). Along a track
-  the loss beyond the breakpoint steps where hE changes; evaluate `rnd_he` once per track segment to avoid this
+  spatially consistent at the decorrelation distance `SF_lambda` (the TR draws it independently per link). Along a
+  track, the loss beyond the breakpoint would step where hE changes, so hold `rnd_he` at its value at the segment start
+  ([[lsf_models]])
 - **Distances**: the geometric distances of TR 38.901 eq. (7.4-1). With `d2d_in` (not in TR 38.901), links with
   `d2d_in > 0` use the outdoor part of the distances instead, at least 10 m
 - **Model keys**: a required key that is missing throws, naming `A1` for "A1 or A" and `E1` for "E1 or E"; every key

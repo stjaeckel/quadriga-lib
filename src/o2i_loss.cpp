@@ -23,7 +23,9 @@ O2I building or car penetration loss of a set of UTs
 - A UT inside a building or a car receives the signal through walls, windows or the car body, which costs power. This
   function draws for each UT one of the given penetration-loss models (TR 38.901 clause 7.4.3) and evaluates its loss at
   each carrier frequency, and on request the indoor distance of the UT from the wall
-- Add `loss_dB` to the path loss of the UT; pass `d2D - d2d_in` to [[los_probability]]
+- Add `loss_dB` to the path loss of the UT (link gain in [[lsf_models]]); pass the 2D outdoor distance `d2d_out`,
+  $d_\mathrm{2D,out} = \max(d_\mathrm{2D} - d_\mathrm{2D,in}, 0)$ with $d_\mathrm{2D,in}$ = `d2d_in`, to
+  [[los_probability]]
 - Draw `rnd` with [[sos_rand]] and [[sos_randn]], so that nearby UTs get similar losses (Notes)
 
 ## Declaration:
@@ -58,7 +60,8 @@ arma::mat quadriga_lib::o2i_loss(
   UMa, UMi and SMa commercial buildings, 10 m for RMa and SMa residential buildings)
 
 ## Outputs:
-- **`d2d_in`** *(optional)* — Indoor 2D distance in [m], 0 for the car models (used by [[path_loss]]); `[n_ut]`
+- **`d2d_in`** *(optional)* — Indoor 2D distance in [m], 0 for the car models (used by [[path_loss]] and, through
+  `d2d_out`, by [[los_probability]]); `[n_ut]`
 - **`model_ind`** *(optional)* — Chosen model per UT, 0-based index into `models`; `[n_ut]`
 
 ## Returns:
@@ -76,7 +79,7 @@ arma::mat quadriga_lib::o2i_loss(
   distances: call `o2i_loss` once per building type
 
 ## See also:
-- [[los_probability]] (uses the outdoor distance `d2D - d2d_in`)
+- [[los_probability]] (takes the 2D outdoor distance `d2d_out`)
 - [[path_loss]] (basic path loss, outdoor distance from `d2d_in`)
 MD!*/
 

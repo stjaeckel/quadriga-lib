@@ -56,7 +56,7 @@ Draw the SOS phases of one random set of a BS site and scenario
 
 ## Notes:
 - **Bias removal**: [[sos_remove_bias]] sets the sample mean of columns 1 to 9 of the `'lsf'` set over the links (in 2D
-  mode all on floor 0) to 0, so the mean LSPs of a drop do not vary from drop to drop; in dual mobility columns 5 (ASA)
+  mode all on floor 0) to 0, so the mean LSPs of a drop do not vary from drop to drop; with `'dual'`, columns 5 (ASA)
   and 7 (ESA), the ASD and ESD fields with Tx and Rx exchanged, are not corrected
 - **Rotation** (second output requested): the random rotation of the frequency set that [[sos_init]] draws for the seed
   of the set, one for all generators of the set; without it, far-apart links keep a correlation residual of rms

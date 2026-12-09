@@ -27,8 +27,7 @@ nodes_out = quadriga_lib.layout.generate_track( nodes_in, i_node, type, *, start
 ```
 
 ## Inputs:
-- **`nodes_in`** — The Tx nodes or the Rx nodes of a layout (`layout["tx"]` or `layout["rx"]`); dict, keys in
-  [[layout]]
+- **`nodes_in`** — The Tx nodes or the Rx nodes of a layout (`layout["tx"]` or `layout["rx"]`), see [[layout]]
 - **`i_node`** — Node indices, 0-based; int or `(n,)`; `None` or empty: append new nodes (one per position of `start`)
 - **`type`** — Type of the track, not case sensitive:
   - `point`: a point drop with `speed` and a horizontal `direction`; the rows after the first are removed; `length` is
@@ -77,7 +76,7 @@ layout["rx"] = qd.layout.generate_track( layout["rx"], None, "linear", start=[10
 - **Points**: `linear` has two points, or `ceil(length / spacing) + 1` equidistant points; `circular` 129 points, or
   `max(3, ceil(length / spacing)) + 1`; `street` is sampled with the point spacing `spacing`, and the chords between the
   points are slightly shorter than the route at the corners
-- **Direction of a circle**: the angle of the start point seen from the centre of the circle. A positive value runs
+- **Direction of a circle**: the angle of the start point seen from the center of the circle. A positive value runs
   counter-clockwise, a negative one clockwise: 0 starts in the east of the circle and runs north, -π/2 starts in the
   south and runs west. A random direction is drawn in [0, 2π), so random circles run counter-clockwise
 - **Street route**: straight streets of random length (normal distribution,
@@ -92,9 +91,10 @@ layout["rx"] = qd.layout.generate_track( layout["rx"], None, "linear", start=[10
 - **Reproducibility**: a seed >= 0 gives the same track on all platforms. Each name (all its nodes) has its own random
   stream, so the track does not depend on the other nodes or the order in `i_node`
 - **Append mode**: with an empty `i_node`, one node per position of `start` (one at the origin without `start`) is
-  appended with one row and the default values (sector 0, the generic antenna, orientation 0, speed 0, no scenario), and
-  gets the track; a track type therefore needs `speed`. The new nodes are the last ones of `nodes_out`. The default name
-  is the common prefix of the names before their number with the next number (`UT3` after `UT1`, `UT2`), else `N<n>`
+  appended with one row and the default values (sector 0, the generic antenna, orientation 0, speed 0, empty
+  `scenario`), and gets the track; a track type therefore needs `speed`. The new nodes are the last ones of `nodes_out`.
+  The default name is the common prefix of the names before their number with the next number (`UT3` after `UT1`,
+  `UT2`), else `N<n>`
 - **Start**: with `i_node`, `start` moves the first position of each terminal; the track starts there
 - **`nodes_in` / `nodes_out`**: the C++ in/out argument `nodes` is split, so that the input stays unchanged
 
@@ -141,8 +141,7 @@ pos, orientation, i_row = quadriga_lib.layout.sample_track( nodes, i_node, times
 ```
 
 ## Inputs:
-- **`nodes`** — The Tx nodes or the Rx nodes of a layout (`layout["tx"]` or `layout["rx"]`); dict, keys in
-  [[layout]]
+- **`nodes`** — The Tx nodes or the Rx nodes of a layout (`layout["tx"]` or `layout["rx"]`), see [[layout]]
 - **`i_node`** — Node index, 0-based; int
 - **`times`** — Snapshot times in [s], finite; `(n_snap,)`; empty = one snapshot per row
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
@@ -178,8 +177,8 @@ pos, ori, i_row = qd.layout.sample_track( layout["rx"], 0, np.arange(0, 1.01, 0.
   direction, which must be given. For a track, it is the direction of the step from the row at or before the snapshot to
   the next row (the last step repeated at the end); a step of zero length takes the previous direction, at the start the
   next one that exists. The stored orientation is interpolated first, then rotated by the motion
-- **Checks**: members of `nodes` with sizes that do not fit, and a `direction` on a track, raise a `ValueError`;
-  the other rules of a valid layout ([[layout]]) are not checked
+- **Checks**: keys of `nodes` with sizes that do not fit, and a `direction` on a track, raise a `ValueError`; the other
+  rules of a valid layout ([[layout]]) are not checked
 
 ## See also:
 - [[generate_track]] (creates tracks)
@@ -217,8 +216,7 @@ nodes_out = quadriga_lib.layout.set_orientation( nodes_in, *, orientation, i_nod
 ```
 
 ## Inputs:
-- **`nodes_in`** — The Tx nodes or the Rx nodes of a layout (`layout["tx"]` or `layout["rx"]`); dict, keys in
-  [[layout]]
+- **`nodes_in`** — The Tx nodes or the Rx nodes of a layout (`layout["tx"]` or `layout["rx"]`), see [[layout]]
 - **`orientation`** — Bank, tilt, heading in [rad], 3 finite values, `(3,)`; `None` = 0; default: None
 - **`i_node`** — Node indices, 0-based; int or `(n,)`; `None` = all nodes; default: None
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:

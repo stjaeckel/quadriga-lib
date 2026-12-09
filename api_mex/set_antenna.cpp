@@ -28,7 +28,7 @@ layout_out = quadriga_lib.set_antenna( layout_in, i_antenna, flags, i_node, cent
 ```
 
 ## Inputs:
-- **`layout_in`** — Layout struct, fields in [[layout]]; its antenna lists must fit its nodes and frequencies
+- **`layout_in`** — Layout, see [[layout]]; its antenna lists must fit its nodes and frequencies
 - **`type`** — Antenna type of [[generate_antenna]], e.g. `'3GPP'`, `'dipole'`; a QDANT file, i.e. a name ending in
   `.qdant` (any case), absolute or relative to the current folder; or `'none'` (no antenna, for all bands, without
   `args`)
@@ -45,9 +45,8 @@ layout_out = quadriga_lib.set_antenna( layout_in, i_antenna, flags, i_node, cent
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'rx'`: set the antenna of Rx nodes (`layout_in.rx`); without it, of Tx nodes (`layout_in.tx`)
   - `'noeval'`: do not generate the antennas now; the nodes of new antennas use the generic antenna until
-    [[eval_antennas]] is called, except `ula` and `3GPP` arrays and antennas with a `grip`, which the channel functions
-    and [[attach_terminals]] reject; without it, all antennas of the layout that are not evaluated yet are generated;
-    only with `type`
+    [[eval_antennas]] is called, except the antennas listed under **Evaluation** in [[eval_antennas]]; without it, all
+    antennas of the layout that are not evaluated yet are generated; only with `type`
 - **`i_node`** — Indices of the Tx nodes or Rx nodes chosen by the flag `'rx'`, 1-based; `[]` = all of them; default:
   `[]`
 - **`center_freq`** — Band in [Hz], positive; NaN = one antenna for all bands; with `i_antenna`, a band of the layout,
@@ -80,7 +79,7 @@ layout = quadriga_lib.set_antenna( layout, 2, 'rx', [ 1, 2 ] );
   with a `grip` in a layout without frequencies is generated only when a frequency is set; until then, the channel
   functions and [[attach_terminals]] reject its nodes. An antenna with a `grip` has one array per band, also when its
   elements are co-located
-- **QDANT file**: stored as a normalised absolute path; [[layout_csv_write]] writes it relative to the CSV file. The
+- **QDANT file**: stored as a normalized absolute path; [[layout_csv_write]] writes it relative to the CSV file. The
   array is used as stored, not rescaled to the frequency of a band. A missing or unreadable file raises an error;
   with `'noeval'`, an entry that the file does not have raises an error when the antennas are evaluated
 - **Index form**: with `center_freq`, that band of the antenna of each node becomes the band of its entry, copied as in

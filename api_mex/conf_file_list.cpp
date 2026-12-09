@@ -45,7 +45,8 @@ List the scenarios defined by the conf files in a set of directories
 - **Shipped files** (without `'nobuiltin'`): their folder is searched last, by the same rules, so a file in `dirs`
   overrides the shipped file of the same name. A short name of a shipped file that equals a file name or short name
   found in `dirs` is skipped. [[conf_file_read]] reads a file of that name in `dirs` by it, but the shipped file where
-  `dirs` only has a short name of that name
+  `dirs` only has a short name of that name. The shipped files are found at their install path of the build, so a
+  library moved after the installation does not find them
 - **Short names** (without `'files'`): every line `ShortName = name` that is not a comment adds an entry right after its
   file, unless the name is that of its own file (as in a copy of a shipped file saved under its short name); other lines
   are not examined

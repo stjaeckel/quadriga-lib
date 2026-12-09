@@ -31,14 +31,15 @@ Channel coefficients of a layout in one call
 ```
 
 ## Inputs:
-- **`layout`** — Layout struct with `center_freq`; fields in [[layout]]; antennas as evaluated in `layout.antenna`,
-  nodes without one use the generic antenna (see [[get_channels_from_rays]])
+- **`layout`** — Layout with `center_freq`, see [[layout]]; antennas as evaluated in `layout.antenna`, nodes without one
+  use the generic antenna (see [[get_channels_from_rays]])
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'rays'`: one path per ray; without it, the rays summed per tap, see [[gbsm_channel]]
-  - `'phase'`: mobility with plane waves, as in [[get_channels_from_rays]]; the default for the TR methods
-  - `'drift'`: mobility with spherical waves, as in [[get_channels_from_rays]]; the default for `'quadriga'`; not
-    together with `'phase'`
+  - `'phase'`: path model with plane waves ([[ssf_models]]), as in [[get_channels_from_rays]]; the default for the TR
+    methods
+  - `'drift'`: path model with spherical waves ([[ssf_models]]), as in [[get_channels_from_rays]]; the default for
+    `'quadriga'`; not together with `'phase'`
   - `'oxygen'`: oxygen absorption of each path over its length, TR 38.901 clause 7.6.1 (see [[ssf_models]]); applied on
     top of the link gain, so also with `'nolinkgain'`
   - `'nolinkgain'`: the link gain left out of the coefficients, as in [[get_channels_from_rays]]
@@ -47,7 +48,7 @@ Channel coefficients of a layout in one call
 - **`times`** — Times in [s] at which all nodes are sampled along their tracks, see [[sample_track]]; one time grid for
   all nodes; `[]` = each row of a node's positions is one snapshot; default: `[]`; `[n_snap]`
 - **`overlap`** — Length of the cross-fade ramp between consecutive segments as a part of the shorter one, in [0, 1],
-  centred on the first row of the new segment; 0 = a switch at that row, see [[crossfade_segments]]; default: 0.5
+  centered on the first row of the new segment; 0 = a switch at that row, see [[crossfade_segments]]; default: 0.5
 - **`method`** — `'38.901'`, `'38.901_MF'`, `'38.901_LB'`, `'38.901_MF_LB'` or `'quadriga'`; `''` = the method of filled
   links, else `'38.901'`; another method than that of filled links raises an error; default: `''`
 - **`seed`** — Master seed for empty links, as in [[init_link_states]]; with filled links only -1; default: -1
@@ -75,17 +76,16 @@ channels = quadriga_lib.get_channels_layout( layout );
   batch), so that the rays of one batch bound the memory; the results do not depend on the batches
 - **Link states**: `layout.links` holds none when `layout.links.method` is empty, e.g. after `layout.links = []`. With
   link states, `seed` and `config_dirs` are not used. A layout without linked pairs gives an empty result
-- **Scatterers**: the mobility `'drift'` (also without a mobility flag with `'quadriga'`) solves the scatterers
+- **Scatterers**: the path model `'drift'` (also without a path-model flag with `'quadriga'`) solves the scatterers
 - **Selected Tx nodes**: `i_tx_node` selects the channels as in [[get_channels_from_rays]]; rays are generated only for
   the links of each terminal to the site of its Tx node. With `i_tx_node` from [[attach_terminals]], pass the same
   layout with its link states; link states drawn in this call can differ, e.g. with another seed
-- **No link row** in `chan_ind`: a terminal on a track has one propagation link per segment, so one channel can span
-  several links, those of its site and terminal in `layout.links`
+- **No link row** in `chan_ind`: see the Notes of [[get_channels_from_rays]]
 - The C++ output `chan_ind` is the second output; the wrapper adds the folder of the shipped conf files to `config_dirs`
 
 ## See also:
 - [[init_link_states]], [[generate_rays]], [[get_channels_from_rays]] (the three stages)
-- [[generate_layout]] (layouts of the TR scenarios)
+- [[generate_layout]] (layouts of the TR scenario families)
 - [[get_link_lsp]] (large-scale parameters of the links; it needs the link states, so call [[init_link_states]] first and
   pass that layout to both functions)
 MD!*/

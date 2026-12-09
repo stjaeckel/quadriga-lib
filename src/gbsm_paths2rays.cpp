@@ -22,7 +22,7 @@ Ray data of one link from path data, e.g. of a ray tracer
   the functions of this section can use them: [[ssf_paths]] and [[gbsm_channel]] move the ends and add the antennas,
   [[screen_loss]] adds blockage
 - Each path becomes one ray: `delay` from the path length, `power` = path gain, the angles from the positions of the
-  ends and the scatterers. The scatterers are kept, so the mobility `"drift"` works without [[ssf_scatterers]]
+  ends and the scatterers. The scatterers are kept, so the path model `"drift"` works without [[ssf_scatterers]]
 - QRT files store no path types: pass `path_type` to mark the ground reflection
 
 ## Declaration:
@@ -49,13 +49,13 @@ gbsm_rays quadriga_lib::gbsm_paths2rays(
 - **`path_gain`** — Path gains (linear); `[n_path, n_freq]`
 - **`path_length`** — Path lengths in [m]; `[n_path]`
 - **`polmat`** — Polarization transfer matrices, layout as in [[gbsm_rays]]; `[8, n_path, n_freq]`
-- **`method`** *(optional)* — Value of `method` in the result; sets the GR power law and the default mobility
+- **`method`** *(optional)* — Value of `method` in the result; sets the GR power law and the default path model
 - **`path_type`** *(optional)* — Path type, 0 = LOS, 1 = GR, 2 = NLOS, at most one LOS and one GR; omitted: Notes;
   `[n_path]`
 - **`tap`** *(optional)* — Tap index, see [[gbsm_rays]]; omitted: one tap per path, numbered as by [[ssf_rays]] with the
   ground reflection enabled: LOS 0, GR 3, the other paths 6, 9, … in path order; `[n_path]`
 - **`gr_eps`** *(optional)* — Complex relative permittivity of the ground, imaginary part <= 0, e.g. `{{5.0, -0.3}}`;
-  needed only where a GR ray is recomputed, i.e. in the mobility `"drift"` at moved ends; `[n_freq]`
+  needed only where a GR ray is recomputed, i.e. in the path model `"drift"` at moved ends; `[n_freq]`
 
 ## Returns:
 - Ray data with `n_ray = n_path`, see [[gbsm_rays]] (used by [[ssf_paths]], [[gbsm_channel]]); the path gains include
@@ -75,6 +75,7 @@ gbsm_rays quadriga_lib::gbsm_paths2rays(
 - [[qrt_file_read]] (source of the path data)
 - [[qrt_paths_from_scatterers]] (write the paths of [[ssf_paths]] to a QRT file)
 - [[ssf_paths]] (paths at moved positions)
+- [[export_rays_qrt]] (QRT files with the rays of a layout)
 - [[gbsm_channel]] (channel of the link)
 MD!*/
 

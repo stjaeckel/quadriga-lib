@@ -413,10 +413,13 @@ void quadriga_lib::ssf_clusters(
 - **`n_active`** *(optional)* — Number of NLOS clusters with power > 0; `[n_link]`
 
 ## Notes:
-- **Slots**: slot `1 + G + n` belongs to column `n` of each block of `rnd`; the slot layout and the clusters beyond
-  `n_cluster` are in [[ssf_models]]
-- **Spatial consistency** (TR clause 7.6.3.1) with `"38.901"`: evaluate the blocks 1 to 8 of `rnd` at the drop or
-  segment start and keep them along the track
+- **Slots**: slot $1 + g_\mathrm{GR} + n$ ($g_\mathrm{GR}$ = 1 with ground reflection, else 0) belongs to column `n` of
+  each block of `rnd`; the slot layout and the clusters beyond `n_cluster` are in [[ssf_models]]
+- **Spatial consistency**: TR 38.901 clause 7.6.3.1 keeps only the signs of the cluster angle offsets, blocks 1 to 4 of
+  the `"cluster"` set ([[random_sets]]), unchanged per drop; the other blocks are spatially consistent and evaluated at
+  the position. The library recommends also keeping the offsets, blocks 5 to 8, at their values at the segment start
+  when `ssf_clusters` is called again at moved positions: cluster angles from separate evaluations change much faster
+  than for a moving UT (Model properties in [[ssf_models]])
 - **NLOS file names**: files named NLOS but with `KF_mu > -30` run as LOS (see [[ssf_models]])
 - **`NumClusters = 1`**: `rnd` must be empty (or `[n_link, 5]`, the `"sns"` set); `rnd_freq` and `lsp_anchor` are not
   used

@@ -15,7 +15,7 @@ SECTION!*/
 Draw the discrete state of the propagation links of a layout (stage 1 of the channel pipeline)
 
 - Draws for each propagation link (one site, one terminal, one segment) the state that the later stages need: the wrap
-  image, the scenario and conf file, the LOS and indoor state and the seeds, stored in `layout_out.links` (fields in
+  image, the scenario (conf file), the LOS and indoor state and the seeds, stored in `layout_out.links` (fields in
   [[layout]])
 - The states follow from the seeds and the positions, so adding a terminal does not change the states of the others
 - `layout.pairing` does not limit the links; it selects at the output of the channel functions
@@ -27,18 +27,17 @@ layout_out = quadriga_lib.init_link_states( layout_in, method, o2i_low, flags, a
 ```
 
 ## Inputs:
-- **`layout_in`** — Layout struct, valid, with `center_freq`; fields in [[layout]]
+- **`layout_in`** — Layout, valid, with `center_freq`, see [[layout]]
 - **`method`** — `'38.901'`, `'38.901_MF'` (TR 38.901 clause 7.6.5.1), `'38.901_LB'`, `'38.901_MF_LB'` (clause 7.6.2.2)
-  or `'quadriga'`, see [[ssf_rays]] and [[generate_rays]]; default: `'38.901'`
+  or `'quadriga'`, see [[ssf_models]] and [[generate_rays]]; default: `'38.901'`
 - **`o2i_low`** — Share of the low-loss model among the building UTs of UMa and UMi, in [0, 1]; the other families have
   one building model; `[]` = the share of TR 38.901 Table 7.8-1 (0.5); default: `[]`
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'polvar'`: polarization power variability of TR 38.901 clause 7.6.16; TR methods only
-  - `'sns'`: visibility regions at the Tx arrays (spatial non-stationarity at the TRP, TR 38.901 clause
-    7.6.14.1.3, see [[ssf_rays]]), stored in the links as `sns`; [[generate_rays]] then draws the regions, and the
-    channels and the `'rsrp'` rule of [[attach_terminals]] apply them; all methods; a conf without the `SNS_*` keys
-    gives no regions
+  - `'sns'`: visibility regions at the Tx arrays (spatial non-stationarity at the TRP, TR 38.901 clause 7.6.14.1.3, see
+    [[ssf_models]]), stored in the links as `sns`; [[generate_rays]] then draws the regions, and the channels and the
+    `'rsrp'` rule of [[attach_terminals]] apply them; all methods; a conf without the `SNS_*` keys gives no regions
 - **`anchor_freq`** — Anchor frequency of `'38.901_MF'` and `'38.901_MF_LB'` in [Hz]; default: 2e9
 - **`bandwidth`** — Bandwidth in [Hz] for the number of rays per cluster of the `_LB` methods; 0: only the array size
   counts; default: 0
@@ -58,13 +57,13 @@ layout_out = quadriga_lib.init_link_states( layout_in, method, o2i_low, flags, a
 - **Links**: one per site, terminal and segment, for pairs farther apart than 1e-4 m at the first row, terminal-major
   (all sites of terminal 1 first). Co-located pairs have no link; a later segment that starts at the site raises an
   error. A layout without any pair farther apart gives links without entries, and the later stages return empty results
-- **Scenario** of a link: the value of the terminal, else that of the site. A scenario family (e.g. `UMa`) draws the LOS
-  and indoor state, a conf name of the family table (e.g. `UMa_NLOS_O2I`, also with the prefix `3GPP_38.901_v19_`) fixes
-  them, and any other name is a user conf file, used in either state without O2I loss. A conf that several families list
-  (`InH_LOS`, `InF_LOS`) belongs to the family of the site if that lists it, else to the first. Conf files are found
-  by name as in [[conf_file_read]], the folders of `config_dirs` first, so a file `UMa_NLOS.conf` there replaces the
-  shipped file of that conf, as does a copy under the full name of the shipped file (e.g.
-  `3GPP_38.901_v19_UMa_NLOS.conf`)
+- **Scenario** of a link: the `scenario` value of the terminal, else that of the site. A scenario family (e.g. `UMa`)
+  draws the LOS and indoor state, a conf name of the family table (e.g. `UMa_NLOS_O2I`, also with the prefix
+  `3GPP_38.901_v19_`) fixes them, and any other name is a user conf file, used in either state without O2I loss. A conf
+  that several families list (`InH_LOS`, `InF_LOS`) belongs to the family of the site if that lists it, else to the
+  first. Conf files are found by name as in [[conf_file_read]], the folders of `config_dirs` first, so a file
+  `UMa_NLOS.conf` there replaces the shipped file of that conf, as does a copy under the full name of the shipped file
+  (e.g. `3GPP_38.901_v19_UMa_NLOS.conf`)
 - **Wrap image** (`layout.links.image`): the lattice image $m a_1 + n a_2$ of the site (`layout.wrap`; one
   vector: $m a_1$) nearest in 2D to the first position of the terminal; all distances of the link use this virtual site
   position, the `tx_pos` of its rays and channels
@@ -74,23 +73,25 @@ layout_out = quadriga_lib.init_link_states( layout_in, method, o2i_low, flags, a
     $(m, n) = (k - j, j)$ for $j = 0 \ldots k - 1$, $(-j, k)$ for $j = 0 \ldots k - 1$ and $(k, -j)$ for $j = 1 \ldots k$,
     each followed by its negative
   - One vector: $2k - 1$ is $+k a_1$, $2k$ is $-k a_1$
-- **O2I state** per terminal, from spatially correlated fields at its first position (TR 38.901 clause 7.6.3.3):
-  building UTs with the share of TR 38.901 Table 7.2-1 (0.8 in UMa and UMi), Table 7.2-3 (0.5 in RMa) and Table 7.8-1A
-  (0.8 in SMa), the other UTs outdoors or, in RMa and SMa, in cars; residential or commercial building in SMa (0.9); the
-  O2I model and `d2d_in` as in [[o2i_loss]]. The values `indoor`, `floor` and `d2d_in` of the Rx nodes fix them; an
-  exact conf name that contradicts a fixed `indoor` raises an error
+- **O2I state** per terminal ([[lsf_models]]), from spatially correlated fields at its first position (TR 38.901 clause
+  7.6.3.3): building UTs with the share of TR 38.901 Table 7.2-1 (0.8 in UMa and UMi), Table 7.2-3 (0.5 in RMa) and
+  Table 7.8-1A (0.8 in SMa), the other UTs outdoors or, in RMa and SMa, in cars; residential or commercial building in
+  SMa (0.9); the O2I model and `d2d_in` as in [[o2i_loss]]. The values `indoor`, `floor` and `d2d_in` of the Rx nodes
+  fix them; an exact conf name that contradicts a fixed `indoor` raises an error
 - **One O2I state per terminal** (TR 38.901: all the links from a UT have the same indoor/outdoor state): a terminal
   linked to sites of several families has the state of the first family with O2I in site order, and an exact name on a
   site fixes it for the links to all sites; InH and InF have none
-- **LOS state** per link: a uniform field per site, image and family at the first position of the segment, at the
-  `LOS_state_lambda` of the NLOS conf (InF with `d_clutter`: `d_clutter / 2`), below [[los_probability]] at
-  $d_\mathrm{2D,out} = \max(d_\mathrm{2D} - d_\mathrm{2D,in}, 0)$; InF-HH is always LOS
+- **LOS state** per link ([[lsf_models]]): a uniform field per site, image and family at the first position of the
+  segment, at the `LOS_state_lambda` of the NLOS conf (InF with `d_clutter`: `d_clutter / 2`), below [[los_probability]]
+  at $d_\mathrm{2D,out} = \max(d_\mathrm{2D} - d_\mathrm{2D,in}, 0)$; InF-HH is always LOS
 - **Segments**: on the Rx nodes, a row whose `scenario` or `indoor` differs from the row before it starts a segment (an
   empty `scenario` differs from an explicit one). A segment has its own propagation links (order: terminal, site,
   segment), LOS state, indoor state, conf and seed, drawn at its first row, with the distances to a moving site at the
   time of the segment start. The wrap image and the O2I random values (`o2i_rnd`, `o2i_model`, a drawn indoor state) are
   those of the first row of the track; a fixed `d2d_in` must be equal at all segment starts. A segment keeps its LOS
-  state along its length, so long tracks need explicit segments
+  state and its ray data along its length; the ray data are valid only up to the validity limit of the path model
+  ([[ssf_models]]), which the layout functions do not check, so long tracks must be split into explicit segments by the
+  user
 - **Random values**: [[sos_rand]] with the preset `Exp256`; each field has its own seed, hashed from the site seed (else
   the layout seed) and a key of its purpose, site, image and family or conf. `gbsm_seed` is the seed of
   [[gbsm_init]]
@@ -109,15 +110,15 @@ layout_out = quadriga_lib.init_link_states( layout_in, method, o2i_low, flags, a
   450 links at three frequencies took about 0.7 GB on one thread at $M$ = 100 and 2.2 GB at $M$ = 400
 - **Frequencies**: the TR methods draw the cluster and ray sets of frequency `k` with the index `k` into
   `layout.center_freq`, so a frequency inserted below another changes the rays of the higher bands
-- **Layout hash**: `links.layout_hash` covers the positions, names, sectors, frequencies, site seeds, scenarios, the O2I
-  columns, clutter, scenario overrides, wrap vectors and whether a site moves. The later stages raise an error when it
-  no longer matches the layout; `layout.links = []` discards the links. Orientations, antennas and `pairing` may change
-  without new links
+- **Layout hash**: `links.layout_hash` covers the positions, names, sectors, frequencies, site seeds, `scenario` values,
+  the O2I columns, clutter, scenario overrides, wrap vectors and whether a site moves. The later stages raise an error
+  when it no longer matches the layout; `layout.links = []` discards the links. Orientations, antennas and `pairing` may
+  change without new links
 - **Forced states**: editing `los` or `indoor` of `layout.links` before [[generate_rays]] forces that state; the conf
   and its seed follow from it. `floor_id` and `d2d_in` stay those of the drawn state; the later stages derive the values
   of the forced state from `indoor`
 - **Restoring**: the links hold the master seed they were drawn with, so a copy of `layout.links` can be restored after
-  another realisation
+  another realization
 - The C++ in/out argument `layout` is split into `layout_in` / `layout_out`, so that the input stays unchanged; the
   wrapper adds the folder of the shipped conf files to `config_dirs`
 

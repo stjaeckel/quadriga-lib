@@ -14,8 +14,8 @@ SECTION!*/
 # EXPORT_RAYS_QRT
 Write the rays of a layout with their link gain to a QRT file
 
-- Stores the rays of the linked pairs with their link gain as CIRs: one origin per site, one destination per terminal
-  and one CIR per row of the terminal
+- Stores the rays of the linked pairs with their link gain as channel impulse responses (CIRs): one origin per site, one
+  destination per terminal and one CIR per row of the terminal
 - Separates the ray generation from the antennas: [[qrt_file_read]], [[gbsm_paths2rays]] and
   [[gbsm_channel]] turn a CIR into channels for any arrays, orientations and positions, without the GBSM
   chain
@@ -29,9 +29,9 @@ shift = quadriga_lib.export_rays_qrt( fn, layout, rays );
 
 ## Inputs:
 - **`fn`** — QRT file, replaced if it exists
-- **`layout`** — Layout struct with links from [[init_link_states]]: one frequency for the TR methods (`'quadriga'`: 1
-  to 127), Tx nodes with one row and no speed, no wrap-around, each terminal paired with a site and no row of a terminal
-  at a site position; fields in [[layout]]
+- **`layout`** — Layout with links from [[init_link_states]]: one frequency for the TR methods (`'quadriga'`: 1 to 127),
+  Tx nodes with one row and no speed, no wrap-around, each terminal paired with a site and no row of a terminal at a
+  site position, see [[layout]]
 - **`rays`** — Rays of all links from [[generate_rays]], possibly edited, one object with all frequencies per link; `{}`
   = generated for batches of sites with up to 256 links, which bounds the memory; cell array `[n_link, 1]` of 1x1
   structs; default: `{}`
@@ -48,8 +48,8 @@ shift = quadriga_lib.export_rays_qrt( fn, layout, rays );
   back gives the channel of [[get_channels_from_rays]] (flags `'rays'` and `'drift'`) at the row within
   float32 accuracy, outside the cross-fade ramps between segments
 - **Reading back**: [[gbsm_paths2rays]] with the method of the links and the `n_interact` of the file as
-  `path_type`, then [[gbsm_channel]] with link gain 0 and mobility `'drift'`
-- **Point drops with speed**: one CIR; the motion is applied at the evaluation, at the link gain of the drop
+  `path_type`, then [[gbsm_channel]] with link gain 0 and path model `'drift'`
+- **Point drops with speed**: one CIR; the motion is applied at the evaluation, at the link gain of the segment start
 - **Pairs**: only the pairs of `layout.pairing` (empty: all) are written; the other CIRs of an origin hold no paths
 - **Shift**: the centroid of the site and CIR positions in x and y is subtracted; z is unchanged
 - **Limits of the [QRT file format](formats.html#qrt)**: no tap index and no ground permittivity, so a CIR gives rays,

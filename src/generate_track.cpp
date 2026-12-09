@@ -740,7 +740,7 @@ quadriga_lib::generate_track(L.rx, {}, "linear", {10.0, 20.0, 1.5}, 100.0, {}, 1
 - **Points**: `linear` has two points, or `ceil(length / spacing) + 1` equidistant points; `circular` 129 points, or
   `max(3, ceil(length / spacing)) + 1`; `street` is sampled with the point spacing `spacing`, and the chords between the
   points are slightly shorter than the route at the corners
-- **Direction of a circle**: the angle of the start point seen from the centre of the circle. A positive value runs
+- **Direction of a circle**: the angle of the start point seen from the center of the circle. A positive value runs
   counter-clockwise, a negative one clockwise: 0 starts in the east of the circle and runs north, -π/2 starts in the
   south and runs west. A random direction is drawn in [0, 2π), so random circles run counter-clockwise
 - **Street route**: straight streets of random length (normal distribution,
@@ -755,9 +755,10 @@ quadriga_lib::generate_track(L.rx, {}, "linear", {10.0, 20.0, 1.5}, 100.0, {}, 1
 - **Reproducibility**: a seed >= 0 gives the same track on all platforms. Each name (all its nodes) has its own random
   stream, so the track does not depend on the other nodes or the order in `i_node`
 - **Append mode**: with an empty `i_node`, one node per position of `start` (one at the origin without `start`) is
-  appended with one row and the default values (sector 0, the generic antenna, orientation 0, speed 0, no scenario), and
-  gets the track; a track type therefore needs `speed`. The new nodes are the last ones of `nodes`. The default name is
-  the common prefix of the names before their number with the next number (`UT3` after `UT1`, `UT2`), else `N<n>`
+  appended with one row and the default values (sector 0, the generic antenna, orientation 0, speed 0, empty
+  `scenario`), and gets the track; a track type therefore needs `speed`. The new nodes are the last ones of `nodes`. The
+  default name is the common prefix of the names before their number with the next number (`UT3` after `UT1`, `UT2`),
+  else `N<n>`
 - **Start**: with `i_node`, `start` moves the first position of each terminal; the track starts there
 - A failed call leaves `nodes` unchanged
 

@@ -18,11 +18,12 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
   (LOS, indoor state, seeds), [[generate_rays]] draws its rays, and this function turns the rays into channel
   coefficients with the antennas and the motion of the nodes and the link gain; one channel per Tx node, Rx node and
   frequency
-- [[get_channels_layout]] runs all three stages in one call. Use the stages one by one to inspect or edit rays (e.g.
-  add [[screen_loss]]), to generate rays in batches, or to compute several Tx-node selections from the same rays
+- [[get_channels_layout]] runs all three stages in one call. Use the stages one by one to inspect or edit rays, to
+  generate rays in batches, or to compute several Tx-node selections from the same rays. The layout functions take no
+  loss per ray: for blockage by screens ([[screen_loss]]), compute the channel of a link with [[gbsm_channel]]
 - Only the channel links of the given propagation links and of the pairs in `layout.pairing` (empty: all) are computed;
   the sectors of a site share the rays of their propagation link; `i_tx_node` selects one Tx node per terminal
-- Tracks with several segments are joined by the cross-fade of [[crossfade_segments]], over a ramp centred on the
+- Tracks with several segments are joined by the cross-fade of [[crossfade_segments]], over a ramp centered on the
   first row of each new segment
 
 ## Usage:
@@ -32,16 +33,17 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
 ```
 
 ## Inputs:
-- **`layout`** — Layout struct with links from [[init_link_states]]; fields in [[layout]]; raises an error if a
-  member that determines the links changed since then
+- **`layout`** — Layout with links from [[init_link_states]], see [[layout]]; raises an error if a field that determines
+  the links changed since then
 - **`rays`** — Rays of the links from [[generate_rays]], possibly edited, with the frequencies of the layout; cell array
   `[n_out, 1]` of `1xN` struct arrays, `N = 1` or `n_freq`
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'rays'`: one path per ray; without it, the rays summed per tap, see [[gbsm_channel]]
-  - `'phase'`: mobility with plane waves, delays and angles fixed over a segment; the default for the TR methods
-  - `'drift'`: mobility with spherical waves, delays and angles follow the node, needs rays with scatterers; the
-    default for `'quadriga'`; not together with `'phase'`
+  - `'phase'`: path model with plane waves ([[ssf_models]]), delays and angles fixed over a segment; the default for the
+    TR methods
+  - `'drift'`: path model with spherical waves ([[ssf_models]]), delays and angles follow the node, needs rays with
+    scatterers; the default for `'quadriga'`; not together with `'phase'`
   - `'oxygen'`: oxygen absorption of each path over its length, TR 38.901 clause 7.6.1 (see [[ssf_models]])
   - `'absolute'`: include the LOS delay in all delays
   - `'nolinkgain'`: the link gain is left out of the coefficients (0 dB), so they have no path loss, O2I loss and
@@ -54,10 +56,11 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
 - **`times`** — Times in [s] at which all nodes are sampled along their tracks, see [[sample_track]]; one time grid for
   all nodes; `[]` = each row of a node's positions is one snapshot; default: `[]`; `[n_snap]`
 - **`overlap`** — Length of the cross-fade ramp between consecutive segments as a part of the shorter one, in [0, 1],
-  centred on the first row of the new segment; 0 = a switch at that row, see [[crossfade_segments]]; default: 0.5
+  centered on the first row of the new segment; 0 = a switch at that row, see [[crossfade_segments]]; default: 0.5
 
 ## Outputs:
-- **`channels`** — Channels, struct array, fields in [[channel]]; `[1, n_channel]`
+- **`channels`** — Channels, a struct array (see [[channel]]), each one made by [[gbsm_channel]], which describes the
+  taps or paths it holds; `[1, n_channel]`
 - **`chan_ind`** — Indices of each channel, 1-based; uint64; `[3, n_channel]`:
   - row 1: Tx node, the entry of `layout.tx`
   - row 2: Rx node, the entry of `layout.rx`
@@ -70,24 +73,27 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
   several links, those of its site and terminal in `layout.links`
 - **Snapshots** of both ends from [[sample_track]] over `times`; a node with one snapshot is repeated to the count of
   the other; two tracks without `times` need equal row counts
-- **Link gain** per snapshot, $G = -\mathrm{PL} - L_\mathrm{O2I} + 10 \log_{10} \mathrm{SF}$ in dB: the path loss PL of
-  [[path_loss]] with the random environment height `rnd_he` held at the start of the segment, the shadow fading SF and
-  the K-factor ratio of [[lsp_generate]] from [[gbsm_draw]] of the `'lsf'` set at the snapshot, and the O2I loss of
-  [[o2i_loss]] for building and car UTs with the model of the link state (the deviation of a building UT at the
-  snapshot, that of a car UT at the first row of the terminal for its whole track, TR 38.901 eq. 7.4-4). A link whose
-  ends do not move is evaluated once
-- **Antennas**: [[gbsm_channel]] with the node antennas at the frequency (entry `i_freq` of the `1xN`
-  struct array of the antenna in `layout.antenna`, or its one entry for all bands) and the Tx positions moved by the
-  wrap image of the link. Nodes without an antenna and antennas that are not evaluated use the generic antenna; an
-  antenna spaced in wavelengths or with a `grip` that is not evaluated raises an error. Rays with `vis_region` apply
-  the visibility regions at the Tx array of each node in its own orientation, so the sectors of a site share the
-  regions of their link
+- **Link gain** $G$ of [[lsf_models]] per snapshot: the path loss PL of [[path_loss]] with the random environment height
+  `rnd_he` held at the start of the segment, the shadow fading SF and the K-factor ratio of [[lsp_generate]] from
+  [[gbsm_draw]] of the `'lsf'` set at the snapshot, and the O2I loss of [[o2i_loss]] for building and car UTs with the
+  model of the link state (the deviation of a building UT at the snapshot, that of a car UT at the first row of the
+  terminal for its whole track, TR 38.901 eq. (7.4-4)). A link whose ends do not move is evaluated once
+- **Antennas**: [[gbsm_channel]] with the node antennas at the frequency (entry `i_freq` of the `1xN` struct array of
+  the antenna in `layout.antenna`, or its one entry for all bands) and the Tx positions moved by the wrap image of the
+  link. Nodes without an antenna use the generic antenna, as do antennas that are not evaluated, except the antennas
+  listed under **Evaluation** in [[eval_antennas]]. Rays with `vis_region` apply the visibility regions at the Tx array
+  of each node in its own orientation, so the sectors of a site share the regions of their link
 - **Frequencies**: rays with `n_freq` entries are used as entry `i_freq` (TR methods), rays with one entry at frequency
   `i_freq` (`'quadriga'`)
-- **Segments**: the snapshots of a segment are those whose row (see [[sample_track]]) is in it; each segment also covers
-  the snapshots of the preceding one, with its link gain, rays and K-factor ratio referred to its first row. The
-  selected segments of a channel link must be consecutive (segments without snapshots are skipped), with increasing
-  `times`
+- **Segments**: the snapshots of a segment are those whose row (see [[sample_track]]) is in it; each segment is also
+  evaluated over the cross-fade ramps into its neighbors, with its own rays, link gain and K-factor ratio, referred to
+  its first row. The selected segments of a channel link must be consecutive (segments without snapshots are skipped),
+  with increasing `times`
+- **Segment length**: the ray data of a segment are valid only up to the validity limit of the path model
+  ([[ssf_models]]: about 0.1 to 1 m with `'phase'`, 1.5 to 12 m with `'drift'`). The layout functions start a new
+  segment only where the `scenario` value or the indoor state changes ([[init_link_states]]) and do not check the limit,
+  so long tracks must be split into segments by the user. The channels do not hold the output `par` of [[gbsm_channel]]
+  with `limit`, `ratio` and `ratio_total`; to check a segment, call [[gbsm_channel]] with its rays
 - **Relative delays**: in `'phase'` the paths of each segment relative to its own LOS, in `'drift'` relative to the LOS
   at the snapshot
 - **Selected Tx nodes**: `i_tx_node` keeps only the channels between the Tx node of each terminal and all its Rx nodes,

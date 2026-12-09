@@ -15,7 +15,7 @@ SECTION!*/
 Generate the antenna arrays of a layout from the antenna lines
 
 - Generates the arrays `antenna` of a layout from its antenna descriptions `antenna_args`, for the entries that are not
-  evaluated yet, e.g. after [[layout_csv_read]] or [[set_antenna]] with the evaluation turned off
+  evaluated yet, e.g. after [[layout_csv_read]] or [[set_antenna]] with `'noeval'`
 - With `center_freq`, sets new simulation frequencies and generates all antennas for them
 
 ## Usage:
@@ -24,7 +24,7 @@ layout_out = quadriga_lib.eval_antennas( layout_in, center_freq );
 ```
 
 ## Inputs:
-- **`layout_in`** — Layout struct, fields in [[layout]]
+- **`layout_in`** — Layout, see [[layout]]
 - **`center_freq`** — Simulation frequencies in [Hz], strictly ascending and positive; replaces `layout_in.center_freq`
   and regenerates all descriptions; `[]` = keep `layout_in.center_freq`; default: `[]`; `[n_freq]`
 

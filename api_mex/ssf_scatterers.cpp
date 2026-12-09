@@ -15,15 +15,15 @@ SECTION!*/
 # SSF_SCATTERERS
 Place the first- and last-bounce scatterers of the rays of one link
 
-- The mobility `'drift'` ([[ssf_models]]) keeps the scatterers of a link fixed while the Tx or Rx moves, and recomputes
-  the length and angles of each path from the geometry. This function places these scatterers in a ray struct
+- The path model `'drift'` ([[ssf_models]]) keeps the scatterers of a link fixed while the Tx or Rx moves, and
+  recomputes the length and angles of each path from the geometry. This function places these scatterers in a ray struct
   ([[gbsm_rays]]): for each NLOS ray a first-bounce scatterer (FBS) in the departure direction and a last-bounce
   scatterer (LBS) in the arrival direction, at equal distances from their ends, so that the path Tx, FBS, LBS, Rx has
   the length of the ray's delay
 - Call it once per link after [[ssf_rays]] and before [[ssf_paths]] or [[gbsm_channel]] with `'drift'`. It
   sets `fbs_pos`, `lbs_pos` and `fallback` of all rays and nothing else; given scatterers are overwritten
-- It also returns the validity scales `b_med` and `b_eff`, which tell how far an end can move before the mobility
-  model gets inaccurate (see [[ssf_models]])
+- It also returns the validity scales `b_med` and `b_eff`, which tell how far an end can move before the path model gets
+  inaccurate (see [[ssf_models]])
 
 ## Usage:
 ```
@@ -31,7 +31,7 @@ Place the first- and last-bounce scatterers of the rays of one link
 ```
 
 ## Inputs:
-- **`rays`** — Ray data of one link (from [[ssf_rays]]), see [[gbsm_rays]]; `[1, 1]` struct
+- **`rays`** — Ray data of one link (from [[ssf_rays]] or [[generate_rays]]), see [[gbsm_rays]]; `[1, 1]` struct
 - **`d_min`** — Minimum distance of the scatterers to both ends in [m], finite and > 0; default: 2
 
 ## Outputs:
@@ -39,10 +39,10 @@ Place the first- and last-bounce scatterers of the rays of one link
   `[3, n_ray]` and `fallback` `[n_ray, 1]` (uint32); `rays` is not changed (used by [[ssf_paths]] and [[gbsm_channel]]
   with `'drift'`)
 - **`b_med`** — Typical distance in [m] from the Tx to its first-bounce scatterers (row 1) and from the Rx to its
-  last-bounce scatterers (row 2); sets how far an end can move in the mobility `'drift'` (Notes); NaN without NLOS
+  last-bounce scatterers (row 2); sets how far an end can move in the path model `'drift'` (Notes); NaN without NLOS
   power; column `k` for frequency `k`; `[2, n_freq]`
 - **`b_eff`** — Effective distance in [m] from each end to the sources of its rays, near sources weighted more, row 1
-  Tx, row 2 Rx; sets how far an end can move in the mobility `'phase'` (Notes); NaN without power; column `k` for
+  Tx, row 2 Rx; sets how far an end can move in the path model `'phase'` (Notes); NaN without power; column `k` for
   frequency `k`; `[2, n_freq]`
 
 ## Notes:

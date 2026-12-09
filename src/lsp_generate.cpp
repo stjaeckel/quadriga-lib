@@ -149,14 +149,14 @@ arma::cube quadriga_lib::lsp_generate(
   ε′ − jσ/(2πf ε₀), imaginary part <= 0 (used by [[ssf_clusters]], [[ssf_rays]]); ground reflection: [[ssf_models]];
   `[n_link, n_freq]`
 - **`eod_offset_deg`** *(optional)* — EoD offset in [deg], positive = up (used by [[ssf_clusters]]); `[n_link, n_freq]`
-- **`lsp_mu`** *(optional)* — Mean `mu` in the log domain (used by [[ssf_rays]]), slices as the LSPs: lg of [s] for DS,
-  lg of [deg] for the angular spreads, [dB] for KF, SF and XPR; `[n_link, n_freq, 8]`
+- **`lsp_mu`** *(optional)* — Mean `mu` in the log domain (used by [[ssf_rays]]), slices as the LSPs: $\log_{10}$ of [s]
+  for DS, $\log_{10}$ of [deg] for the angular spreads, [dB] for KF, SF and XPR; `[n_link, n_freq, 8]`
 - **`lsp_sigma`** *(optional)* — Standard deviation `sigma` in the log domain of `lsp_mu`, >= 0 (used by [[ssf_rays]]);
   `[n_link, n_freq, 8]`
 
 ## Returns:
-- Large-scale parameters (LSPs) of each link and frequency (used by [[ssf_clusters]], [[ssf_rays]]),
-  `[n_link, n_freq, 8]`, with the slices:
+- Large-scale parameters (LSPs) of each link and frequency (used by [[ssf_clusters]], [[ssf_rays]]; slices 1 and 2 also
+  by [[gbsm_channel]] and [[ssf_paths]], for `kf_ratio` and `link_gain_dB`), `[n_link, n_freq, 8]`, with the slices:
   - 0: delay spread DS in [s]
   - 1: K-factor KF, linear power ratio
   - 2: shadow fading SF, linear power ratio

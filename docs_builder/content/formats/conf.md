@@ -44,7 +44,7 @@ PL_model =             dual_slope   % path-loss model
 PL_A1 =                22           % TX-RX 3D dist.-dep. of the LOS-PL before break-point [dB/log10(m)]
 ```
 
-The DS lines give the mean `-7.067 - 0.0794·lg(fc)` and the standard deviation `0.57 + 0.026·lg(fc)` of lg(DS/1 s), with fc in GHz and at least 6 GHz, as in TR 38.901 v19.5.0 Table 7.5-6. The other keys have their default, e.g. `DS_omega = 0`.
+The DS lines give the mean $-7.067 - 0.0794 \log_{10} f_c$ and the standard deviation $0.57 + 0.026 \log_{10} f_c$ of $\log_{10}$(DS/1 s), with $f_c$ in GHz and at least 6 GHz, as in TR 38.901 v19.5.0 Table 7.5-6. The other keys have their default, e.g. `DS_omega = 0`.
 
 ## Syntax {#conf-syntax}
 
@@ -79,36 +79,36 @@ Values: "≥ 0", "> 0" and ranges mean finite values, the ranges of `NumClusters
 
 ### Keys and statistics {#conf-lsp-keys}
 
-The 91 LSP keys are a prefix for the LSP and a suffix for the term. The prefixes are `DS` (delay spread, lg of s), `KF` (Ricean K-factor, dB), `SF` (shadow fading, dB), `AS_D`, `AS_A`, `ES_D`, `ES_A` (azimuth and elevation spreads of departure and arrival, lg of deg) and `XPR` (cross-polarization ratio, dB). SF has the mean 0 and no keys of the mean, so it has 7 keys, the other LSPs 12.
+The 91 LSP keys are a prefix for the LSP and a suffix for the term. The prefixes are `DS` (delay spread, $\log_{10}$ of s), `KF` (Ricean K-factor, dB), `SF` (shadow fading, dB), `AS_D`, `AS_A`, `ES_D`, `ES_A` (azimuth and elevation spreads of departure and arrival, $\log_{10}$ of deg) and `XPR` (cross-polarization ratio, dB). SF has the mean 0 and no keys of the mean, so it has 7 keys, the other LSPs 12.
 
 | Suffix | Term | Unit |
 | --- | --- | --- |
 | `_mu` | mean: constant | of the LSP |
-| `_gamma` | mean: frequency dependence | per lg(GHz) |
-| `_epsilon` | mean: 2D distance dependence | per lg(m) |
-| `_zeta` | mean: BS height dependence | per lg(m) |
-| `_alpha` | mean: elevation dependence | per lg(rad) |
+| `_gamma` | mean: frequency dependence | per $\log_{10}$(GHz) |
+| `_epsilon` | mean: 2D distance dependence | per $\log_{10}$(m) |
+| `_zeta` | mean: BS height dependence | per $\log_{10}$(m) |
+| `_alpha` | mean: elevation dependence | per $\log_{10}$(rad) |
 | `_sigma` | standard deviation: constant | of the LSP |
-| `_delta` | standard deviation: frequency dependence | per lg(GHz) |
-| `_kappa` | standard deviation: 2D distance dependence | per lg(m) |
-| `_tau` | standard deviation: BS height dependence | per lg(m) |
-| `_beta` | standard deviation: elevation dependence | per lg(rad) |
+| `_delta` | standard deviation: frequency dependence | per $\log_{10}$(GHz) |
+| `_kappa` | standard deviation: 2D distance dependence | per $\log_{10}$(m) |
+| `_tau` | standard deviation: BS height dependence | per $\log_{10}$(m) |
+| `_beta` | standard deviation: elevation dependence | per $\log_{10}$(rad) |
 | `_omega` | frequency offset of both frequency terms | GHz |
 | `_lambda` | decorrelation distance | m |
 
-For an LSP with the prefix X, where $\mathrm{X}_{\mathrm{mu}}$ is the key `X_mu`, the mean and the standard deviation in its log domain (lg for DS and the spreads, dB for KF, SF and XPR) are
+For an LSP with the prefix X, where $\mathrm{X}_{\mathrm{mu}}$ is the key `X_mu`, the mean and the standard deviation in its log domain ($\log_{10}$ for DS and the spreads, dB for KF, SF and XPR) are
 
-$$\mu = \mathrm{X}_{\mathrm{mu}} + \mathrm{X}_{\mathrm{gamma}} \cdot \lg(\mathrm{X}_{\mathrm{omega}} + f) + \mathrm{X}_{\mathrm{epsilon}} \cdot \lg d + \mathrm{X}_{\mathrm{zeta}} \cdot \lg h + \mathrm{X}_{\mathrm{alpha}} \cdot \lg \theta$$
+$$\mu = \mathrm{X}_{\mathrm{mu}} + \mathrm{X}_{\mathrm{gamma}} \cdot \log_{10}(\mathrm{X}_{\mathrm{omega}} + f) + \mathrm{X}_{\mathrm{epsilon}} \cdot \log_{10} d + \mathrm{X}_{\mathrm{zeta}} \cdot \log_{10} h + \mathrm{X}_{\mathrm{alpha}} \cdot \log_{10} \theta$$
 
-$$\sigma = \max\big(0,\ \max(0,\ \mathrm{X}_{\mathrm{sigma}} + \mathrm{X}_{\mathrm{delta}} \cdot \lg(\mathrm{X}_{\mathrm{omega}} + f)) + \mathrm{X}_{\mathrm{kappa}} \cdot \lg d + \mathrm{X}_{\mathrm{tau}} \cdot \lg h + \mathrm{X}_{\mathrm{beta}} \cdot \lg \theta\big)$$
+$$\sigma = \max\big(0,\ \max(0,\ \mathrm{X}_{\mathrm{sigma}} + \mathrm{X}_{\mathrm{delta}} \cdot \log_{10}(\mathrm{X}_{\mathrm{omega}} + f)) + \mathrm{X}_{\mathrm{kappa}} \cdot \log_{10} d + \mathrm{X}_{\mathrm{tau}} \cdot \log_{10} h + \mathrm{X}_{\mathrm{beta}} \cdot \log_{10} \theta\big)$$
 
-with the frequency $f$ in GHz, at least `LSP_fc_min`, the 2D distance $d$ and the BS height $h$ in m, and the elevation $\theta = \arctan(h/d)$ in rad. TR 38.901 Table 7.5-6 gives the means and standard deviations in the form $A + B \cdot \lg(f)$ or $A + B \cdot \lg(1 + f)$: `X_mu` (or `X_sigma`) is $A$, `X_gamma` (or `X_delta`) is $B$, and `X_omega` is 0 or 1; its notes that use a frequency of at least 6 GHz (UMa, InH) or 2 GHz (UMi) are `LSP_fc_min`. $d$ and $h$ are at least 1e-4 m. The coefficients must be finite, and a frequency term ($\mathrm{X}_{\mathrm{gamma}}$ or $\mathrm{X}_{\mathrm{delta}}$ not 0) needs $\mathrm{X}_{\mathrm{omega}} + f > 0$. [lsp_generate](cpp_api.html#lsp_generate) draws the LSPs from $\mu$ and $\sigma$ and adds the terms below.
+with the frequency $f$ in GHz, at least `LSP_fc_min`, the 2D distance $d$ and the BS height $h$ in m, and the elevation $\theta = \arctan(h/d)$ in rad. TR 38.901 Table 7.5-6 gives the means and standard deviations in the form $A + B \cdot \log_{10}(f)$ or $A + B \cdot \log_{10}(1 + f)$: `X_mu` (or `X_sigma`) is $A$, `X_gamma` (or `X_delta`) is $B$, and `X_omega` is 0 or 1; its notes that use a frequency of at least 6 GHz (UMa, InH) or 2 GHz (UMi) are `LSP_fc_min`. $d$ and $h$ are at least 1e-4 m. The coefficients must be finite, and a frequency term ($\mathrm{X}_{\mathrm{gamma}}$ or $\mathrm{X}_{\mathrm{delta}}$ not 0) needs $\mathrm{X}_{\mathrm{omega}} + f > 0$. [lsp_generate](cpp_api.html#lsp_generate) draws the LSPs from $\mu$ and $\sigma$ and adds the terms below.
 
 ### Extra terms of single LSPs {#conf-lsp-terms}
 
 With the UT height $h_\mathrm{UT}$:
 
-- DS adds $\lg(\mathrm{DS\_VS\_a} \cdot \mathrm{DS\_VS} + \mathrm{DS\_VS\_b})$ to its mean if `DS_VS` > 0, with `DS_VS` the volume-to-surface ratio V/S of the InF hall (TR 38.901 Table 7.5-6 Part-3).
+- DS adds $\log_{10}(\mathrm{DS\_VS\_a} \cdot \mathrm{DS\_VS} + \mathrm{DS\_VS\_b})$ to its mean if `DS_VS` > 0, with `DS_VS` the volume-to-surface ratio V/S of the InF hall (TR 38.901 Table 7.5-6 Part-3).
 - ESD adds $\mathrm{ES\_D\_mu\_A} \cdot d/1000 + \mathrm{ES\_D\_mu\_B} \cdot h_\mathrm{UT} + \mathrm{ES\_D\_mu\_C} \cdot |h_\mathrm{UT} - h| + \mathrm{ES\_D\_mu\_D} \cdot \max(h_\mathrm{UT} - h, 0)$ to its mean, and its mean is at least `ES_D_mu_min` (TR 38.901 Tables 7.5-7 to 7.5-12).
 
 ### Absolute time of arrival {#conf-lsp-toa}
@@ -121,9 +121,9 @@ Hall and office size: the InF and InH NLOS files set `absTOA_Lmax`, and the InF 
 
 The negative of the ZOD offset of TR 38.901 Tables 7.5-7 to 7.5-12, in deg, with the keys `EoD_offset_<k>` written as $k$ (e.g. `EoD_offset_a_gamma` as $a_\gamma$):
 
-$$e + e_\gamma \lg f + \Delta_b + \Delta_\mathrm{cl}$$
+$$e + e_\gamma \log_{10} f + \Delta_b + \Delta_\mathrm{cl}$$
 
-- $\Delta_b = 10^{(a + a_\gamma \lg f) \lg \max(b, d) + c + c_\gamma \lg f + c_\mathrm{hUT} h_\mathrm{UT}}$ if $b > 0$, else 0
+- $\Delta_b = 10^{(a + a_\gamma \log_{10} f) \log_{10} \max(b, d) + c + c_\gamma \log_{10} f + c_\mathrm{hUT} h_\mathrm{UT}}$ if $b > 0$, else 0
 - $\Delta_\mathrm{cl} = \frac{180}{\pi} \left( \arctan\frac{h_\mathrm{cl} - h}{d} - \arctan\frac{h_\mathrm{UT} - h}{d} \right)$ if $h_\mathrm{cl} > 0$ and $h_\mathrm{UT} < h_\mathrm{cl}$, else 0
 
 ## Path loss {#conf-path-loss}

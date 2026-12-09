@@ -17,7 +17,9 @@ O2I building or car penetration loss of a set of UTs
 - A UT inside a building or a car receives the signal through walls, windows or the car body, which costs power. This
   function draws for each UT one of the given penetration-loss models (TR 38.901 clause 7.4.3) and evaluates its loss at
   each carrier frequency, and the indoor distance of the UT from the wall
-- Add `loss_dB` to the path loss of the UT; pass `d2D - d2d_in` to [[los_probability]]
+- Add `loss_dB` to the path loss of the UT (link gain in [[lsf_models]]); pass the 2D outdoor distance `d2d_out`,
+  $d_\mathrm{2D,out} = \max(d_\mathrm{2D} - d_\mathrm{2D,in}, 0)$ with $d_\mathrm{2D,in}$ = `d2d_in`, to
+  [[los_probability]]
 - Draw `rnd` with [[sos_rand]] and [[sos_randn]], so that nearby UTs get similar losses (Notes)
 
 ## Usage:
@@ -47,7 +49,8 @@ O2I building or car penetration loss of a set of UTs
 ## Outputs:
 - **`loss_dB`** — Penetration loss in [dB] (used by [[gbsm_channel]] and [[ssf_paths]] in `link_gain_dB`);
   `[n_ut, n_freq]`
-- **`d2d_in`** — Indoor 2D distance in [m], 0 for the car models (used by [[path_loss]]); `[n_ut, 1]`
+- **`d2d_in`** — Indoor 2D distance in [m], 0 for the car models (used by [[path_loss]] and, through `d2d_out`, by
+  [[los_probability]]); `[n_ut, 1]`
 - **`model_ind`** — Chosen model per UT, 1-based index into `models`; uint64; `[n_ut, 1]`
 
 ## Notes:
@@ -62,7 +65,7 @@ O2I building or car penetration loss of a set of UTs
   distances: call `o2i_loss` once per building type
 
 ## See also:
-- [[los_probability]] (uses the outdoor distance `d2D - d2d_in`)
+- [[los_probability]] (takes the 2D outdoor distance `d2d_out`)
 - [[path_loss]] (basic path loss, outdoor distance from `d2d_in`)
 MD!*/
 

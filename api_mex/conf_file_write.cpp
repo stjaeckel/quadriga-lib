@@ -52,7 +52,7 @@ quadriga_lib.conf_file_write( fn, scenpar, flags, plpar, short_names, ref, ref_s
   - 7: absolute TOA
   - 8: path-loss model
   - 9: EoD offset
-  - 10: optional modelling components
+  - 10: optional modeling components
 - **`valid_range`** — Validity range, written as header comments, e.g. `% Valid frequency range: 0.5 to 100 GHz`; one
   row per quantity, columns lower and upper end; equal ends are written once, a row with `NaN` is left out; `[4, 2]`;
   default: no range lines; rows:

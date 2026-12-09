@@ -12,19 +12,19 @@ SECTION!*/
 
 /*!SECTION_DESC
 A **layout** describes a radio network for channel simulation: the transmitters (Tx) and receivers (Rx), where they are
-and how they move, which antenna each one has and which scenario applies. The functions of this section create layouts,
-store them in files, move the nodes along tracks and compute the channels of all Tx-Rx pairs.
+and how they move, which antenna each one has and which scenario family or scenario applies. The functions of this
+section create layouts, store them in files, move the nodes along tracks and compute the channels of all Tx-Rx pairs.
 
-**What a layout holds** (a struct, fields in [[layout]]):
+**What a layout holds** ([[layout]]):
 
 - The **Tx nodes** in `layout.tx` (base stations, access points) and the **Rx nodes** in `layout.rx` (user terminals,
   stations), each a struct of flat arrays. A node has a name, a sector number, an antenna and one or more rows:
-  positions with orientation, scenario and indoor state
+  positions with orientation, scenario family or scenario, and indoor state
 - The **antennas** of the nodes and the simulation frequencies `layout.center_freq`
-- The **link states** `layout.links` of one realisation: LOS and indoor state, scenario and seeds of each Tx-Rx pair
+- The **link states** `layout.links` of one realization: LOS and indoor state, scenario and seeds of each Tx-Rx pair
   ([[init_link_states]])
 
-**Typical workflow** (for the channels of a TR 38.901 scenario in one call, see [[get_channels_tr38901]]):
+**Typical workflow** (for the channels of a TR 38.901 scenario family in one call, see [[get_channels_tr38901]]):
 
 1. Create a layout: [[generate_layout]] from a preset of 3GPP TR 38.901, ITU-R M.2412 or 3GPP TR 37.885, or
    [[layout_csv_read]] from two CSV files; [[drop_terminals]] drops new UTs into the cells of the Tx nodes
@@ -37,10 +37,10 @@ store them in files, move the nodes along tracks and compute the channels of all
 5. Store the layout with [[layout_csv_write]]
 
 For more control, step 4 runs in three stages: [[init_link_states]] draws the link states, [[generate_rays]] the rays of
-the geometry-based stochastic model (GBSM), and [[get_channels_from_rays]] applies the antennas, the motion and the link
-gain. Between the stages, link states and rays can be inspected or edited, [[attach_terminals]] selects the serving cell
-of each terminal, [[export_rays_qrt]] stores the rays in a QRT file, and [[get_link_lsp]] gives the large-scale parameters
-of the links.
+the [geometry-based stochastic model](mex_api.html#sec-geometry-based-stochastic-model) (GBSM), and
+[[get_channels_from_rays]] applies the antennas, the motion and the link gain. Between the stages, link states and rays
+can be inspected or edited, [[attach_terminals]] selects the serving cell of each terminal, [[export_rays_qrt]] stores
+the rays in a [QRT path file](formats.html#qrt), and [[get_link_lsp]] gives the large-scale parameters of the links.
 
 **Antennas.** Each node has one antenna. [[set_antenna]] sets it from the arguments of [[generate_antenna]], from an
 entry of a QDANT file or by the index of an antenna that the layout already has, [[set_antenna_array]] from an array; in
@@ -50,28 +50,19 @@ elements with vertical and horizontal polarization.
 
 **Terms**:
 
-- **Tx nodes**, **Rx nodes**: the two node structs of a layout, `layout.tx` and `layout.rx`. A function that works on
-  one of them takes the struct itself or the flag `'rx'` (set: Rx nodes; else Tx nodes)
-- **Node**: one transmitter or receiver, identified by its `name` and `sector`, with one antenna and one track
-- **Site**: all Tx nodes of one name, e.g. the three sectors of a base station; they share position and scenario
-- **Terminal**: all Rx nodes of one name, e.g. the antenna panels of one device; they share their positions
-- **Row**: one position and orientation of a node, with the values that apply from there on (speed, scenario, indoor
-  state)
-- **Point drop**: a node with one row; it stays where it is or, with a speed, moves along its direction
-- **Track**: a node with several rows; it moves along its positions
-- **Snapshot**: one sample of the channel in time; without snapshot times, each row is one snapshot
-- **Segment**: a part of a track with one scenario and indoor state; a new segment starts where one of them changes
-- **Propagation link**: one site, one terminal and one segment, with its own LOS and indoor state, large-scale
-  parameters and rays
-- **Channel link**: one Tx node and one Rx node; it applies their antennas to the rays of its propagation link, which
-  the sectors of a site share
-- **Band**: one of the simulation frequencies `layout.center_freq`
-- **Scenario**: a family (e.g. `UMa`), which draws the LOS and indoor state of each link, or a conf name (e.g.
-  `UMa_NLOS`), which fixes them
-- **Wrap-around**: copies of the sites, displaced by the lattice vectors `layout.wrap`, so that a cluster of cells tiles
-  the plane; each link uses the copy (*image*) nearest to the first position of the terminal, kept for the whole track
-- **Orientation**: bank, tilt and heading of the antenna; a positive tilt points down. **Direction**: azimuth and
-  elevation of the motion of a point drop
+| Term | Meaning |
+| --- | --- |
+| Node | one transmitter (Tx node, `layout.tx`) or receiver (Rx node, `layout.rx`), identified by `name` and `sector`, with one antenna and one track |
+| Site | the Tx nodes of one name, e.g. the three sectors of a base station; they share position and `scenario` value |
+| Terminal | the Rx nodes of one name, e.g. the antenna panels of one device; they share their positions |
+| Row | one position and orientation of a node, with the values that apply from there on (speed, `scenario`, indoor state) |
+| Point drop, track | a node with one row (it stays, or moves along its direction with its speed) or with several rows (it moves along them) |
+| Snapshot | one sample of the channel in time; without snapshot times, each row is one snapshot |
+| Segment | the part of a track with one `scenario` value and indoor state; its ray data are valid only up to the limit of the path model ([[ssf_models]]), which the layout functions do not check (Notes of [[get_channels_from_rays]]) |
+| Propagation link | one site, one terminal and one segment, with its own LOS and indoor state, LSPs and rays |
+| Channel link | one Tx node and one Rx node; it applies their antennas to the rays of its propagation link, which the sectors of a site share |
+| Scenario, family | a scenario is one conf file (e.g. `UMa_NLOS`), as in [Geometry-based stochastic model](mex_api.html#sec-geometry-based-stochastic-model); a scenario family (e.g. `UMa`) holds the scenarios of one environment for the LOS and indoor states. The `scenario` value of a row is a family, which draws the states of each link, or a scenario, which fixes them |
+| Wrap-around | copies (images) of the sites, displaced by `layout.wrap`, so that a cluster of cells tiles the plane; each link uses one image, see the Notes of [[layout]] |
 
 **Conventions.** Angles are in radians in the structs and in degrees in the CSV files. Indices are 1-based: the index
 arguments, the returned indices and the index fields `offset`, `pairing` and, in `layout.links`, `i_tx`, `i_rx`,
@@ -86,7 +77,7 @@ SECTION_DESC!*/
 Layout struct
 
 - A network layout: the Tx nodes `layout.tx` and the Rx nodes `layout.rx`, the antennas they use, the simulation
-  frequencies and the link states `layout.links` of one realisation (see **What a layout holds** above)
+  frequencies and the link states `layout.links` of one realization (see **What a layout holds** above)
 - Created by [[generate_layout]] or [[layout_csv_read]], stored by [[layout_csv_write]]; the other functions of this
   section take it or its node structs `tx`, `rx`, and those that change it return it
 - A 1x1 struct. `tx` and `rx` are structs of flat arrays, one table of nodes each: per-node fields have one entry per
@@ -102,7 +93,7 @@ Layout struct
 | --- | --- | --- |
 | `name` | char | Name of the layout; not stored in the CSV files |
 | `tx`, `rx` | struct | Tx nodes (BS, AP) and Rx nodes (UT, STA), fields below |
-| `links` | struct | Link states of the current realisation, fields below; `[]` = none |
+| `links` | struct | Link states of the current realization, fields below; `[]` = none |
 | `seed` | int64 scalar | Seed of the layout, -1 = not set |
 | `center_freq` | `[n_freq, 1]` | Simulation frequencies (bands) in [Hz], strictly ascending |
 | `antenna` | cell `[n_antenna, 1]` of 1xN struct arrays | Evaluated arrays ([[arrayant]]), N = 0 (not evaluated), 1 (all bands) or `n_freq` |
@@ -142,11 +133,11 @@ Layout struct
 | --- | --- | --- |
 | `i_tx`, `i_rx`, `i_segment` | uint32, `[n_link, 1]` | Site, terminal and segment of each link, 1-based |
 | `image` | uint32, `[n_link, 1]` | Wrap image of the site, the nearest image of the lattice: 0 = the real site, 1-6 and the rings as in [[init_link_states]] |
-| `i_conf` | uint32, `[n_link, 1]` | Index into `conf_names`, 1-based, from scenario, LOS and indoor state |
+| `i_conf` | uint32, `[n_link, 1]` | Index into `conf_names`, 1-based, from the `scenario` value, LOS and indoor state |
 | `conf_names` | cell `[n_conf, 1]` of char | Resolved conf names |
 | `los` | uint32, `[n_link, 1]` | 1 = line of sight; a terminal in a building uses the `*_LOS_O2I` conf, which has no LOS ray |
 | `indoor` | int32, `[n_link, 1]` | Indoor state at the start of the segment, as in the node structs |
-| `floor_id` | uint32, `[n_link, 1]` | Floor number - 1, 0 outdoors, of the drawn state |
+| `floor_id` | uint32, `[n_link, 1]` | Floor - 1 of the Rx node (0 = ground floor and outdoors), as `floor_id` of [[gbsm_draw]], of the drawn state |
 | `d2d_in` | `[n_link, 1]` | Indoor 2D distance in [m] of the drawn state |
 | `o2i_rnd` | `[n_terminal, 4]` | Random inputs of [[o2i_loss]] |
 | `o2i_model` | uint32, `[n_terminal, 1]` | Building O2I model, 1-based index into the list of the family; for every terminal of a family with O2I, also outdoors |
@@ -163,9 +154,8 @@ Layout struct
 
 - **Rows of a node**: the rows of node `i` are `offset(i)` to `offset(i+1) - 1` (the last node to the end), so each
   node has at least one row
-- **Inputs**: a field that is missing or empty takes the value of an empty member. Unknown fields are an error unless
-  the field `strict` is `false` (see [General usage notes](mex_api.html#sec-general-usage-notes)); each nested struct
-  has its own `strict`
+- **Inputs**: a field that is missing or empty counts as empty. Unknown fields are an error unless the field `strict` is
+  `false` (see [General usage notes](mex_api.html#sec-general-usage-notes)); each nested struct has its own `strict`
 - **Wrap vectors**: two vectors form a reduced basis,
   $0 \le a_1 \cdot a_2 \le \min(\lvert a_1 \rvert^2, \lvert a_2 \rvert^2) / 2$, so that $\pm a_1$, $\pm a_2$ and
   $\pm(a_1 - a_2)$ are the shortest lattice vectors
@@ -173,7 +163,7 @@ Layout struct
   surround them in a large network. With `wrap`, the cluster is repeated periodically by the lattice vectors, and each
   link uses the copy (image) of its site nearest to the first position of the terminal, kept for the whole track, which
   the channel generation treats as a site of its own (TR 38.901 Table 7.8-1: geographical distance based wrapping;
-  clause 7.5, step 1). Every terminal then has neighbours on all sides, as in the middle of a network. One vector
+  clause 7.5, step 1). Every terminal then has neighbors on all sides, as in the middle of a network. One vector
   repeats the cluster along one direction, e.g. along a road
 - **Validity**: a valid layout, which the functions of this section check, has node structs with fitting sizes, a
   fitting `offset`, finite positions and orientations, valid names and values in range, and follows the rules of the
@@ -202,12 +192,12 @@ Read the Tx and Rx CSV files of a layout
   `[]`; `[n_freq]`
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
-  - `'noeval'`: do not generate the antennas: `antenna` stays empty, `antenna_args` and `i_antenna` are kept, and
-    the nodes use the generic antenna until [[eval_antennas]] is called, except `ula` and `3GPP` arrays and antennas
-    with a `grip`, which the channel functions and [[attach_terminals]] reject
+  - `'noeval'`: do not generate the antennas: `antenna` stays empty, `antenna_args` and `i_antenna` are kept, and the
+    nodes use the generic antenna until [[eval_antennas]] is called, except the antennas listed under **Evaluation** in
+    [[eval_antennas]]
 
 ## Outputs:
-- **`layout`** — The layout, a 1x1 struct, fields in [[layout]]; `name` and `links` are empty
+- **`layout`** — The layout, see [[layout]]; `name` and `links` are empty
 - **`extra_tx`**, **`extra_rx`** — Names of the unknown columns of the Tx and Rx file, in file order; cell array of
   strings; `[n_extra, 1]`
 
@@ -217,7 +207,7 @@ Read the Tx and Rx CSV files of a layout
   [[generate_antenna]] rejects, a QDANT file that cannot be read, and an array spaced in wavelengths or an antenna
   with a `grip` in a layout without frequencies
 - **Antennas**: equal descriptions share one entry of the antenna lists, Tx nodes first; a relative `qdant_file` is
-  stored as a normalised absolute path
+  stored as a normalized absolute path
 - **Memory**: large arrays on the default 1° grid need much memory ([Antennas](formats.html#layout-csv-antennas)); give
   a `res` column or read with `'noeval'`
 

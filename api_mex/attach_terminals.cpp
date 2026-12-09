@@ -12,15 +12,16 @@ SECTION!*/
 
 /*!MD
 # ATTACH_TERMINALS
-Serving Tx node of each terminal of a layout by the large-scale gain or by RSRP
+Serving Tx node of each terminal of a layout by the coupling gain or by RSRP
 
 - Evaluates every Tx node for each terminal and returns the one with the highest coupling gain or, with the flag
   `'rsrp'`, the highest RSRP, with its site and the gains of all nodes
 - Pass the result as `i_tx_node` to [[get_channels_layout]] or [[get_channels_from_rays]] to compute only the channels
   of the serving Tx nodes, or link each terminal to its serving site in `layout.pairing` (see Example) for all its
   sectors
-- One call attaches at one frequency, the band of `i_port_freq`, the first band by default; this suits offloading
-  scenarios, where the higher bands serve as data pipes. The result is one serving Tx node per terminal
+- One call attaches at one frequency, the band of `i_port_freq`, the first band by default; this suits networks in which
+  one band decides the serving cell for all, e.g. a 3.5 GHz layer whose cells also serve the 28 GHz carriers of the same
+  sites. The result is one serving Tx node per terminal
 
 ## Usage:
 ```
@@ -28,8 +29,7 @@ Serving Tx node of each terminal of a layout by the large-scale gain or by RSRP
 ```
 
 ## Inputs:
-- **`layout`** — Layout struct with links from [[init_link_states]]; fields in [[layout]]; Tx nodes required if there
-  are terminals
+- **`layout`** — Layout with links from [[init_link_states]], see [[layout]]; Tx nodes required if there are terminals
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'rsrp'`: the RSRP of the rays decides (Notes); without it, the coupling gain
@@ -41,12 +41,13 @@ Serving Tx node of each terminal of a layout by the large-scale gain or by RSRP
   cell array `[n_link, 1]` of `1xN` struct arrays, `N = 1` or `n_freq`; default: `{}`
 
 ## Outputs:
-- **`i_tx_node`** — Serving Tx node per terminal, 1-based; uint64; `[n_rx_terminal, 1]`
+- **`i_tx_node`** — Serving Tx node per terminal, 1-based (used by [[get_channels_layout]], [[get_channels_from_rays]]);
+  uint64; `[n_rx_terminal, 1]`
 - **`i_site`** — Serving site per terminal, 1-based; uint64; `[n_rx_terminal, 1]`
 - **`gain_dB`** — Received power over transmitted power in dB, of each terminal from each Tx node;
   `[n_rx_terminal, n_tx_node]`
-  - without `'rsrp'`: the coupling gain: path loss, shadow fading, building loss and the antenna gains, without
-    small-scale fading
+  - without `'rsrp'`: the coupling gain: path loss, shadow fading, O2I loss and the antenna gains, without small-scale
+    fading
   - with `'rsrp'`: the RSRP for a transmit power of 1, i.e. the same with the small-scale fading of the rays
   - for the Tx port of `i_port_freq`, averaged over the Rx ports
   - the serving Tx node of a terminal is the column with the highest value; the SIR and SINR follow from the row of the
@@ -73,10 +74,11 @@ chan_site = quadriga_lib.get_channels_layout( layout );   % all sectors of the s
   of up to 4096 links that it discards after use. Edited rays must be passed. Passing the rays avoids generating them
   twice when the channels need them anyway
 - **Oxygen** (flag `'oxygen'`, see [[ssf_models]]): `'rsrp'` attenuates each ray over its path length, as the channel
-  functions do; rays that are already attenuated get the loss twice. The coupling gain subtracts α d3D / 1000 dB, with
-  the LOS distance d3D in m to the wrap image of the site; the TR does not define the loss for this rule, so this
-  extends it, and in NLOS d3D is a lower bound of the path length. Set the flag `'oxygen'` the same in the channel
-  functions
+  functions do; rays that are already attenuated get the loss twice. The coupling gain subtracts
+  $\alpha(f)\, d_\mathrm{3D} / 1000$ dB, with $\alpha(f)$ in dB/km of TR 38.901 Table 7.6.1-1 at the frequency $f$ of
+  `i_port_freq` and the LOS distance $d_\mathrm{3D}$ in m to the wrap image of the site; the TR does not define the loss
+  for this rule, so this extends it, and in NLOS $d_\mathrm{3D}$ is a lower bound of the path length. Set the flag
+  `'oxygen'` the same in the channel functions
 - **Ports**: both take $\lvert h \rvert^2$ of the Tx port of `i_port_freq` only (default: the first polarization,
   sub-array and beam) and average it over the Rx ports, so a dual-polarized UT (such as the generic antenna) reads 3 dB
   below one co-polarized element; a calibration sets the UT antenna of the TR. A Tx port with zero weights (a disabled
@@ -87,8 +89,9 @@ chan_site = quadriga_lib.get_channels_layout( layout );   % all sectors of the s
   `gain_dB` holds the best one for each Tx node): with $g_n = 10^{0.1 G_n}$ for the values $G_n$ of the terminal in
   `gain_dB` (-Inf gives $g_n = 0$), its serving node $s$ and all nodes transmitting with power $P$ on that port,
   $\mathrm{SIR} = g_s / \sum_{n \neq s} g_n$ and $\mathrm{SINR} = g_s / (\sum_{n \neq s} g_n + N/P)$. The noise power
-  $N$ in dBm is -174 + 10 log10(bandwidth in Hz) + noise figure in dB; $P$ and $N$ are linear in the same unit. Without
-  links, the SIR is NaN. For unequal powers, use $P_n g_n$ for $g_n$, also to choose $s$, and $N$ for $N/P$
+  $N$ in dBm is $-174 + 10 \log_{10} B + F_\mathrm{N}$ with the bandwidth $B$ in Hz and the noise figure $F_\mathrm{N}$
+  in dB; $P$ and $N$ are linear in the same unit. Without links, the SIR is NaN. For unequal powers, use $P_n g_n$ for
+  $g_n$, also to choose $s$, and $N$ for $N/P$
 - **Pairing**: `layout.pairing` holds pairs of site and terminal, so the Example links all sectors of the serving site,
   while `i_tx_node` of the channel functions selects the serving sector; given together, the pairs of a terminal must
   include the site of its Tx node. For multi-connectivity, `layout.pairing` may list several sites per terminal, e.g.

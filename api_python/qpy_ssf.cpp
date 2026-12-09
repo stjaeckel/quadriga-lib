@@ -72,10 +72,13 @@ delay, power, aod, eod, aoa, eoa, n_active = quadriga_lib.gbsm.ssf_clusters( sce
 - **`n_active`** — Number of NLOS clusters with power > 0; uint32; `(n_link,)`
 
 ## Notes:
-- **Slots**: slot `1 + G + n` belongs to column `n` of each block of `rnd`; the slot layout and the clusters beyond
-  `n_cluster` are in [[ssf_models]]
-- **Spatial consistency** (TR clause 7.6.3.1) with `"38.901"`: evaluate the blocks 1 to 8 of `rnd` at the drop or
-  segment start and keep them along the track
+- **Slots**: slot $1 + g_\mathrm{GR} + n$ ($g_\mathrm{GR}$ = 1 with ground reflection, else 0) belongs to column `n` of
+  each block of `rnd`; the slot layout and the clusters beyond `n_cluster` are in [[ssf_models]]
+- **Spatial consistency**: TR 38.901 clause 7.6.3.1 keeps only the signs of the cluster angle offsets, blocks 1 to 4 of
+  the `"cluster"` set ([[random_sets]]), unchanged per drop; the other blocks are spatially consistent and evaluated at
+  the position. The library recommends also keeping the offsets, blocks 5 to 8, at their values at the segment start
+  when `ssf_clusters` is called again at moved positions: cluster angles from separate evaluations change much faster
+  than for a moving UT (Model properties in [[ssf_models]])
 - **NLOS file names**: files named NLOS but with `KF_mu > -30` run as LOS (see [[ssf_models]])
 - **`NumClusters = 1`**: `rnd` must be empty (or `(n_link, 5)`, the `"sns"` set); `rnd_freq` and `lsp_anchor` are not
   used
@@ -164,9 +167,8 @@ py::tuple ssf_clusters(py::handle scenpar,
 # ssf_rays
 Rays of a set of links from their clusters
 
-- Splits the clusters of each link into rays (TR 38.901 clause 7.5 steps 7 to 10) and returns one ray dict per link
-  (keys in [[gbsm_rays]]): per ray the delay, power, angles, polarization with its initial phase, path type and tap
-  index
+- Splits the clusters of each link into rays (TR 38.901 clause 7.5 steps 7 to 10) and returns the ray data of each link
+  ([[gbsm_rays]]): per ray the delay, power, angles, polarization with its initial phase, path type and tap index
 - The ray models of the methods, the ray layout and the visibility regions are described in [[ssf_models]].
   [[gbsm.channel]] turns the rays into channel coefficients with the antennas
 - A pure function of the clusters, the LSPs and the random values, without a seed: a link does not depend on the other
@@ -186,9 +188,9 @@ rays = quadriga_lib.gbsm.ssf_rays( scenpar, tx_pos, rx_pos, center_freq, lsp, ls
 - **`center_freq`** — Carrier frequencies in Hz, finite and > 0; `(n_freq,)`
 - **`lsp`**, **`lsp_mu`**, **`lsp_sigma`** — LSPs and their log-domain means and std (from [[lsp_generate]]); used:
   the ESD mean, the XPR mean and std, and for `"quadriga"` the XPR LSP; `(n_link, n_freq, 8)`
-- **`delay`**, **`power`**, **`aod`**, **`eod`**, **`aoa`**, **`eoa`** — Cluster delays, powers and angles, outputs 0 to
-  5 in this order (from [[ssf_clusters]]); `power` `(n_link, n_slot, n_freq)`, the others `(n_link, n_slot, n_freq)`
-  for `"38.901_MF"` and `"38.901_MF_LB"`, else `(n_link, n_slot, 1)`
+- **`delay`**, **`power`**, **`aod`**, **`eod`**, **`aoa`**, **`eoa`** — Cluster delays, powers and angles, the first
+  six outputs of [[ssf_clusters]] in this order; `power` `(n_link, n_slot, n_freq)`, the others
+  `(n_link, n_slot, n_freq)` for `"38.901_MF"` and `"38.901_MF_LB"`, else `(n_link, n_slot, 1)`
 - **`rnd_ray`** — `"ray"` sets (from [[gbsm.draw]]) with `n_gen` columns; TR methods: slice `k` is the set with
   `i_freq=k`, `(n_link, n_gen, n_freq)`, or only the set of `i_freq`, `(n_link, n_gen)` or `(n_link, n_gen, 1)`;
   `"quadriga"`: the set with `i_freq=-1`, `(n_link, n_gen)` or `(n_link, n_gen, 1)`
@@ -279,9 +281,9 @@ py::list ssf_rays(py::handle scenpar,
 # ssf_paths
 Antenna-free paths of one link at one position
 
-- Turns the rays of one link (ray dict, [[gbsm_rays]]) into propagation paths at new Tx and Rx positions near the
-  ray-data positions: path gains with the link gain, lengths, polarization matrices, angles and scatterers
-- How the paths follow the moved ends is set by the mobility flags `"phase"` and `"drift"`, described with their
+- Turns the rays of one link ([[gbsm_rays]]) into propagation paths at new Tx and Rx positions near the ray-data
+  positions: path gains with the link gain, lengths, polarization matrices, angles and scatterers
+- How the paths follow the moved ends is set by the path-model flags `"phase"` and `"drift"`, described with their
   validity limits in [[ssf_models]]; beyond the limits, draw new rays
 - `"phase"`: use the outputs with [[channel.planar]] and the arrays at the positions of `rays`. `"drift"`: use them at
   the new positions with [[channel.spherical]] or [[channel.multifreq]]. [[gbsm.channel]] does this for one
@@ -294,17 +296,17 @@ path_gain, path_length, polmat, aod, eod, aoa, eoa, fbs_pos, lbs_pos, path_type,
 ```
 
 ## Inputs:
-- **`rays`** — Ray data of the link (from [[ssf_rays]], [[ssf_scatterers]] or [[gbsm.paths2rays]]), see
-  [[gbsm_rays]]; dict
+- **`rays`** — Ray data of the link (from [[ssf_rays]], [[ssf_scatterers]], [[gbsm.paths2rays]] or [[generate_rays]]),
+  see [[gbsm_rays]]; dict
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
   `None` = none
-  - `"phase"`: mobility with plane waves; the default for the TR methods
-  - `"drift"`: mobility with spherical waves, needs rays with scatterers ([[ssf_scatterers]]); the default for
+  - `"phase"`: path model with plane waves; the default for the TR methods
+  - `"drift"`: path model with spherical waves, needs rays with scatterers ([[ssf_scatterers]]); the default for
     `"quadriga"`; not together with `"phase"`
   - `"oxygen"`: oxygen absorption of each path over its length, TR 38.901 clause 7.6.1 (see [[ssf_models]])
-- **`link_gain_dB`** — Link gain in dB at the position, per frequency, finite: `-pl_dB - loss_dB + 10·lg(SF)` (from
-  [[path_loss]], [[o2i_loss]] and [[lsp_generate]], as for [[gbsm.channel]]); `None`: 0 dB, which suits rays from
-  path data; `(n_freq,)`; default: None
+- **`link_gain_dB`** — Link gain $G$ in dB at the position, per frequency, finite: the link gain of [[lsf_models]] (from
+  [[path_loss]], [[o2i_loss]] and [[lsp_generate]]); `None`: 0 dB, which suits rays from path data; `(n_freq,)`;
+  default: None
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m; `None`: the positions of `rays`; `(3,)`; default: None
 - **`kf_ratio`** — KF(position) / KF(drop), >= 0, per frequency (from [[lsp_generate]], slice 1 of `lsp`, at the
   position); `None`: 1, the K-factor of the rays; `(n_freq,)`; default: None
@@ -316,28 +318,30 @@ path_gain, path_length, polmat, aod, eod, aoa, eoa, fbs_pos, lbs_pos, path_type,
 - **`path_length`** — Path lengths in m; `(n_path,)`
 - **`polmat`** — Polarization transfer matrices, real, rows as in [[channel.planar]]; `(8, n_path, n_freq)`
 - **`aod`**, **`eod`** — Azimuth and elevation of departure in rad, GCS; `(n_path,)`
-- **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in rad, GCS; `(n_path,)`
-- **`fbs_pos`**, **`lbs_pos`** — Scatterer positions in m; `(3, n_path)`, `(3, 0)` in `"phase"`
+- **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in rad, GCS (used by [[screen_loss]]); `(n_path,)`
+- **`fbs_pos`**, **`lbs_pos`** — Scatterer positions in m, `lbs_pos` used by [[screen_loss]]; `(3, n_path)`, `(3, 0)` in
+  `"phase"`
 - **`path_type`** — Path type, 0 = LOS, 1 = GR, 2 = NLOS; int64; `(n_path,)`
-- **`ray_ind`** — Index of the ray in `rays`, 0-based; int64; `(n_path,)`
+- **`ray_ind`** — Index of the ray in `rays`, 0-based, e.g. to place the rows of [[screen_loss]]; int64; `(n_path,)`
 
 ## Notes:
-- **Kept rays**: LOS and GR rays always (also at zero power) and NLOS rays with power > 0 at some frequency; paths in
-  ray order, `ray_ind` maps them to the rays (e.g. `rays["tap"][ray_ind]`)
-- **Path quantities** per mobility:
+- **Kept rays** ([[ssf_models]]): one path per kept ray, in ray order, `ray_ind` maps them to the rays (e.g.
+  `rays["tap"][ray_ind]`)
+- **Path quantities** per path model:
 
 | Quantity | `"phase"` | `"drift"` |
 | --- | --- | --- |
 | Path length | Tx-Rx distance of `rays` + c·delay | Polyline Tx, FBS, LBS, Rx; LOS direct line; GR via the specular point |
-| Angles | Ray data | Geometry: towards FBS and LBS, LOS direct line, GR towards the image points |
+| Angles | Ray data | Geometry: toward FBS and LBS, LOS direct line, GR toward the image points |
 | `polmat` | Ray `polmat` times the displacement phase | Ray `polmat`; GR recomputed when an end moved |
 | `fbs_pos`, `lbs_pos` | `(3, 0)` | Scatterers of the rays; LOS midpoint of the direct line; GR specular point |
 
 - **Arrays in `"phase"`**: with the arrays at the new positions instead of those of `rays`, the LOS path is no longer
   identified and the displacement phase counts twice, without an error
-- **Path gain** per frequency: the coefficient power $P$ of the ray; with `kf_ratio` $r$, LOS and GR are rescaled
-  against NLOS so that the K-factor changes by $r$ and LOS + NLOS keep their sum; times
-  $10^{\,\mathrm{link\_gain\_dB}/10}$
+- **Path gain** per frequency: the coefficient power $P$ of the ray; rescaled with $r$ = `kf_ratio` so that the K-factor
+  changes by $r$ and LOS + NLOS keep their sum: LOS and GR by $a_L = r (S_L + S_N) / (r S_L + S_N)$, NLOS by
+  $a_N = (S_L + S_N) / (r S_L + S_N)$, with $S_L$ the LOS and $S_N$ the NLOS power of the rays at that frequency (GR not
+  counted); times $10^{G/10}$ with the link gain $G$ (`link_gain_dB`)
 - **Ground reflection and oxygen absorption**: see [[ssf_models]]; fallback rays keep their longer polyline, also at
   the positions of `rays`
 - **Validity**: in `"drift"` each path length changes by at most the displacement; [[gbsm.channel]] reports the
@@ -346,7 +350,7 @@ path_gain, path_length, polmat, aod, eod, aoa, eoa, fbs_pos, lbs_pos, path_type,
   ends without permittivity in `rays` or with an end below z = 0
 
 ## See also:
-- [[ssf_models]] (mobility and validity limits)
+- [[ssf_models]] (path model and validity limits)
 - [[ssf_scatterers]] (scatterers for `"drift"`, validity scales `b_eff` and `b_med`)
 - [[gbsm.channel]] (channel coefficients of one link over a segment)
 - [[gbsm.paths2rays]] (ray data from path data, e.g. of a QRT file)
@@ -388,15 +392,15 @@ py::tuple ssf_paths(const py::dict &rays,
 # ssf_scatterers
 Place the first- and last-bounce scatterers of the rays of one link
 
-- The mobility `"drift"` ([[ssf_models]]) keeps the scatterers of a link fixed while the Tx or Rx moves, and recomputes
-  the length and angles of each path from the geometry. This function places these scatterers in a ray dict
+- The path model `"drift"` ([[ssf_models]]) keeps the scatterers of a link fixed while the Tx or Rx moves, and
+  recomputes the length and angles of each path from the geometry. This function places these scatterers in a ray dict
   ([[gbsm_rays]]): for each NLOS ray a first-bounce scatterer (FBS) in the departure direction and a last-bounce
   scatterer (LBS) in the arrival direction, at equal distances from their ends, so that the path Tx, FBS, LBS, Rx has
   the length of the ray's delay
 - Call it once per link after [[ssf_rays]] and before [[ssf_paths]] or [[gbsm.channel]] with `"drift"`. It
   returns a new dict with `fbs_pos`, `lbs_pos` and `fallback` of all rays; given scatterers are replaced
-- It also returns the validity scales `b_med` and `b_eff`, which give how far an end can move before the mobility model
-  gets inaccurate (Notes)
+- It also returns the validity scales `b_med` and `b_eff`, which give how far an end can move before the path model gets
+  inaccurate (Notes)
 
 ## Usage:
 ```
@@ -404,7 +408,7 @@ rays_out, b_med, b_eff = quadriga_lib.gbsm.ssf_scatterers( rays, *, d_min, stric
 ```
 
 ## Inputs:
-- **`rays`** — Ray data of one link (from [[ssf_rays]]), see [[gbsm_rays]]; dict
+- **`rays`** — Ray data of one link (from [[ssf_rays]] or [[generate_rays]]), see [[gbsm_rays]]; dict
 - **`d_min`** — Minimum distance of the scatterers to both ends in m, finite and > 0; default: 2.0
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
@@ -416,7 +420,7 @@ rays_out, b_med, b_eff = quadriga_lib.gbsm.ssf_scatterers( rays, *, d_min, stric
 
 ## Notes:
 - **How far an end can move**: `b_med` and `b_eff` per frequency give the distance an end can move from the ray-data
-  position before the mobility model gets inaccurate: about `0.2 · b_med` in `"drift"` and about `sqrt(λ · b_eff / 8)`
+  position before the path model gets inaccurate: about `0.2 · b_med` in `"drift"` and about `sqrt(λ · b_eff / 8)`
   in `"phase"` (see [[ssf_models]]). `b_med` is the lower power-weighted median of the distances Tx to FBS and Rx to LBS
   over the NLOS rays with power > 0, fallback rays included; NaN without NLOS power. `b_eff` is `sqrt(ΣP / Σ(P / b²))`
   over the rays with power `P > 0`, with `b` the distance to the scatterer (NLOS), to the other end (LOS) or the length

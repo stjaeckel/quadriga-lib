@@ -55,8 +55,9 @@ Large-scale parameters of a set of links from normalized random values
     and `lsp_sigma` are never limited
 
 ## Outputs:
-- **`lsp`** — Large-scale parameters (LSPs) of each link and frequency (used by [[ssf_clusters]], [[ssf_rays]]),
-  `[n_link, n_freq, 8]`, with the slices:
+- **`lsp`** — Large-scale parameters (LSPs) of each link and frequency (used by [[ssf_clusters]], [[ssf_rays]]; slices 2
+  and 3 also by [[gbsm_channel]] and [[ssf_paths]], for `kf_ratio` and `link_gain_dB`), `[n_link, n_freq, 8]`, with
+  the slices:
   - 1: delay spread DS in [s]
   - 2: K-factor KF, linear power ratio
   - 3: shadow fading SF, linear power ratio
@@ -69,8 +70,8 @@ Large-scale parameters of a set of links from normalized random values
 - **`gr_eps`** — Complex relative permittivity of the ground in the form of TR 38.901 eq. (7.6-40), ε′ − jσ/(2πf ε₀),
   imaginary part <= 0 (used by [[ssf_clusters]], [[ssf_rays]]); ground reflection: [[ssf_models]]; `[n_link, n_freq]`
 - **`eod_offset_deg`** — EoD offset in [deg], positive = up (used by [[ssf_clusters]]); `[n_link, n_freq]`
-- **`lsp_mu`** — Mean `mu` in the log domain (used by [[ssf_rays]]), slices as `lsp`: lg of [s] for DS, lg of [deg] for
-  the angular spreads, [dB] for KF, SF and XPR; `[n_link, n_freq, 8]`
+- **`lsp_mu`** — Mean `mu` in the log domain (used by [[ssf_rays]]), slices as `lsp`: $\log_{10}$ of [s] for DS,
+  $\log_{10}$ of [deg] for the angular spreads, [dB] for KF, SF and XPR; `[n_link, n_freq, 8]`
 - **`lsp_sigma`** — Standard deviation `sigma` in the log domain of `lsp_mu`, >= 0 (used by [[ssf_rays]]);
   `[n_link, n_freq, 8]`
 

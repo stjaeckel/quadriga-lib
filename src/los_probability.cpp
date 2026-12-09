@@ -104,12 +104,11 @@ SECTION!*/
 Probability that a link has line of sight between BS and UT
 
 - Computes the probability that each link has line of sight (LOS) between BS and UT from the BS and UT heights and the
-  2D distance, by the model named in `model`.
-- The function does not draw the LOS state. To draw it, take a spatially correlated Uniform(0,1) value per link, e.g.
-  from [[sos_rand]] at the decorrelation distance `LOS_state_lambda` of the scenario; the link is LOS where the value is
-  below `p_los`.
+  2D distance, by the model named in `model`
+- The function does not draw the LOS state; [[lsf_models]] describes the spatially consistent draw with the
+  decorrelation distance `LOS_state_lambda`
 - With `rnd_g` and `center_freq`, it also gives the soft LOS state of TR 38.901 eq. (7.6-18), a value in [0, 1] that
-  blends the LOS and NLOS channels of a link near the LOS boundary.
+  blends the LOS and NLOS channels of a link near the LOS boundary
 
 ## Declaration:
 ```
@@ -132,7 +131,10 @@ arma::vec quadriga_lib::los_probability(
   - Other: `QuaDRiGa_Industrial`, `LOS` (always 1), `NLOS` (always 0)
 - **`h_bs`** — BS height in [m], finite; `[n_link]` or `[1]` for all links
 - **`h_ut`** — UT height in [m], finite; `[n_link]` or `[1]` for all links
-- **`d2d_out`** — 2D outdoor distance in [m], finite and >= 0: `max(d2D - d2d_in, 0)` for O2I UTs (see [[o2i_loss]]), the 2D distance in indoor scenarios; its length is the number of links `n_link`; `[n_link]`
+- **`d2d_out`** — 2D outdoor distance in [m], finite and >= 0:
+  $d_\mathrm{2D,out} = \max(d_\mathrm{2D} - d_\mathrm{2D,in}, 0)$ for O2I UTs, with the indoor distance
+  $d_\mathrm{2D,in}$ = `d2d_in` (from [[o2i_loss]]); the 2D distance in indoor scenarios; its length is the number of
+  links `n_link`; `[n_link]`
 - **`clutter`** *(optional)* — Clutter parameters of the InF and SMa models, up to three values
   `{d_clutter, r_clutter, h_clutter}`; a missing value or NaN selects the TR default; the other models ignore them, but
   they are checked for every model
@@ -141,11 +143,14 @@ arma::vec quadriga_lib::los_probability(
   - `r_clutter`: clutter density of InF (default 0.2 for SL and SH, 0.6 for DL and DH) or vegetation density of SMa
     (default 0; 0.1 sparse, 0.2 dense); in [0, 1)
   - `h_clutter`: clutter height in [m] of InF-SH (default 2 m) and InF-DH (default 6 m); >= 0
-- **`rnd_g`** *(optional)* — Normal(0,1) value per link, G of eq. (7.6-18); required with `soft_los`; `[n_link]`
+- **`rnd_g`** *(optional)* — Normal(0,1) value per link, the random value of eq. (7.6-18); required with `soft_los`;
+  `[n_link]`
 - **`center_freq`** *(optional)* — Carrier frequencies in [Hz], finite and > 0; required with `soft_los`; `[n_freq]`
 
 ## Output:
-- **`soft_los`** *(optional)* — Soft LOS state in [0, 1]; `> 0.5` exactly when `rnd_g > -F(p_los)` of eq. (7.6-18), F the inverse standard-normal CDF, which has the probability `p_los`; `[n_link, n_freq]`
+- **`soft_los`** *(optional)* — Soft LOS state in [0, 1]; `> 0.5` exactly when `rnd_g` > -F of eq. (7.6-18), with
+  $F = \Phi^{-1}(p_\mathrm{los})$, the inverse standard-normal CDF; the event `rnd_g` > -F has the probability `p_los`;
+  `[n_link, n_freq]`
 
 ## Returns:
 - LOS probability `p_los` in [0, 1]; `[n_link]`
@@ -153,14 +158,14 @@ arma::vec quadriga_lib::los_probability(
 ## Notes:
 - **TR 38.901 models**:
   - v19.5.0 Table 7.4.2-1; `InH_Open` and `InH_Mixed` are the open and mixed office
-  - All results are limited to [0, 1].
-  - UMa uses `C' = 1` for `hUT > 23` m, which the table leaves open.
+  - All results are limited to [0, 1]
+  - UMa uses `C' = 1` for `hUT > 23` m, which the table leaves open
   - SMa gives 1 for `hBS <= hUT` (open in the table) and uses `max(h_x - hUT, 0)` in all three terms (the TR only in
-    the residential term; equal for `hUT < 15` m).
+    the residential term; equal for `hUT < 15` m)
   - InF-SH and InF-DH give 1 for `hUT >= h_clutter` and use the rule of InF-SL and InF-DL for `hBS <= hUT` (both open
-    in the table).
+    in the table)
   - Decorrelation distance of InF: the `LOS_state_lambda` of the InF conf files is `d_clutter/2` of the TR defaults;
-    with another `d_clutter`, draw the LOS state at a matching decorrelation distance.
+    with another `d_clutter`, draw the LOS state at a matching decorrelation distance
 - **TR 38.811 models**: Table 6.6.1-1 over the elevation `atan2(hBS, d2d_out)`, linearly interpolated; `Suburban` and
   `Rural` share one table
 - **Other models**: `QuaDRiGa_Industrial` gives `min(1, exp(-(d2d_out + 20)/80)·exp(min(hBS, 8)/5 - 1))`

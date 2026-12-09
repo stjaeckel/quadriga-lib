@@ -26,7 +26,7 @@ layout_out = quadriga_lib.layout.set_antenna( layout_in, type, args, *, flags, i
 ```
 
 ## Inputs:
-- **`layout_in`** — Layout dict, keys in [[layout]]; its antenna lists must fit its nodes and frequencies
+- **`layout_in`** — Layout, see [[layout]]; its antenna lists must fit its nodes and frequencies
 - **`type`** — Antenna type of [[generate_antenna]], str, e.g. `"3GPP"`, `"dipole"`; a QDANT file, str or path-like,
   i.e. a name ending in `.qdant` (any case), absolute or relative to the current folder; `"none"` (no antenna, for all
   bands, without `args`); or antenna entries of the layout, int or `(n,)`, 1-based as `i_antenna` of the nodes, 0 =
@@ -43,9 +43,8 @@ layout_out = quadriga_lib.layout.set_antenna( layout_in, type, args, *, flags, i
   default: none
   - `"rx"`: set the antenna of Rx nodes (`layout_in["rx"]`); without it, of Tx nodes (`layout_in["tx"]`)
   - `"noeval"`: do not generate the antennas now; the nodes of new antennas use the generic antenna until
-    [[eval_antennas]] is called, except `ula` and `3GPP` arrays and antennas with a `grip`, which the channel functions
-    and [[attach_terminals]] reject; without it, all antennas of the layout that are not evaluated yet are generated;
-    only with an antenna type or a QDANT file
+    [[eval_antennas]] is called, except the antennas listed under **Evaluation** in [[eval_antennas]]; without it, all
+    antennas of the layout that are not evaluated yet are generated; only with an antenna type or a QDANT file
 - **`i_node`** — Indices of the Tx nodes or Rx nodes chosen by the flag `"rx"`, 0-based; int or `(n,)`; `None`: all of
   them; default: `None`
 - **`center_freq`** — Band in [Hz], positive; NaN: one antenna for all bands; with antenna entries, a band of the
@@ -79,10 +78,9 @@ layout = qd.layout.set_antenna( layout, 2, flags="rx", i_node=[0, 1] )
   with a `grip` in a layout without frequencies is generated only when a frequency is set; until then, the channel
   functions and [[attach_terminals]] reject its nodes. An antenna with a `grip` has one array per band, also when its
   elements are co-located
-- **QDANT file**: stored as a normalised absolute path; [[layout.csv_write]] writes it relative to the CSV file. The
+- **QDANT file**: stored as a normalized absolute path; [[layout.csv_write]] writes it relative to the CSV file. The
   array is used as stored, not rescaled to the frequency of a band. A missing or unreadable file raises a
-  `RuntimeError`; without evaluation, an entry that the file does not have raises an error when the antennas are
-  evaluated
+  `RuntimeError`; with `"noeval"`, an entry that the file does not have raises an error when the antennas are evaluated
 - **Index form**: with `center_freq`, that band of the antenna of each node becomes the band of its entry, copied as in
   the other forms; the generic antenna (0) applies to all bands only. A node listed twice in `i_node` with different
   entries raises an error. The C++ index form is an overload of `set_antenna`; here the type of `type` selects it
@@ -141,13 +139,13 @@ layout_out, grip = quadriga_lib.layout.set_grip( layout_in, args, *, i_node, sha
 ```
 
 ## Inputs:
-- **`layout_in`** — Layout dict, keys in [[layout]]
+- **`layout_in`** — Layout, see [[layout]]
 - **`args`** — Dict with the arguments of the `3GPP-UT` antenna, as in [[set_antenna]], e.g.
   `{"locations": [1, 7, 3, 5]}`; without `grip` and `center_freq`; default: `None`
 - **`i_node`** — Rx node indices, 0-based, int or `(n,)`; all nodes with the name of a given node are set;
   `None`: all; default: `None`
 - **`share`** — Weights of no grip, one hand, dual hand, and head and one hand, `(4,)`, >= 0 with a positive sum,
-  normalised; `None`: 0.1, 0.522, 0.261, 0.117 (Table 7.6.14.2-1: 90 % with a grip, of these 58 %, 29 %, 13 %);
+  normalized; `None`: 0.1, 0.522, 0.261, 0.117 (Table 7.6.14.2-1: 90 % with a grip, of these 58 %, 29 %, 13 %);
   e.g. `[0, 0, 1, 0]` gives all terminals the dual-hand grip; default: `None`
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
   default: none
@@ -230,8 +228,8 @@ layout_out = quadriga_lib.layout.set_antenna_array( layout_in, array, *, flags, 
 ```
 
 ## Inputs:
-- **`layout_in`** — Layout dict, keys in [[layout]]; its antenna lists must fit its nodes and frequencies
-- **`array`** — Valid single-frequency array, dict, keys in [[arrayant]]
+- **`layout_in`** — Layout, see [[layout]]; its antenna lists must fit its nodes and frequencies
+- **`array`** — Valid single-frequency array, see [[arrayant]]
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
   `None` = none
   - `"rx"`: set the antenna of Rx nodes (`layout_in["rx"]`); without it, of Tx nodes (`layout_in["tx"]`)
@@ -285,7 +283,7 @@ py::dict set_antenna_array(const py::dict &layout_in,
 Generate the antenna arrays of a layout from the antenna lines
 
 - Generates the arrays of `antenna` that are not evaluated yet from the antenna descriptions `antenna_args`, e.g. after
-  [[layout.csv_read]] or [[set_antenna]] without evaluation
+  [[layout.csv_read]] or [[set_antenna]] with `"noeval"`
 - A frequency list `center_freq` replaces `layout_in["center_freq"]` and regenerates all arrays. Arrays without
   description are kept; the new list must fit them: the same number of bands and, for a band that holds such an
   array, the same frequency
@@ -297,7 +295,7 @@ layout_out = quadriga_lib.layout.eval_antennas( layout_in, *, center_freq, stric
 ```
 
 ## Inputs:
-- **`layout_in`** — Layout dict, keys in [[layout]]
+- **`layout_in`** — Layout, see [[layout]]
 - **`center_freq`** — Simulation frequencies in [Hz], strictly ascending and positive; `None` = keep
   `layout_in["center_freq"]`; `(n_freq,)`; default: None
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides

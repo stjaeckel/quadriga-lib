@@ -14,11 +14,11 @@ SECTION!*/
 # GBSM_PATHS2RAYS
 Ray data of one link from path data, e.g. of a ray tracer
 
-- Turns the paths of one link, e.g. read from a QRT file with [[qrt_file_read]], into a ray struct ([[gbsm_rays]]), so
-  that the functions of this section can use them: [[ssf_paths]] and [[gbsm_channel]] move the ends and add the
-  antennas, [[screen_loss]] adds blockage
+- Turns the paths of one link, e.g. read from a QRT file with [[qrt_file_read]], into ray data ([[gbsm_rays]]), so that
+  the functions of this section can use them: [[ssf_paths]] and [[gbsm_channel]] move the ends and add the antennas,
+  [[screen_loss]] adds blockage
 - Each path becomes one ray: `delay` from the path length, `power` = path gain, the angles from the positions of the
-  ends and the scatterers. The scatterers are kept, so the mobility `'drift'` works without [[ssf_scatterers]]
+  ends and the scatterers. The scatterers are kept, so the path model `'drift'` works without [[ssf_scatterers]]
 - QRT files store no path types: pass `path_type` to mark the ground reflection
 
 ## Usage:
@@ -34,19 +34,18 @@ rays = quadriga_lib.gbsm_paths2rays( center_freq, tx_pos, rx_pos, fbs_pos, lbs_p
 - **`path_gain`** — Path gains (linear); `[n_path, n_freq]`
 - **`path_length`** — Path lengths in [m]; `[n_path]`
 - **`polmat`** — Polarization transfer matrices, layout as in [[gbsm_rays]]; `[8, n_path, n_freq]`
-- **`method`** — Value of `rays.method` in the result; sets the GR power law and the default mobility; default:
+- **`method`** — Value of `rays.method` in the result; sets the GR power law and the default path model; default:
   `'quadriga'`
 - **`path_type`** — Path type, 0 = LOS, 1 = GR, 2 = NLOS, at most one LOS and one GR; `[n_path]`; default: `[]`
   (Notes)
 - **`tap`** — Tap index, see [[gbsm_rays]]; `[n_path]`; default: one tap per path, numbered as by [[ssf_rays]] with the
   ground reflection enabled: LOS 0, GR 3, the other paths 6, 9, … in path order
 - **`gr_eps`** — Complex relative permittivity of the ground, imaginary part <= 0, e.g. `5.0 - 0.3i`;
-  needed only where a GR ray is recomputed, i.e. in the mobility `'drift'` at moved ends; `[n_freq]`; default: `[]`
+  needed only where a GR ray is recomputed, i.e. in the path model `'drift'` at moved ends; `[n_freq]`; default: `[]`
 
 ## Output:
-- **`rays`** — Ray struct with `n_ray = n_path`, see [[gbsm_rays]] (used by [[ssf_paths]], [[gbsm_channel]]); the path
-  gains include the path loss, so use it with
-  [[gbsm_channel]] without `link_gain_dB` and `kf_ratio`
+- **`rays`** — Ray data with `n_ray = n_path`, see [[gbsm_rays]] (used by [[ssf_paths]], [[gbsm_channel]]); the path
+  gains include the path loss, so use it with [[gbsm_channel]] without `link_gain_dB` and `kf_ratio`
 
 ## Notes:
 - **Path data** in the names and order of [[qrt_file_read]], read without the flag `'raw'` (with `'uplink'`, the reverse
@@ -62,6 +61,7 @@ rays = quadriga_lib.gbsm_paths2rays( center_freq, tx_pos, rx_pos, fbs_pos, lbs_p
 ## See also:
 - [[qrt_file_read]] (source of the path data)
 - [[ssf_paths]] (paths at moved positions)
+- [[export_rays_qrt]] (QRT files with the rays of a layout)
 - [[gbsm_channel]] (channel of the link)
 MD!*/
 

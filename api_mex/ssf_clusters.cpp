@@ -65,10 +65,14 @@ Cluster delays, powers and angles of a set of links
 - **`n_active`** — Number of NLOS clusters with power > 0; uint32; `[n_link, 1]`
 
 ## Notes:
-- **Slots**: NLOS cluster `n` (from 1) is in slot `1 + G + n` and belongs to the columns `b·N + n` of `rnd`; the
-  slot layout and the clusters beyond `n_cluster` are in [[ssf_models]]
-- **Spatial consistency** (TR clause 7.6.3.1) with `'38.901'`: evaluate the blocks 1 to 8 of `rnd` (columns N + 1 to
-  9·N) at the drop or segment start and keep them along the track
+- **Slots**: NLOS cluster `n` (from 1) is in slot $1 + g_\mathrm{GR} + n$ ($g_\mathrm{GR}$ = 1 with ground reflection,
+  else 0) and belongs to the columns `b·N + n` of `rnd`; the slot layout and the clusters beyond `n_cluster` are in
+  [[ssf_models]]
+- **Spatial consistency**: TR 38.901 clause 7.6.3.1 keeps only the signs of the cluster angle offsets, blocks 1 to 4 of
+  the `'cluster'` set ([[random_sets]]: columns N + 1 to 5·N), unchanged per drop; the other blocks are spatially
+  consistent and evaluated at the position. The library recommends also keeping the offsets, blocks 5 to 8 (columns
+  5·N + 1 to 9·N), at their values at the segment start when `ssf_clusters` is called again at moved positions: cluster
+  angles from separate evaluations change much faster than for a moving UT (Model properties in [[ssf_models]])
 - **NLOS file names**: files named NLOS but with `KF_mu > -30` run as LOS (see [[ssf_models]])
 - **`NumClusters = 1`**: `rnd` must be empty (or `[n_link, 5]`, the `'sns'` set); `rnd_freq` and `lsp_anchor` are not
   used

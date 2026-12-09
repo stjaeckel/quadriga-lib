@@ -525,7 +525,7 @@ arma::cube quadriga_lib::gbsm_init(
 
 ## Notes:
 - **Bias removal**: [[sos_remove_bias]] sets the sample mean of columns 0 to 8 of the `"lsf"` set over the links (in 2D
-  mode all on floor 0) to 0, so the mean LSPs of a drop do not vary from drop to drop; in dual mobility columns 4 (ASA)
+  mode all on floor 0) to 0, so the mean LSPs of a drop do not vary from drop to drop; with `"dual"`, columns 4 (ASA)
   and 6 (ESA), the ASD and ESD fields with Tx and Rx exchanged, are not corrected
 - **Rotation** (`sos_rotation` requested): the random rotation of the frequency set that [[sos_init]] draws for the seed
   of the set, one for all generators of the set; without it, far-apart links keep a correlation residual of rms
@@ -685,7 +685,7 @@ arma::mat quadriga_lib::gbsm_draw(
 - **`tx_pos`** — Tx positions in [m]; used only with `"dual"`, else it may be empty; `[3, 1]`, `[1, 3]` or `[3, n_link]`
 - **`rx_pos`** — Rx positions in [m]; empty = no links; `[3, n_link]`
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
-  - `"dual"`: Tx and Rx both move (Notes, **Dual mobility**)
+  - `"dual"`: Tx and Rx both move (Notes, **Both ends move**)
   - `"3d"`: 3D mode; without it, 2D mode (TR); `"3D"` is accepted too
 - **`i_freq`** *(optional)* — Frequency index of the set, as for [[gbsm_init]]; not used by `"lsf"`, `"cluster"` and
   `"sns"`
@@ -702,20 +702,19 @@ arma::mat quadriga_lib::gbsm_draw(
 - Random values `rnd` (used by [[lsp_generate]], [[path_loss]], [[ssf_clusters]], [[ssf_rays]]); `[n_link, n_gen]`
 
 ## Notes:
-- **Dual mobility** (`"dual"`): Tx and Rx both move; each column is the two-device generator of [[sos_val]] with the
-  decorrelation distance of the column at the Rx and that of its mirror generator at the Tx (e.g. departure and arrival
-  quantities exchange). While one end stays, a column changes as in single mobility; when one end moves far, the link
-  decorrelates. Swapping Tx and Rx exchanges the mirror columns; a self-mirrored column keeps its value, except block 14
-  of the `"ray"` set with `i_freq = -1` when `PerClusterAS_D` and `PerClusterAS_A` differ. Every column keeps its
-  distribution
+- **Both ends move** (`"dual"`): each column is the two-device generator of [[sos_val]] with the decorrelation distance
+  of the column at the Rx and that of its mirror generator at the Tx (e.g. departure and arrival quantities exchange).
+  While one end stays, a column changes as without the flag; when one end moves far, the link decorrelates. Swapping Tx
+  and Rx exchanges the mirror columns; a self-mirrored column keeps its value, except block 14 of the `"ray"` set with
+  `i_freq = -1` when `PerClusterAS_D` and `PerClusterAS_A` differ. Every column keeps its distribution
 - **Floors in 2D mode**: links with equal `floor_id` share one field, fields of different floors are uncorrelated at
-  equal horizontal positions (TR 38.901 Table 7.5-6 note 3): exactly for IDs in the same group of `n_coeff` consecutive
-  IDs (0 to `n_coeff - 1`, ...), otherwise up to a random residual of standard deviation `1/sqrt(2·n_coeff)`. In dual
-  mobility both devices of a link are on the link's floor
+  equal horizontal positions (TR 38.901 Table 7.5-6 note 3 and clause 7.6.3.3): exactly for IDs in the same group of
+  `n_coeff` consecutive IDs (0 to `n_coeff - 1`, ...), otherwise up to a random residual of standard deviation
+  `1/sqrt(2·n_coeff)`. With `"dual"`, both devices of a link are on the link's floor
 - **3D mode**: the height separates the floors, so UTs on different floors are correlated by the ACF of their height
   difference. The per-link statistics are the same in both modes
 - **Precision**: the values are within `4e-7 · sqrt(2·n_coeff)` of a double-precision evaluation (`n_coeff` sinusoids
-  per generator); the self-mirrored columns in dual mobility within about 1.7 times that
+  per generator); the self-mirrored columns with `"dual"` within about 1.7 times that
 - **Empty sets**: an empty set (`NumClusters = 1`) gives `[n_link, 0]` and accepts any empty `sos_phase`
 - **Mismatches not detected**: the SOS phases of another set or preset of the same size are not detected
 
