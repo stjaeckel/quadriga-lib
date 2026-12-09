@@ -103,9 +103,9 @@ SECTION!*/
 
 /*!MD
 # calc_angular_spread
-Calculate the azimuth and elevation angular spreads of the paths of each CIR
+Calculate the azimuth and elevation angular spreads of the paths of each snapshot
 
-- For one angle $\phi_l$, with the path powers $p_l$ normalized to sum 1 over the paths of a CIR and all deviations
+- For one angle $\phi_l$, with the path powers $p_l$ normalized to sum 1 over the paths of a snapshot and all deviations
   wrapped to $\pm\pi$, `definition` selects the spread:
 
   | `definition` | Spread | Source |
@@ -127,25 +127,24 @@ Calculate the azimuth and elevation angular spreads of the paths of each CIR
 
 ## Declaration:
 ```
-void quadriga_lib::calc_angular_spread(
+arma::Col<dtype> quadriga_lib::calc_angular_spread(
     const std::vector<arma::Col<dtype>> &az,
     const std::vector<arma::Col<dtype>> &el,
     const std::vector<arma::Col<dtype>> &powers,
     const std::string &definition = "rms",
-    arma::Col<dtype> *azimuth_spread = nullptr,
+    const flag_list &flags = {},
+    double quantize_deg = 0.0,
     arma::Col<dtype> *elevation_spread = nullptr,
     arma::Mat<dtype> *orientation = nullptr,
     std::vector<arma::Col<dtype>> *phi = nullptr,
-    std::vector<arma::Col<dtype>> *theta = nullptr,
-    const flag_list &flags = {},
-    double quantize_deg = 0.0);
+    std::vector<arma::Col<dtype>> *theta = nullptr);
 ```
 
 ## Inputs:
-- **`az`** — Path azimuths in rad: one vector per CIR, each with one value per path; at least one CIR and one path per
-  CIR; the number of paths may differ between the CIRs
+- **`az`** — Path azimuths in rad: one vector per snapshot, each with one value per path; at least one snapshot and one
+  path per snapshot; the number of paths may differ between the snapshots
 - **`el`** — Path elevations in rad; like `az`
-- **`powers`** — Path powers, linear, with a positive sum per CIR; like `az`
+- **`powers`** — Path powers, linear, with a positive sum per snapshot; like `az`
 - **`definition`** *(optional)* — Definition of the two spreads: `"rms"`, `"25.996"` or `"38.901"`; default `"rms"` (also for `""`)
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"rotate"`: rotate the paths to the equator before computing the spreads
@@ -153,13 +152,15 @@ void quadriga_lib::calc_angular_spread(
 - **`quantize_deg`** *(optional)* — Quantization step of the angle deviations in deg; 0 = none, else finite and >= 1e-3
 
 ## Outputs:
-- **`azimuth_spread`** *(optional)* — Azimuth spread in rad; `[n_cir]`
-- **`elevation_spread`** *(optional)* — Elevation spread in rad; `[n_cir]`
+- **`elevation_spread`** *(optional)* — Elevation spread in rad; `[n_snap]`
 - **`orientation`** *(optional)* — Euler angles (bank, tilt, heading) in rad of an antenna pointing at the mean
-  direction (a positive tilt points down), zero without `"rotate"`; `[3, n_cir]`
+  direction (a positive tilt points down), zero without `"rotate"`; `[3, n_snap]`
 - **`phi`** *(optional)* — Path azimuths in rad in the frame of that antenna (as [[interpolate_pattern]]
-  returns them), the input `az` without `"rotate"`; one vector per CIR, like `az`
+  returns them), the input `az` without `"rotate"`; one vector per snapshot, like `az`
 - **`theta`** *(optional)* — Path elevations in rad in that frame, the input `el` without `"rotate"`; like `phi`
+
+## Returns:
+- Azimuth spread in rad; `[n_snap]`
 
 ## See also:
 - [[calc_delay_spread]] (delay spread of the same paths)
@@ -167,17 +168,16 @@ void quadriga_lib::calc_angular_spread(
 MD!*/
 
 template <typename dtype>
-void quadriga_lib::calc_angular_spread(const std::vector<arma::Col<dtype>> &az,
-                                       const std::vector<arma::Col<dtype>> &el,
-                                       const std::vector<arma::Col<dtype>> &powers,
-                                       const std::string &definition,
-                                       arma::Col<dtype> *azimuth_spread,
-                                       arma::Col<dtype> *elevation_spread,
-                                       arma::Mat<dtype> *orientation,
-                                       std::vector<arma::Col<dtype>> *phi_out,
-                                       std::vector<arma::Col<dtype>> *theta_out,
-                                       const flag_list &flags,
-                                       double quantize_deg)
+arma::Col<dtype> quadriga_lib::calc_angular_spread(const std::vector<arma::Col<dtype>> &az,
+                                                   const std::vector<arma::Col<dtype>> &el,
+                                                   const std::vector<arma::Col<dtype>> &powers,
+                                                   const std::string &definition,
+                                                   const flag_list &flags,
+                                                   double quantize_deg,
+                                                   arma::Col<dtype> *elevation_spread,
+                                                   arma::Mat<dtype> *orientation,
+                                                   std::vector<arma::Col<dtype>> *phi_out,
+                                                   std::vector<arma::Col<dtype>> *theta_out)
 {
     flags.check({"rotate", "bank"});
     const bool wrapping = flags.has("rotate"), calc_bank_angle = flags.has("bank");
@@ -223,19 +223,15 @@ void quadriga_lib::calc_angular_spread(const std::vector<arma::Col<dtype>> &az,
     qd_check_alias(phi_out, "phi", &az, &el, &powers);
     qd_check_alias(theta_out, "theta", &az, &el, &powers);
     qd_check_alias_outputs(phi_out, "phi", theta_out, "theta");
-    qd_check_alias_outputs(azimuth_spread, "azimuth_spread", elevation_spread, "elevation_spread");
-    qd_check_alias_outputs(azimuth_spread, "azimuth_spread", orientation, "orientation");
     qd_check_alias_outputs(elevation_spread, "elevation_spread", orientation, "orientation");
     for (arma::uword n = 0; n < N; n++)
-        qd_check_alias(azimuth_spread, "azimuth_spread", &az[n], &el[n], &powers[n]),
-            qd_check_alias(elevation_spread, "elevation_spread", &az[n], &el[n], &powers[n]),
+        qd_check_alias(elevation_spread, "elevation_spread", &az[n], &el[n], &powers[n]),
             qd_check_alias(orientation, "orientation", &az[n], &el[n], &powers[n]);
 
     const double quantize_rad = quantize_deg * (arma::datum::pi / 180.0);
 
     // --- Allocate outputs ---
-    if (azimuth_spread != nullptr)
-        azimuth_spread->set_size(N);
+    arma::Col<dtype> azimuth_spread(N, arma::fill::none);
 
     if (elevation_spread != nullptr)
         elevation_spread->set_size(N);
@@ -262,8 +258,7 @@ void quadriga_lib::calc_angular_spread(const std::vector<arma::Col<dtype>> &az,
         // --- Without wrapping: compute 1D spreads directly ---
         if (!wrapping)
         {
-            if (azimuth_spread != nullptr)
-                (*azimuth_spread)(n) = (dtype)calc_angular_spread_1d(az_ptr, pnp, L, quantize_rad, def);
+            azimuth_spread(n) = (dtype)calc_angular_spread_1d(az_ptr, pnp, L, quantize_rad, def);
 
             if (elevation_spread != nullptr)
                 (*elevation_spread)(n) = (dtype)calc_angular_spread_1d(el_ptr, pnp, L, quantize_rad, def);
@@ -394,8 +389,7 @@ void quadriga_lib::calc_angular_spread(const std::vector<arma::Col<dtype>> &az,
         }
 
         // --- Step 4: Compute angular spreads ---
-        if (azimuth_spread != nullptr)
-            (*azimuth_spread)(n) = (dtype)calc_angular_spread_1d(phip, pnp, L, quantize_rad, def);
+        azimuth_spread(n) = (dtype)calc_angular_spread_1d(phip, pnp, L, quantize_rad, def);
 
         if (elevation_spread != nullptr)
             (*elevation_spread)(n) = (dtype)calc_angular_spread_1d(thp, pnp, L, quantize_rad, def);
@@ -414,18 +408,15 @@ void quadriga_lib::calc_angular_spread(const std::vector<arma::Col<dtype>> &az,
         if (theta_out != nullptr)
             (*theta_out)[n] = arma::conv_to<arma::Col<dtype>>::from(theta_n);
     }
+    return azimuth_spread;
 }
 
-template void quadriga_lib::calc_angular_spread(
+template arma::Col<float> quadriga_lib::calc_angular_spread(
     const std::vector<arma::Col<float>> &, const std::vector<arma::Col<float>> &,
-    const std::vector<arma::Col<float>> &, const std::string &,
-    arma::Col<float> *, arma::Col<float> *, arma::Mat<float> *,
-    std::vector<arma::Col<float>> *, std::vector<arma::Col<float>> *,
-    const flag_list &, double);
+    const std::vector<arma::Col<float>> &, const std::string &, const flag_list &, double,
+    arma::Col<float> *, arma::Mat<float> *, std::vector<arma::Col<float>> *, std::vector<arma::Col<float>> *);
 
-template void quadriga_lib::calc_angular_spread(
+template arma::Col<double> quadriga_lib::calc_angular_spread(
     const std::vector<arma::Col<double>> &, const std::vector<arma::Col<double>> &,
-    const std::vector<arma::Col<double>> &, const std::string &,
-    arma::Col<double> *, arma::Col<double> *, arma::Mat<double> *,
-    std::vector<arma::Col<double>> *, std::vector<arma::Col<double>> *,
-    const flag_list &, double);
+    const std::vector<arma::Col<double>> &, const std::string &, const flag_list &, double,
+    arma::Col<double> *, arma::Mat<double> *, std::vector<arma::Col<double>> *, std::vector<arma::Col<double>> *);

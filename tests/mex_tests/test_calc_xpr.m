@@ -119,6 +119,16 @@ catch ME
     end
 end
 
+%% Flag 'strongest': only the LOS ray is left out, the weak cross-polar ray with the LOS length stays
+Ms = zeros(8, 3);
+Ms([3, 5], 1) = 1.0;
+Ms([1, 7], 2) = [1.0; -1.0];
+Ms([1, 7], 3) = 1.0;
+xpr_s = quadriga_lib.calc_xpr([0.1; 1.0; 0.5], Ms, [10.0; 10.0; 15.0], [0; 0; 0], [10; 0; 0], 'strongest');
+assertElementsAlmostEqual(xpr_s(1, 1), 5.0, 'absolute', 1e-12);
+xpr_f = quadriga_lib.calc_xpr([0.1; 1.0; 0.5], Ms, [10.0; 10.0; 15.0], [0; 0; 0], [10; 0; 0], 'first');
+assertTrue(isinf(xpr_f(1, 1)));
+
 %% Circular XPR: the LOS matrix diag(1,-1) keeps the handedness (co-polar), diag(1,1) reverses it
 Mc = [[1.0; 0.0; 0.0; 0.0; 0.0; 0.0; -1.0; 0.0], [1.0; 0.0; 0.0; 0.0; 0.0; 0.0; 1.0; 0.0]];
 xpr_c1 = quadriga_lib.calc_xpr(1.0, Mc(:,1), 20.0, [0;0;0], [5;0;0]);

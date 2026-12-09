@@ -35,7 +35,7 @@ arma::Col<dtype> quadriga_lib::calc_channel_gain(const channel<dtype> &chan);
 
 ## See also:
 - [[calc_xpr]] (path gain and XPR from `polmat`)
-- [[calc_rician_k_factor]] (gain split into LOS and NLOS power)
+- [[calc_k_factor]] (gain split into LOS and NLOS power)
 MD!*/
 
 template <typename dtype>

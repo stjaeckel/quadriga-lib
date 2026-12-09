@@ -12,16 +12,16 @@ SECTION!*/
 
 /*!MD
 # CALC_DELAY_SPREAD
-Calculate the RMS delay spread of each CIR from its path delays and powers
+Calculate the RMS delay spread of each snapshot from its path delays and powers
 
-- With the path powers $p_l$ normalized to sum 1 over the paths of a CIR, the mean delay and the RMS delay spread are
+- With the path powers $p_l$ normalized to sum 1 over the paths of a snapshot, the mean delay and the RMS delay spread are
 
   $$\bar\tau = \sum_l p_l \, \tau_l, \qquad \sigma_\tau = \sqrt{\sum_l p_l \, (\tau_l - \bar\tau)^2}$$
 
-- Paths more than `threshold_dB` below the strongest path of their CIR are left out
+- Paths more than `threshold_dB` below the strongest path of their snapshot are left out
 - With `granularity` > 0, the delays are first rounded to the nearest multiple of `granularity`, and the powers of
   the paths with the same rounded delay are summed
-- A CIR without power gives a spread and a mean delay of 0
+- A snapshot without power gives a spread and a mean delay of 0
 
 ## Usage:
 ```
@@ -29,15 +29,15 @@ Calculate the RMS delay spread of each CIR from its path delays and powers
 ```
 
 ## Inputs:
-- **`delays`** — Path delays in s, one column per CIR; `[n_path, n_cir]`
-- **`powers`** — Path powers, linear; zero-power entries pad CIRs with fewer paths; `[n_path, n_cir]`
+- **`delays`** — Path delays in s, one column per snapshot; `[n_path, n_snap]`
+- **`powers`** — Path powers, linear; zero-power entries pad snapshots with fewer paths; `[n_path, n_snap]`
 - **`threshold_dB`** — Power range in dB below the strongest path that is kept, > 0; Inf: all paths; default: 100
 - **`granularity`** — Spacing of the delay grid in s, finite and >= 0; 0 = no grid; with a grid, all
   delays must be finite and their span must be below $2^{53}$ grid steps; default: 0
 
 ## Outputs:
-- **`ds`** — RMS delay spread $\sigma_\tau$ in s; `[n_cir, 1]`
-- **`mean_delay`** — Mean delay $\bar\tau$ in s; `[n_cir, 1]`
+- **`ds`** — RMS delay spread $\sigma_\tau$ in s; `[n_snap, 1]`
+- **`mean_delay`** — Mean delay $\bar\tau$ in s; `[n_snap, 1]`
 
 ## See also:
 - [[quantize_delays]] (delays on a tap grid with interpolation)

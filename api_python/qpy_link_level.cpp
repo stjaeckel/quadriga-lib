@@ -123,8 +123,9 @@ chan = qd.channel.tdl( "TDL-C", 32, 2, ds_kf=300e-9, time_grid=[1, 1e-3], max_do
   cluster widths, without sub-clusters. The LOS path is one ray without a random phase, so it is the same in all
   realizations. Rays continue over the poles: an elevation beyond 90 degrees is the same direction on the other side
 - **K-factor**: a large K stretches the delays, e.g. at 60 dB and 100 ns the last CDL-D delay is 416 µs.
-  [[calc_rician_k_factor]] counts all power at the LOS delay as LOS, also the fading row at delay 0 of CDL-D and CDL-E,
-  and needs the distance of the ends, which the virtual positions do not have
+  [[calc_k_factor]] counts all power at the LOS delay as LOS, also the fading row at delay 0 of CDL-D and CDL-E,
+  unless only the LOS ray is LOS (flag `"first"`); it needs the distance of the ends, which the virtual positions do not
+  have
 - **Uplink**: the transposed downlink (the same realization with the same seed, the same Doppler shift), with the ends
   swapped in all members. Keep the BS as `tx_array` and set `"uplink"`; swapping the arrays instead also swaps the
   angles of the model, which is not the reciprocal channel

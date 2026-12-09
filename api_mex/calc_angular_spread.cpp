@@ -12,9 +12,9 @@ SECTION!*/
 
 /*!MD
 # CALC_ANGULAR_SPREAD
-Calculate the azimuth and elevation angular spreads of the paths of each CIR
+Calculate the azimuth and elevation angular spreads of the paths of each snapshot
 
-- For one angle $\phi_l$, with the path powers $p_l$ normalized to sum 1 over the paths of a CIR and all deviations
+- For one angle $\phi_l$, with the path powers $p_l$ normalized to sum 1 over the paths of a snapshot and all deviations
   wrapped to $\pm\pi$, `definition` selects the spread:
 
   | `definition` | Spread | Source |
@@ -41,10 +41,10 @@ Calculate the azimuth and elevation angular spreads of the paths of each CIR
 ```
 
 ## Inputs:
-- **`az`** — Path azimuths in rad, one column per CIR; `[n_path, n_cir]`
-- **`el`** — Path elevations in rad; `[n_path, n_cir]`
-- **`powers`** — Path powers, linear, with a positive sum per CIR; zero-power entries pad CIRs with fewer paths;
-  `[n_path, n_cir]`
+- **`az`** — Path azimuths in rad, one column per snapshot; `[n_path, n_snap]`
+- **`el`** — Path elevations in rad; `[n_path, n_snap]`
+- **`powers`** — Path powers, linear, with a positive sum per snapshot; zero-power entries pad snapshots with fewer paths;
+  `[n_path, n_snap]`
 - **`definition`** — Definition of the two spreads: `'rms'`, `'25.996'` or `'38.901'`; default: `'rms'` (also for `''`
   and `[]`)
 - **`flags`** — Options, a char array or a cell array of char arrays
@@ -54,14 +54,14 @@ Calculate the azimuth and elevation angular spreads of the paths of each CIR
 - **`quantize_deg`** — Quantization step of the angle deviations in deg; 0 = none, else finite and >= 1e-3; default: 0
 
 ## Outputs:
-- **`azimuth_spread`** — Azimuth spread in rad; `[n_cir, 1]`
-- **`elevation_spread`** — Elevation spread in rad; `[n_cir, 1]`
+- **`azimuth_spread`** — Azimuth spread in rad; `[n_snap, 1]`
+- **`elevation_spread`** — Elevation spread in rad; `[n_snap, 1]`
 - **`orientation`** — Euler angles (bank, tilt, heading) in rad of an antenna pointing at the mean
-  direction (a positive tilt points down), zero without `'rotate'`; `[3, n_cir]`
+  direction (a positive tilt points down), zero without `'rotate'`; `[3, n_snap]`
 - **`phi`** — Path azimuths in rad in the frame of that antenna (as [[interpolate_pattern]]
-  returns them), the input `az` without `'rotate'`; `[n_path, n_cir]`
+  returns them), the input `az` without `'rotate'`; `[n_path, n_snap]`
 - **`theta`** — Path elevations in rad in that frame, the input `el` without `'rotate'`;
-  `[n_path, n_cir]`
+  `[n_path, n_snap]`
 
 ## See also:
 - [[calc_delay_spread]] (delay spread of the same paths)
@@ -83,7 +83,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 5) ? nullptr : prhs[4], {}, "flags");
     const double quantize_deg = (nrhs < 6) ? 0.0 : qd_mex_get_scalar<double>(prhs[5], "quantize_deg", 0.0);
 
-    arma::vec azimuth_spread, elevation_spread;
+    arma::vec elevation_spread;
     arma::mat orientation;
     std::vector<arma::vec> phi, theta;
 
@@ -92,9 +92,9 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     std::vector<arma::vec> *p_phi = (nlhs > 3) ? &phi : nullptr;
     std::vector<arma::vec> *p_theta = (nlhs > 4) ? &theta : nullptr;
 
-    CALL_QD(quadriga_lib::calc_angular_spread<double>(
-        az, el, powers, definition, &azimuth_spread, p_es, p_orient, p_phi, p_theta,
-        flags, quantize_deg));
+    arma::vec azimuth_spread;
+    CALL_QD(azimuth_spread = quadriga_lib::calc_angular_spread<double>(
+                az, el, powers, definition, flags, quantize_deg, p_es, p_orient, p_phi, p_theta));
 
     plhs[0] = qd_mex_copy2matlab(&azimuth_spread);
     if (nlhs > 1)

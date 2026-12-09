@@ -124,7 +124,7 @@ Known undefined behaviour is also skipped while fuzzing: the runner turns its en
 | `fz_ray_intersect` | Rays, meshes, points | `ray_triangle_intersect`, `ray_point_intersect`, `subdivide_rays` |
 | `fz_mesh_tools` | Triangle mesh | `point_inside_mesh`, `mesh_check`, `subdivide_triangles`, the `triangle_mesh_*` functions, the mesh generators |
 | `fz_point_cloud` | Points | The `point_cloud_*` functions |
-| `fz_spreads` | Delays, angles, powers | `acdf`, `calc_delay_spread`, `calc_angular_spread`, `calc_rician_k_factor`, `calc_xpr` |
+| `fz_spreads` | Delays, angles, powers | `acdf`, `calc_delay_spread`, `calc_angular_spread`, `calc_k_factor`, `calc_xpr` |
 | `fz_path_tools` | Path coordinates | `coord2path`, `combine_irs_coord`, `path_to_tube`, `generate_diffraction_paths` (EM and scalar mode) |
 | `fz_ray_engine` | Mesh, materials, rays | `calc_diffraction_gain` (all options and outputs, EM and scalar mode), `ray_mesh_interact` (all interaction types and outputs, with and without beams), face indices from `ray_triangle_intersect` or fuzzed |
 | `fz_ray_pipeline` | Mesh, materials, ray-tracing options | `ray_init`, then a few iterations of `ray_triangle_intersect`, `ray_subdivide_flag`, `ray_commit` and `ray_progress` (`float`, EM and scalar mode) |

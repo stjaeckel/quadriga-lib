@@ -32,7 +32,7 @@ and show the paths in 3D. The channels themselves come from the functions of sec
    [[crossfade_segments]]
 3. Compute the frequency response at the subcarriers with [[freq_response]], or with [[freq_response_mf]] for
    coefficients sampled at several frequencies
-4. Evaluate the channels: [[calc_delay_spread]], [[calc_angular_spread]], [[calc_rician_k_factor]], [[calc_xpr]],
+4. Evaluate the channels: [[calc_delay_spread]], [[calc_angular_spread]], [[calc_k_factor]], [[calc_xpr]],
    or their frequency responses: [[calc_eigenvalues]]
 5. Store them with [[hdf5_write_channel]], or show the paths with [[export_channel_obj]]
 
@@ -69,7 +69,7 @@ applied.
 | Frequency response | [[freq_response]], [[freq_response_mf]] |
 | Process | [[quantize_delays]], [[crossfade_segments]] |
 | Correlation matrices for TDL channels | [[spatial_correlation]] |
-| Statistics | [[calc_delay_spread]], [[calc_angular_spread]], [[calc_rician_k_factor]], [[calc_xpr]], [[calc_eigenvalues]] |
+| Statistics | [[calc_delay_spread]], [[calc_angular_spread]], [[calc_k_factor]], [[calc_xpr]], [[calc_eigenvalues]] |
 | Show | [[export_channel_obj]] |
 
 **Conventions.** Coefficients and delays of several snapshots are one array with the snapshot on the last dimension,

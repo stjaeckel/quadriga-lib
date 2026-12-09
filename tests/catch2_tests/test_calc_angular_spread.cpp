@@ -27,7 +27,7 @@ static double azimuth_spread(const arma::vec &az, const arma::vec &pw, const std
 {
     std::vector<arma::vec> a = {az}, e = {arma::vec(az.n_elem, arma::fill::zeros)}, p = {pw};
     arma::vec as;
-    quadriga_lib::calc_angular_spread<double>(a, e, p, definition, &as, nullptr, nullptr, nullptr, nullptr, {}, quantize_deg);
+    as = quadriga_lib::calc_angular_spread<double>(a, e, p, definition, {}, quantize_deg);
     return as(0);
 }
 
@@ -63,7 +63,7 @@ TEST_CASE("calc_angular_spread - Single path returns zero spread")
     arma::vec as, es;
     arma::mat orient;
 
-    quadriga_lib::calc_angular_spread<double>(az, el, powers, "rms", &as, &es, &orient, nullptr, nullptr, {"rotate", "bank"});
+    as = quadriga_lib::calc_angular_spread<double>(az, el, powers, "rms", {"rotate", "bank"}, 0.0, &es, &orient);
 
     REQUIRE(as.n_elem == 1);
     REQUIRE(es.n_elem == 1);
@@ -83,7 +83,7 @@ TEST_CASE("calc_angular_spread - Two symmetric azimuth paths")
     arma::vec as, es;
     arma::mat orient;
 
-    quadriga_lib::calc_angular_spread<double>(az, el, powers, "rms", &as, &es, &orient, nullptr, nullptr, {"rotate", "bank"});
+    as = quadriga_lib::calc_angular_spread<double>(az, el, powers, "rms", {"rotate", "bank"}, 0.0, &es, &orient);
 
     CHECK(std::abs(as(0) - 0.1) < 1e-6);
     CHECK(es(0) < 1e-6);
@@ -101,7 +101,7 @@ TEST_CASE("calc_angular_spread - Two symmetric elevation paths")
     arma::mat orient;
     std::vector<arma::vec> phi, theta;
 
-    quadriga_lib::calc_angular_spread<double>(az, el, powers, "rms", &as, &es, &orient, &phi, &theta, {"rotate", "bank"});
+    as = quadriga_lib::calc_angular_spread<double>(az, el, powers, "rms", {"rotate", "bank"}, 0.0, &es, &orient, &phi, &theta);
 
     REQUIRE(phi.size() == 1);
     REQUIRE(phi[0].n_elem == 2);
@@ -121,7 +121,7 @@ TEST_CASE("calc_angular_spread - Pole paths (near zenith)")
     powers[0] = {1.0, 1.0, 1.0, 1.0};
 
     arma::vec as, es;
-    quadriga_lib::calc_angular_spread<double>(az, el, powers, "rms", &as, &es, nullptr, nullptr, nullptr, {"rotate", "bank"});
+    as = quadriga_lib::calc_angular_spread<double>(az, el, powers, "rms", {"rotate", "bank"}, 0.0, &es);
 
     CHECK(as(0) < 0.5);
     CHECK(es(0) < 0.5);
@@ -143,8 +143,7 @@ TEST_CASE("calc_angular_spread - Variable path counts per CIR")
     arma::vec as, es;
     std::vector<arma::vec> phi, theta;
 
-    quadriga_lib::calc_angular_spread(az, el, powers, "rms", &as, &es,
-                                      (arma::mat *)nullptr, &phi, &theta, {"rotate", "bank"});
+    as = quadriga_lib::calc_angular_spread(az, el, powers, "rms", {"rotate", "bank"}, 0.0, &es, (arma::mat *)nullptr, &phi, &theta);
 
     REQUIRE(as.n_elem == 3);
     REQUIRE(phi.size() == 3);
@@ -165,14 +164,8 @@ TEST_CASE("calc_angular_spread - No bank angle calculation")
     arma::vec as_bank, es_bank, as_nobank, es_nobank;
     arma::mat orient_bank, orient_nobank;
 
-    quadriga_lib::calc_angular_spread(az, el, powers, "rms", &as_bank, &es_bank, &orient_bank,
-                                      (std::vector<arma::vec> *)nullptr,
-                                      (std::vector<arma::vec> *)nullptr,
-                                      {"rotate", "bank"});
-    quadriga_lib::calc_angular_spread(az, el, powers, "rms", &as_nobank, &es_nobank, &orient_nobank,
-                                      (std::vector<arma::vec> *)nullptr,
-                                      (std::vector<arma::vec> *)nullptr,
-                                      "rotate");
+    as_bank = quadriga_lib::calc_angular_spread(az, el, powers, "rms", {"rotate", "bank"}, 0.0, &es_bank, &orient_bank);
+    as_nobank = quadriga_lib::calc_angular_spread(az, el, powers, "rms", "rotate", 0.0, &es_nobank, &orient_nobank);
 
     CHECK(std::abs(orient_nobank(0, 0)) < 1e-10); // bank = 0 when disabled
     CHECK(as_bank(0) >= as_nobank(0) - 1e-6);
@@ -189,9 +182,8 @@ TEST_CASE("calc_angular_spread - Without wrapping")
     arma::mat orient_raw;
     std::vector<arma::vec> phi_raw, theta_raw;
 
-    quadriga_lib::calc_angular_spread<double>(az, el, powers, "rms", &as_wrap, &es_wrap, nullptr, nullptr, nullptr, {"rotate", "bank"});
-    quadriga_lib::calc_angular_spread(az, el, powers, "rms", &as_raw, &es_raw, &orient_raw,
-                                      &phi_raw, &theta_raw, {});
+    as_wrap = quadriga_lib::calc_angular_spread(az, el, powers, "rms", {"rotate", "bank"}, 0.0, &es_wrap);
+    as_raw = quadriga_lib::calc_angular_spread(az, el, powers, "rms", {}, 0.0, &es_raw, &orient_raw, &phi_raw, &theta_raw);
 
     // Orientation should be zero without wrapping
     CHECK(std::abs(orient_raw(0, 0)) < 1e-10);
@@ -213,16 +205,8 @@ TEST_CASE("calc_angular_spread - Quantization groups nearby paths")
 
     arma::vec as_raw, as_quant;
 
-    quadriga_lib::calc_angular_spread(az, el, powers, "rms", &as_raw,
-                                      (arma::vec *)nullptr, (arma::mat *)nullptr,
-                                      (std::vector<arma::vec> *)nullptr,
-                                      (std::vector<arma::vec> *)nullptr,
-                                      {"rotate", "bank"}, 0.0);
-    quadriga_lib::calc_angular_spread(az, el, powers, "rms", &as_quant,
-                                      (arma::vec *)nullptr, (arma::mat *)nullptr,
-                                      (std::vector<arma::vec> *)nullptr,
-                                      (std::vector<arma::vec> *)nullptr,
-                                      {"rotate", "bank"}, 3.0);
+    as_raw = quadriga_lib::calc_angular_spread(az, el, powers, "rms", {"rotate", "bank"}, 0.0);
+    as_quant = quadriga_lib::calc_angular_spread(az, el, powers, "rms", {"rotate", "bank"}, 3.0);
 
     CHECK(as_quant(0) <= as_raw(0) + 1e-8);
 }
@@ -238,7 +222,7 @@ TEST_CASE("calc_angular_spread - Deviations on a bin edge are in exactly one bin
     {
         std::vector<arma::vec> az = {{-x * deg, x * deg}}, el = {{0.0, 0.0}}, pw = {{1.0, 1.0}};
         arma::vec as;
-        quadriga_lib::calc_angular_spread<double>(az, el, pw, "rms", &as, nullptr, nullptr, nullptr, nullptr, {}, q);
+        as = quadriga_lib::calc_angular_spread<double>(az, el, pw, "rms", {}, q);
 
         const double lo = x - 0.5 * q, hi = x + 0.5 * q; // The two bins next to the edge
         double err = INFINITY;                           // Distance to the closest allowed result in rad
@@ -267,14 +251,14 @@ TEST_CASE("calc_angular_spread - Last bin of quantize_deg")
         const double q = c[0], x = c[1], bin = c[2];
         std::vector<arma::vec> az = {{0.0, x * deg, -x * deg}}, el = {{0.0, 0.0, 0.0}}, pw = {{0.6, 0.2, 0.2}};
         arma::vec as;
-        quadriga_lib::calc_angular_spread<double>(az, el, pw, "rms", &as, nullptr, nullptr, nullptr, nullptr, {}, q);
+        as = quadriga_lib::calc_angular_spread<double>(az, el, pw, "rms", {}, q);
         INFO("quantize_deg " << q << ", x " << x << ", spread " << as(0) / deg << " deg");
         CHECK(std::abs(as(0) - std::sqrt(0.4) * bin * deg) < 1.0e-9);
 
         // The spread is near 2 rad; the bound is a few roundings of a float
         std::vector<arma::fvec> azf = {arma::conv_to<arma::fvec>::from(az[0])}, elf = {{0.0f, 0.0f, 0.0f}}, pwf = {{0.6f, 0.2f, 0.2f}};
         arma::fvec asf;
-        quadriga_lib::calc_angular_spread<float>(azf, elf, pwf, "rms", &asf, nullptr, nullptr, nullptr, nullptr, {}, q);
+        asf = quadriga_lib::calc_angular_spread<float>(azf, elf, pwf, "rms", {}, q);
         INFO("float spread " << asf(0) / deg << " deg");
         CHECK(std::abs((double)asf(0) - std::sqrt(0.4) * bin * deg) < 1.0e-6);
     }
@@ -288,7 +272,7 @@ TEST_CASE("calc_angular_spread - Wrap-around at +/- pi")
     powers[0] = {1.0, 1.0};
 
     arma::vec as, es;
-    quadriga_lib::calc_angular_spread<double>(az, el, powers, "rms", &as, &es, nullptr, nullptr, nullptr, {"rotate", "bank"});
+    as = quadriga_lib::calc_angular_spread<double>(az, el, powers, "rms", {"rotate", "bank"}, 0.0, &es);
 
     double gap = 2.0 * (3.14159265358979 - 3.0);
     CHECK(as(0) < gap);
@@ -303,7 +287,7 @@ TEST_CASE("calc_angular_spread - Float precision")
     powers[0] = {1.0f, 1.0f, 2.0f};
 
     arma::fvec as, es;
-    quadriga_lib::calc_angular_spread<float>(az, el, powers, "rms", &as, &es, nullptr, nullptr, nullptr, {"rotate", "bank"});
+    as = quadriga_lib::calc_angular_spread<float>(az, el, powers, "rms", {"rotate", "bank"}, 0.0, &es);
 
     REQUIRE(as.n_elem == 1);
     CHECK(as(0) > 0.0f);
@@ -321,7 +305,7 @@ TEST_CASE("calc_angular_spread - Output shapes and valid ranges")
     arma::mat orient;
     std::vector<arma::vec> phi, theta;
 
-    quadriga_lib::calc_angular_spread<double>(az, el, powers, "rms", &as, &es, &orient, &phi, &theta, {"rotate", "bank"});
+    as = quadriga_lib::calc_angular_spread<double>(az, el, powers, "rms", {"rotate", "bank"}, 0.0, &es, &orient, &phi, &theta);
 
     REQUIRE(as.n_elem == 1);
     REQUIRE(es.n_elem == 1);
@@ -345,7 +329,7 @@ TEST_CASE("calc_angular_spread - Error on empty input")
 {
     std::vector<arma::vec> az, el, powers;
     arma::vec as;
-    CHECK_THROWS_AS(quadriga_lib::calc_angular_spread(az, el, powers, "rms", &as),
+    CHECK_THROWS_AS(quadriga_lib::calc_angular_spread(az, el, powers, "rms"),
                     std::invalid_argument);
 }
 
@@ -359,7 +343,7 @@ TEST_CASE("calc_angular_spread - Error on mismatched vector sizes")
     powers[1] = {1.0};
 
     arma::vec as;
-    CHECK_THROWS_AS(quadriga_lib::calc_angular_spread(az, el, powers, "rms", &as),
+    CHECK_THROWS_AS(quadriga_lib::calc_angular_spread(az, el, powers, "rms"),
                     std::invalid_argument);
 }
 
@@ -371,7 +355,7 @@ TEST_CASE("calc_angular_spread - Error on mismatched path count within CIR")
     powers[0] = {1.0, 1.0};
 
     arma::vec as;
-    CHECK_THROWS_AS(quadriga_lib::calc_angular_spread(az, el, powers, "rms", &as),
+    CHECK_THROWS_AS(quadriga_lib::calc_angular_spread(az, el, powers, "rms"),
                     std::invalid_argument);
 }
 
@@ -380,7 +364,7 @@ TEST_CASE("calc_angular_spread - Error on an unknown flag")
     std::vector<arma::vec> az(1), el(1), powers(1);
     az[0] = {0.1}, el[0] = {0.0}, powers[0] = {1.0};
     arma::vec as;
-    CHECK_THROWS_WITH(quadriga_lib::calc_angular_spread<double>(az, el, powers, "rms", &as, nullptr, nullptr, nullptr, nullptr, "nosuchflag"),
+    CHECK_THROWS_WITH(as = quadriga_lib::calc_angular_spread<double>(az, el, powers, "rms", "nosuchflag", 0.0),
                       "Input 'flags' has the unknown flag 'nosuchflag'; allowed: 'rotate', 'bank'.");
 }
 
@@ -392,12 +376,7 @@ TEST_CASE("calc_angular_spread - Selective outputs (nullptr)")
     powers[0] = {1.0, 1.0, 1.0};
 
     arma::vec as;
-    quadriga_lib::calc_angular_spread<double>(az, el, powers, "rms", &as,
-                                              (arma::vec *)nullptr,
-                                              (arma::mat *)nullptr,
-                                              (std::vector<arma::vec> *)nullptr,
-                                              (std::vector<arma::vec> *)nullptr,
-                                              {"rotate", "bank"}, 0.0);
+    as = quadriga_lib::calc_angular_spread<double>(az, el, powers, "rms", {"rotate", "bank"}, 0.0);
     CHECK(as(0) > 0.0);
 }
 
@@ -407,7 +386,7 @@ TEST_CASE("calc_angular_spread - quantize_deg must be 0 or a finite value >= 1e-
     arma::vec as;
     auto run = [&](double q, bool wrap)
     {
-        quadriga_lib::calc_angular_spread<double>(az, el, pw, "rms", &as, nullptr, nullptr, nullptr, nullptr, qdt_flags({{"rotate", wrap}, {"bank", true}}), q);
+        as = quadriga_lib::calc_angular_spread<double>(az, el, pw, "rms", qdt_flags({{"rotate", wrap}, {"bank", true}}), q);
     };
     for (bool wrap : {true, false})
     {
@@ -424,11 +403,9 @@ TEST_CASE("calc_angular_spread - quantize_deg must be 0 or a finite value >= 1e-
     }
     std::vector<arma::fvec> azf = {{0.1f, 0.2f}}, elf = {{0.0f, 0.05f}}, pwf = {{1.0f, 1.0f}};
     arma::fvec asf;
-    CHECK_THROWS_AS(quadriga_lib::calc_angular_spread<float>(azf, elf, pwf, "rms", &asf, nullptr, nullptr, nullptr, nullptr,
-                                                             {"rotate", "bank"}, 1.0e-8f),
+    CHECK_THROWS_AS(asf = quadriga_lib::calc_angular_spread<float>(azf, elf, pwf, "rms", {"rotate", "bank"}, 1.0e-8f),
                     std::invalid_argument);
-    CHECK_NOTHROW(quadriga_lib::calc_angular_spread<float>(azf, elf, pwf, "rms", &asf, nullptr, nullptr, nullptr, nullptr,
-                                                           {"rotate", "bank"}, 1.0e-3f));
+    CHECK_NOTHROW(asf = quadriga_lib::calc_angular_spread<float>(azf, elf, pwf, "rms", {"rotate", "bank"}, 1.0e-3f));
 }
 
 TEST_CASE("calc_angular_spread - Defaults: wrapping off, bank angle off (as in MATLAB and Python)")
@@ -436,8 +413,8 @@ TEST_CASE("calc_angular_spread - Defaults: wrapping off, bank angle off (as in M
     std::vector<arma::vec> az = {{0.1, 2.9, -3.0}}, el = {{0.1, -0.2, 0.3}}, pw = {{1.0, 0.8, 0.5}};
     arma::vec as, es, as0, es0;
     arma::mat orient;
-    quadriga_lib::calc_angular_spread<double>(az, el, pw, "rms", &as, &es, &orient);
-    quadriga_lib::calc_angular_spread<double>(az, el, pw, "rms", &as0, &es0, nullptr, nullptr, nullptr, {});
+    as = quadriga_lib::calc_angular_spread<double>(az, el, pw, "rms", {}, 0.0, &es, &orient);
+    as0 = quadriga_lib::calc_angular_spread<double>(az, el, pw, "rms", {}, 0.0, &es0);
     CHECK(as(0) == as0(0));
     CHECK(es(0) == es0(0));
     CHECK(std::abs(as(0) - 1.627282) < 1.0e-6); // MATLAB / Python default result on this input
@@ -451,17 +428,16 @@ TEST_CASE("calc_angular_spread - outputs that alias inputs")
     arma::vec as, es;
     arma::mat orient;
     std::vector<arma::vec> phi, theta;
-    CHECK_NOTHROW(quadriga_lib::calc_angular_spread(az, el, pw, "rms", &as, &es, &orient, &phi, &theta, "rotate"));
+    CHECK_NOTHROW(as = quadriga_lib::calc_angular_spread(az, el, pw, "rms", "rotate", 0.0, &es, &orient, &phi, &theta));
 
     auto az2 = az;
-    CHECK_THROWS_AS(quadriga_lib::calc_angular_spread(az2, el, pw, "rms", &as, &es, &orient, &az2, &theta, "rotate"), std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::calc_angular_spread(az, el, pw, "rms", &as, &es, &orient, &phi, &phi, "rotate"), std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::calc_angular_spread(az, el, pw, "rms", &as, &as), std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::calc_angular_spread(az2, el, pw, "rms", &az2[0]), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::calc_angular_spread(az2, el, pw, "rms", "rotate", 0.0, &es, &orient, &az2, &theta), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::calc_angular_spread(az, el, pw, "rms", "rotate", 0.0, &es, &orient, &phi, &phi), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::calc_angular_spread(az2, el, pw, "rms", {}, 0.0, &az2[0]), std::invalid_argument);
     CHECK(arma::approx_equal(az2[0], az[0], "absdiff", 0.0));
 
     arma::vec view(orient.memptr(), 1, false, true);
-    CHECK_THROWS_AS(quadriga_lib::calc_angular_spread(az, el, pw, "rms", &view, (arma::vec *)nullptr, &orient), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::calc_angular_spread(az, el, pw, "rms", {}, 0.0, &view, &orient), std::invalid_argument);
 }
 
 TEST_CASE("calc_angular_spread - phi and theta are the local angles of the output orientation")
@@ -478,7 +454,7 @@ TEST_CASE("calc_angular_spread - phi and theta are the local angles of the outpu
     {
         arma::mat ori;
         std::vector<arma::vec> phi, theta;
-        quadriga_lib::calc_angular_spread<double>(az, el, pw, "rms", nullptr, nullptr, &ori, &phi, &theta, qdt_flags({{"rotate", true}, {"bank", bank}}));
+        quadriga_lib::calc_angular_spread<double>(az, el, pw, "rms", qdt_flags({{"rotate", true}, {"bank", bank}}), 0.0, nullptr, &ori, &phi, &theta);
         CHECK(std::abs(ori(1, 0) + 19.6 * d) < 0.1 * d);
         const arma::mat A = az[0].t(), E = el[0].t();
         const arma::cube O(ori.memptr(), 3, 1, 1);
@@ -546,7 +522,7 @@ TEST_CASE("calc_angular_spread - Definitions have the closed-form spreads")
     // The elevation spread uses the definition, too
     std::vector<arma::vec> a = {{0.0, 0.0}}, e = {{0.0, 120.0 * deg}}, p = {{1.0, 1.0}};
     arma::vec es;
-    quadriga_lib::calc_angular_spread<double>(a, e, p, "38.901", nullptr, &es, nullptr, nullptr, nullptr, {}, 0.0);
+    quadriga_lib::calc_angular_spread<double>(a, e, p, "38.901", {}, 0.0, &es);
     CHECK(std::abs(es(0) - std::sqrt(2.0 * std::log(2.0))) < 1.0e-10);
 }
 
@@ -623,12 +599,12 @@ TEST_CASE("calc_angular_spread - The definition changes only the spreads, not th
             INFO("quantize_deg " << q << ", definition " << definition);
             arma::mat ori0;
             std::vector<arma::vec> phi0, theta0;
-            quadriga_lib::calc_angular_spread<double>(az, el, pw, "rms", nullptr, nullptr, &ori0, &phi0, &theta0, {"rotate", "bank"}, q);
+            quadriga_lib::calc_angular_spread<double>(az, el, pw, "rms", {"rotate", "bank"}, q, nullptr, &ori0, &phi0, &theta0);
             arma::vec as, es, as1, es1;
             arma::mat ori;
             std::vector<arma::vec> phi, theta;
-            quadriga_lib::calc_angular_spread<double>(az, el, pw, definition, &as, &es, &ori, &phi, &theta, {"rotate", "bank"}, q);
-            quadriga_lib::calc_angular_spread<double>(phi, theta, pw, definition, &as1, &es1, nullptr, nullptr, nullptr, {}, q);
+            as = quadriga_lib::calc_angular_spread<double>(az, el, pw, definition, {"rotate", "bank"}, q, &es, &ori, &phi, &theta);
+            as1 = quadriga_lib::calc_angular_spread<double>(phi, theta, pw, definition, {}, q, &es1);
             CHECK(arma::approx_equal(ori, ori0, "absdiff", 1.0e-12));
             CHECK(arma::approx_equal(as, as1, "absdiff", 1.0e-10));
             CHECK(arma::approx_equal(es, es1, "absdiff", 1.0e-10));
@@ -647,7 +623,7 @@ TEST_CASE("calc_angular_spread - The choice of the axis uses the quantized angle
 {
     std::vector<arma::vec> az = {{0.3, -0.4, 0.4}}, el = {{-0.3, 0.2, 0.6}}, pw = {{0.3, 0.7, 0.5}};
     arma::vec as, es;
-    quadriga_lib::calc_angular_spread<double>(az, el, pw, "rms", &as, &es, nullptr, nullptr, nullptr, {"rotate", "bank"}, 20.0);
+    as = quadriga_lib::calc_angular_spread<double>(az, el, pw, "rms", {"rotate", "bank"}, 20.0, &es);
     CHECK(as(0) > es(0) + 0.05);
 }
 
@@ -662,7 +638,7 @@ TEST_CASE("calc_angular_spread - float inputs use the definition")
     for (size_t k = 0; k < 3; ++k)
     {
         arma::fvec as;
-        quadriga_lib::calc_angular_spread<float>(az, el, pw, as_definitions[k], &as, nullptr, nullptr, nullptr, nullptr, {}, 0.0);
+        as = quadriga_lib::calc_angular_spread<float>(az, el, pw, as_definitions[k], {}, 0.0);
         INFO("definition " << as_definitions[k] << ", spread " << as(0) / deg << " deg");
         CHECK(std::abs((double)as(0) - expected[k]) < 2.0e-6); // The float angles are off by up to 1.2e-7 rad
     }
@@ -675,7 +651,7 @@ TEST_CASE("calc_angular_spread - Small spreads of float inputs")
         INFO("definition " << definition);
         std::vector<arma::fvec> az = {{-1.0e-3f, 1.0e-3f}, {0.5f}}, el = {{0.0f, 0.0f}, {0.3f}}, pw = {{1.0f, 1.0f}, {0.7f}};
         arma::fvec as, es;
-        quadriga_lib::calc_angular_spread<float>(az, el, pw, definition, &as, &es, nullptr, nullptr, nullptr, {}, 0.0);
+        as = quadriga_lib::calc_angular_spread<float>(az, el, pw, definition, {}, 0.0, &es);
         CHECK(std::abs(as(0) - 1.0e-3f) < 1.0e-5f);
         CHECK(std::abs(as(1)) < 1.0e-6f); // Single path; rounding of R in double gives about 1e-8 rad for A-1
         CHECK(std::abs(es(1)) < 1.0e-6f);
@@ -683,7 +659,7 @@ TEST_CASE("calc_angular_spread - Small spreads of float inputs")
         // Many paths: float sums of the powers would hide the small spread or change it
         az = {arma::fvec(1000)}, el = {arma::fvec(1000, arma::fill::zeros)}, pw = {arma::fvec(1000, arma::fill::value(0.1f))};
         az[0].head(500).fill(-1.0e-3f), az[0].tail(500).fill(1.0e-3f);
-        quadriga_lib::calc_angular_spread<float>(az, el, pw, definition, &as, nullptr, nullptr, nullptr, nullptr, {}, 0.0);
+        as = quadriga_lib::calc_angular_spread<float>(az, el, pw, definition, {}, 0.0);
         CHECK(std::abs(as(0) - 1.0e-3f) < 1.0e-5f);
     }
 }
@@ -698,13 +674,11 @@ TEST_CASE("calc_angular_spread - Non-finite angles and powers give NaN")
                     INFO("value " << bad << ", quantize_deg " << quantize_deg << ", wrapping " << wrapping << ", definition " << definition);
                     std::vector<arma::vec> az = {{0.1, bad, 0.4}}, el = {{0.0, 0.1, 0.2}}, pw = {{1.0, 0.5, 0.7}};
                     arma::vec as, es;
-                    quadriga_lib::calc_angular_spread<double>(az, el, pw, definition, &as, nullptr, nullptr, nullptr, nullptr,
-                                                              qdt_flags({{"rotate", wrapping}, {"bank", true}}), quantize_deg);
+                    as = quadriga_lib::calc_angular_spread<double>(az, el, pw, definition, qdt_flags({{"rotate", wrapping}, {"bank", true}}), quantize_deg);
                     CHECK(std::isnan(as(0)));
 
                     az[0](1) = 0.3, pw[0](1) = bad; // The same value as a power
-                    quadriga_lib::calc_angular_spread<double>(az, el, pw, definition, &as, &es, nullptr, nullptr, nullptr,
-                                                              qdt_flags({{"rotate", wrapping}, {"bank", true}}), quantize_deg);
+                    as = quadriga_lib::calc_angular_spread<double>(az, el, pw, definition, qdt_flags({{"rotate", wrapping}, {"bank", true}}), quantize_deg, &es);
                     CHECK(std::isnan(as(0)));
                     CHECK(std::isnan(es(0)));
                 }

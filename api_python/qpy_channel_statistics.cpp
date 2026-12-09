@@ -10,9 +10,9 @@ SECTION!*/
 
 /*!MD
 # calc_angular_spread
-Calculate the azimuth and elevation angular spreads of the paths of each CIR
+Calculate the azimuth and elevation angular spreads of the paths of each snapshot
 
-- For one angle $\phi_l$, with the path powers $p_l$ normalized to sum 1 over the paths of a CIR and all deviations
+- For one angle $\phi_l$, with the path powers $p_l$ normalized to sum 1 over the paths of a snapshot and all deviations
   wrapped to $\pm\pi$, `definition` selects the spread:
 
   | `definition` | Spread | Source |
@@ -39,10 +39,10 @@ azimuth_spread, elevation_spread, orientation, phi, theta = quadriga_lib.channel
 ```
 
 ## Inputs:
-- **`az`** — Path azimuths in rad: list of arrays, one per CIR, each with one value per path; at least one CIR and one
-  path per CIR; the number of paths may differ between the CIRs
+- **`az`** — Path azimuths in rad: list of arrays, one per snapshot, each with one value per path; at least one snapshot
+  and one path per snapshot; the number of paths may differ between the snapshots
 - **`el`** — Path elevations in rad; like `az`
-- **`powers`** — Path powers, linear, with a positive sum per CIR; like `az`
+- **`powers`** — Path powers, linear, with a positive sum per snapshot; like `az`
 - **`definition`** — Definition of the two spreads: `"rms"`, `"25.996"` or `"38.901"`; default: `"rms"` (also for `""`)
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
   `None` = none
@@ -51,12 +51,12 @@ azimuth_spread, elevation_spread, orientation, phi, theta = quadriga_lib.channel
 - **`quantize_deg`** — Quantization step of the angle deviations in deg; 0 = none, else finite and >= 1e-3; default: 0.0
 
 ## Outputs:
-- **`azimuth_spread`** — Azimuth spread in rad; `(n_cir,)`
-- **`elevation_spread`** — Elevation spread in rad; `(n_cir,)`
+- **`azimuth_spread`** — Azimuth spread in rad; `(n_snap,)`
+- **`elevation_spread`** — Elevation spread in rad; `(n_snap,)`
 - **`orientation`** — Euler angles (bank, tilt, heading) in rad of an antenna pointing at the mean
-  direction (a positive tilt points down), zero without `"rotate"`; `(3, n_cir)`
+  direction (a positive tilt points down), zero without `"rotate"`; `(3, n_snap)`
 - **`phi`** — Path azimuths in rad in the frame of that antenna (as [[interpolate_pattern]]
-  returns them), the input `az` without `"rotate"`; list of arrays, one per CIR, like `az`
+  returns them), the input `az` without `"rotate"`; list of arrays, one per snapshot, like `az`
 - **`theta`** — Path elevations in rad in that frame, the input `el` without `"rotate"`; like `phi`
 
 ## See also:
@@ -77,13 +77,12 @@ py::tuple calc_angular_spread(py::list az,
     std::vector<arma::vec> el_a = qd_python_list2vector_Col<double>(el);
     std::vector<arma::vec> powers_a = qd_python_list2vector_Col<double>(powers);
 
-    arma::vec azimuth_spread, elevation_spread;
+    arma::vec elevation_spread;
     arma::mat orientation;
     std::vector<arma::vec> phi, theta;
 
-    quadriga_lib::calc_angular_spread<double>(az_a, el_a, powers_a, definition,
-                                              &azimuth_spread, &elevation_spread, &orientation,
-                                              &phi, &theta, flags_l, quantize_deg);
+    const arma::vec azimuth_spread = quadriga_lib::calc_angular_spread<double>(az_a, el_a, powers_a, definition, flags_l, quantize_deg,
+                                                                               &elevation_spread, &orientation, &phi, &theta);
 
     auto azimuth_spread_py = qd_python_copy2numpy(&azimuth_spread);
     auto elevation_spread_py = qd_python_copy2numpy(&elevation_spread);
@@ -96,10 +95,12 @@ py::tuple calc_angular_spread(py::list az,
 
 /*!MD
 # calc_xpr
-Calculate the cross-polarization ratio (XPR) of each CIR in the linear and the circular polarization basis
+Calculate the cross-polarization ratio (XPR) of each snapshot in the linear and the circular polarization basis
 
-- Total-power ratio: the co- and cross-polar powers of the paths of a CIR, weighted by the path powers $p_l$, are
-  summed, and the XPR is their ratio; LOS paths are left out unless the flag `"los"` is set
+- Total-power ratio: the co- and cross-polar powers of the paths of a snapshot, weighted by the path powers $p_l$, are
+  summed, and the XPR is their ratio; the paths in the LOS window are left out unless the flag `"los"` is set; with
+  `"strongest"` or `"first"`, only the strongest or the first (lowest index) path of the window is left out, as LOS
+  path of [[calc_k_factor]]
 - Entries of the polarization transfer matrix $M$ of a path, first index receive, second transmit polarization:
   rows 0-1 of `polmat` = $M_{vv}$, 2-3 = $M_{hv}$ (H rx, V tx), 4-5 = $M_{vh}$ (V rx, H tx), 6-7 = $M_{hh}$, each as
   real and imaginary part
@@ -127,18 +128,21 @@ xpr, pg = quadriga_lib.channel.calc_xpr( powers, polmat, path_length, tx_pos, rx
 ```
 
 ## Inputs:
-- **`powers`** — Path powers $p_l$, linear; list of `n_cir` arrays `(n_path,)`; `n_path` may differ between the CIRs
-- **`polmat`** — Polarization transfer matrices, magnitudes below about 1e18; list of `n_cir` arrays `(8, n_path)`
-- **`path_length`** — Path lengths in m; list of `n_cir` arrays `(n_path,)`
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `(3,)` or `(1, 3)` (fixed) or `(3, n_cir)`
+- **`powers`** — Path powers $p_l$, linear; list of `n_snap` arrays `(n_path,)`; `n_path` may differ between the
+  snapshots
+- **`polmat`** — Polarization transfer matrices, magnitudes below about 1e18; list of `n_snap` arrays `(8, n_path)`
+- **`path_length`** — Path lengths in [m]; list of `n_snap` arrays `(n_path,)`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in [m]; `(3, n_snap)`, `(3,)` or `(1, 3)`
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
   `None` = none
   - `"los"`: include the LOS paths in the XPR
-- **`window_size`** — LOS window in m, >= 0: paths with `path_length` <= $d_\mathrm{TR}$ +
+  - `"strongest"`: only the strongest path in the LOS window is LOS; not with `"first"`
+  - `"first"`: only the first path (lowest index) in the LOS window is LOS
+- **`window_size`** — LOS window in [m], >= 0: paths with `path_length` <= $d_\mathrm{TR}$ +
   `window_size` are LOS, $d_\mathrm{TR}$ the Tx-Rx distance; default: 0.01
 
 ## Outputs:
-- **`xpr`** — XPR, linear; `(n_cir, 6)`; columns:
+- **`xpr`** — XPR, linear; `(n_snap, 6)`; columns:
 
   | Column | XPR |
   | ------ | --- |
@@ -150,15 +154,15 @@ xpr, pg = quadriga_lib.channel.calc_xpr( powers, polmat, path_length, tx_pos, rx
   | 5 | RHCP (receive R): $P_{RR} / P_{RL}$ |
 
 - **`pg`** — Path gain of all paths, LOS included,
-  $\frac{1}{2} \sum_l p_l \sum_{r,t \in \{v,h\}} \lvert M_{rt} \rvert^2$; `(n_cir,)`
+  $\frac{1}{2} \sum_l p_l \sum_{r,t \in \{v,h\}} \lvert M_{rt} \rvert^2$; `(n_snap,)`
 
 ## Notes:
-- A ratio with zero cross-polar power is infinite, or 0 if the co-polar power is zero too (also for a CIR without
-  paths, which has `pg` = 0)
+- A ratio with zero cross-polar power is infinite, or 0 if the co-polar power is zero too (also for a snapshot
+  without paths, which has `pg` = 0)
 - A scaling of `polmat` does not change the XPR, but `pg`
 
 ## See also:
-- [[calc_rician_k_factor]] (LOS and NLOS power with the same LOS window)
+- [[calc_k_factor]] (LOS and NLOS power with the same LOS window)
 - [[channel.spherical]] (polarization transfer matrices of the paths)
 MD!*/
 
@@ -178,11 +182,9 @@ py::tuple calc_xpr(py::list powers,
     arma::mat tx_pos_a = qd_python_numpy2arma_Mat<double>(tx_pos, true);
     arma::mat rx_pos_a = qd_python_numpy2arma_Mat<double>(rx_pos, true);
 
-    arma::mat xpr;
     arma::vec pg;
-
-    quadriga_lib::calc_xpr<double>(powers_a, polmat_a, path_length_a, tx_pos_a, rx_pos_a,
-                                   &xpr, &pg, flags_l, window_size);
+    const arma::mat xpr = quadriga_lib::calc_xpr<double>(powers_a, polmat_a, path_length_a, tx_pos_a, rx_pos_a,
+                                                         flags_l, window_size, &pg);
 
     auto xpr_py = qd_python_copy2numpy(&xpr);
     auto pg_py = qd_python_copy2numpy(&pg);
@@ -192,16 +194,16 @@ py::tuple calc_xpr(py::list powers,
 
 /*!MD
 # calc_delay_spread
-Calculate the RMS delay spread of each CIR from its path delays and powers
+Calculate the RMS delay spread of each snapshot from its path delays and powers
 
-- With the path powers $p_l$ normalized to sum 1 over the paths of a CIR, the mean delay and the RMS delay spread are
+- With the path powers $p_l$ normalized to sum 1 over the paths of a snapshot, the mean delay and the RMS delay spread are
 
   $$\bar\tau = \sum_l p_l \, \tau_l, \qquad \sigma_\tau = \sqrt{\sum_l p_l \, (\tau_l - \bar\tau)^2}$$
 
-- Paths more than `threshold_dB` below the strongest path of their CIR are left out
+- Paths more than `threshold_dB` below the strongest path of their snapshot are left out
 - With `granularity` > 0, the delays are first rounded to the nearest multiple of `granularity`, and the powers of
   the paths with the same rounded delay are summed
-- A CIR without power gives a spread and a mean delay of 0
+- A snapshot without power gives a spread and a mean delay of 0
 
 ## Usage:
 ```
@@ -209,16 +211,16 @@ ds, mean_delay = quadriga_lib.channel.calc_delay_spread( delays, powers, *, thre
 ```
 
 ## Inputs:
-- **`delays`** — Path delays in s; list of `n_cir` arrays `(n_path,)`, at least one CIR and one path per CIR; `n_path`
-  may differ between the CIRs
-- **`powers`** — Path powers, linear; list of `n_cir` arrays `(n_path,)`
+- **`delays`** — Path delays in s; list of `n_snap` arrays `(n_path,)`, at least one snapshot and one path per
+  snapshot; `n_path` may differ between the snapshots
+- **`powers`** — Path powers, linear; list of `n_snap` arrays `(n_path,)`
 - **`threshold_dB`** — Power range in dB below the strongest path that is kept, > 0; Inf: all paths; default: 100.0
 - **`granularity`** — Spacing of the delay grid in s, finite and >= 0; 0 = no grid; with a grid, all
   delays must be finite and their span must be below $2^{53}$ grid steps; default: 0.0
 
 ## Outputs:
-- **`ds`** — RMS delay spread $\sigma_\tau$ in s; `(n_cir,)`
-- **`mean_delay`** — Mean delay $\bar\tau$ in s; `(n_cir,)`
+- **`ds`** — RMS delay spread $\sigma_\tau$ in s; `(n_snap,)`
+- **`mean_delay`** — Mean delay $\bar\tau$ in s; `(n_snap,)`
 
 ## See also:
 - [[quantize_delays]] (delays on a tap grid with interpolation)
@@ -243,49 +245,57 @@ py::tuple calc_delay_spread(py::list delays,
 }
 
 /*!MD
-# calc_rician_k_factor
-Calculate the Rician K-factor of each CIR, the ratio of the LOS to the NLOS power
+# calc_k_factor
+Calculate the Rician K-factor of each snapshot, the ratio of the LOS to the NLOS power
 
-- $K = P_\mathrm{LOS} / P_\mathrm{NLOS}$ with the sums of the path powers; LOS paths are those with a length
-  `path_length` <= $d_\mathrm{TR}$ + `window_size`, $d_\mathrm{TR}$ the Tx-Rx distance, all others are NLOS
-- Without NLOS power, $K$ is infinite, or 0 if the LOS power is zero too (also for a CIR without paths)
+- $K = P_\mathrm{LOS} / P_\mathrm{NLOS}$ with the sums of the path powers; the LOS window holds the paths with a length
+  `path_length` <= $d_\mathrm{TR}$ + `window_size`, $d_\mathrm{TR}$ the Tx-Rx distance
+- By default, all paths in the window are LOS and all others NLOS; with `"strongest"` or `"first"`, only one path of
+  the window is LOS, the others in it are NLOS. Use one of them for GBSM channels, whose first NLOS cluster can have
+  the LOS delay ([[gbsm.channel]] puts the LOS ray first)
+- Without NLOS power, $K$ is infinite, or 0 if the LOS power is zero too (also for a snapshot without paths)
 
 ## Usage:
 ```
-kf, pg = quadriga_lib.channel.calc_rician_k_factor( powers, path_length, tx_pos, rx_pos, *, window_size )
+kf, pg = quadriga_lib.channel.calc_k_factor( powers, path_length, tx_pos, rx_pos, *, flags, window_size )
 ```
 
 ## Inputs:
-- **`powers`** — Path powers, linear; list of `n_cir` arrays `(n_path,)`, at least one CIR; `n_path` may differ
-  between the CIRs
-- **`path_length`** — Path lengths in m; list of `n_cir` arrays `(n_path,)`
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `(3,)` or `(1, 3)` (fixed) or `(3, n_cir)`
-- **`window_size`** — LOS window in m, >= 0; default: 0.01
+- **`powers`** — Path powers, linear; list of `n_snap` arrays `(n_path,)`, at least one snapshot; `n_path` may differ
+  between the snapshots
+- **`path_length`** — Path lengths in [m]; list of `n_snap` arrays `(n_path,)`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in [m]; `(3, n_snap)`, `(3,)` or `(1, 3)`
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)), at most
+  one; default: `None` = none
+  - `"strongest"`: only the strongest path in the LOS window is LOS
+  - `"first"`: only the first path (lowest index) in the LOS window is LOS
+- **`window_size`** — LOS window in [m], >= 0; default: 0.01
 
 ## Outputs:
-- **`kf`** — K-factor, linear; `(n_cir,)`
-- **`pg`** — Sum of all path powers, linear; `(n_cir,)`
+- **`kf`** — K-factor, linear; `(n_snap,)`
+- **`pg`** — Sum of all path powers, linear; `(n_snap,)`
 
 ## See also:
 - [[calc_xpr]] (XPR with the same LOS window)
 - [[calc_delay_spread]] (delay spread of the same paths)
 MD!*/
 
-py::tuple calc_rician_k_factor(py::list powers,
-                               py::list path_length,
-                               const py::array_t<double> &tx_pos,
-                               const py::array_t<double> &rx_pos,
-                               double window_size)
+py::tuple calc_k_factor(py::list powers,
+                        py::list path_length,
+                        const py::array_t<double> &tx_pos,
+                        const py::array_t<double> &rx_pos,
+                        py::handle flags,
+                        double window_size)
 {
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
+
     std::vector<arma::vec> powers_a = qd_python_list2vector_Col<double>(powers);
     std::vector<arma::vec> path_length_a = qd_python_list2vector_Col<double>(path_length);
     arma::mat tx_pos_a = qd_python_numpy2arma_Mat<double>(tx_pos, true);
     arma::mat rx_pos_a = qd_python_numpy2arma_Mat<double>(rx_pos, true);
 
-    arma::vec kf, pg;
-
-    // All outputs are computed, also when the caller ignores some
-    quadriga_lib::calc_rician_k_factor<double>(powers_a, path_length_a, tx_pos_a, rx_pos_a, &kf, &pg, window_size);
+    arma::vec pg;
+    const arma::vec kf = quadriga_lib::calc_k_factor<double>(powers_a, path_length_a, tx_pos_a, rx_pos_a, flags_l, window_size, &pg);
 
     auto kf_py = qd_python_copy2numpy(&kf);
     auto pg_py = qd_python_copy2numpy(&pg);

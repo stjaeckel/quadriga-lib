@@ -278,8 +278,8 @@ namespace
         }
         arma::vec ds, as[4];
         ds = quadriga_lib::calc_delay_spread(d, p);
-        quadriga_lib::calc_angular_spread(az_d, el_d, p, "rms", &as[0], &as[2]);
-        quadriga_lib::calc_angular_spread(az_a, el_a, p, "rms", &as[1], &as[3]);
+        as[0] = quadriga_lib::calc_angular_spread(az_d, el_d, p, "rms", {}, 0.0, &as[2]);
+        as[1] = quadriga_lib::calc_angular_spread(az_a, el_a, p, "rms", {}, 0.0, &as[3]);
         for (arma::uword i = 0; i < n; ++i)
         {
             ratio[0].push_back(ds(i) / lsp(i, 0, 0));

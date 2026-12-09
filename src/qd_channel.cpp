@@ -33,7 +33,7 @@ and show the paths in 3D. The channels themselves come from the functions of sec
 3. Compute the frequency response at the subcarriers with [[freq_response]], or with [[freq_response_mf]] for
    coefficients sampled at several frequencies
 4. Evaluate the channels: [[calc_channel_gain]], [[calc_delay_spread]], [[calc_angular_spread]],
-   [[calc_rician_k_factor]], [[calc_xpr]], or their frequency responses: [[calc_eigenvalues]]
+   [[calc_k_factor]], [[calc_xpr]], or their frequency responses: [[calc_eigenvalues]]
 5. Store them with [[hdf5_write_channel]], or show the paths with [[export_channel_obj]]
 
 **Terms**:
@@ -69,7 +69,7 @@ applied.
 | Frequency response | [[freq_response]], [[freq_response_mf]] |
 | Process | [[quantize_delays]], [[crossfade_segments]] |
 | Correlation matrices for TDL channels | [[spatial_correlation]] |
-| Statistics | [[calc_channel_gain]], [[calc_delay_spread]], [[calc_angular_spread]], [[calc_rician_k_factor]], [[calc_xpr]], [[calc_eigenvalues]] |
+| Statistics | [[calc_channel_gain]], [[calc_delay_spread]], [[calc_angular_spread]], [[calc_k_factor]], [[calc_xpr]], [[calc_eigenvalues]] |
 | Show | [[export_channel_obj]] |
 
 **Conventions.** Coefficients and delays are given per snapshot as a `std::vector` of cubes. [[freq_response]],

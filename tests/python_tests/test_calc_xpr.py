@@ -204,6 +204,21 @@ class test_case(unittest.TestCase):
             quadriga_lib.channel.calc_xpr(pw, M, pl, None, rx)
         with self.assertRaises(TypeError):
             quadriga_lib.channel.calc_xpr(pw, M, pl, tx, None)
+    def test_flags_strongest_first(self):
+        """With "strongest", only the LOS ray is left out; the weak cross-polar ray with the LOS length stays"""
+        pw = [np.array([0.1, 1.0, 0.5])]
+        pl = [np.array([10.0, 10.0, 15.0])]
+        M = np.zeros((8, 3))
+        M[2, 0] = M[4, 0] = 1.0
+        M[0, 1], M[6, 1] = 1.0, -1.0
+        M[0, 2] = M[6, 2] = 1.0
+        tx, rx = np.zeros(3), np.array([10.0, 0.0, 0.0])
+        xpr, _ = quadriga_lib.channel.calc_xpr(pw, [M], pl, tx, rx)
+        self.assertTrue(np.isinf(xpr[0, 0]))
+        xpr, _ = quadriga_lib.channel.calc_xpr(pw, [M], pl, tx, rx, flags="strongest")
+        npt.assert_allclose(xpr[0, 0], 5.0, rtol=1e-12)
+        xpr, _ = quadriga_lib.channel.calc_xpr(pw, [M], pl, tx, rx, flags="first")
+        self.assertTrue(np.isinf(xpr[0, 0]))
 
 if __name__ == '__main__':
     unittest.main()

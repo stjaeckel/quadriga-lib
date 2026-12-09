@@ -12,10 +12,12 @@ SECTION!*/
 
 /*!MD
 # CALC_XPR
-Calculate the cross-polarization ratio (XPR) of each CIR in the linear and the circular polarization basis
+Calculate the cross-polarization ratio (XPR) of each snapshot in the linear and the circular polarization basis
 
-- Total-power ratio: the co- and cross-polar powers of the paths of a CIR, weighted by the path powers $p_l$, are
-  summed, and the XPR is their ratio; LOS paths are left out unless the flag `'los'` is set
+- Total-power ratio: the co- and cross-polar powers of the paths of a snapshot, weighted by the path powers $p_l$, are
+  summed, and the XPR is their ratio; the paths in the LOS window are left out unless the flag `'los'` is set; with
+  `'strongest'` or `'first'`, only the strongest or the first (lowest index) path of the window is left out, as LOS
+  path of [[calc_k_factor]]
 - Entries of the polarization transfer matrix $M$ of a path, first index receive, second transmit polarization:
   rows 1-2 of `polmat` = $M_{vv}$, 3-4 = $M_{hv}$ (H rx, V tx), 5-6 = $M_{vh}$ (V rx, H tx), 7-8 = $M_{hh}$, each as
   real and imaginary part
@@ -43,18 +45,20 @@ Calculate the cross-polarization ratio (XPR) of each CIR in the linear and the c
 ```
 
 ## Inputs:
-- **`powers`** — Path powers $p_l$, linear; `[n_path, n_cir]`
-- **`polmat`** — Polarization transfer matrices, magnitudes below about 1e18; `[8, n_path, n_cir]`
-- **`path_length`** — Path lengths in m; `[n_path, n_cir]`
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `[3, 1]` or `[1, 3]` (fixed) or `[3, n_cir]`
+- **`powers`** — Path powers $p_l$, linear; `[n_path, n_snap]`
+- **`polmat`** — Polarization transfer matrices, magnitudes below about 1e18; `[8, n_path, n_snap]`
+- **`path_length`** — Path lengths in [m]; `[n_path, n_snap]`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in [m]; `[3, n_snap]`, `[3, 1]` or `[1, 3]`
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'los'`: include the LOS paths in the XPR
-- **`window_size`** — LOS window in m, >= 0: paths with `path_length` <= $d_\mathrm{TR}$ +
+  - `'strongest'`: only the strongest path in the LOS window is LOS; not with `'first'`
+  - `'first'`: only the first path (lowest index) in the LOS window is LOS
+- **`window_size`** — LOS window in [m], >= 0: paths with `path_length` <= $d_\mathrm{TR}$ +
   `window_size` are LOS, $d_\mathrm{TR}$ the Tx-Rx distance; default: 0.01
 
 ## Outputs:
-- **`xpr`** — XPR, linear; `[n_cir, 6]`; columns:
+- **`xpr`** — XPR, linear; `[n_snap, 6]`; columns:
 
   | Column | XPR |
   | ------ | --- |
@@ -66,15 +70,15 @@ Calculate the cross-polarization ratio (XPR) of each CIR in the linear and the c
   | 6 | RHCP (receive R): $P_{RR} / P_{RL}$ |
 
 - **`pg`** — Path gain of all paths, LOS included,
-  $\frac{1}{2} \sum_l p_l \sum_{r,t \in \{v,h\}} \lvert M_{rt} \rvert^2$; `[n_cir, 1]`
+  $\frac{1}{2} \sum_l p_l \sum_{r,t \in \{v,h\}} \lvert M_{rt} \rvert^2$; `[n_snap, 1]`
 
 ## Notes:
-- A ratio with zero cross-polar power is infinite, or 0 if the co-polar power is zero too (also for a CIR without
+- A ratio with zero cross-polar power is infinite, or 0 if the co-polar power is zero too (also for a snapshot without
   paths, which has `pg` = 0)
 - A scaling of `polmat` does not change the XPR, but `pg`
 
 ## See also:
-- [[calc_rician_k_factor]] (LOS and NLOS power with the same LOS window)
+- [[calc_k_factor]] (LOS and NLOS power with the same LOS window)
 - [[get_channels_spherical]] (polarization transfer matrices of the paths)
 MD!*/
 
@@ -98,8 +102,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     arma::vec pg;
     arma::vec *p_pg = (nlhs > 1) ? &pg : nullptr;
 
-    CALL_QD(quadriga_lib::calc_xpr<double>(
-        powers, polmat, path_length, tx_pos, rx_pos, &xpr, p_pg, flags, window_size));
+    CALL_QD(xpr = quadriga_lib::calc_xpr<double>(powers, polmat, path_length, tx_pos, rx_pos, flags, window_size, p_pg));
 
     plhs[0] = qd_mex_copy2matlab(&xpr);
 

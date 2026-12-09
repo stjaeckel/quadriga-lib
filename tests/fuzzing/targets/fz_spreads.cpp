@@ -2,7 +2,7 @@
 // Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
-// Channel statistics: acdf, calc_delay_spread, calc_angular_spread, calc_rician_k_factor and
+// Channel statistics: acdf, calc_delay_spread, calc_angular_spread, calc_k_factor and
 // calc_xpr with fuzzed (empty, ragged, zero, negative, non-finite) delays, angles and powers
 
 #include "fuzz_target.hpp"
@@ -108,9 +108,9 @@ static void run(fz::input &in)
                                            ? in.ConsumeRandomLengthString(8)
                                            : in.PickValueInArray<std::string>({"rms", "25.996", "38.901"});
         fz::clean([&]
-                  { quadriga_lib::calc_angular_spread<T>(az, el, powers, definition, (mask & 1) ? &as : nullptr, (mask & 2) ? &es : nullptr,
-                                                                 (mask & 4) ? &orientation : nullptr, (mask & 8) ? &phi : nullptr,
-                                                                 (mask & 16) ? &theta : nullptr, qdt_flags({{"rotate", wrapping}, {"bank", calc_bank_angle}}), quantize_deg); });
+                  { as = quadriga_lib::calc_angular_spread<T>(az, el, powers, definition, qdt_flags({{"rotate", wrapping}, {"bank", calc_bank_angle}}),
+                                                              quantize_deg, (mask & 2) ? &es : nullptr, (mask & 4) ? &orientation : nullptr,
+                                                              (mask & 8) ? &phi : nullptr, (mask & 16) ? &theta : nullptr); });
     }
 
     // Rician K-factor and cross-polarization ratio
@@ -119,10 +119,11 @@ static void run(fz::input &in)
         arma::Mat<T> tx_pos = pos<T>(in, n_cir), rx_pos = pos<T>(in, n_cir);
         const T window_size = in.ConsumeBool() ? T(0.01) : in.value<T>();
         arma::Col<T> kf, pg(in.size(2));
-        const int mask = in.ConsumeIntegralInRange<int>(0, 3);
+        const int mask = in.ConsumeIntegralInRange<int>(0, 3); // "strongest", "first"; both throw
+        const quadriga_lib::flag_list los_flag = qdt_flags({{"strongest", mask & 1}, {"first", mask & 2}});
+        const bool use_pg = in.ConsumeBool();
         fz::clean([&]
-                  { quadriga_lib::calc_rician_k_factor<T>(powers, path_length, tx_pos, rx_pos, (mask & 1) ? &kf : nullptr,
-                                                          (mask & 2) ? &pg : nullptr, window_size); });
+                  { kf = quadriga_lib::calc_k_factor<T>(powers, path_length, tx_pos, rx_pos, los_flag, window_size, use_pg ? &pg : nullptr); });
 
         std::vector<arma::Mat<T>> M(near(in, n_cir));
         for (size_t i = 0; i < M.size(); ++i)
@@ -133,10 +134,11 @@ static void run(fz::input &in)
         }
         arma::Mat<T> xpr(in.size(2), in.size(7));
         const bool include_los = in.ConsumeBool();
-        const int mask_x = in.ConsumeIntegralInRange<int>(0, 3);
+        const bool use_pg_x = in.ConsumeBool();
         fz::clean([&]
-                  { quadriga_lib::calc_xpr<T>(powers, M, path_length, tx_pos, rx_pos, (mask_x & 1) ? &xpr : nullptr,
-                                                                   (mask_x & 2) ? &pg : nullptr, qdt_flags({{"los", include_los}}), window_size); });
+                  { xpr = quadriga_lib::calc_xpr<T>(powers, M, path_length, tx_pos, rx_pos,
+                                                    qdt_flags({{"los", include_los}, {"strongest", mask & 1}, {"first", mask & 2}}),
+                                                    window_size, use_pg_x ? &pg : nullptr); });
     }
 }
 

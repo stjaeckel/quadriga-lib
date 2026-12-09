@@ -386,14 +386,15 @@ void quadriga_lib_channel(py::module_ &m)
           py::arg("granularity") = 0.0,
           qd_python_doc("channel.calc_delay_spread"));
 
-    m.def("calc_rician_k_factor", &calc_rician_k_factor,
+    m.def("calc_k_factor", &calc_k_factor,
           py::arg("powers"),
           py::arg("path_length"),
           py::arg("tx_pos").none(false),
           py::arg("rx_pos").none(false),
           py::kw_only(),
+          py::arg("flags") = py::none(),
           py::arg("window_size") = 0.01,
-          qd_python_doc("channel.calc_rician_k_factor"));
+          qd_python_doc("channel.calc_k_factor"));
 
     m.def("calc_xpr", &calc_xpr,
           py::arg("powers"),

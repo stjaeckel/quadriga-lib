@@ -701,16 +701,16 @@ TEST_CASE("Positions and orientations - [1, 3] is one triplet")
         REQUIRE_NOTHROW(get_channels_planar(a, a, t, o, r, o, ang, ang, ang, ang, g, l, M, c1, d1, 1.0e9));
         CHECK(arma::abs(c0[0] - c1[0]).max() <= tol);
     }
-    SECTION("calc_rician_k_factor and calc_xpr")
+    SECTION("calc_k_factor and calc_xpr")
     {
         const std::vector<arma::vec> g = {arma::vec{1.0, 0.5}}, l = {arma::vec{arma::norm(tc - rc), 40.0}};
         const std::vector<arma::mat> M = {arma::mat(8, 2, arma::fill::ones)};
         arma::vec k;
         arma::mat x0, x1;
-        REQUIRE_NOTHROW(calc_rician_k_factor(g, l, t, r, &k));
+        REQUIRE_NOTHROW(k = calc_k_factor(g, l, t, r));
         CHECK(std::abs(k(0) - 2.0) <= tol);
-        calc_xpr(g, M, l, tc, rc, &x0);
-        REQUIRE_NOTHROW(calc_xpr(g, M, l, t, r, &x1));
+        x0 = calc_xpr(g, M, l, tc, rc);
+        REQUIRE_NOTHROW(x1 = calc_xpr(g, M, l, t, r));
         CHECK(arma::approx_equal(x0, x1, "absdiff", tol));
     }
     SECTION("set_element_pos and interpolate_pattern")

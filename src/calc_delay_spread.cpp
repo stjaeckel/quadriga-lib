@@ -16,16 +16,16 @@ SECTION!*/
 
 /*!MD
 # calc_delay_spread
-Calculate the RMS delay spread of each CIR from its path delays and powers
+Calculate the RMS delay spread of each snapshot from its path delays and powers
 
-- With the path powers $p_l$ normalized to sum 1 over the paths of a CIR, the mean delay and the RMS delay spread are
+- With the path powers $p_l$ normalized to sum 1 over the paths of a snapshot, the mean delay and the RMS delay spread are
 
   $$\bar\tau = \sum_l p_l \, \tau_l, \qquad \sigma_\tau = \sqrt{\sum_l p_l \, (\tau_l - \bar\tau)^2}$$
 
-- Paths more than `threshold_dB` below the strongest path of their CIR are left out
+- Paths more than `threshold_dB` below the strongest path of their snapshot are left out
 - With `granularity` > 0, the delays are first rounded to the nearest multiple of `granularity`, and the powers of
   the paths with the same rounded delay are summed
-- A CIR without power gives a spread and a mean delay of 0
+- A snapshot without power gives a spread and a mean delay of 0
 
 ## Declaration:
 ```
@@ -38,18 +38,18 @@ arma::Col<dtype> quadriga_lib::calc_delay_spread(
 ```
 
 ## Inputs:
-- **`delays`** — Path delays in s; `[n_cir]` vectors `[n_path]`, at least one CIR and one path per CIR; `n_path` may
-  differ between the CIRs
-- **`powers`** — Path powers, linear; `[n_cir]` vectors `[n_path]`
+- **`delays`** — Path delays in s; `[n_snap]` vectors `[n_path]`, at least one snapshot and one path per snapshot;
+  `n_path` may differ between the snapshots
+- **`powers`** — Path powers, linear; `[n_snap]` vectors `[n_path]`
 - **`threshold_dB`** *(optional)* — Power range in dB below the strongest path that is kept, > 0; Inf: all paths
 - **`granularity`** *(optional)* — Spacing of the delay grid in s, finite and >= 0; 0 = no grid; with a grid, all
   delays must be finite and their span must be below $2^{53}$ grid steps
 
 ## Output:
-- **`mean_delay`** *(optional)* — Mean delay $\bar\tau$ in s; `[n_cir]`
+- **`mean_delay`** *(optional)* — Mean delay $\bar\tau$ in s; `[n_snap]`
 
 ## Returns:
-- RMS delay spread $\sigma_\tau$ in s; `[n_cir]`
+- RMS delay spread $\sigma_\tau$ in s; `[n_snap]`
 
 ## See also:
 - [[quantize_delays]] (delays on a tap grid with interpolation)
@@ -66,15 +66,15 @@ arma::Col<dtype> quadriga_lib::calc_delay_spread(const std::vector<arma::Col<dty
     const dtype threshold_dB = dtype(threshold_dB_in);
     const dtype granularity = dtype(granularity_in);
     // --- Input validation ---
-    arma::uword n_cir = (arma::uword)delays.size();
+    arma::uword n_snap = (arma::uword)delays.size();
 
-    if (n_cir == 0)
+    if (n_snap == 0)
         throw std::invalid_argument("Input 'delays' must not be empty.");
 
-    if (powers.size() != n_cir)
+    if (powers.size() != n_snap)
         throw std::invalid_argument("Input 'powers' must have the same length as 'delays'.");
 
-    for (arma::uword i = 0; i < n_cir; ++i)
+    for (arma::uword i = 0; i < n_snap; ++i)
     {
         if (delays[i].n_elem != powers[i].n_elem)
             throw std::invalid_argument("Entry " + std::to_string(i) + ": Input 'powers' must have the same number of elements as 'delays'.");
@@ -95,7 +95,7 @@ arma::Col<dtype> quadriga_lib::calc_delay_spread(const std::vector<arma::Col<dty
         // Find global min and max delay across all CIRs; all delays must be finite
         dtype global_min = delays[0].at(0);
         dtype global_max = global_min;
-        for (arma::uword i = 0; i < n_cir; ++i)
+        for (arma::uword i = 0; i < n_snap; ++i)
         {
             const dtype *p_tau = delays[i].memptr();
             for (arma::uword p = 0; p < delays[i].n_elem; ++p)
@@ -118,11 +118,11 @@ arma::Col<dtype> quadriga_lib::calc_delay_spread(const std::vector<arma::Col<dty
         // Sparse binning per CIR: bin index round((tau - min_delay_bin) / granularity) on the global grid, powers of
         // a bin summed in path order, occupied bins passed on in ascending order (empty bins hold no power and do
         // not change the result of the direct computation)
-        std::vector<arma::Col<dtype>> binned_delays(n_cir);
-        std::vector<arma::Col<dtype>> binned_powers(n_cir);
+        std::vector<arma::Col<dtype>> binned_delays(n_snap);
+        std::vector<arma::Col<dtype>> binned_powers(n_snap);
         std::vector<std::pair<double, arma::uword>> key; // (bin index, path index)
 
-        for (arma::uword i = 0; i < n_cir; ++i)
+        for (arma::uword i = 0; i < n_snap; ++i)
         {
             const dtype *p_tau = delays[i].memptr();
             const dtype *p_pow = powers[i].memptr();
@@ -154,14 +154,14 @@ arma::Col<dtype> quadriga_lib::calc_delay_spread(const std::vector<arma::Col<dty
     }
 
     // --- Direct computation (granularity == 0) ---
-    arma::Col<dtype> ds(n_cir, arma::fill::none);
+    arma::Col<dtype> ds(n_snap, arma::fill::none);
     dtype *p_ds = ds.memptr();
 
     bool calc_mean = (mean_delay != nullptr);
     if (calc_mean)
-        mean_delay->set_size(n_cir);
+        mean_delay->set_size(n_snap);
 
-    for (arma::uword i = 0; i < n_cir; ++i)
+    for (arma::uword i = 0; i < n_snap; ++i)
     {
         arma::uword n_path = delays[i].n_elem;
         const dtype *p_tau = delays[i].memptr();
