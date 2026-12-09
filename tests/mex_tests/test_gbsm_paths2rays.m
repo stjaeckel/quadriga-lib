@@ -65,12 +65,12 @@ r3 = quadriga_lib.gbsm_paths2rays( fc, tx, rx, fb(:, [1 3]), lb(:, [1 3]), pg([1
     M(:, [1 3], :), [], [], [], [] );
 assertEqual( r3, r2 );
 r4 = quadriga_lib.gbsm_paths2rays( fc, tx, rx, fb, lb, pg, pl, M, '38.901', int32( pt ), [ 5; 3; 0 ], ...
-    complex( [ 5, 7 ], [ 0.1, 0.2 ] ) );
+    complex( [ 5, 7 ], [ -0.1, -0.2 ] ) );
 assertEqual( r4.method, '38.901' );
 assertEqual( r4.tap, uint32( [5; 3; 0] ) );                                   % codes, not shifted
-assertEqual( r4.gr_eps, [ 5; 7 ] + 1j * [ 0.1; 0.2 ] );
+assertEqual( r4.gr_eps, [ 5; 7 ] - 1j * [ 0.1; 0.2 ] );
 r6 = quadriga_lib.gbsm_paths2rays( fc, tx, rx, fb, lb, pg, pl, M, '38.901', uint8( pt ), int16( [ 5; 3; 0 ] ), ...
-    complex( [ 5, 7 ], [ 0.1, 0.2 ] ) );
+    complex( [ 5, 7 ], [ -0.1, -0.2 ] ) );
 assertEqual( r6, r4 );                                                        % integer codes of any real class
 
 %% A link without paths

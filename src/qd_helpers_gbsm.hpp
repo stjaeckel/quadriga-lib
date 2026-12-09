@@ -156,7 +156,7 @@ static inline void qd_gbsm_check_fc(const arma::vec &center_freq)
             throw std::invalid_argument("Input 'center_freq' must be finite and > 0.");
 }
 
-// True if all values of the ground permittivity are finite with real part >= 1 and imaginary part >= 0
+// True if all values of the ground permittivity are finite with real part >= 1 and imaginary part <= 0
 // Used by:
 // - gbsm_paths2rays.cpp (gbsm_paths2rays)
 // - gbsm_rays.cpp (gbsm_rays::is_valid)
@@ -165,7 +165,7 @@ template <typename T>
 static inline bool qd_gbsm_gr_eps_ok(const T &gr_eps)
 {
     return gr_eps.is_finite() && !arma::any(arma::vectorise(arma::real(gr_eps)) < 1.0) &&
-           !arma::any(arma::vectorise(arma::imag(gr_eps)) < 0.0);
+           !arma::any(arma::vectorise(arma::imag(gr_eps)) > 0.0);
 }
 
 // Validation of the ground permittivity for 'GR_enabled' (ssf_clusters, ssf_rays): [n_link, n_freq], values as
@@ -181,7 +181,7 @@ static inline void qd_gbsm_check_gr(const arma::cx_mat &gr_eps, arma::uword n_li
     if (!gr_eps.empty() && (gr_eps.n_rows != n_link || gr_eps.n_cols != n_freq))
         throw std::invalid_argument("Input 'gr_eps' must have size [n_link, n_freq].");
     if (!qd_gbsm_gr_eps_ok(gr_eps))
-        throw std::invalid_argument("Ground permittivity 'gr_eps' must be finite, with real part >= 1 and imaginary part >= 0.");
+        throw std::invalid_argument("Ground permittivity 'gr_eps' must be finite, with real part >= 1 and imaginary part <= 0.");
     if (n_link > 0 && (arma::any(rx.row(2) < 0.0) || arma::any(tx.row(2) < 0.0)))
         throw std::invalid_argument("Ground reflection requires z >= 0 in 'tx_pos' and 'rx_pos'.");
 }
@@ -221,8 +221,8 @@ static inline double qd_gbsm_cds(const std::unordered_map<std::string, double> &
 }
 
 // Reflection coefficients R_par and R_per of the ground at z = 0 (TR 38.901 eqs. (7.6-38), (7.6-39)) for the
-// permittivity eps = conj(gr_eps) (eq. (7.6-40)), Tx and Rx heights h_t, h_r >= 0 and the 2D distance d2D in
-// [m]: cos(theta) = -(h_t + h_r)/d_GR' and sin²(theta) = (d2D/d_GR')² with d_GR' = max(d_GR, 1e-5),
+// permittivity eps = gr_eps (eq. (7.6-40), imaginary part <= 0), Tx and Rx heights h_t, h_r >= 0 and the 2D
+// distance d2D in [m]: cos(theta) = -(h_t + h_r)/d_GR' and sin²(theta) = (d2D/d_GR')² with d_GR' = max(d_GR, 1e-5),
 // d_GR = sqrt(d2D² + (h_t + h_r)²); a zero denominator (grazing incidence with eps = 1) gives that coefficient 0
 // Used by:
 // - ssf_clusters.cpp (ssf_clusters)
@@ -233,7 +233,7 @@ static inline void qd_gbsm_fresnel(std::complex<double> gr_eps, double h_t, doub
 {
     const double d_gr = std::max(std::sqrt(d2D * d2D + (h_t + h_r) * (h_t + h_r)), 1e-5);
     const double ct = -(h_t + h_r) / d_gr, s2 = (d2D / d_gr) * (d2D / d_gr);
-    const std::complex<double> eps = std::conj(gr_eps), q = std::sqrt(eps - s2), a = eps * ct, d_par = a - q, d_per = ct - q;
+    const std::complex<double> eps = gr_eps, q = std::sqrt(eps - s2), a = eps * ct, d_par = a - q, d_per = ct - q;
     R_par = (d_par == 0.0) ? std::complex<double>(0.0) : (a + q) / d_par;
     R_per = (d_per == 0.0) ? std::complex<double>(0.0) : (ct + q) / d_per;
 }

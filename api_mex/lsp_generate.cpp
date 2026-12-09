@@ -66,9 +66,8 @@ Large-scale parameters of a set of links from normalized random values
   - 7: elevation spread of arrival ESA in [deg]
   - 8: cross-polarization ratio XPR, linear power ratio
 - **`abs_toa`** — Absolute TOA offset in [s], 0 if not active (used by [[ssf_clusters]]); `[n_link, 1]`
-- **`gr_eps`** — Complex relative permittivity of the ground, imaginary part >= 0 (used by [[ssf_clusters]],
-  [[ssf_rays]]); the complex value of TR 38.901 eq. (7.6-40) is `conj(gr_eps)`; ground reflection: [[ssf_models]];
-  `[n_link, n_freq]`
+- **`gr_eps`** — Complex relative permittivity of the ground in the form of TR 38.901 eq. (7.6-40), ε′ − jσ/(2πf ε₀),
+  imaginary part <= 0 (used by [[ssf_clusters]], [[ssf_rays]]); ground reflection: [[ssf_models]]; `[n_link, n_freq]`
 - **`eod_offset_deg`** — EoD offset in [deg], positive = up (used by [[ssf_clusters]]); `[n_link, n_freq]`
 - **`lsp_mu`** — Mean `mu` in the log domain (used by [[ssf_rays]]), slices as `lsp`: lg of [s] for DS, lg of [deg] for
   the angular spreads, [dB] for KF, SF and XPR; `[n_link, n_freq, 8]`

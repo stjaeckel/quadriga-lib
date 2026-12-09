@@ -566,7 +566,7 @@ TEST_CASE("ssf_clusters - 38.901 ground reflection: reflection coefficients and 
     CHECK(og.power(0, 1, 0) == 0.0);
     CHECK(og.power(1, 1, 0) == 0.0);
     CHECK(og.delay(0, 1, 0) == 0.0);
-    h.eps.fill(std::complex<double>(15.0, 1.0));
+    h.eps.fill(std::complex<double>(15.0, -1.0));
     og = run(sp, h);
     check_finite(og);
     for (arma::uword l = 0; l < 2; ++l)
@@ -919,13 +919,13 @@ TEST_CASE("ssf_clusters - input validation")
         {[gr](spmap &s, fix_t &x, std::string &) { gr(s, x), x.eps = arma::cx_mat(3, 2, arma::fill::ones); },
          "Input 'gr_eps' must have size [n_link, n_freq]."},
         {[gr](spmap &s, fix_t &x, std::string &) { gr(s, x), x.eps(0, 0).real(INFINITY); },
-         "Ground permittivity 'gr_eps' must be finite, with real part >= 1 and imaginary part >= 0."},
+         "Ground permittivity 'gr_eps' must be finite, with real part >= 1 and imaginary part <= 0."},
         {[gr](spmap &s, fix_t &x, std::string &) { gr(s, x), x.eps(1, 0).real(0.999); },
-         "Ground permittivity 'gr_eps' must be finite, with real part >= 1 and imaginary part >= 0."},
-        {[gr](spmap &s, fix_t &x, std::string &) { gr(s, x), x.eps(2, 0).imag(-1e-9); },
-         "Ground permittivity 'gr_eps' must be finite, with real part >= 1 and imaginary part >= 0."},
+         "Ground permittivity 'gr_eps' must be finite, with real part >= 1 and imaginary part <= 0."},
+        {[gr](spmap &s, fix_t &x, std::string &) { gr(s, x), x.eps(2, 0).imag(1e-9); },
+         "Ground permittivity 'gr_eps' must be finite, with real part >= 1 and imaginary part <= 0."},
         {[gr](spmap &s, fix_t &x, std::string &) { gr(s, x), x.eps(0, 0).imag(NAN); },
-         "Ground permittivity 'gr_eps' must be finite, with real part >= 1 and imaginary part >= 0."},
+         "Ground permittivity 'gr_eps' must be finite, with real part >= 1 and imaginary part <= 0."},
         {[gr](spmap &s, fix_t &x, std::string &) { gr(s, x), x.rx(2, 2) = -0.1; },
          "Ground reflection requires z >= 0 in 'tx_pos' and 'rx_pos'."},
         {[gr](spmap &s, fix_t &x, std::string &) { gr(s, x), x.tx(2, 0) = -3.0; },

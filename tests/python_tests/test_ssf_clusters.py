@@ -156,7 +156,7 @@ class test_case(unittest.TestCase):
         npt.assert_allclose(p32, pg, atol=1e-6, rtol=0)  # permittivity rounded to single precision
         with self.assertRaises(ValueError) as ctx:
             f(sg, TX, RX, self.lsp, self.rnd, method="38.901", rnd_freq=self.rnd_f, gr_eps=np.conj(self.gr_eps))
-        self.assertIn("Ground permittivity 'gr_eps' must be finite, with real part >= 1 and imaginary part >= 0.",
+        self.assertIn("Ground permittivity 'gr_eps' must be finite, with real part >= 1 and imaginary part <= 0.",
                       str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:  # a 3-D array is not flattened
             f(sg, TX, RX, self.lsp, self.rnd, method="38.901", rnd_freq=self.rnd_f, gr_eps=self.gr_eps[:, :,

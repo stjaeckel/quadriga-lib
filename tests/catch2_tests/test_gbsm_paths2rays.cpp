@@ -483,10 +483,10 @@ TEST_CASE("gbsm_paths2rays - input validation")
     }
     SECTION("permittivity")
     {
-        const std::string msg = "Ground permittivity 'gr_eps' must be finite, with real part >= 1 and imaginary part >= 0.";
+        const std::string msg = "Ground permittivity 'gr_eps' must be finite, with real part >= 1 and imaginary part <= 0.";
         fails([](in_t &in) { in.eps.resize(3); }, "Input 'gr_eps' must have n_freq elements.");
         fails([](in_t &in) { in.eps[1].real(0.9); }, msg);
-        fails([](in_t &in) { in.eps[0].imag(-0.1); }, msg);
+        fails([](in_t &in) { in.eps[0].imag(0.1); }, msg);
         fails([&](in_t &in) { in.eps[0].imag(nan); }, msg);
     }
     SECTION("outputs untouched on error")
@@ -521,12 +521,18 @@ TEST_CASE("gbsm_paths2rays - ground permittivity as one complex list, typed by h
     in_t in = in_of(r);
     const arma::uword n_freq = r.center_freq.n_elem;
     arma::cx_vec eps(n_freq);
-    eps.fill(std::complex<double>(5.0, 0.3));
+    eps.fill(std::complex<double>(5.0, -0.3));
     quadriga_lib::gbsm_rays o;
     o = quadriga_lib::gbsm_paths2rays(in.cf, in.T, in.R, in.fbs, in.lbs, in.pg, in.pl, in.M, in.method, in.type, in.tap,
                                       eps);
     REQUIRE(o.gr_eps.n_elem == n_freq);
     for (arma::uword f = 0; f < n_freq; ++f)
-        CHECK(o.gr_eps(f) == std::complex<double>(5.0, 0.3));
+        CHECK(o.gr_eps(f) == std::complex<double>(5.0, -0.3));
     CHECK(o.is_valid().empty());
+
+    // The conjugate form of earlier versions (imaginary part > 0) is refused
+    eps.fill(std::complex<double>(5.0, 0.3));
+    CHECK_THROWS_WITH(quadriga_lib::gbsm_paths2rays(in.cf, in.T, in.R, in.fbs, in.lbs, in.pg, in.pl, in.M, in.method, in.type,
+                                                    in.tap, eps),
+                      "Ground permittivity 'gr_eps' must be finite, with real part >= 1 and imaginary part <= 0.");
 }

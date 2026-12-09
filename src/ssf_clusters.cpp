@@ -395,7 +395,7 @@ void quadriga_lib::ssf_clusters(
   in NLOS scenarios; omitted: 0; `[n_link, n_freq]`
 - **`abs_toa`** *(optional)* — Absolute TOA offset in [s], >= 0 (from [[lsp_generate]]); required by `"quadriga"` in
   NLOS scenarios with `absTOA_mu > -30`; omitted: no offset; `[n_link]`
-- **`gr_eps`** *(optional)* — Complex relative permittivity of the ground, real part >= 1, imaginary part >= 0 (from
+- **`gr_eps`** *(optional)* — Complex relative permittivity of the ground, real part >= 1, imaginary part <= 0 (from
   [[lsp_generate]]); required if `GR_enabled > 0`; `[n_link, n_freq]`
 - **`o2i`** *(optional)* — O2I flag per link (mean arrival elevation 0); used by `"38.901"` in NLOS scenarios;
   omitted: none; `[n_link]`
@@ -587,7 +587,7 @@ void quadriga_lib::ssf_clusters(const std::unordered_map<std::string, double> &s
         // Ground reflection (TR 38.901 clause 7.6.8, ground at z = 0): delay (d_GR - d3D)/c in the cancellation-free
         // form 4·h_t·h_r/((d_GR + d3D)·c), elevation -atan2(h_t + h_r, d2D), the power factor (TR methods
         // (d3D/d_GR)², eq. (7.6-32); "quadriga" 1) and R² = (abs(R_par)² + abs(R_perp)²)/2 per frequency of eqs.
-        // (7.6-38), (7.6-39) with eps = re - j·im (eq. (7.6-40)), cos(theta) = -(h_t + h_r)/d_GR' and
+        // (7.6-38), (7.6-39) with eps = gr_eps (eq. (7.6-40)), cos(theta) = -(h_t + h_r)/d_GR' and
         // sin²(theta) = (d2D/d_GR')², d_GR' = max(d_GR, 1e-5); a zero denominator (grazing with eps = 1) gives R = 0
         double tau_gr = 0.0, e_gr = 0.0, g_gr = 0.0;
         std::vector<double> R2(G ? F : 0);

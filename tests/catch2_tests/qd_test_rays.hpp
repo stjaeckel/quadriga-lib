@@ -188,7 +188,7 @@ namespace
         return G;
     }
 
-    // Reflection coefficients of the ground (TR 38.901 eqs. (7.6-38) to (7.6-40), eps = conj(gr_eps)), the
+    // Reflection coefficients of the ground (TR 38.901 eqs. (7.6-38) to (7.6-40), eps = gr_eps), the
     // oracle of the ssf_clusters tests
     void fresnel(std::complex<double> gr_eps, double h_t, double h_r, double d2D, std::complex<double> &R_par,
                  std::complex<double> &R_perp)
@@ -254,7 +254,7 @@ namespace
             r.gr_eps.set_size(n_freq);
             for (arma::uword k = 0; k < n_freq; ++k)
             {
-                r.gr_eps(k) = std::complex<double>{U(3.0, 30.0), U(0.1, 2.0)}, r.power(i, k) = U(0.05, 0.3);
+                r.gr_eps(k) = std::complex<double>{U(3.0, 30.0), -U(0.1, 2.0)}, r.power(i, k) = U(0.05, 0.3);
                 std::complex<double> R_par, R_perp;
                 fresnel(r.gr_eps(k), T(2), R(2), d2D, R_par, R_perp);
                 const double Rn = std::sqrt(0.5 * (std::norm(R_par) + std::norm(R_perp)));

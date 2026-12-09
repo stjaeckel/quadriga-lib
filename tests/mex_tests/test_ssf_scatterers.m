@@ -101,7 +101,7 @@ assertEqual( { class(rs.gr_eps), size(rs.gr_eps) }, { 'double', [0, 1] } );
 s.gr_eps = struct( [] );
 rs = quadriga_lib.ssf_scatterers( s );
 assertEqual( { class(rs.gr_eps), size(rs.gr_eps) }, { 'double', [0, 0] } );
-s.gr_eps = complex( 5 + (1 : numel(s.center_freq))', 0.5 * ones(numel(s.center_freq), 1) );     % complex: copied
+s.gr_eps = complex( 5 + (1 : numel(s.center_freq))', -0.5 * ones(numel(s.center_freq), 1) );     % complex: copied
 rs = quadriga_lib.ssf_scatterers( s );
 assertEqual( rs.gr_eps, s.gr_eps );
 

@@ -65,10 +65,10 @@ class test_case(unittest.TestCase):
         self.assertTrue(np.all(lsp_sigma >= 0))
         self.assertAlmostEqual(lsp_sigma[0, 0, 2], 4.0, delta=1e-12)  # SF_sigma of the file
 
-        # Column 9 of rnd (0.5) is the medium ground: 30.4·f^-0.47 + j·0.18·f^1.05, f in GHz
+        # Column 9 of rnd (0.5) is the medium ground: 30.4·f^-0.47 - j·0.18·f^1.05, f in GHz
         f = np.tile(self.fc / 1e9, (3, 1))
         npt.assert_allclose(gr_eps.real, 30.4 * f ** -0.47, rtol=1e-12, atol=0)
-        npt.assert_allclose(gr_eps.imag, 0.18 * f ** 1.05, rtol=1e-12, atol=0)
+        npt.assert_allclose(gr_eps.imag, -0.18 * f ** 1.05, rtol=1e-12, atol=0)
 
         # Column 8 of rnd is the absolute TOA (UMa NLOS: absTOA_mu = -7.4, no bound); LOS: disabled
         npt.assert_array_equal(abs_toa, np.zeros(3))

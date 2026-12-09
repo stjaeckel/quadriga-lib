@@ -52,7 +52,7 @@ rays = quadriga_lib.ssf_rays( scenpar, tx_pos, rx_pos, center_freq, lsp, lsp_mu,
 - **`method`** — Method of [[ssf_clusters]]: `'38.901'`, `'38.901_MF'`, `'38.901_LB'`, `'38.901_MF_LB'` or `'quadriga'`,
   see [[ssf_models]]; default: `'38.901'`
 - **`i_freq`** — TR methods: index into `center_freq`, 1-based; `'quadriga'`: must be 1; default: 1
-- **`gr_eps`** *(optional)* — Complex relative permittivity of the ground, imaginary part >= 0 (from
+- **`gr_eps`** *(optional)* — Complex relative permittivity of the ground, imaginary part <= 0 (from
   [[lsp_generate]]); required if `GR_enabled`, else ignored; `[n_link, n_freq]`
 - **`rnd_cluster`** *(optional)* — The `'sns'` set (from [[gbsm_draw]]); required by the flag `'sns'`, else ignored;
   `[n_link, 13·N + 5]`

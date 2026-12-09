@@ -40,7 +40,7 @@ rays = quadriga_lib.gbsm_paths2rays( center_freq, tx_pos, rx_pos, fbs_pos, lbs_p
   (Notes)
 - **`tap`** — Tap index, see [[gbsm_rays]]; `[n_path]`; default: one tap per path, numbered as by [[ssf_rays]] with the
   ground reflection enabled: LOS 0, GR 3, the other paths 6, 9, … in path order
-- **`gr_eps`** — Complex relative permittivity of the ground, imaginary part >= 0, e.g. `5.0 + 0.3i`;
+- **`gr_eps`** — Complex relative permittivity of the ground, imaginary part <= 0, e.g. `5.0 - 0.3i`;
   needed only where a GR ray is recomputed, i.e. in the mobility `'drift'` at moved ends; `[n_freq]`; default: `[]`
 
 ## Output:

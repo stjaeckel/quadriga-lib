@@ -12,7 +12,7 @@
 //  - geometry: the LOS direction from the positions (TR 38.901 clause 7.5 step 1c: azimuth atan2(dy, dx), zenith
 //    acos(dz / d3D); elevation atan(dz / d2D)) and the ground reflection of TR eqs. (7.6-33) to (7.6-40): delay
 //    (d_GR - d3D)/c, elevation -atan((h_t + h_r)/d2D), R_par and R_perp with the TR's trigonometric forms and
-//    eps = conj(gr_eps), R² = (abs(R_par)² + abs(R_perp)²)/2 per frequency
+//    eps = gr_eps, R² = (abs(R_par)² + abs(R_perp)²)/2 per frequency
 
 #ifndef QD_TEST_SSF_HPP
 #define QD_TEST_SSF_HPP
@@ -59,7 +59,7 @@ namespace
     struct fix_t
     {
         arma::mat tx, rx, rnd, eod;
-        arma::cx_mat eps; // Ground permittivity gr_eps, used as conj(gr_eps)
+        arma::cx_mat eps; // Ground permittivity gr_eps, imaginary part <= 0
         arma::cube lsp, anchor, rnd_freq;
         arma::vec toa;
         std::vector<bool> o2i;
@@ -108,7 +108,7 @@ namespace
             f.rnd_freq(i) = U(-2.5, 2.5);
         f.eod.set_size(n_link, F), f.eps.set_size(n_link, F);
         for (arma::uword i = 0; i < f.eod.n_elem; ++i)
-            f.eod(i) = U(-3.0, 3.0), f.eps(i) = std::complex<double>{U(3.0, 30.0), U(0.1, 2.0)};
+            f.eod(i) = U(-3.0, 3.0), f.eps(i) = std::complex<double>{U(3.0, 30.0), -U(0.1, 2.0)};
         f.toa.set_size(n_link);
         for (arma::uword l = 0; l < n_link; ++l)
             f.toa(l) = U(10e-9, 300e-9), f.o2i.push_back(l % 2 == 0);
@@ -145,12 +145,12 @@ namespace
                eq(a.aoa, b.aoa) && eq(a.eoa, b.eoa) && arma::all(a.n_active == b.n_active);
     }
 
-    // Reflection coefficients of TR eqs. (7.6-37a), (7.6-38) to (7.6-40) for the permittivity eps = conj(gr_eps)
+    // Reflection coefficients of TR eqs. (7.6-37a), (7.6-38) to (7.6-40) for the permittivity eps = gr_eps
     void ref_r(double d2D, double h_t, double h_r, std::complex<double> gr_eps, std::complex<double> &R_par,
                std::complex<double> &R_perp)
     {
         const double th = pi - std::atan(d2D / (h_r + h_t)); // zenith of the ground reflection at the Tx
-        const std::complex<double> eps = std::conj(gr_eps);
+        const std::complex<double> eps = gr_eps;
         const std::complex<double> q = std::sqrt(eps - std::sin(th) * std::sin(th));
         R_par = (eps * std::cos(th) + q) / (eps * std::cos(th) - q);
         R_perp = (std::cos(th) + q) / (std::cos(th) - q);

@@ -947,8 +947,8 @@ TEST_CASE("lsp_generate - absolute TOA")
 
 TEST_CASE("lsp_generate - ground permittivity interpolates dry, medium and wet ground")
 {
-    // dry = 3 + j·0.003·f^1.34, medium = 30.4·f^-0.47 + j·0.18·f^1.05, wet = 31.3·f^-0.48 + j·0.63·f^0.77 (f in GHz,
-    // not clamped by LSP_fc_min); U <= 0.5: (1 - 2U)·dry + 2U·medium; U > 0.5: (2 - 2U)·medium + (2U - 1)·wet
+    // dry = 3 - j·0.003·f^1.34, medium = 30.4·f^-0.47 - j·0.18·f^1.05, wet = 31.3·f^-0.48 - j·0.63·f^0.77 (f in GHz,
+    // not clamped by LSP_fc_min; TR 38.901 eq. (7.6-40) form); U <= 0.5: (1 - 2U)·dry + 2U·medium; U > 0.5: (2 - 2U)·medium + (2U - 1)·wet
     const scen_t sp = {{"LSP_fc_min", 20.0}};
     const double U[5] = {0.0, 0.25, 0.5, 0.75, 1.0};
     arma::mat rnd(5, 11, arma::fill::zeros);
@@ -968,9 +968,9 @@ TEST_CASE("lsp_generate - ground permittivity interpolates dry, medium and wet g
     for (arma::uword k = 0; k < 3; ++k)
     {
         const double f = fc(k) / 1e9;
-        const double dry_re = 3.0, dry_im = 0.003 * std::pow(f, 1.34);
-        const double med_re = 30.4 * std::pow(f, -0.47), med_im = 0.18 * std::pow(f, 1.05);
-        const double wet_re = 31.3 * std::pow(f, -0.48), wet_im = 0.63 * std::pow(f, 0.77);
+        const double dry_re = 3.0, dry_im = -0.003 * std::pow(f, 1.34);
+        const double med_re = 30.4 * std::pow(f, -0.47), med_im = -0.18 * std::pow(f, 1.05);
+        const double wet_re = 31.3 * std::pow(f, -0.48), wet_im = -0.63 * std::pow(f, 0.77);
         for (arma::uword l = 0; l < 5; ++l)
         {
             double r, i;
@@ -982,7 +982,7 @@ TEST_CASE("lsp_generate - ground permittivity interpolates dry, medium and wet g
             INFO("U " << U[l] << ", f " << f);
             CHECK(std::abs(eps(l, k).real() - r) < 1e-12);
             CHECK(std::abs(eps(l, k).imag() - i) < 1e-12);
-            CHECK(eps(l, k).imag() >= 0.0);
+            CHECK(eps(l, k).imag() <= 0.0);
         }
     }
 }

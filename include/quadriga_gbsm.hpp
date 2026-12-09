@@ -147,7 +147,7 @@ namespace quadriga_lib
         const arma::mat &sf_sigma_dB = {},                      // Optional: SF std in [dB] from path_loss, replaces the scenpar value, [n_link, n_freq]
         const flag_list &flags = {},                            // Options "sqrtm" (symmetric square root instead of Cholesky in TR order), "noclip" (no AS limit 104 deg, ES 52 deg of TR step 4)
         arma::vec *abs_toa = nullptr,                           // Optional output: Absolute TOA offset in [s], 0 if disabled, [n_link]
-        arma::cx_mat *gr_eps = nullptr,                         // Optional output: Ground permittivity, imaginary part >= 0, TR eq. 7.6-40: conj(gr_eps), [n_link, n_freq]
+        arma::cx_mat *gr_eps = nullptr,                         // Optional output: Ground permittivity, imaginary part <= 0 (TR eq. 7.6-40), [n_link, n_freq]
         arma::mat *eod_offset_deg = nullptr,                    // Optional output: EoD offset in [deg], positive = up, [n_link, n_freq]
         arma::cube *lsp_mu = nullptr,                           // Optional output: Mean in the log domain (lg or dB), [n_link, n_freq, 8]
         arma::cube *lsp_sigma = nullptr);                       // Optional output: Std in the log domain, [n_link, n_freq, 8]
@@ -231,7 +231,7 @@ namespace quadriga_lib
         arma::cube polmat;             // Jones matrices incl. initial phases, column-major, Re/Im interleaved, [8, n_ray, n_freq]
         arma::u32_vec path_type;       // Path type, 0 = LOS, 1 = GR, 2 = NLOS, [n_ray]
         arma::u32_vec tap;             // Tap index, rays with equal index form one tap, [n_ray]
-        arma::cx_vec gr_eps;           // Relative ground permittivity, Im >= 0, [n_freq] or empty; needed where a GR ray is recomputed
+        arma::cx_vec gr_eps;           // Relative ground permittivity, Im <= 0, [n_freq] or empty; needed where a GR ray is recomputed
         arma::mat fbs_pos;             // First-bounce scatterer positions in [m], [3, n_ray]; empty until ssf_scatterers
         arma::mat lbs_pos;             // Last-bounce scatterer positions in [m], [3, n_ray]; empty until ssf_scatterers
         arma::u32_vec fallback;        // 1 = no exact scatterer pair, scatterers at d_min, path longer than delay, [n_ray]; empty until ssf_scatterers
@@ -316,7 +316,7 @@ namespace quadriga_lib
         const std::string &method = "quadriga", // Value of rays.method: GR power law and default mobility
         const arma::u32_vec &path_type = {},    // Optional: Path type, 0 = LOS, 1 = GR, 2 = NLOS, [n_path]; empty = LOS where FBS = LBS on the direct line, else NLOS
         const arma::u32_vec &tap = {},          // Optional: Tap index, [n_path]; empty = one tap per path, numbered as by ssf_rays
-        const arma::cx_vec &gr_eps = {});       // Optional: Relative ground permittivity, Im >= 0, [n_freq]; needed where a GR path is recomputed
+        const arma::cx_vec &gr_eps = {});       // Optional: Relative ground permittivity, Im <= 0, [n_freq]; needed where a GR path is recomputed
 
     // Channel coefficients of one link at one frequency over one segment (geometry-based stochastic model)
     // - Per snapshot get_channels_planar ("phase", arrays at the positions of 'rays', computed once per distinct

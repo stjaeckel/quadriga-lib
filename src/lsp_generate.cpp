@@ -145,9 +145,9 @@ arma::cube quadriga_lib::lsp_generate(
 
 ## Outputs:
 - **`abs_toa`** *(optional)* — Absolute TOA offset in [s], 0 if not active (used by [[ssf_clusters]]); `[n_link]`
-- **`gr_eps`** *(optional)* — Complex relative permittivity of the ground, imaginary part >= 0 (used by
-  [[ssf_clusters]], [[ssf_rays]]); the complex value of TR 38.901 eq. (7.6-40) is `conj(gr_eps)`; ground reflection:
-  [[ssf_models]]; `[n_link, n_freq]`
+- **`gr_eps`** *(optional)* — Complex relative permittivity of the ground in the form of TR 38.901 eq. (7.6-40),
+  ε′ − jσ/(2πf ε₀), imaginary part <= 0 (used by [[ssf_clusters]], [[ssf_rays]]); ground reflection: [[ssf_models]];
+  `[n_link, n_freq]`
 - **`eod_offset_deg`** *(optional)* — EoD offset in [deg], positive = up (used by [[ssf_clusters]]); `[n_link, n_freq]`
 - **`lsp_mu`** *(optional)* — Mean `mu` in the log domain (used by [[ssf_rays]]), slices as the LSPs: lg of [s] for DS,
   lg of [deg] for the angular spreads, [dB] for KF, SF and XPR; `[n_link, n_freq, 8]`
@@ -362,10 +362,11 @@ arma::cube quadriga_lib::lsp_generate(const std::unordered_map<std::string, doub
             (*abs_toa)(l) = (toa_mu > -30.0) ? std::min(std::pow(10.0, toa_mu + toa_sigma * rnd(l, 8)), bound) : 0.0;
     }
 
-    // Ground permittivity: dry, medium and wet ground, linear interpolation over U
+    // Ground permittivity in the form of eq. (7.6-40), eps' - j·sigma/(2π f eps0): dry, medium and wet ground, linear
+    // interpolation over U
     // - QuaDRiGa's fits (gen_lsf_parameters), not the materials of TR 38.901 Table 7.6.8-1: very dry ground agrees,
-    //   medium and wet ground differ (at 3.5 GHz medium 16.87 + j·0.67 here, 13.23 + j·1.39 for medium dry ground of
-    //   the table; wet j·1.65 vs. j·3.93). A caller who needs the table values uses eqs. (7.6-40) to (7.6-42)
+    //   medium and wet ground differ (at 3.5 GHz medium 16.87 - j·0.67 here, 13.23 - j·1.39 for medium dry ground of
+    //   the table; wet -j·1.65 vs. -j·3.93). A caller who needs the table values uses eqs. (7.6-40) to (7.6-42)
     if (gr_eps != nullptr)
     {
         gr_eps->set_size(n_link, n_freq);
@@ -373,9 +374,9 @@ arma::cube quadriga_lib::lsp_generate(const std::unordered_map<std::string, doub
         {
             using cx = std::complex<double>;
             const double f = center_freq(k) / 1.0e9;
-            const cx dry(3.0, 0.003 * std::pow(f, 1.34));
-            const cx med(30.4 * std::pow(f, -0.47), 0.18 * std::pow(f, 1.05));
-            const cx wet(31.3 * std::pow(f, -0.48), 0.63 * std::pow(f, 0.77));
+            const cx dry(3.0, -0.003 * std::pow(f, 1.34));
+            const cx med(30.4 * std::pow(f, -0.47), -0.18 * std::pow(f, 1.05));
+            const cx wet(31.3 * std::pow(f, -0.48), -0.63 * std::pow(f, 0.77));
             for (arma::uword l = 0; l < n_link; ++l)
             {
                 const double U = rnd(l, 9);

@@ -66,7 +66,7 @@ Class for the ray data of one link (geometry-based stochastic model)
 | `polmat` | `arma::cube`, `[8, n_ray, n_freq]` | Polarization transfer (Jones) matrix of each ray including its initial phase: the 2×2 matrix in column-major order with real and imaginary parts interleaved, ReVV, ImVV, ReHV, ImHV, ReVH, ImVH, ReHH, ImHH (first letter Rx, second Tx; V = θ, H = φ) | all |
 | `path_type` | `arma::u32_vec`, `[n_ray]` | 0 = LOS, 1 = GR (ground reflection), 2 = NLOS | all |
 | `tap` | `arma::u32_vec`, `[n_ray]` | Tap index; the rays with equal index are summed into one tap; the numbering of [[ssf_rays]]: [[ssf_models]] | all |
-| `gr_eps` | `arma::cx_vec`, `[n_freq]` or empty | Complex relative permittivity of the ground, imaginary part >= 0; needed only where a GR ray is recomputed (mobility `"drift"` with moved ends) | [[ssf_rays]], [[gbsm_paths2rays]] |
+| `gr_eps` | `arma::cx_vec`, `[n_freq]` or empty | Complex relative permittivity of the ground, imaginary part <= 0; needed only where a GR ray is recomputed (mobility `"drift"` with moved ends) | [[ssf_rays]], [[gbsm_paths2rays]] |
 | `fbs_pos`, `lbs_pos` | `arma::mat`, `[3, n_ray]` or empty | First- and last-bounce scatterer of each ray in [m]; needed by the mobility `"drift"` | [[ssf_scatterers]], [[gbsm_paths2rays]] |
 | `fallback` | `arma::u32_vec`, `[n_ray]` or empty | 1 where [[ssf_scatterers]] found no scatterers at least `d_min` from both ends that fit the delay; the ray then has its scatterers at `d_min` and a longer path than `delay` says | [[ssf_scatterers]] |
 | `vis_region` | `arma::cube`, `[4, n_ray, n_freq]` or empty | Visibility region of each ray at the Tx array, see [[ssf_models]]; per ray and frequency the azimuth of the visible side, the vertical side (±1), width and height as parts of the array | [[ssf_rays]] (flag `"sns"`) |
@@ -167,7 +167,7 @@ std::string quadriga_lib::gbsm_rays::is_valid() const
     if (gr_eps.n_elem != 0 && gr_eps.n_elem != nf)
         return "Input 'rays.gr_eps' must be empty or have n_freq elements.";
     if (!qd_gbsm_gr_eps_ok(gr_eps))
-        return "Input 'rays.gr_eps' must be finite, with real part >= 1 and imaginary part >= 0.";
+        return "Input 'rays.gr_eps' must be finite, with real part >= 1 and imaginary part <= 0.";
 
     // Scatterers: both [3, n_ray] or both without elements; a matrix without elements but with n_ray > 0 columns
     // would count as "has scatterers" and is rejected

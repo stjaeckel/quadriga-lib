@@ -91,7 +91,7 @@ assert_throws( @() quadriga_lib.ssf_clusters( sn, tx_pos, rx_pos, lsp_n, rnd_n, 
 %% Optional inputs: ground reflection (slot 2)
 sg = sp;
 sg.GR_enabled = 1;
-gr = [ 5; 10; 15; 20 ] + 1j * [ 0.5; 1; 0; 2 ];
+gr = [ 5; 10; 15; 20 ] - 1j * [ 0.5; 1; 0; 2 ];
 [ dg, pg, ag, eg, ~, eag ] = quadriga_lib.ssf_clusters( sg, tx_pos, rx_pos, lsp, rnd, '38.901', rnd_f, [], [], ...
     [], gr );
 assertEqual( size(dg), [4, N + 2] );
@@ -102,7 +102,7 @@ e_gr = -atan2( tx_pos(3) + rx_pos(3, :)', hypot( v(:, 1), v(:, 2) ) );
 assertElementsAlmostEqual( [ eg(:, 2), eag(:, 2) ], [ e_gr, e_gr ], 'absolute', 1e-14 );
 d_gr = sqrt( sum( v(:, 1:2).^2, 2 ) + ( tx_pos(3) + rx_pos(3, :)' ).^2 );
 assertElementsAlmostEqual( dg(:, 2), ( d_gr - sqrt( sum( v.^2, 2 ) ) ) / 299792458, 'absolute', 1e-15 );
-[ ~, pg2 ] = quadriga_lib.ssf_clusters( sg, tx_pos, rx_pos, lsp, rnd, '38.901', rnd_f, [], [], [], gr + 1j );
+[ ~, pg2 ] = quadriga_lib.ssf_clusters( sg, tx_pos, rx_pos, lsp, rnd, '38.901', rnd_f, [], [], [], gr - 1j );
 assertTrue( max(abs(pg2(:, 2) - pg(:, 2))) > 1e-6 );                          % imaginary part reaches C++
 
 %% Optional inputs: o2i (38.901, NLOS)

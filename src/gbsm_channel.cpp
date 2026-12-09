@@ -316,8 +316,9 @@ one corner of the Tx array, the visibility region. Elements outside it receive t
 **Ground reflection** (TR 38.901 clause 7.6.8, key `GR_enabled`): a specular reflection on the plane z = 0, in addition
 to the LOS path and the NLOS clusters:
 
-- Permittivity: the complex relative permittivity of the ground `gr_eps` of [[lsp_generate]], from fits of the library
-  for dry, medium and wet ground (not the materials of TR Table 7.6.8-1); kept in the ray data for moved ends
+- Permittivity: the complex relative permittivity of the ground `gr_eps` of [[lsp_generate]] in the form of TR eq.
+  (7.6-40), imaginary part <= 0, from fits of the library for dry, medium and wet ground (not the materials of TR Table
+  7.6.8-1); kept in the ray data for moved ends
 - Slot and ray 1, path type 1, tap 3
 - Power, with $R^2$ the mean of $|R_\mathrm{par}|^2$ and $|R_\mathrm{perp}|^2$ (eqs. (7.6-38), (7.6-39)):
   - TR methods: $\frac{K}{K+1} (d_\mathrm{3D}/d_\mathrm{GR})^2 R^2$ (eq. (7.6-32)), on top of the other slots

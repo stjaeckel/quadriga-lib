@@ -36,10 +36,10 @@ assertEqual( lsp(:, :, 3), ones(3, 2) );                                      % 
 assertTrue( all( lsp_sigma(:) >= 0 ) );
 assertTrue( abs( lsp_sigma(1, 1, 3) - 4 ) < 1e-12 );                           % SF_sigma of the file
 
-% Column 10 of rnd (0.5) is the medium ground: 30.4·f^-0.47 + j·0.18·f^1.05, f in GHz
+% Column 10 of rnd (0.5) is the medium ground: 30.4·f^-0.47 - j·0.18·f^1.05, f in GHz
 f = repmat( fc / 1e9, 3, 1 );
 assertElementsAlmostEqual( real(gr_eps), 30.4 * f.^-0.47, 'relative', 1e-12 );
-assertElementsAlmostEqual( imag(gr_eps), 0.18 * f.^1.05, 'relative', 1e-12 );
+assertElementsAlmostEqual( imag(gr_eps), -0.18 * f.^1.05, 'relative', 1e-12 );
 
 % Column 9 of rnd is the absolute TOA (UMa NLOS: absTOA_mu = -7.4, no bound); LOS: disabled
 assertEqual( abs_toa, zeros(3, 1) );

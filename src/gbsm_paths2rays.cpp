@@ -54,7 +54,7 @@ gbsm_rays quadriga_lib::gbsm_paths2rays(
   `[n_path]`
 - **`tap`** *(optional)* — Tap index, see [[gbsm_rays]]; omitted: one tap per path, numbered as by [[ssf_rays]] with the
   ground reflection enabled: LOS 0, GR 3, the other paths 6, 9, … in path order; `[n_path]`
-- **`gr_eps`** *(optional)* — Complex relative permittivity of the ground, imaginary part >= 0, e.g. `{{5.0, 0.3}}`;
+- **`gr_eps`** *(optional)* — Complex relative permittivity of the ground, imaginary part <= 0, e.g. `{{5.0, -0.3}}`;
   needed only where a GR ray is recomputed, i.e. in the mobility `"drift"` at moved ends; `[n_freq]`
 
 ## Returns:
@@ -141,7 +141,7 @@ quadriga_lib::gbsm_rays quadriga_lib::gbsm_paths2rays(const double_list &center_
     if (!gr_eps.empty() && gr_eps.n_elem != n_freq)
         throw std::invalid_argument("Input 'gr_eps' must have n_freq elements.");
     if (!qd_gbsm_gr_eps_ok(gr_eps))
-        throw std::invalid_argument("Ground permittivity 'gr_eps' must be finite, with real part >= 1 and imaginary part >= 0.");
+        throw std::invalid_argument("Ground permittivity 'gr_eps' must be finite, with real part >= 1 and imaginary part <= 0.");
     // 1 mm: float32 keeps z = 0 of a GR point for any x, y offset; a larger z means coordinates shifted in z
     for (arma::uword p = 0; p < n_path; ++p)
         if (type(p) == 1 && std::abs(lbs_pos(2, p)) > 1.0e-3)

@@ -47,7 +47,7 @@ Cluster delays, powers and angles of a set of links
   scenarios; `[n_link, n_freq]`; default: 0
 - **`abs_toa`** — Absolute TOA offset in [s], >= 0 (from [[lsp_generate]]); required by `'quadriga'` in NLOS
   scenarios with `absTOA_mu > -30`; `[n_link]`; default: no offset
-- **`gr_eps`** *(optional)* — Complex relative permittivity of the ground, real part >= 1, imaginary part >= 0 (from
+- **`gr_eps`** *(optional)* — Complex relative permittivity of the ground, real part >= 1, imaginary part <= 0 (from
   [[lsp_generate]]); required if `GR_enabled > 0`; `[n_link, n_freq]`
 - **`o2i`** — O2I flag per link (mean arrival elevation 0), logical or numeric; used by `'38.901'` in NLOS scenarios;
   `[n_link]`; default: no O2I link

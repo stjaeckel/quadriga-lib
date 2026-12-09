@@ -86,10 +86,10 @@ class test_case(unittest.TestCase):
         npt.assert_array_equal(r2["path_type"], [0, 2])  # LOS by geometry
         npt.assert_array_equal(r2["tap"], [0, 6])
         r3 = gbsm.paths2rays(*self.args, method="38.901", path_type=[0.0, 1.0, 2.0],
-                             tap=np.array([5, 3, 0], dtype=np.int32), gr_eps=np.array([5 + 0.1j, 7 + 0.2j]))
+                             tap=np.array([5, 3, 0], dtype=np.int32), gr_eps=np.array([5 - 0.1j, 7 - 0.2j]))
         self.assertEqual(r3["method"], "38.901")
         npt.assert_array_equal(r3["tap"], [5, 3, 0])  # codes
-        npt.assert_array_equal(r3["gr_eps"], [5 + 0.1j, 7 + 0.2j])
+        npt.assert_array_equal(r3["gr_eps"], [5 - 0.1j, 7 - 0.2j])
         self.assertEqual(r3["gr_eps"].dtype, np.complex128)
         r4 = gbsm.paths2rays(*self.args, path_type=self.pt, gr_eps=[5.0, 7.0])  # real: imaginary part 0
         npt.assert_array_equal(r4["gr_eps"], [5.0, 7.0])

@@ -54,7 +54,7 @@ delay, power, aod, eod, aoa, eoa, n_active = quadriga_lib.gbsm.ssf_clusters( sce
   scenarios; `None` = 0; `(n_link, n_freq)`; default: None
 - **`abs_toa`** — Absolute TOA offset in s, >= 0 (from [[lsp_generate]]); required by `"quadriga"` in NLOS scenarios
   with `absTOA_mu > -30`; `None` = no offset; `(n_link,)`; default: None
-- **`gr_eps`** — Complex relative permittivity of the ground, real part >= 1, imaginary part >= 0 (from
+- **`gr_eps`** — Complex relative permittivity of the ground, real part >= 1, imaginary part <= 0 (from
   [[lsp_generate]]); a real array = imaginary part 0; required if `GR_enabled > 0`; `(n_link, n_freq)`; default: None
 - **`o2i`** — O2I flag per link (mean arrival elevation 0), bool or numeric array (nonzero = O2I); used by `"38.901"`
   in NLOS scenarios; `None` = none; `(n_link,)`; default: None
@@ -202,7 +202,7 @@ rays = quadriga_lib.gbsm.ssf_rays( scenpar, tx_pos, rx_pos, center_freq, lsp, ls
 - **`method`** — Method of [[ssf_clusters]]: `"38.901"`, `"38.901_MF"`, `"38.901_LB"`, `"38.901_MF_LB"` or `"quadriga"`,
   see [[ssf_models]]; default: `"38.901"`
 - **`i_freq`** — TR methods: index into `center_freq`, 0-based; `"quadriga"`: must be 0; default: 0
-- **`gr_eps`** — Complex relative permittivity of the ground, imaginary part >= 0 (from [[lsp_generate]]); required
+- **`gr_eps`** — Complex relative permittivity of the ground, imaginary part <= 0 (from [[lsp_generate]]); required
   if `GR_enabled`, else ignored; `(n_link, n_freq)`; default: None
 - **`rnd_cluster`** — The `"sns"` set (from [[gbsm.draw]]); required by the flag `"sns"`, else ignored;
   `(n_link, 13·N + 5)`; default: None

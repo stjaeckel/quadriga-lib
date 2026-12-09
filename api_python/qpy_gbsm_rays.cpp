@@ -305,8 +305,9 @@ one corner of the Tx array, the visibility region. Elements outside it receive t
 **Ground reflection** (TR 38.901 clause 7.6.8, key `GR_enabled`): a specular reflection on the plane z = 0, in addition
 to the LOS path and the NLOS clusters:
 
-- Permittivity: the complex relative permittivity of the ground `gr_eps` of [[lsp_generate]], from fits of the library
-  for dry, medium and wet ground (not the materials of TR Table 7.6.8-1); kept in the ray data for moved ends
+- Permittivity: the complex relative permittivity of the ground `gr_eps` of [[lsp_generate]] in the form of TR eq.
+  (7.6-40), imaginary part <= 0, from fits of the library for dry, medium and wet ground (not the materials of TR Table
+  7.6.8-1); kept in the ray data for moved ends
 - Slot and ray 1, path type 1, tap 3
 - Power, with $R^2$ the mean of $|R_\mathrm{par}|^2$ and $|R_\mathrm{perp}|^2$ (eqs. (7.6-38), (7.6-39)):
   - TR methods: $\frac{K}{K+1} (d_\mathrm{3D}/d_\mathrm{GR})^2 R^2$ (eq. (7.6-32)), on top of the other slots
@@ -389,7 +390,7 @@ Ray dict
 | `polmat` | float, `(8, n_ray, n_freq)` | Polarization transfer (Jones) matrix of each ray including its initial phase: the 2×2 matrix in column-major order with real and imaginary parts interleaved, ReVV, ImVV, ReHV, ImHV, ReVH, ImVH, ReHH, ImHH (first letter Rx, second Tx; V = θ, H = φ) | all |
 | `path_type` | uint32, `(n_ray,)` | 0 = LOS, 1 = GR (ground reflection), 2 = NLOS | all |
 | `tap` | uint32, `(n_ray,)` | Tap index; the rays with equal index are summed into one tap; the numbering of [[ssf_rays]]: [[ssf_models]] | all |
-| `gr_eps` | complex, `(n_freq,)` or empty | Complex relative permittivity of the ground, imaginary part >= 0; needed only where a GR ray is recomputed (mobility `"drift"` with moved ends) | [[ssf_rays]], [[gbsm.paths2rays]] |
+| `gr_eps` | complex, `(n_freq,)` or empty | Complex relative permittivity of the ground, imaginary part <= 0; needed only where a GR ray is recomputed (mobility `"drift"` with moved ends) | [[ssf_rays]], [[gbsm.paths2rays]] |
 | `fbs_pos`, `lbs_pos` | float, `(3, n_ray)` or empty | First- and last-bounce scatterer of each ray in [m]; needed by the mobility `"drift"` | [[ssf_scatterers]], [[gbsm.paths2rays]] |
 | `fallback` | uint32, `(n_ray,)` or empty | 1 where [[ssf_scatterers]] found no scatterers at least `d_min` from both ends that fit the delay; the ray then has its scatterers at `d_min` and a longer path than `delay` says | [[ssf_scatterers]] |
 | `vis_region` | float, `(4, n_ray, n_freq)` or empty | Visibility region of each ray at the Tx array, see [[ssf_models]]; per ray and frequency the azimuth of the visible side, the vertical side (±1), width and height as parts of the array | [[ssf_rays]] (flag `"sns"`) |
@@ -440,7 +441,7 @@ rays = quadriga_lib.gbsm.paths2rays( center_freq, tx_pos, rx_pos, fbs_pos, lbs_p
   default: None
 - **`tap`** — Tap index, see [[gbsm_rays]]; `None`: one tap per path, numbered as by [[ssf_rays]] with the ground
   reflection enabled: LOS 0, GR 3, the other paths 6, 9, … in path order; `(n_path,)`; default: None
-- **`gr_eps`** — Complex relative permittivity of the ground, imaginary part >= 0, e.g. `[5.0 + 0.3j]`; needed only
+- **`gr_eps`** — Complex relative permittivity of the ground, imaginary part <= 0, e.g. `[5.0 - 0.3j]`; needed only
   where a GR ray is recomputed, i.e. in the mobility `"drift"` at moved ends; `(n_freq,)`; default: None (also if empty)
 
 ## Output:

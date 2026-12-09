@@ -113,9 +113,9 @@ TEST_CASE("gbsm_rays - is_valid reports each failed check")
     SECTION("10 permittivity size")
     fails([](R &r) { r.gr_eps.resize(r.gr_eps.n_elem + 1); }, "Input 'rays.gr_eps' must be empty or have n_freq elements.");
     SECTION("10 permittivity real part")
-    fails([](R &r) { r.gr_eps(1).real(0.99); }, "Input 'rays.gr_eps' must be finite, with real part >= 1 and imaginary part >= 0.");
+    fails([](R &r) { r.gr_eps(1).real(0.99); }, "Input 'rays.gr_eps' must be finite, with real part >= 1 and imaginary part <= 0.");
     SECTION("10 permittivity imaginary part")
-    fails([](R &r) { r.gr_eps(0).imag(-0.01); }, "Input 'rays.gr_eps' must be finite, with real part >= 1 and imaginary part >= 0.");
+    fails([](R &r) { r.gr_eps(0).imag(0.01); }, "Input 'rays.gr_eps' must be finite, with real part >= 1 and imaginary part <= 0.");
     SECTION("11 scatterer sizes")
     fails([](R &r) { r.lbs_pos.reset(); },
           "Inputs 'rays.fbs_pos' and 'rays.lbs_pos' must both be empty or both have size [3, n_ray].");
