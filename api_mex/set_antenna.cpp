@@ -41,8 +41,8 @@ layout_out = quadriga_lib.set_antenna( layout_in, i_antenna, flags, i_node, cent
   Default: `[]` (none)
 - **`i_antenna`** — Antenna entries of the layout, 1-based as `i_antenna` of the nodes, 0 = generic antenna; one value
   for all chosen nodes or one per node in the order of `i_node`; `[]` = 0
-- **`flags`** — Options, a char array or a cell array of char arrays ([usage
-  notes](mex_api.html#sec-general-usage-notes)); default: none
+- **`flags`** — Options, a char array or a cell array of char arrays
+  ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'rx'`: set the antenna of Rx nodes (`layout_in.rx`); without it, of Tx nodes (`layout_in.tx`)
   - `'noeval'`: do not generate the antennas now; the nodes of new antennas use the generic antenna until
     [[eval_antennas]] is called, except `ula` and `3GPP` arrays and antennas with a `grip`, which the channel functions

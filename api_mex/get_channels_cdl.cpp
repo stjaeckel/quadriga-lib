@@ -62,8 +62,8 @@ Generate the channels of a CDL model of TR 38.901 or TR 38.811 with real antenna
   `[]`
 - **`window`** — Delay window `[start, end]` in s, 0 <= start <= end: rows with a scaled delay outside lose their power,
   both limits included (our reading of the brick-wall window of 7.7.1); default: `[]` (none)
-- **`flags`** — Options, a char array or a cell array of char arrays ([usage
-  notes](mex_api.html#sec-general-usage-notes)); default: none
+- **`flags`** — Options, a char array or a cell array of char arrays
+  ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'uplink'`: return the uplink (Notes); all inputs still describe the downlink
   - `'raw'`: the table powers after the K-factor, also after the window; without it, the path powers sum to 1, LOS
     included

@@ -32,8 +32,8 @@ layout_out = quadriga_lib.init_link_states( layout_in, method, o2i_low, flags, a
   or `'quadriga'`, see [[ssf_rays]] and [[generate_rays]]; default: `'38.901'`
 - **`o2i_low`** — Share of the low-loss model among the building UTs of UMa and UMi, in [0, 1]; the other families have
   one building model; `[]` = the share of TR 38.901 Table 7.8-1 (0.5); default: `[]`
-- **`flags`** — Options, a char array or a cell array of char arrays ([usage
-  notes](mex_api.html#sec-general-usage-notes)); default: none
+- **`flags`** — Options, a char array or a cell array of char arrays
+  ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'polvar'`: polarization power variability of TR 38.901 clause 7.6.16; TR methods only
   - `'sns'`: visibility regions at the Tx arrays (spatial non-stationarity at the TRP, TR 38.901 clause
     7.6.14.1.3, see [[ssf_rays]]), stored in the links as `sns`; [[generate_rays]] then draws the regions, and the

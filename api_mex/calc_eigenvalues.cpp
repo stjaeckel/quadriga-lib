@@ -37,8 +37,8 @@ ev = quadriga_lib.calc_eigenvalues( hmat, group_size, flags );
   input is accepted
 - **`group_size`** — Subcarriers per group, a divisor of `n_carrier`: 12 = one PRB, 1 = per subcarrier, 0 = all in one
   group; default: 12
-- **`flags`** — Options, a char array or a cell array of char arrays ([usage
-  notes](mex_api.html#sec-general-usage-notes)); default: none
+- **`flags`** — Options, a char array or a cell array of char arrays
+  ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'tx'`: eigenvalues of the Tx side; without it, of the Rx side
 
 ## Output:

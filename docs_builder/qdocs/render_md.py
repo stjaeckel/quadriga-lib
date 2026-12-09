@@ -91,7 +91,7 @@ def _rewrite(line, masked, location, lang, html):
         if m.group("wiki"):
             anchor = links.resolve(lang, m.group("wname"), bool(m.group("dot"))) if lang else None
             if anchor:
-                text = line[m.start("dot"):m.end("dot")] + line[m.start("wname"):m.end("wname")]
+                text = line[m.start("dot"):m.end("dot")] + links.link_text(lang, anchor, line[m.start("wname"):m.end("wname")])
                 src = "[%s](%s)" % (text, links.url("%s_api.html#%s" % (lang, anchor), location))
         elif m.group("raw"):
             if html:

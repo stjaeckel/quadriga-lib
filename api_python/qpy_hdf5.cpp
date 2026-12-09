@@ -116,8 +116,8 @@ Channel dict
 | `initial_position` | int | as left | 0-based index of the reference snapshot, mainly for internal use |
 
 - **Inputs**: all keys are optional, a missing key is an empty member; unknown keys raise `ValueError` unless
-  `strict` is `False` (argument of the call or key of the dict; see [General usage
-  notes](python_api.html#sec-general-usage-notes))
+  `strict` is `False` (argument of the call or key of the dict; see
+  [General usage notes](python_api.html#sec-general-usage-notes))
 SECTION_DESC!*/
 
 /*!MD

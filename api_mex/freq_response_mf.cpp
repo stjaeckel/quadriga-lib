@@ -38,8 +38,8 @@ hmat = quadriga_lib.freq_response_mf( coeff, delay, freq, freq_new, flags, i_sna
   allowed, only the first frequency is used), or a cell array as `coeff`
 - **`freq`** — Input frequencies in Hz, finite, strictly ascending; `[n_freq, 1]`
 - **`freq_new`** — Output carrier frequencies in Hz, finite; `[n_carrier, 1]`
-- **`flags`** — Options, a char array or a cell array of char arrays ([usage
-  notes](mex_api.html#sec-general-usage-notes)); default: none
+- **`flags`** — Options, a char array or a cell array of char arrays
+  ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'dephased'`: the coefficients carry no delay phase, so none is removed before the interpolation; without it, the
     delay phase is removed, as needed for the coefficients of [[get_channels_multifreq]] and [[get_channels_spherical]]
 - **`i_snap`** — 1-based indices of the snapshots to compute; `[n_out, 1]`; default: `[]` (all snapshots)

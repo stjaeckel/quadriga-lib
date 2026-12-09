@@ -44,8 +44,8 @@ Read a Wavefront `.obj` file and extract geometry, visual materials, and EM/acou
 - **`fn_csv`** *(optional)* — Path to an EM/acoustic material CSV; must contain a `name` column;
   unmatched faces map to index 0 (no material) unless the flag `'strictmtl'` is set; empty uses the built-in default
   table
-- **`flags`** — Options, a char array or a cell array of char arrays ([usage
-  notes](mex_api.html#sec-general-usage-notes)); default: none
+- **`flags`** — Options, a char array or a cell array of char arrays
+  ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'strictmtl'`: throw when a `usemtl` material is absent from the table; without it, such faces map to index 0
     (no material)
 

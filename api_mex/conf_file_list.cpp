@@ -27,8 +27,8 @@ List the scenarios defined by the conf files in a set of directories
 
 ## Inputs:
 - **`dirs`** — Directories, searched in this order; one string or a cell array of strings; can be an empty cell array
-- **`flags`** — Options, a char array or a cell array of char arrays ([usage
-  notes](mex_api.html#sec-general-usage-notes)); default (omitted, `[]` or `{}`): none
+- **`flags`** — Options, a char array or a cell array of char arrays
+  ([usage notes](mex_api.html#sec-general-usage-notes)); default (omitted, `[]` or `{}`): none
   - `'files'`: list the files only, without their short names, which is faster
   - `'nobuiltin'`: search only `dirs`, not the folder of the shipped conf files
 

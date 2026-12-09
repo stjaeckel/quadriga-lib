@@ -89,8 +89,8 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation
 - **`polmat`** — Jones matrices, real and imaginary parts interleaved (section description); `[8, n_path]`; vector
   form: cell array
 - **`center_freq`** — Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no delay phase (Notes); default: 0
-- **`flags`** — Options, a char array or a cell array of char arrays ([usage
-  notes](mex_api.html#sec-general-usage-notes)); default: none
+- **`flags`** — Options, a char array or a cell array of char arrays
+  ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'absolute'`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it (Notes)
   - `'losfirst'`: put the LOS path into an added slot 1, with zero power if there is none (Notes)
 - **`tx_element_gain`** — Complex gain of each Tx element for each input path, a factor on the coefficients of its

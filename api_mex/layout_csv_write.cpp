@@ -30,8 +30,8 @@ quadriga_lib.layout_csv_write( fn_tx, fn_rx, layout, flags );
 - **`fn_tx`**, **`fn_rx`** — Tx and Rx CSV files; `''` = not written; different files (also if the paths are spelled
   differently)
 - **`layout`** — Layout struct, must be valid; fields in [[layout]]
-- **`flags`** — Options, a char array or a cell array of char arrays ([usage
-  notes](mex_api.html#sec-general-usage-notes)); default: none
+- **`flags`** — Options, a char array or a cell array of char arrays
+  ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'full'`: every cell is written; without it, cells that the reader fills in are left empty
 
 ## Notes:

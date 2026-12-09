@@ -44,8 +44,8 @@ Calculate diffraction gain for multiple TX-RX pairs using a 3D triangular mesh
   default: `[]` (not using sub-meshes)
 - **`use_kernel`** — Kernel selection: 0 = auto, 1 = GENERIC, 2 = AVX2, 3 = CUDA; error if unavailable; auto as in [[ray_triangle_intersect]]; default: 0
 - **`gpu_id`** — CUDA device ID; ignored for non-CUDA kernels; default: 0
-- **`flags`** — Options, a char array or a cell array of char arrays ([usage
-  notes](mex_api.html#sec-general-usage-notes)); default: none
+- **`flags`** — Options, a char array or a cell array of char arrays
+  ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'scalar'`: scalar transmission (TE-only reflection coefficient, energy-conservation transmission) instead of EM
     TE/TM averaging
   - `'fspl'`: folds the geometric spreading loss into `gain`, making it an absolute propagation gain instead of a

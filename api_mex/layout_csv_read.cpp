@@ -90,8 +90,8 @@ Layout struct
 - Created by [[generate_layout]] or [[layout_csv_read]], stored by [[layout_csv_write]]; the other functions of this
   section take it or its node structs `tx`, `rx`, and those that change it return it
 - A 1x1 struct. `tx` and `rx` are structs of flat arrays, one table of nodes each: per-node fields have one entry per
-  node, per-row fields one per row; the fields are the columns of the [Layout CSV
-  files](formats.html#layout-csv-columns)
+  node, per-row fields one per row; the fields are the columns of the
+  [Layout CSV files](formats.html#layout-csv-columns)
 - `links` is written by [[init_link_states]] and read by the later stages, one entry per propagation link (one site,
   one terminal, one segment); it is not stored in the CSV files; [[get_link_lsp]] gives the large-scale parameters of the
   links
@@ -200,8 +200,8 @@ Read the Tx and Rx CSV files of a layout
 - **`fn_tx`**, **`fn_rx`** — Tx and Rx CSV files; `''` = no Tx nodes or no Rx nodes
 - **`center_freq`** — Simulation frequencies in [Hz], strictly ascending and positive; `[]` = from the files; default:
   `[]`; `[n_freq]`
-- **`flags`** — Options, a char array or a cell array of char arrays ([usage
-  notes](mex_api.html#sec-general-usage-notes)); default: none
+- **`flags`** — Options, a char array or a cell array of char arrays
+  ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'noeval'`: do not generate the antennas: `antenna` stays empty, `antenna_args` and `i_antenna` are kept, and
     the nodes use the generic antenna until [[eval_antennas]] is called, except `ula` and `3GPP` arrays and antennas
     with a `grip`, which the channel functions and [[attach_terminals]] reject

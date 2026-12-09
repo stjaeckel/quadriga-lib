@@ -82,8 +82,8 @@ Arrayant dict
 
 - **Inputs**: `e_theta`, `e_phi`, `azimuth_grid` and `elevation_grid` are mandatory; the others are optional (defaults:
   identity port weights, zero positions, 299792458 Hz). Real arrays are accepted for the complex keys. Unknown keys
-  raise `ValueError` unless `strict` is `False` (argument of the call or key of the dict; see [General usage
-  notes](python_api.html#sec-general-usage-notes))
+  raise `ValueError` unless `strict` is `False` (argument of the call or key of the dict; see
+  [General usage notes](python_api.html#sec-general-usage-notes))
 - **Empty keys**: all functions give the same results for an empty `element_pos` and empty port weights as for zeros
   and identity, except the IRS array of [[channel.irs]], whose port weights hold the IRS weights and must be given
 SECTION_DESC!*/

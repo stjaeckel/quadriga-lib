@@ -37,8 +37,8 @@ quadriga_lib.mitsuba_xml_file_write( fn, vert_list, face_ind, obj_ind, mtl_ind, 
 - **`mtl_names`** — Material names; cell array of strings; length must equal `max(mtl_ind)`
 - **`bsdf`** — BSDF material parameters per material; ignored by Sionna RT, used only by the Mitsuba renderer;
   see [[obj_file_read]] for the columns; `[numel(mtl_names), 17]`; default: `[]` (none)
-- **`flags`** — Options, a char array or a cell array of char arrays ([usage
-  notes](mex_api.html#sec-general-usage-notes)); default: none
+- **`flags`** — Options, a char array or a cell array of char arrays
+  ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'itu'`: map the material names to the ITU presets recognised by Sionna RT
 
 ## See also:

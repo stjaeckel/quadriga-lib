@@ -36,8 +36,8 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
   member that determines the links changed since then
 - **`rays`** — Rays of the links from [[generate_rays]], possibly edited, with the frequencies of the layout; cell array
   `[n_out, 1]` of `1xN` struct arrays, `N = 1` or `n_freq`
-- **`flags`** — Options, a char array or a cell array of char arrays ([usage
-  notes](mex_api.html#sec-general-usage-notes)); default: none
+- **`flags`** — Options, a char array or a cell array of char arrays
+  ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'rays'`: one path per ray; without it, the rays summed per tap, see [[gbsm_channel]]
   - `'phase'`: mobility with plane waves, delays and angles fixed over a segment; the default for the TR methods
   - `'drift'`: mobility with spherical waves, delays and angles follow the node, needs rays with scatterers; the

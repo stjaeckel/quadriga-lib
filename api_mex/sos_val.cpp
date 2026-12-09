@@ -214,9 +214,9 @@ val = quadriga_lib.sos_val( spatial_freq, sos_phase, pos, pos_b, spatial_freq_sc
 - **`spatial_freq_scale_b`** — Spatial-frequency scale of the second device, i.e. decorrelation distance of the
   first device divided by that of the second; must be > 0; other than 1 requires `pos_b` and
   flags without `'reciprocal'`; default: 1
-- **`flags`** — Options, a char array or a cell array of char arrays ([usage
-  notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'reciprocal'}`; `{}` = none; a given list
-  replaces the default list
+- **`flags`** — Options, a char array or a cell array of char arrays
+  ([usage notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'reciprocal'}`; `{}` = none; a
+  given list replaces the default list
   - `'reciprocal'`: two devices: the value does not change when the devices swap positions
   - `'uniform'`: values Uniform between 0 and 1; without it, Normal(0,1)
 - **`use_kernel`** — Compute kernel: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2 (error if

@@ -76,7 +76,7 @@ def _wikilink_rule(lang):
             if member:
                 state.pending = state.pending[:-1]
             state.push("link_open", "a", 1).attrs = {"href": "%s_api.html#%s" % (lang, anchor)}
-            state.push("text", "", 0).content = ("." if member else "") + name
+            state.push("text", "", 0).content = ("." if member else "") + links.link_text(lang, anchor, name)
             state.push("link_close", "a", -1)
         state.pos = end + 2
         return True

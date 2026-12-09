@@ -93,7 +93,7 @@ def test_named_block_entry_and_navigation(named_repo, run_site):
     assert mex.index("Overview of the array") < mex.index('id="arrayant"') < mex.index('id="arrayant_interpolate"')
     entry = mex[mex.index('<article class="fn-entry named" id="arrayant">'):]
     assert "fn-brief" not in entry[:entry.index("</article>")]  # a named block has no summary line
-    assert 'fields in <a href="#arrayant">arrayant</a>' in mex
+    assert 'fields in <a href="#arrayant">Arrayant struct</a>' in mex  # the title of the MATLAB block
     cpp = (named_repo / "website/cpp_api.html").read_text(encoding="utf-8")
     assert 'href="mex_api.html#arrayant">MATLAB</a>' in cpp and 'href="python_api.html#arrayant">Python</a>' in cpp
 

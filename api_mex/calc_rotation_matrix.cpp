@@ -28,8 +28,8 @@ rotation = quadriga_lib.calc_rotation_matrix( orientation, flags );
 
 ## Inputs:
 - **`orientation`** — Euler angles (bank, tilt, heading); `[3, n_row, n_col]` or `[3, n_mat]` or `[3]`
-- **`flags`** — Options, a char array or a cell array of char arrays ([usage
-  notes](mex_api.html#sec-general-usage-notes)); default: none
+- **`flags`** — Options, a char array or a cell array of char arrays
+  ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'transpose'`: return the transpose of the rotation matrix
 
 ## Output:

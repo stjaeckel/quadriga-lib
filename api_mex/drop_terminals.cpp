@@ -41,8 +41,8 @@ layout_out = quadriga_lib.drop_terminals( layout_in, n_ut, bounds, ut, indoor, u
   only these. A NaN z gets the usual UT height (Notes); a UT within 1e-4 m of a site or of its wrap images has no link
   and raises an error; `[3, n_pos]`; default: `[]`
 
-- **`flags`** — Options, a char array or a cell array of char arrays ([usage
-  notes](mex_api.html#sec-general-usage-notes)); default: none
+- **`flags`** — Options, a char array or a cell array of char arrays
+  ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'global'`: `n_ut` UTs in total, uniform over all cells; without it, `n_ut` UTs in each cell
 - **`options`** — Struct: `p_residential` (scenario SMa), share of residential buildings, 0 to 1, as in
   [[generate_layout]]; other fields raise an error (the other options of [[generate_layout]] set the preset layout, not

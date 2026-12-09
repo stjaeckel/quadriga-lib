@@ -42,8 +42,8 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation at
   `[2, n_path, n_freq]` for a scalar coefficient (real and imaginary part, sound)
 - **`freq`** — Sample frequencies of `path_gain` and `polmat` in Hz, > 0, in any order; `[n_freq, 1]`, at least one
 - **`freq_new`** — Output frequencies in Hz, > 0; `[n_freq_new, 1]`, at least one
-- **`flags`** — Options, a char array or a cell array of char arrays ([usage
-  notes](mex_api.html#sec-general-usage-notes)); default: none
+- **`flags`** — Options, a char array or a cell array of char arrays
+  ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'absolute'`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it
   - `'losfirst'`: put the LOS path into an added slot 1, with zero power if there is none
 - **`propagation_speed`** — Wave speed in m/s, > 0; default: 299792458

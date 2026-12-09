@@ -162,6 +162,30 @@ def test_e_wrap(tmp_path):
     assert error_ids(diag) == [(24, "E-wrap")]
 
 
+def test_e_link_split_across_lines(tmp_path):
+    _, diag = parse(tmp_path, "cpp", SECTION + md("# f", "B", "## Declaration:", "## Inputs:",
+                                                  "- **`x`** — Options ([usage", "  notes](cpp_api.html#x)); more",
+                                                  "- **`y`** — See [[get", "  _channels]]",
+                                                  "- **`z`** — See [the", "  notes](a.html) and [b](a.html#x", "  )",
+                                                  "- **`w`** — See [text]", "  (a.html)"))
+    assert error_ids(diag) == [(9, "E-link"), (11, "E-link"), (13, "E-link"), (14, "E-link"), (16, "E-link")]
+    assert "E-link: a link is split across lines" in errors(diag)[0]
+    _, diag = parse(tmp_path / "desc", "cpp", SECTION + "/*!SECTION_DESC\nSee [General usage\nnotes](a.html)\n"
+                    "SECTION_DESC!*/\n")
+    assert error_ids(diag) == [(5, "E-link")]
+    # fine: links on one line, a link or [[name]] at the end of a line before '(', intervals, code and fences
+    _, diag = parse(tmp_path / "ok", "cpp", SECTION + md("# f", "B", "## Declaration:", "~~~", "a[0", "](b)", "~~~",
+                                                         "Uplink of [[get_channels]]", "(`uplink`), share in [0, 1]",
+                                                         "(presets with O2I); see [a](b.html)", "(text) and `[x`",
+                                                         "`](y)` in code, a range [0, 1)", "more text"))
+    assert errors(diag) == []
+
+
+def test_e_link_split_on_content_page(tmp_path):
+    lines = ["Text [the", "notes](faq.html) here", "", "Fine [x](y.html)"]
+    assert docblocks.split_link_errors(lines) == [0]
+
+
 def test_e_heading_setext_and_indented(tmp_path):
     _, diag = parse(tmp_path, "cpp", SECTION + md("# f", "B", "", "Intro text", "----------", "",
                                                   "  ## Indented heading", "## Declaration:", "```", "Code",

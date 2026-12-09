@@ -61,9 +61,9 @@ Remove the sample mean of sum-of-sinusoids generators over a set of positions
   `[n_pos, 1]`, `[n_pos, 2]` or `[n_pos, 3]` as for `pos`
 - **`spatial_freq_scale_b`** — Spatial-frequency scale of the second device as in [[sos_val]]; must be > 0;
   other than 1 requires `pos_b` and flags without `'reciprocal'`; default: 1
-- **`flags`** — Options, a char array or a cell array of char arrays ([usage
-  notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'reciprocal'}`; `{}` = none; a given list
-  replaces the default list
+- **`flags`** — Options, a char array or a cell array of char arrays
+  ([usage notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'reciprocal'}`; `{}` = none; a
+  given list replaces the default list
   - `'reciprocal'`: two devices: the reciprocal mode of [[sos_val]]
 
 ## Outputs:

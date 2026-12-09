@@ -68,8 +68,30 @@ def test_named_blocks_resolve(named_repo):
     assert links.resolve("mex", "ARRAYANT", False) == "arrayant"
     assert links.resolve("python", "arrayant", False) == "arrayant"
     assert links.resolve("cpp", "arrayant", False) == "arrayant"  # the class
-    assert b"fields in [arrayant](#arrayant)" in mapping["api/mex/array-antenna-functions.md"]
-    assert b"fields in [arrayant](#arrayant)" in mapping["quadriga_lib_api_mex.md"]
+    assert b"fields in [Arrayant struct](#arrayant)" in mapping["api/mex/array-antenna-functions.md"]
+    assert b"fields in [Arrayant struct](#arrayant)" in mapping["quadriga_lib_api_mex.md"]
+
+
+def test_named_block_link_text(named_repo):
+    """[[name]] of a MATLAB or Python data block shows its title there; C++ pages and blocks with the same title in C++
+    keep the name."""
+    f = named_repo / "api_python" / "qpy_arrayant_types.cpp"
+    f.write_text(f.read_text(encoding="utf-8") + "\n/*!SECTION_DESC\n# random_sets\nRandom sets\n\n- See [[arrayant]] "
+                 "and [[random_sets]]\nSECTION_DESC!*/\n", encoding="utf-8")
+    f = named_repo / "src" / "qd_tools.cpp"
+    f.write_text(f.read_text(encoding="utf-8") + "\n/*!SECTION_DESC\n# random_sets\nRandom sets\n\n- See [[arrayant]] "
+                 "and [[random_sets]]\nSECTION_DESC!*/\n", encoding="utf-8")
+    model, mapping, diag = build(named_repo)
+    assert diag.errors == 0, diag.lines
+    assert links.link_text("mex", "arrayant", "arrayant") == "Arrayant struct"
+    assert links.link_text("python", "arrayant", "arrayant") == "Arrayant dict"
+    assert links.link_text("cpp", "arrayant", "arrayant") == "arrayant"
+    assert links.link_text("python", "random_sets", "random_sets") == "random_sets"  # same title in C++
+    assert links.link_text("mex", "arrayant_interpolate", "ARRAYANT_INTERPOLATE") == "ARRAYANT_INTERPOLATE"
+    py = mapping["quadriga_lib_api_python.md"]
+    assert b"See [Arrayant dict](#arrayant) and [random_sets](#random_sets)" in py
+    cpp = mapping["quadriga_lib_api_cpp.md"]
+    assert b"See [arrayant](#arrayant) and [random_sets](#random_sets)" in cpp
 
 
 def test_named_block_e_link(named_repo, run_docs):

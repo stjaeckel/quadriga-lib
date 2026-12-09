@@ -61,8 +61,8 @@ layout = quadriga_lib.generate_layout( type, n_ut, center_freq, spacing, grid, a
   height (Notes); a UT within 1e-4 m of a site or of its wrap images has no link and throws; not for the road presets;
   `[3, n_pos]`; default: `[]`
 
-- **`flags`** — Options, a char array or a cell array of char arrays ([usage
-  notes](mex_api.html#sec-general-usage-notes)); default: none
+- **`flags`** — Options, a char array or a cell array of char arrays
+  ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'global'`: `n_ut` UTs in total, uniform over all cells; without it, `n_ut` UTs in each cell; no effect for the TR
     37.885 presets
   - `'urllc'`: the URLLC configuration of `M.2412_UrbanMacro` (Notes); without it, mMTC; other presets raise an error

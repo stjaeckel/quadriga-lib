@@ -170,8 +170,8 @@ Layout dict
 - **Rows of a node**: the rows of node `i` are `offset[i]` to `offset[i + 1] - 1` (the last node to the end), so each
   node has at least one row
 - **Inputs**: a key that is missing or None takes the value of an empty member. Unknown keys raise `ValueError` unless
-  `strict` is `False` (argument of the call or key of the dict; see [General usage
-  notes](python_api.html#sec-general-usage-notes)); each nested dict has its own `strict`
+  `strict` is `False` (argument of the call or key of the dict; see
+  [General usage notes](python_api.html#sec-general-usage-notes)); each nested dict has its own `strict`
 - **Wrap vectors**: two vectors form a reduced basis,
   $0 \le a_1 \cdot a_2 \le \min(\lvert a_1 \rvert^2, \lvert a_2 \rvert^2) / 2$, so that $\pm a_1$, $\pm a_2$ and
   $\pm(a_1 - a_2)$ are the shortest lattice vectors

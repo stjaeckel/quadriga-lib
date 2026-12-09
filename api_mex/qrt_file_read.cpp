@@ -33,8 +33,8 @@ Read the paths of CIRs from a QRT file
 - **`fn`** — File name
 - **`i_cir`** — CIR indices, 1-based, at most `n_cir`; `[n_out, 1]`; default: `[]` (all CIRs of the file)
 - **`i_orig`** — Origin index, 1-based, at most `n_orig`; default: 1
-- **`flags`** — Options, a char array or a cell array of char arrays ([usage
-  notes](mex_api.html#sec-general-usage-notes)); default: none
+- **`flags`** — Options, a char array or a cell array of char arrays
+  ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'uplink'`: origin = Rx, destination = Tx; without it, origin = Tx, destination = Rx (Notes)
   - `'raw'`: `polmat` as stored and only the propagation loss in `path_gain`; without it, `polmat` scaled to a
     largest column power of 1 (uplink: row power), its power moved to `path_gain` (Notes)

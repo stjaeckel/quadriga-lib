@@ -159,6 +159,70 @@ def wrap_errors(lines):
     return out
 
 
+SPLIT_LINK_MESSAGE = "E-link: a link is split across lines; keep [text](target) on one line"
+_CODE_SPAN_RE = re.compile(r"(`+)(?:(?!\1).)+?\1")
+
+
+def _mask_code(ln):
+    """The line with escapes and code spans (closed on the line) replaced by spaces, same length."""
+    ln = re.sub(r"\\.", "  ", ln)
+    return _CODE_SPAN_RE.sub(lambda m: " " * len(m.group()), ln)
+
+
+def _open_bracket(ln):
+    """Column of the last '[' on the line that has no matching ']' after it, or None."""
+    stack = []
+    for k, c in enumerate(ln):
+        if c == "[":
+            stack.append(k)
+        elif c == "]" and stack:
+            stack.pop()
+    return stack[-1] if stack else None
+
+
+def _closing_bracket(ln):
+    """Column of the first ']' on the line that closes no '[' before it, or None."""
+    depth = 0
+    for k, c in enumerate(ln):
+        if c == "[":
+            depth += 1
+        elif c == "]":
+            if not depth:
+                return k
+            depth -= 1
+    return None
+
+
+def _text_at_end(ln):
+    """True if the line ends with '[text]' (not '[[name]]'), which a '(target)' on the next line would make a link."""
+    ln = ln.rstrip()
+    if not ln.endswith("]") or ln.endswith("]]"):
+        return False
+    k = _open_bracket(ln[:-1])
+    return k is not None and ln[k - 1:k] != "["
+
+
+def split_link_errors(lines):
+    """Line indices (of the first line) of links broken across two lines, outside fences: a '[[' whose ']]' is on the
+    next line, link text whose '](' is on the next line, '[text]' at the end of a line with '(target)' at the start
+    of the next, and a target '](...' that runs over the line end. Markdown shows each of these as literal text."""
+    states, _ = fence_states(lines)
+    out = []
+    for i in range(len(lines) - 1):
+        if states[i] or states[i + 1] or not lines[i].strip() or not lines[i + 1].strip():
+            continue
+        cur, nxt = _mask_code(lines[i]), _mask_code(lines[i + 1]).lstrip()
+        k = _open_bracket(cur)
+        close = _closing_bracket(nxt)
+        target = re.search(r"\]\([^)\s]*$", cur)
+        text_end = _text_at_end(cur)
+        if (k is not None and close is not None and (nxt[close + 1:close + 2] in ("(", "]")
+                                                       or cur[k - 1:k] == "[")) or target or (
+                text_end and re.match(r"\([^()\s]*\)", nxt)):
+            out.append(i)
+    return out
+
+
 _UNDERLINE_RE = re.compile(r"^ {0,3}(=+|-+)\s*$")
 _INDENTED_HEADING_RE = re.compile(r"^\s+#{1,6}(\s|$)")
 _NOT_PARAGRAPH_RE = re.compile(r"^(#{1,6}(\s|$)|>|\||```|~~~|<)")
@@ -196,12 +260,14 @@ def heading_errors(lines, page=False):
 
 
 def block_errors(lines, path, first, diag, page=False):
-    """Report E-table, E-wrap and E-heading for the lines of a block part or page body;
+    """Report E-table, E-wrap, E-heading and split links (E-link) for the lines of a block part or page body;
     first is the line of lines[0]; page=True for prose pages (a '#' heading is an error there)."""
     for k in table_errors(lines):
         diag.error(path, first + k, TABLE_MESSAGE)
     for k in wrap_errors(lines):
         diag.error(path, first + k, WRAP_MESSAGE)
+    for k in split_link_errors(lines):
+        diag.error(path, first + k, SPLIT_LINK_MESSAGE)
     for k, message in heading_errors(lines, page):
         diag.error(path, first + k, message)
 

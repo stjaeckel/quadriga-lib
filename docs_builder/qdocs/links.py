@@ -17,6 +17,8 @@ FULL_FILES = {config.TWINS["%s_api" % lang] for lang in config.LANGS}
 
 # lang -> {anchor: (section slug, True for a section id)}; filled by set_index()
 _API = {lang: {} for lang in config.LANGS}
+# lang -> {anchor of a named section description: link text of [[name]]}; filled by set_index()
+_TEXT = {lang: {} for lang in config.LANGS}
 # anchor on formats.html -> (format file stem, True for the section id of the format); filled by set_formats()
 _FORMATS = {}
 
@@ -121,7 +123,19 @@ def match_named(api):
 
 
 def set_index(api, diag):
-    """Index the anchors of each API page for url(); two equal anchors on one page are E-anchor."""
+    """Index the anchors of each API page for url(); two equal anchors on one page are E-anchor.
+    Also set the link text of [[name]] for the named section descriptions of MATLAB and Python whose title differs
+    from the C++ entry of that name (the title of a C++ block of the same id, else the name): there the block is a
+    data structure of that language, such as 'Ray struct' or 'Layout dict'."""
+    cpp_titles = {n.name: n.title for sec in api["cpp"].sections for n in sec.named} if "cpp" in api else {}
+    for lang in _TEXT:
+        _TEXT[lang] = {}
+        if lang == "cpp" or lang not in api:
+            continue
+        for sec in api[lang].sections:
+            for n in sec.named:
+                if n.title != cpp_titles.get(n.name, n.name):
+                    _TEXT[lang][n.name] = n.title
     for lang, page in api.items():
         index = _API[lang] = {}
 
@@ -163,6 +177,11 @@ def resolve(lang, name, member):
         anchor = anchor.lower()
     entry = _API[lang].get(anchor)
     return anchor if entry and not entry[1] else None
+
+
+def link_text(lang, anchor, written):
+    """Link text of a resolved [[name]]: the title of a MATLAB or Python data block (see set_index), else as written."""
+    return _TEXT[lang].get(anchor, written)
 
 
 def site_path(target):

@@ -26,8 +26,8 @@ Construct a geodesic polyhedron from recursive icosahedron subdivision
 ## Inputs:
 - **`n_div`** — Number of subdivisions; generates 20 · n_div² faces
 - **`radius`** — Radius of icosphere in meters; finite and positive
-- **`flags`** — Options, a char array or a cell array of char arrays ([usage
-  notes](mex_api.html#sec-general-usage-notes)); default: none
+- **`flags`** — Options, a char array or a cell array of char arrays
+  ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'xyz'`: output directions in Cartesian coordinates; without it, as spherical azimuth/elevation
 
 ## Outputs:
