@@ -28,33 +28,33 @@ rnd = quadriga_lib.gbsm.draw( scenpar, set_type, sos_phase, tx_pos, rx_pos, *, f
 ```
 
 ## Inputs:
-- **`scenpar`** — Scenario parameters, see the [scenario keys](formats.html#conf-keys); the function uses the
-  decorrelation distances of the set (see [[random_sets]]), `NumClusters` and `NumSubPaths` (the size of the set) and,
-  for `"ray"`, the `PerClusterDS*` keys, `PerClusterAS_A` and `PerClusterAS_D`
+- **`scenpar`** — Scenario parameters (from [[conf_file_read]]); used: the decorrelation distances of the set (see
+  [[random_sets]]), `NumClusters` and `NumSubPaths` (the size of the set) and, for `"ray"`, the `PerClusterDS*` keys,
+  `PerClusterAS_A` and `PerClusterAS_D`
 - **`set_type`** — Random set: `"lsf"`, `"cluster"`, `"sns"`, `"clsf"` or `"ray"`; the one used for [[gbsm.init]]; str
-- **`sos_phase`** — SOS phases from [[gbsm.init]], finite; `n_coeff` sinusoids (set by `preset`) for each of the `n_gen`
-  columns of the set; `(n_coeff, n_gen, 2)`
+- **`sos_phase`** — SOS phases (from [[gbsm.init]]), finite; `n_coeff` sinusoids (set by `preset`) for each of the
+  `n_gen` columns of the set; `(n_coeff, n_gen, 2)`
 - **`tx_pos`** — Tx positions in m; used only with `"dual"`, else it may be `None` or empty; `(3,)`, `(3, 1)`, `(1, 3)`
   or `(3, n_link)`
-- **`rx_pos`** — Rx positions in m; `(3, n_link)`; empty = no links
+- **`rx_pos`** — Rx positions in m; empty = no links; `(3, n_link)`
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
   `None` = none
   - `"dual"`: Tx and Rx both move (Notes, **Dual mobility**)
   - `"3d"`: 3D mode; without it, 2D mode (TR); `"3D"` is accepted too
 - **`i_freq`** — Frequency index of the set, as for [[gbsm.init]]; not used by `"lsf"`, `"cluster"` and `"sns"`;
   default: -1
-- **`sos_rotation`** — Rotation of the frequency set from [[gbsm.init]] (`rotate = True`), orthogonal within 1e-6;
+- **`sos_rotation`** — Rotation of the frequency set (from [[gbsm.init]] with `rotate = True`), orthogonal within 1e-6;
   `None` or empty = no rotation; `(3, 3)`; default: None
 - **`preset`** — Preset of [[gbsm.init]]; default: `"Comb256"`
 - **`floor_id`** — Floor number of the UT per link, ground floor 0 (a label; `n_fl - 1` for the UT heights of TR 38.901
   Table 7.2-1, 0 for outdoor UTs); int or float array; `None` or empty = floor 0; 2D mode only; `(n_link,)`; default:
   None
-- **`center_freq`** — Carrier frequencies in Hz; required by the `"ray"` sets, whose block 14 uses the c_DS of frequency
-  `i_freq` or, for `i_freq = -1`, their mean c_DS: pass the list of the simulation (for -1 the same list as to
-  [[ssf_rays]]); not used by the other sets; `(n_freq,)`; default: None
+- **`center_freq`** — Carrier frequencies in Hz, finite and > 0; required by the `"ray"` sets, whose block 14 uses the
+  c_DS of frequency `i_freq` or, for `i_freq = -1`, their mean c_DS: pass the list of the simulation (for -1 the same
+  list as to [[ssf_rays]]); not used by the other sets; `(n_freq,)`; default: None
 
 ## Output:
-- **`rnd`** — Random values; `(n_link, n_gen)`
+- **`rnd`** — Random values (used by [[lsp_generate]], [[path_loss]], [[ssf_clusters]], [[ssf_rays]]); `(n_link, n_gen)`
 
 ## Notes:
 - **Dual mobility** (`"dual"`): Tx and Rx both move; each column is the two-device generator of [[sos.val]] with the
@@ -130,8 +130,8 @@ sos_phase, sos_rotation = quadriga_lib.gbsm.init( scenpar, set_type, *, flags, i
 ```
 
 ## Inputs:
-- **`scenpar`** — Scenario parameters, see the [scenario keys](formats.html#conf-keys); the function uses `NumClusters`
-  and `NumSubPaths` (the size of the set) and, for the bias removal, the decorrelation distances of the `"lsf"` set
+- **`scenpar`** — Scenario parameters (from [[conf_file_read]]); used: `NumClusters` and `NumSubPaths` (the size of the
+  set) and, for the bias removal, the decorrelation distances of the `"lsf"` set
 - **`set_type`** — Random set: `"lsf"`, `"cluster"`, `"sns"`, `"clsf"` or `"ray"`, see [[random_sets]]; str
 - **`flags`** — Options of the bias removal, a `str` or a list of `str`
   ([usage notes](python_api.html#sec-general-usage-notes)); default: `None` = none
@@ -149,9 +149,9 @@ sos_phase, sos_rotation = quadriga_lib.gbsm.init( scenpar, set_type, *, flags, i
 - **`rotate`** — `True`: rotate the frequency set and return the rotation; default: False
 
 ## Outputs:
-- **`sos_phase`** — SOS phases in rad, in
-  [-pi, pi), row = sinusoid, column = generator; slice 0 = Rx side, slice 1 = Tx side; `(n_coeff, n_gen, 2)`
-- **`sos_rotation`** — Random rotation of the frequency set, to pass on to [[gbsm.draw]]; `rotate = True` only; `(3, 3)`
+- **`sos_phase`** — SOS phases in rad (used by [[gbsm.draw]]), in [-pi, pi), row = sinusoid, column = generator;
+  slice 0 = Rx side, slice 1 = Tx side; `(n_coeff, n_gen, 2)`
+- **`sos_rotation`** — Random rotation of the frequency set (used by [[gbsm.draw]]); `rotate = True` only; `(3, 3)`
 
 ## Notes:
 - **Bias removal**: [[sos.remove_bias]] sets the sample mean of columns 0 to 8 of the `"lsf"` set over the links (in 2D

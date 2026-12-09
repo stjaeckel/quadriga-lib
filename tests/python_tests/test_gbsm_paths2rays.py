@@ -69,7 +69,7 @@ class test_case(unittest.TestCase):
         npt.assert_allclose([r["aod"][2], r["eod"][2]], [np.arctan2(v[1], v[0]), np.arctan2(v[2], np.hypot(v[0], v[1]))],
                             atol=1e-14, rtol=0)
         # Round trip: the paths of "drift" at the same positions are the input paths
-        out = gbsm.ssf_paths(r, np.zeros(2), mobility="drift")
+        out = gbsm.ssf_paths(r, flags="drift")
         npt.assert_allclose(out[0], self.pg, atol=1e-20, rtol=0)
         npt.assert_allclose(out[1], self.pl, atol=1e-9, rtol=0)
         npt.assert_allclose(out[2], self.M, atol=1e-14, rtol=0)

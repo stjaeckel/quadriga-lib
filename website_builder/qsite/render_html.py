@@ -314,7 +314,7 @@ def publications(ctx, data, path):
 
     groups = []
     for g in data["group"]:
-        entries = [{"year": e["year"], "title": e["title"], "meta": "%s · %s" % (e["authors"], e["venue"]),
+        entries = [{"id": e.get("id"), "year": e["year"], "title": e["title"], "meta": "%s · %s" % (e["authors"], e["venue"]),
                     "links": [(k["label"], links.url(k["url"], ctx.location)) for k in e["link"]]}
                    for e in g["entry"]]
         groups.append({"id": g["id"], "title": g["title"], "intro": text(g.get("intro", "")),

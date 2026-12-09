@@ -128,8 +128,7 @@ TEST_CASE("ssf_rays - output layout: entries, sizes, path types, taps and empty 
             const arma::uword F = std::string(method) == "38.901" ? 1 : 2, Fo = qd ? F : 1;
             rays_in_t in = make_rays_in(scen("UMa_LOS", gr), 3, method, 11, F);
             in.i_freq = qd ? 0 : F - 1;
-            std::vector<quadriga_lib::gbsm_rays> rays(7); // resized to n_link
-            call(in, rays);
+            const auto rays = call(in);
             INFO("method " << method << ", GR " << gr);
             REQUIRE(rays.size() == 3);
             const arma::uword N = in.N, M = in.M, G = in.G, n_ray = 1 + G + N * M;
@@ -596,76 +595,20 @@ TEST_CASE("ssf_rays - a link does not depend on the other links")
     }
 }
 
-TEST_CASE("ssf_rays - pre-sized entries are written in place")
-{
-    // Every attribute on strict external memory of the right size, filled with NaN: written completely, no
-    // reallocation; entries of other sizes are resized
-    const rays_in_t in = make_rays_in(scen("UMa_LOS", true), 3, "38.901", 101);
-    const auto ref = call(in);
-    const arma::uword n_ray = ref[0].n_ray();
-    std::vector<double> buf(3 * (3 + 3 + 1 + 6 * n_ray + 8 * n_ray), NAN);
-    std::vector<unsigned> ubuf(3 * 2 * n_ray, 99);
-    std::vector<std::complex<double>> cbuf(3, std::complex<double>(NAN, NAN));
-    std::vector<quadriga_lib::gbsm_rays> rays(3);
-    std::vector<const void *> ptr;
-    double *p = buf.data();
-    unsigned *u = ubuf.data();
-    std::complex<double> *c = cbuf.data();
-    auto vec = [&](arma::vec &x, arma::uword n)
-    { x.~Col(), new (&x) arma::vec(p, n, false, true), ptr.push_back(p), p += n; };
-    auto pos = [&](arma::mat &x)
-    { x.~Mat(), new (&x) arma::mat(p, 3, 1, false, true), ptr.push_back(p), p += 3; };
-    auto u32 = [&](arma::u32_vec &x, arma::uword n)
-    { x.~Col(), new (&x) arma::u32_vec(u, n, false, true), ptr.push_back(u), u += n; };
-    for (auto &r : rays)
-    {
-        pos(r.tx_pos), pos(r.rx_pos), vec(r.center_freq, 1), vec(r.delay, n_ray);
-        r.power.~Mat(), new (&r.power) arma::mat(p, n_ray, 1, false, true), ptr.push_back(p), p += n_ray;
-        vec(r.aod, n_ray), vec(r.eod, n_ray), vec(r.aoa, n_ray), vec(r.eoa, n_ray);
-        r.polmat.~Cube(), new (&r.polmat) arma::cube(p, 8, n_ray, 1, false, true), ptr.push_back(p), p += 8 * n_ray;
-        r.gr_eps.~Col(), new (&r.gr_eps) arma::cx_vec(c, 1, false, true), ptr.push_back(c), ++c;
-        u32(r.path_type, n_ray), u32(r.tap, n_ray);
-    }
-    CHECK_NOTHROW(call(in, rays));
-    size_t j = 0;
-    for (arma::uword l = 0; l < 3; ++l)
-    {
-        const auto &r = rays[l];
-        for (const void *q : {(const void *)r.tx_pos.memptr(), (const void *)r.rx_pos.memptr(),
-                              (const void *)r.center_freq.memptr(), (const void *)r.delay.memptr(),
-                              (const void *)r.power.memptr(), (const void *)r.aod.memptr(),
-                              (const void *)r.eod.memptr(), (const void *)r.aoa.memptr(), (const void *)r.eoa.memptr(),
-                              (const void *)r.polmat.memptr(), (const void *)r.gr_eps.memptr(),
-                              (const void *)r.path_type.memptr(),
-                              (const void *)r.tap.memptr()})
-            CHECK(q == ptr[j++]);
-        CHECK(same(r, ref[l]));
-    }
-
-    // Wrong sizes and stale scatterers are replaced
-    std::vector<quadriga_lib::gbsm_rays> other(2);
-    other[0] = ref[2], other[0].delay.zeros(5), other[0].polmat.zeros(8, 2, 3), other[0].fbs_pos.zeros(3, n_ray);
-    other[0].lbs_pos.zeros(3, n_ray), other[0].fallback.zeros(n_ray), other[0].gr_eps.reset();
-    call(in, other);
-    REQUIRE(other.size() == 3);
-    for (arma::uword l = 0; l < 3; ++l)
-        CHECK(same(other[l], ref[l]));
-
-    // Entries of a call with ground reflection reused without it: the permittivity is cleared
-    const rays_in_t no_gr = make_rays_in(scen("UMa_LOS"), 3, "38.901", 102);
-    const auto ref_no_gr = call(no_gr);
-    call(no_gr, other);
-    for (arma::uword l = 0; l < 3; ++l)
-    {
-        CHECK(other[l].gr_eps.empty());
-        CHECK(same(other[l], ref_no_gr[l]));
-    }
-}
-
-TEST_CASE("ssf_rays - random false gives zero initial phases")
+TEST_CASE("ssf_rays - nophase gives zero initial phases, the default random ones")
 {
     rays_in_t in = make_rays_in(scen("UMi_NLOS", true), 3, "38.901", 111);
-    in.random = false;
+
+    // Default (no flag): random initial phases, so the NLOS rays have imaginary parts
+    for (const auto &r : call(in))
+    {
+        double im = 0.0;
+        for (arma::uword i = 2; i < r.n_ray(); ++i)
+            im = std::max(im, std::abs(r.polmat(1, i, 0)) + std::abs(r.polmat(7, i, 0)));
+        CHECK(im > 0.1);
+    }
+
+    in.random = false; // flag "nophase"
     const auto rays = call(in);
     for (arma::uword l = 0; l < 3; ++l)
     {
@@ -720,11 +663,9 @@ TEST_CASE("ssf_rays - N = 0, M = 1 and n_link = 0")
         }
     }
 
-    // No link: the vector is emptied
+    // No link: an empty vector
     const rays_in_t e = make_rays_in(scen("UMi_LOS"), 0, "38.901", 123);
-    std::vector<quadriga_lib::gbsm_rays> rays(3);
-    call(e, rays);
-    CHECK(rays.empty());
+    CHECK(call(e).empty());
 }
 
 TEST_CASE("ssf_rays - c_ASA = 0 gives AOA offsets 0")
@@ -802,11 +743,12 @@ TEST_CASE("ssf_rays - input validation")
         rays_in_t base = make_rays_in(scen("UMa_LOS", true), 3, method, 161, std::string(method) == "38.901" ? 1 : 2);
         base.i_freq = mf ? 1 : 0;
         {
-            std::vector<quadriga_lib::gbsm_rays> rays;
-            CHECK_THROWS_WITH(quadriga_lib::ssf_rays(base.sp, base.f.tx, base.f.rx, base.fc, base.f.lsp, base.st.mu, base.st.sigma, base.cl.delay,
-                                                     base.cl.power, base.cl.aod, base.cl.eod, base.cl.aoa, base.cl.eoa, base.rnd, rays, base.method,
-                                                     base.i_freq, base.f.use_eps ? base.f.eps : arma::cx_mat(), "bogus"),
-                              "Input 'flags' has the unknown flag 'bogus'; allowed: 'polvar', 'random', 'sns'.");
+            CHECK_THROWS_WITH(quadriga_lib::ssf_rays(base.sp, base.f.tx, base.f.rx, base.fc, base.f.lsp, base.st.mu,
+                                                     base.st.sigma, base.cl.delay, base.cl.power, base.cl.aod,
+                                                     base.cl.eod, base.cl.aoa, base.cl.eoa, base.rnd, "bogus",
+                                                     base.method, base.i_freq,
+                                                     base.f.use_eps ? base.f.eps : arma::cx_mat()),
+                              "Input 'flags' has the unknown flag 'bogus'; allowed: 'nophase', 'polvar', 'sns'.");
         }
         auto qd = [](rays_in_t &x) { x.method = "quadriga", x.i_freq = 0, x.rnd = x.rnd.slices(0, 0); };
         std::vector<std::pair<mut_t, std::string>> bad = {
@@ -921,10 +863,7 @@ TEST_CASE("ssf_rays - input validation")
                 good[i - bad.size()](x);
             INFO("method " << method << ", case " << i);
             if (i < bad.size())
-            {
-                std::vector<quadriga_lib::gbsm_rays> rays;
-                CHECK_THROWS_MATCHES(call(x, rays), std::invalid_argument, Message(bad[i].second));
-            }
+                CHECK_THROWS_MATCHES(call(x), std::invalid_argument, Message(bad[i].second));
             else
             {
                 if (x.sp["GR_enabled"] == 0.0) // the slots of ssf_clusters change with the ground reflection
@@ -932,42 +871,7 @@ TEST_CASE("ssf_rays - input validation")
                 CHECK_NOTHROW(call(x));
             }
         }
-
-        // The output is untouched on error
-        std::vector<quadriga_lib::gbsm_rays> rays(2);
-        rays[0].delay = arma::vec(4, arma::fill::value(7.0));
-        rays_in_t x = base;
-        x.cl.power(0, 0, x.i_freq) = -1.0;
-        CHECK_THROWS_AS(call(x, rays), std::invalid_argument);
-        CHECK(rays.size() == 2);
-        CHECK(arma::all(rays[0].delay == 7.0));
     }
-}
-
-TEST_CASE("ssf_rays - outputs that alias inputs")
-{
-    // A member of an entry of 'rays' that is an input, or that lies on the memory of one, is written while the
-    // inputs are still read
-    rays_in_t in = make_rays_in(scen("UMa_LOS", true), 2, "38.901", 191);
-    std::vector<quadriga_lib::gbsm_rays> rays;
-    CHECK_NOTHROW(call(in, rays));
-    REQUIRE(rays.size() == 2);
-
-    // 'center_freq' is the member of the first entry
-    const arma::vec fc = rays[0].center_freq;
-    CHECK_THROWS_AS(quadriga_lib::ssf_rays(in.sp, in.f.tx, in.f.rx, rays[0].center_freq, in.f.lsp, in.st.mu,
-                                           in.st.sigma, in.cl.delay, in.cl.power, in.cl.aod, in.cl.eod, in.cl.aoa,
-                                           in.cl.eoa, in.rnd, rays, in.method, 0, in.f.eps),
-                    std::invalid_argument);
-    CHECK(arma::approx_equal(rays[0].center_freq, fc, "absdiff", 0.0));
-
-    // A member on the memory of 'rx_pos'
-    const arma::mat rx = in.f.rx;
-    quadriga_lib::gbsm_rays &r = rays[1];
-    r.delay.~Col(), ::new (&r.delay) arma::vec(in.f.rx.memptr(), 2, false, true);
-    CHECK_THROWS_AS(call(in, rays), std::invalid_argument);
-    CHECK(arma::approx_equal(in.f.rx, rx, "absdiff", 0.0));
-    r.delay.~Col(), ::new (&r.delay) arma::vec();
 }
 
 TEST_CASE("ssf_rays - 38.901_LB decorrelates the taps of separately dropped UTs (TR 38.901 clause 7.6.2.2 item 2)")
@@ -1007,9 +911,9 @@ TEST_CASE("ssf_rays - 38.901_LB decorrelates the taps of separately dropped UTs 
         rr = quadriga_lib::gbsm_draw(sp, "ray", ph, tx, rx, {}, 0, {}, "Exp256", {}, fc);
         quadriga_lib::ssf_clusters(sp, tx, rx, lsp, rc, D, P, AOD, EOD, AOA, EOA, method, arma::cube(rf.memptr(), rf.n_rows, rf.n_cols, 1),
                                    {}, eod, toa);
-        std::vector<quadriga_lib::gbsm_rays> rays;
-        quadriga_lib::ssf_rays(sp, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, arma::cube(rr.memptr(), rr.n_rows, rr.n_cols, 1),
-                               rays, method);
+        const std::vector<quadriga_lib::gbsm_rays> rays =
+            quadriga_lib::ssf_rays(sp, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA,
+                                   arma::cube(rr.memptr(), rr.n_rows, rr.n_cols, 1), {}, method);
         const arma::uword N = (arma::uword)sp.at("NumClusters") - 1, M = (arma::uword)sp.at("NumSubPaths");
         arma::mat t(2 * n, N);
         for (arma::uword l = 0; l < 2 * n; ++l)
@@ -1049,8 +953,7 @@ TEST_CASE("ssf_rays - 38.901_LB checks the range of block 14")
     rays_in_t x = make_rays_in(scen("UMi_NLOS"), 2, "38.901_LB", 97);
     const arma::uword b14 = 13 * x.N * x.M + x.N;
     x.rnd(1, b14 + 3, 0) = 1.0 + 1e-12;
-    std::vector<quadriga_lib::gbsm_rays> rays;
-    CHECK_THROWS_MATCHES(call(x, rays), std::invalid_argument, Message("Values of block 14 of 'rnd_ray' must be in [0, 1]."));
+    CHECK_THROWS_MATCHES(call(x), std::invalid_argument, Message("Values of block 14 of 'rnd_ray' must be in [0, 1]."));
 }
 
 TEST_CASE("ssf_rays - the TR methods take one slice of rnd_ray as the set of i_freq")
@@ -1098,11 +1001,11 @@ TEST_CASE("ssf_rays - sns: visibility regions of TR 38.901 clause 7.6.14.1.3")
         }
         return 0.5 * (a + b);
     };
-    auto run_sns = [](const rays_in_t &in, const arma::mat &rc, std::vector<quadriga_lib::gbsm_rays> &rays)
+    auto run_sns = [](const rays_in_t &in, const arma::mat &rc)
     {
-        quadriga_lib::ssf_rays(in.sp, in.f.tx, in.f.rx, in.fc, in.f.lsp, in.st.mu, in.st.sigma, in.cl.delay, in.cl.power,
-                               in.cl.aod, in.cl.eod, in.cl.aoa, in.cl.eoa, in.rnd, rays, in.method, in.i_freq,
-                               in.f.use_eps ? in.f.eps : arma::cx_mat(), {"random", "sns"}, rc);
+        return quadriga_lib::ssf_rays(in.sp, in.f.tx, in.f.rx, in.fc, in.f.lsp, in.st.mu, in.st.sigma, in.cl.delay,
+                                      in.cl.power, in.cl.aod, in.cl.eod, in.cl.aoa, in.cl.eoa, in.rnd, "sns", in.method,
+                                      in.i_freq, in.f.use_eps ? in.f.eps : arma::cx_mat(), rc);
     };
 
     // UMa LOS with the ground reflection (TR method and "quadriga" at two frequencies) and InH NLOS (A = 0)
@@ -1117,8 +1020,7 @@ TEST_CASE("ssf_rays - sns: visibility regions of TR 38.901 clause 7.6.14.1.3")
         const double R = c.at("SNS_R"), dsd = std::sqrt(c.at("SNS_delta_var"));
         const arma::uword N = in.N, M = in.M, G = in.G, n_ray = 1 + G + N * M, F = qd ? 2 : 1;
         const arma::mat rc = cluster_set(n_link, N, 7);
-        std::vector<quadriga_lib::gbsm_rays> rays;
-        run_sns(in, rc, rays);
+        const auto rays = run_sns(in, rc);
         REQUIRE(rays.size() == n_link);
 
         double d_max = 0.0, n_aff = 0.0, n_cl = 0.0, n_left = 0.0, n_up = 0.0, pr_sum = 0.0;
@@ -1191,8 +1093,7 @@ TEST_CASE("ssf_rays - sns: visibility regions of TR 38.901 clause 7.6.14.1.3")
         sp["SNS_B"] = 0.95, sp["SNS_delta_var"] = 0.01, sp["SNS_mu"] = 1.0, sp["SNS_sigma"] = 0.0;
         rays_in_t in = make_rays_in(sp, 200, "38.901", 5);
         const arma::mat rc = cluster_set(200, in.N, 8);
-        std::vector<quadriga_lib::gbsm_rays> rays;
-        run_sns(in, rc, rays);
+        const auto rays = run_sns(in, rc);
         arma::uword n_full = 0;
         for (const auto &r : rays)
             n_full += arma::accu(r.vis_region.row(2) == 1.0 && r.vis_region.row(3) == 1.0);
@@ -1203,11 +1104,10 @@ TEST_CASE("ssf_rays - sns: visibility regions of TR 38.901 clause 7.6.14.1.3")
     {
         rays_in_t in = make_rays_in(scen("UMi_NLOS"), 50, "38.901_MF", 9, 2);
         const arma::mat rc = cluster_set(50, in.N, 10);
-        std::vector<quadriga_lib::gbsm_rays> r0, r1;
         in.i_freq = 0;
-        run_sns(in, rc, r0);
+        const auto r0 = run_sns(in, rc);
         in.i_freq = 1;
-        run_sns(in, rc, r1);
+        const auto r1 = run_sns(in, rc);
         bool same_sides = true;
         for (arma::uword l = 0; l < 50; ++l)
             same_sides = same_sides && arma::approx_equal(r0[l].vis_region.slice(0).rows(0, 1), r1[l].vis_region.slice(0).rows(0, 1), "absdiff", 0.0) &&
@@ -1218,13 +1118,11 @@ TEST_CASE("ssf_rays - sns: visibility regions of TR 38.901 clause 7.6.14.1.3")
     // Without sns: no regions; the checks of rnd_cluster
     {
         rays_in_t in = make_rays_in(scen("UMa_NLOS"), 4, "38.901", 3);
-        std::vector<quadriga_lib::gbsm_rays> rays;
-        call(in, rays);
-        for (const auto &r : rays)
+        for (const auto &r : call(in))
             CHECK(r.vis_region.empty());
         arma::mat rc = cluster_set(4, in.N, 11);
-        CHECK_THROWS_AS(run_sns(in, rc.cols(0, rc.n_cols - 2), rays), std::invalid_argument);
+        CHECK_THROWS_AS(run_sns(in, rc.cols(0, rc.n_cols - 2)), std::invalid_argument);
         rc(0, 9 * in.N) = 1.5;
-        CHECK_THROWS_AS(run_sns(in, rc, rays), std::invalid_argument);
+        CHECK_THROWS_AS(run_sns(in, rc), std::invalid_argument);
     }
 }

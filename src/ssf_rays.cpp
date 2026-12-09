@@ -79,17 +79,16 @@ SECTION!*/
 # ssf_rays
 Rays of a set of links from their clusters
 
-- Splits the clusters of [[ssf_clusters]] into rays and writes one [[gbsm_rays]] object per link (TR 38.901 clause 7.5
-  steps 7 to 10): per ray the delay, power, angles, polarization with its initial phase, path type and tap index.
-  [[gbsm_channel]] turns these into channel coefficients with the antennas
-- Optional TR features: the rays of large bandwidths and arrays (methods `_LB`, clause 7.6.2.2), visibility regions at
-  the BS (flag `"sns"`, clause 7.6.14.1.3) and polarization power variability (flag `"polvar"`, clause 7.6.16)
+- Splits the clusters of each link into rays (TR 38.901 clause 7.5 steps 7 to 10) and returns one [[gbsm_rays]] object
+  per link: per ray the delay, power, angles, polarization with its initial phase, path type and tap index
+- The ray models of the methods, the ray layout and the visibility regions are described in [[ssf_models]].
+  [[gbsm_channel]] turns the rays into channel coefficients with the antennas
 - A pure function of the clusters, the LSPs and the random values, without a seed: a link does not depend on the other
   links of the call. `fbs_pos`, `lbs_pos` and `fallback` stay empty (see [[ssf_scatterers]])
 
 ## Declaration:
 ```
-void quadriga_lib::ssf_rays(
+std::vector<gbsm_rays> quadriga_lib::ssf_rays(
     const std::unordered_map<std::string, double> &scenpar,
     const double_mat &tx_pos,
     const double_mat &rx_pos,
@@ -104,129 +103,88 @@ void quadriga_lib::ssf_rays(
     const arma::cube &aoa,
     const arma::cube &eoa,
     const arma::cube &rnd_ray,
-    std::vector<gbsm_rays> &rays,
+    const flag_list &flags = {},
     const std::string &method = "38.901",
     arma::uword i_freq = 0,
     const arma::cx_mat &gr_eps = {},
-    const flag_list &flags = {"random"},
     const arma::mat &rnd_cluster = {});
 ```
 
 ## Inputs:
-- **`scenpar`** — Scenario parameters; used: `NumClusters`, `NumSubPaths`, the `PerCluster*` keys, `GR_enabled`,
-  `PolVar_sigma`, the `SNS_*` keys with `"sns"`
+- **`scenpar`** — Scenario parameters (from [[conf_file_read]]); used: `NumClusters`, `NumSubPaths`, the
+  `PerCluster*` keys, `GR_enabled`, `PolVar_sigma`, the `SNS_*` keys with `"sns"`
 - **`tx_pos`** — Tx positions in [m]; `[3, 1]`, `[1, 3]` or `[3, n_link]`
 - **`rx_pos`** — Rx positions in [m]; `[3, n_link]`
-- **`center_freq`** — Carrier frequencies in [Hz]; `[n_freq]`
-- **`lsp`**, **`lsp_mu`**, **`lsp_sigma`** — LSPs, log-domain means and std from [[lsp_generate]], slices and units as
-  there; used: the ESD mean and the XPR mean and std, the XPR LSP for `"quadriga"`; `[n_link, n_freq, 8]`
-- **`delay`**, **`aod`**, **`eod`**, **`aoa`**, **`eoa`** — Cluster delays and angles from [[ssf_clusters]] (`n_slot`
-  slots); `[n_link, n_slot, n_freq]` for the multi-frequency methods `"38.901_MF"` and `"38.901_MF_LB"`, else
-  `[n_link, n_slot, 1]`
-- **`power`** — Cluster powers from [[ssf_clusters]]; `[n_link, n_slot, n_freq]`
-- **`rnd_ray`** — `"ray"` sets from [[gbsm_draw]] (`n_gen` columns); TR methods: slice `k` = the set of [[gbsm_draw]] with `i_freq = k`,
-  `[n_link, n_gen, n_freq]`, or only the set of `i_freq`, `[n_link, n_gen, 1]`; `"quadriga"`: the set of
-  `i_freq = -1`, `[n_link, n_gen, 1]`
+- **`center_freq`** — Carrier frequencies in [Hz], finite and > 0; `[n_freq]`
+- **`lsp`**, **`lsp_mu`**, **`lsp_sigma`** — LSPs and their log-domain means and std (from [[lsp_generate]]); used:
+  the ESD mean, the XPR mean and std, and for `"quadriga"` the XPR LSP; `[n_link, n_freq, 8]`
+- **`delay`**, **`aod`**, **`eod`**, **`aoa`**, **`eoa`** — Cluster delays and angles (from [[ssf_clusters]]);
+  `[n_link, n_slot, n_freq]` for `"38.901_MF"` and `"38.901_MF_LB"`, else `[n_link, n_slot, 1]`
+- **`power`** — Cluster powers (from [[ssf_clusters]]); `[n_link, n_slot, n_freq]`
+- **`rnd_ray`** — `"ray"` sets (from [[gbsm_draw]]) with `n_gen` columns; TR methods: slice `k` is the set with
+  `i_freq = k`, `[n_link, n_gen, n_freq]`, or only the set of `i_freq`, `[n_link, n_gen, 1]`; `"quadriga"`: the set
+  with `i_freq = -1`, `[n_link, n_gen, 1]`
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
+  - `"nophase"`: all initial phases 0; without it, random initial phases from the ray set
+  - `"polvar"`: TR methods: polarization power variability of TR 38.901 clause 7.6.16 on the NLOS rays, with std
+    `PolVar_sigma` (key default 0: no effect)
+  - `"sns"`: draws the visibility regions at the Tx ([[ssf_models]]) into `vis_region` ([[gbsm_rays]]); needs
+    `rnd_cluster`; all methods
 - **`method`** *(optional)* — Method of [[ssf_clusters]]: `"38.901"`, `"38.901_MF"`, `"38.901_LB"`, `"38.901_MF_LB"` or
-  `"quadriga"`; see the table
+  `"quadriga"`, see [[ssf_models]]
 - **`i_freq`** *(optional)* — TR methods: index into `center_freq`, 0-based; `"quadriga"`: must be 0
-- **`gr_eps`** *(optional)* — Ground permittivity from [[lsp_generate]]; required if `GR_enabled`, else ignored;
-  `[n_link, n_freq]`
-- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: `{"random"}`; a
-  given list replaces the default list
-  - `"polvar"`: TR methods: polarization power variability of clause 7.6.16 on the NLOS rays, with std `PolVar_sigma`
-    (key default 0: no effect)
-  - `"random"`: random initial phases; without it, all initial phases 0
-  - `"sns"`: visibility regions at the Tx (Notes), written to `vis_region` of the rays; needs `rnd_cluster`; all methods
-- **`rnd_cluster`** *(optional)* — The `"sns"` set of [[gbsm_draw]]; required by the flag `"sns"`, else ignored;
+- **`gr_eps`** *(optional)* — Complex relative permittivity of the ground, imaginary part >= 0 (from
+  [[lsp_generate]]); required if `GR_enabled`, else ignored; `[n_link, n_freq]`
+- **`rnd_cluster`** *(optional)* — The `"sns"` set (from [[gbsm_draw]]); required by the flag `"sns"`, else ignored;
   `[n_link, 13·N + 5]`
 
-## Output:
-- **`rays`** — Ray data, one entry per link, TR methods at frequency `i_freq` only; resized to `n_link`, existing
-  entries are overwritten (their memory is reused); `[n_link]`
+## Returns:
+- Ray data, one object per link, TR methods at frequency `i_freq` only (used by [[ssf_scatterers]], [[ssf_paths]],
+  [[gbsm_channel]]); `[n_link]`
 
 ## Notes:
-- **Ray layout** per link, fixed per scenario: index 0 LOS, 1 GR (if `GR_enabled`), then ray `m` of NLOS cluster `n` at
-  `1 + G + n·M + m` (`G` = 1 with GR, `M` = `NumSubPaths`); clusters at power 0 keep their rays at power 0
-- **LOS and GR rays**: delay, angles and power of their slot; Jones matrix diag(1, -1) (LOS), GR as in [[ssf_clusters]]
-- **NLOS rays** by the method, table below: offsets scaled by the cluster spreads `PerClusterAS_D`, `PerClusterAS_A`,
-  `PerClusterES_A` and the cluster ESD of eq. (7.5-20), `PerClusterES_D_scale`·10^(`lsp_mu` of ESD), or `PerClusterES_D`
-  if the scale is 0; coupling (step 8, not for the `_LB` methods): within a cluster or sub-cluster, the ray with the
-  k-th smallest value of a quantity's rank block gets the k-th smallest offset, separately for AOD, AOA, EOD and EOA
-- **c_DS**, the cluster DS of Table 7.5-6: `max(PerClusterDS_min, PerClusterDS + PerClusterDS_gamma·lg f')` ns with
-  `f' = max(center_freq/1e9, PerClusterDS_fc_min)`; 3.91 ns where `PerClusterDS` = 0
-- **Methods**:
-
-| Method | `"38.901"`, `"38.901_MF"` | `"38.901_LB"`, `"38.901_MF_LB"` (clause 7.6.2.2) | `"quadriga"` |
-| --- | --- | --- | --- |
-| Frequencies per call | `i_freq` only; slice `i_freq` of `rnd_ray`; `"38.901"` takes one frequency | as `"38.901"`, `"38.901_MF"` | all; one geometry, per frequency powers, XPR and Jones matrices; the `"ray"` set of [[gbsm_draw]] with `i_freq = -1` |
-| Offsets | Table 7.5-3, coupled (step 8) | c·α, α = 4·Φ(x) - 2 of blocks 0 to 3 (item 1) | Table 7.5-3, coupled |
-| Angles | offsets added to azimuth and elevation, elevation folded at the poles (step 7) | as `"38.901"` | offset pattern rotated to the cluster direction; equal at elevation 0 |
-| Ray delays | cluster delay; sub-clusters + 0, 1.28, 2.56 c_DS (Table 7.5-5) | cluster delay + 2·c_DS·(u - min of u in the cluster), u of block 14 (item 2) | cluster delay + 2·c_DS·(u - mean of u in the cluster), u of block 14; negative delays set to 0 |
-| Ray powers | P_n / `NumSubPaths` | P_n·w_m / Σ w, w_m = exp(-2·u_m - √2·Σ\|α\|) over the four angles (item 3, eq. (7.6-6) in the form of clause 8.4) | P_n / `NumSubPaths` |
-| Taps | sub-cluster of the two strongest clusters (`NumSubPaths` = 20), else cluster | cluster | cluster |
-| Polarization | XPR and four initial phases per ray (steps 9, 10) | as `"38.901"` | rotation model: one phase, XPR per ray and per cluster |
-| c_DS, cluster ESD | at frequency `i_freq` | at frequency `i_freq` | mean over the frequencies |
-
-- **`NumSubPaths` other than 20** (TR offsets): below 20, the first values of a reordered Table 7.5-3, shifted to mean 0
-  and scaled to rms 1; above 20, Laplacian quantiles at the rms of Table 7.5-3; no sub-clusters
-- **Sub-clusters** (step 11): the two clusters of largest power at frequency `i_freq` (equal powers: lower index first),
-  rays at the positions 0-9, 10-15 and 16-19 (TR rays 1-8, 19, 20; 9-12, 17, 18; 13-16); every tap is a contiguous block
-  of rays
-- **`_LB` methods**: `NumSubPaths` is the number of rays M of eq. (7.6-8); [[init_link_states]] sets it from the
-  bandwidth and the BS array; a tap holds rays of different delays, so wide bands need the rays, not the taps
-- **`"quadriga"` polarization**: the polarization matrix refers to the end with the larger z, then x, then y
-  (coordinates within 1 mm count as equal; the Tx if all tie), so UTs dropped separately at equal heights may get
-  transposed matrices
-- **Visibility regions** (flag `"sns"`, TR 38.901 clause 7.6.14.1.3, spatial non-stationarity at the TRP; keys `SNS_*`):
-  a cluster, LOS counted as one, is affected if its value x_n < Pr_sns, with Pr_sns per link from Normal(`SNS_mu`,
-  `SNS_sigma`²) truncated to [0, 1] (exact inverse CDF). An affected cluster is fully visible only in a rectangle a × b
-  at one corner of the Tx array, with $V_n = A \exp(-(P_{max} - P_n)/R) + B + \delta_n$ clipped to [0, 1], a/W uniform
-  in [V_n, 1] and b/H = V_n/(a/W) (A, B, R = `SNS_A`, `SNS_B`, `SNS_R`; δ_n of variance `SNS_delta_var`; A = 0 drops the
-  term); P_n in [dB] is the cluster power at the frequency, LOS as a cluster by its K-factor share; the GR ray shares
-  the LOS region
-  - `vis_region` holds the region relative to the array size and to the cluster: the horizontal side as a global azimuth
-    (left or right of the departure azimuth of the cluster), the vertical side up or down, so that each Tx array applies
-    it in its own orientation ([[gbsm_channel]]); the draws are the same for all frequencies, V_n follows
-    the cluster powers of each frequency
+- **LOS and GR rays**: delay, angles and power of their slot; Jones matrix diag(1, -1) for LOS, the GR matrix of
+  [[ssf_models]]
+- **Frequencies**: the TR methods compute frequency `i_freq` with slice `i_freq` of `rnd_ray` (`"38.901"` takes one
+  frequency); `"quadriga"` computes all frequencies with one geometry and per-frequency powers, XPR and Jones matrices
 
 ## See also:
+- [[ssf_models]] (ray models, ray layout, visibility regions)
 - [[ssf_clusters]] (the clusters)
 - [[gbsm_rays]] (attributes of the output)
 - [[ssf_paths]] (paths of one link)
 MD!*/
 
-void quadriga_lib::ssf_rays(const std::unordered_map<std::string, double> &scenpar,
-                            const double_mat &tx_pos_in,
-                            const double_mat &rx_pos_in,
-                            const double_list &center_freq_in,
-                            const arma::cube &lsp,
-                            const arma::cube &lsp_mu,
-                            const arma::cube &lsp_sigma,
-                            const arma::cube &delay,
-                            const arma::cube &power,
-                            const arma::cube &aod,
-                            const arma::cube &eod,
-                            const arma::cube &aoa,
-                            const arma::cube &eoa,
-                            const arma::cube &rnd_ray,
-                            std::vector<gbsm_rays> &rays,
-                            const std::string &method,
-                            arma::uword i_freq,
-                            const arma::cx_mat &gr_eps,
-                            const flag_list &flags,
-                            const arma::mat &rnd_cluster)
+std::vector<quadriga_lib::gbsm_rays> quadriga_lib::ssf_rays(const std::unordered_map<std::string, double> &scenpar,
+                                                            const double_mat &tx_pos_in,
+                                                            const double_mat &rx_pos_in,
+                                                            const double_list &center_freq_in,
+                                                            const arma::cube &lsp,
+                                                            const arma::cube &lsp_mu,
+                                                            const arma::cube &lsp_sigma,
+                                                            const arma::cube &delay,
+                                                            const arma::cube &power,
+                                                            const arma::cube &aod,
+                                                            const arma::cube &eod,
+                                                            const arma::cube &aoa,
+                                                            const arma::cube &eoa,
+                                                            const arma::cube &rnd_ray,
+                                                            const flag_list &flags,
+                                                            const std::string &method,
+                                                            arma::uword i_freq,
+                                                            const arma::cx_mat &gr_eps,
+                                                            const arma::mat &rnd_cluster)
 {
     const arma::mat tx_pos = tx_pos_in.view<double>();
     const arma::mat rx_pos = rx_pos_in.view<double>();
     const arma::vec &center_freq = center_freq_in.vec();
 
-    // Validation, before the output is touched
+    // Validation
     const qd_gbsm_method_t mt = qd_gbsm_method(method);
     const bool m_tr = mt.tr, m_mf = mt.mf, m_qd = mt.qd, lb = mt.lb;
     const bool pol_qd = m_qd; // rotation polarization model of QuaDRiGa
-    flags.check({"polvar", "random", "sns"});
-    const bool polvar = flags.has("polvar"), random = flags.has("random");
+    flags.check({"nophase", "polvar", "sns"});
+    const bool polvar = flags.has("polvar"), random = !flags.has("nophase");
     const bool sns = flags.has("sns");
     if (polvar && m_qd)
         throw std::invalid_argument("Flag 'polvar' applies to the TR methods only.");
@@ -321,20 +279,9 @@ void quadriga_lib::ssf_rays(const std::unordered_map<std::string, double> &scenp
         if (arma::any(arma::vectorise(x) < 0.0) || arma::any(arma::vectorise(x) > 1.0))
             throw std::invalid_argument("Values of block 14 of 'rnd_ray' must be in [0, 1].");
     }
-    auto check = [&](const auto &m)
-    {
-        qd_check_alias(&m, "rays", &tx_pos, &rx_pos, &center_freq, &lsp, &lsp_mu, &lsp_sigma, &delay, &power, &aod,
-                       &eod, &aoa, &eoa, &rnd_ray, &gr_eps);
-    };
-    for (const gbsm_rays &r : rays)
-        check(r.tx_pos), check(r.rx_pos), check(r.center_freq), check(r.delay), check(r.power), check(r.aod),
-            check(r.eod), check(r.aoa), check(r.eoa), check(r.polmat), check(r.path_type), check(r.tap),
-            check(r.gr_eps), check(r.fbs_pos), check(r.lbs_pos), check(r.fallback), check(r.vis_region);
-
-    if (rays.size() != n_link)
-        rays.resize(n_link);
+    std::vector<gbsm_rays> rays(n_link);
     if (n_link == 0)
-        return;
+        return rays;
 
     // Ray offsets per unit cluster spread, ascending: all M offsets for an unsplit cluster; at M = 20 the three
     // sub-cluster groups of Table 7.5-5 at the ray positions 0-9 (TR rays 1-8, 19, 20), 10-15 (TR rays 9-12, 17,
@@ -385,13 +332,9 @@ void quadriga_lib::ssf_rays(const std::unordered_map<std::string, double> &scenp
         const arma::uword t = tx_single ? 0 : l;
         gbsm_rays &r = rays[l];
 
-        // Sizes; attributes of the right size are written in place
+        // Sizes; positions as [3, 1]
         r.method = method;
-        // Positions are matrices (a [1, 3] position keeps its shape); all other members are vectors
-        if (r.tx_pos.n_elem != 3)
-            r.tx_pos.set_size(3);
-        if (r.rx_pos.n_elem != 3)
-            r.rx_pos.set_size(3);
+        r.tx_pos.set_size(3, 1), r.rx_pos.set_size(3, 1);
         r.center_freq.set_size(Fo), r.delay.set_size(n_ray);
         r.aod.set_size(n_ray), r.eod.set_size(n_ray), r.aoa.set_size(n_ray), r.eoa.set_size(n_ray);
         r.path_type.set_size(n_ray), r.tap.set_size(n_ray);
@@ -399,13 +342,6 @@ void quadriga_lib::ssf_rays(const std::unordered_map<std::string, double> &scenp
         r.polmat.set_size(8, n_ray, Fo);
         if (G)
             r.gr_eps = gr_eps.row(l).cols(k0, k1).st();
-        else if (!r.gr_eps.empty())
-            r.gr_eps.reset();
-        for (auto *x : {&r.fbs_pos, &r.lbs_pos})
-            if (!x->empty())
-                x->reset();
-        if (!r.fallback.empty())
-            r.fallback.reset();
         for (arma::uword i = 0; i < 3; ++i)
             r.tx_pos(i) = tx(i, t), r.rx_pos(i) = rx(i, l);
         for (arma::uword k = k0; k <= k1; ++k)
@@ -459,8 +395,6 @@ void quadriga_lib::ssf_rays(const std::unordered_map<std::string, double> &scenp
                 }
             }
         }
-        else if (!r.vis_region.empty())
-            r.vis_region.reset();
         if (N == 0)
             return;
 
@@ -645,4 +579,5 @@ void quadriga_lib::ssf_rays(const std::unordered_map<std::string, double> &scenp
     }
     if (omp_failed)
         throw std::runtime_error(omp_error);
+    return rays;
 }

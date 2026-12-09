@@ -355,8 +355,9 @@ def publications_twin(data):
         entries = []
         for e in grp["entry"]:
             refs = " · ".join("[%s](%s)" % (g(k["label"]), links.url(k["url"], loc)) for k in e["link"])
-            entries.append("- %d · **%s** · %s · %s · %s" % (e["year"], g(e["title"]), g(e["authors"]),
-                                                              g(e["venue"]), refs))
+            anchor = '<a id="%s"></a>' % e["id"] if "id" in e else ""
+            entries.append("- %s%d · **%s** · %s · %s · %s" % (anchor, e["year"], g(e["title"]), g(e["authors"]),
+                                                                g(e["venue"]), refs))
         out = _join(out, ['<a id="%s"></a>' % grp["id"], "## " + g(grp["title"])],
                     twin_lines([g(grp["intro"])], loc) if g(grp.get("intro", "")) else [], entries,
                     twin_lines([g(grp["outro"])], loc) if g(grp.get("outro", "")) else [])

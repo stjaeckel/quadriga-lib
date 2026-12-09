@@ -292,7 +292,7 @@ namespace quadriga_lib
         flag_list(std::nullptr_t) = delete;                                     // A nullptr in the place of the flags is an error
         flag_list(const char *name) : v{std::string(name)} {}                    // One flag, e.g. "uplink"
         flag_list(const std::string &name) : v{name} {}
-        flag_list(std::initializer_list<std::string> names) : v(names) {}     // e.g. {"random", "sns"}
+        flag_list(std::initializer_list<std::string> names) : v(names) {}     // e.g. {"polvar", "sns"}
         flag_list(const std::vector<std::string> &names) : v(names) {}
         flag_list(std::vector<std::string> &&names) : v(std::move(names)) {}
 

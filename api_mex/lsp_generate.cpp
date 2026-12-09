@@ -25,7 +25,8 @@ Large-scale parameters of a set of links from normalized random values
   link is $$ \mathrm{DS} = 10^{\mu + \sigma x}, \qquad \mathrm{KF} = 10^{0.1 (\mu + \sigma x)} $$ the first form also
   for the angular spreads, the second also for SF and XPR, with standard normal $x$ from the columns 1 to 8 of `rnd`,
   correlated between the LSPs; `rnd = zeros(n_link, 11)` gives the median LSPs
-- It also returns the absolute TOA offset, the ground permittivity and the EoD offset, which [[ssf_clusters]] takes as inputs.
+- It also returns the absolute TOA offset, the ground permittivity and the EoD offset, which [[ssf_clusters]] takes as
+  inputs.
 - For the links of a layout, [[get_link_lsp]] returns these values as [[generate_rays]] uses them: it calls this
   function with the random values and the SF standard deviation of each link
 
@@ -36,13 +37,14 @@ Large-scale parameters of a set of links from normalized random values
 ```
 
 ## Inputs:
-- **`scenpar`** — Scenario parameters; the LSP cross-correlation matrix must be positive definite
+- **`scenpar`** — Scenario parameters (from [[conf_file_read]]); the LSP cross-correlation matrix must be positive
+  definite
 - **`center_freq`** — Carrier frequencies in [Hz], finite and > 0; `[n_freq]`
-- **`tx_pos`** — Tx positions in [m]; `[3, 1]` or `[3, n_link]`
+- **`tx_pos`** — Tx positions in [m]; `[3, 1]`, `[1, 3]` or `[3, n_link]`
 - **`rx_pos`** — Rx positions in [m]; `[3, n_link]`
-- **`rnd`** — Random values from [[gbsm_draw]] (`'lsf'`), finite; column 9 the absolute TOA offset, column 10 in [0, 1]
-  when 3 or more outputs are requested; column 11 is not used; `[n_link, 11]`
-- **`sf_sigma_dB`** — SF standard deviation in [dB] (e.g. from [[path_loss]]), finite and >= 0; replaces the value from
+- **`rnd`** — Random values of the `'lsf'` set (from [[gbsm_draw]]), finite; column 9 the absolute TOA offset, column 10
+  in [0, 1] when 3 or more outputs are requested; column 11 is not used; `[n_link, 11]`
+- **`sf_sigma_dB`** — SF standard deviation in [dB] (from [[path_loss]]), finite and >= 0; replaces the value from
   `scenpar`, also in `lsp_sigma`; `[n_link, n_freq]`; default: the scenario value
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
@@ -53,7 +55,8 @@ Large-scale parameters of a set of links from normalized random values
     and `lsp_sigma` are never limited
 
 ## Outputs:
-- **`lsp`** — Large-scale parameters (LSPs) of each link and frequency, `[n_link, n_freq, 8]`, with the slices:
+- **`lsp`** — Large-scale parameters (LSPs) of each link and frequency (used by [[ssf_clusters]], [[ssf_rays]]),
+  `[n_link, n_freq, 8]`, with the slices:
   - 1: delay spread DS in [s]
   - 2: K-factor KF, linear power ratio
   - 3: shadow fading SF, linear power ratio
@@ -62,13 +65,14 @@ Large-scale parameters of a set of links from normalized random values
   - 6: elevation spread of departure ESD in [deg]
   - 7: elevation spread of arrival ESA in [deg]
   - 8: cross-polarization ratio XPR, linear power ratio
-- **`abs_toa`** — Absolute TOA offset in [s], 0 if not active; `[n_link, 1]`
-- **`gr_eps`** — Complex relative permittivity of the ground, imaginary part >= 0; the complex value of TR 38.901 eq.
-  (7.6-40) is `conj(gr_eps)`; `[n_link, n_freq]`
-- **`eod_offset_deg`** — EoD offset in [deg], positive = up; `[n_link, n_freq]`
-- **`lsp_mu`** — Mean `mu` in the log domain, slices as `lsp`: lg of [s] for DS, lg of [deg] for the angular spreads,
-  [dB] for KF, SF and XPR; required by [[ssf_rays]]; `[n_link, n_freq, 8]`
-- **`lsp_sigma`** — Standard deviation `sigma` in the log domain of `lsp_mu`, >= 0; required by [[ssf_rays]];
+- **`abs_toa`** — Absolute TOA offset in [s], 0 if not active (used by [[ssf_clusters]]); `[n_link, 1]`
+- **`gr_eps`** — Complex relative permittivity of the ground, imaginary part >= 0 (used by [[ssf_clusters]],
+  [[ssf_rays]]); the complex value of TR 38.901 eq. (7.6-40) is `conj(gr_eps)`; ground reflection: [[ssf_models]];
+  `[n_link, n_freq]`
+- **`eod_offset_deg`** — EoD offset in [deg], positive = up (used by [[ssf_clusters]]); `[n_link, n_freq]`
+- **`lsp_mu`** — Mean `mu` in the log domain (used by [[ssf_rays]]), slices as `lsp`: lg of [s] for DS, lg of [deg] for
+  the angular spreads, [dB] for KF, SF and XPR; `[n_link, n_freq, 8]`
+- **`lsp_sigma`** — Standard deviation `sigma` in the log domain of `lsp_mu`, >= 0 (used by [[ssf_rays]]);
   `[n_link, n_freq, 8]`
 
 ## Notes:

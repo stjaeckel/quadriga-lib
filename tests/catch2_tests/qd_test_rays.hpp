@@ -483,19 +483,13 @@ namespace
         return in;
     }
 
-    void call(const rays_in_t &in, std::vector<quadriga_lib::gbsm_rays> &rays)
-    {
-        const bool e = in.f.use_eps;
-        quadriga_lib::ssf_rays(in.sp, in.f.tx, in.f.rx, in.fc, in.f.lsp, in.st.mu, in.st.sigma, in.cl.delay,
-                               in.cl.power, in.cl.aod, in.cl.eod, in.cl.aoa, in.cl.eoa, in.rnd, rays, in.method,
-                               in.i_freq, e ? in.f.eps : arma::cx_mat(), qdt_flags({{"polvar", in.polvar}, {"random", in.random}}));
-    }
-
     std::vector<quadriga_lib::gbsm_rays> call(const rays_in_t &in)
     {
-        std::vector<quadriga_lib::gbsm_rays> rays;
-        call(in, rays);
-        return rays;
+        const bool e = in.f.use_eps;
+        return quadriga_lib::ssf_rays(in.sp, in.f.tx, in.f.rx, in.fc, in.f.lsp, in.st.mu, in.st.sigma, in.cl.delay,
+                                      in.cl.power, in.cl.aod, in.cl.eod, in.cl.aoa, in.cl.eoa, in.rnd,
+                                      qdt_flags({{"nophase", !in.random}, {"polvar", in.polvar}}), in.method, in.i_freq,
+                                      e ? in.f.eps : arma::cx_mat());
     }
 
     spmap scen(const char *name, bool gr = false)

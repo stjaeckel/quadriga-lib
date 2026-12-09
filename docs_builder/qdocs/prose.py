@@ -23,8 +23,8 @@ FORMAT_KEYS = {"title": (str, True), "summary": (str, True), "order": (int, True
 EXTRA_KEYS = {"faq.md": "llms_summary"}  # allowed in one file each
 
 _LINK = {"label": (str, True), "url": (str, True)}
-_ENTRY = {"year": (int, True), "title": (str, True), "authors": (str, True), "venue": (str, True),
-          "link": ([_LINK], True)}
+_ENTRY = {"id": (str, False), "year": (int, True), "title": (str, True), "authors": (str, True), "venue": (str, True),
+          "link": ([_LINK], True)}  # id: optional anchor of the entry, for links as publications.html#<id>
 _GROUP = {"id": (str, True), "title": (str, True), "intro": (str, False), "outro": (str, False),
           "entry": ([_ENTRY], True)}
 PUBLICATION_KEYS = {"page": ({"title": (str, True), "description": (str, True), "lead": (str, True)}, True),
@@ -218,9 +218,10 @@ def read_publications(path, diag, root):
         return None
     seen = set()
     for g in data["group"]:
-        if g["id"] in seen:
-            diag.error(rel, None, "E-anchor: group id '%s' appears twice on the page" % g["id"])
-        seen.add(g["id"])
+        for i in [g["id"]] + [e["id"] for e in g["entry"] if "id" in e]:
+            if i in seen:
+                diag.error(rel, None, "E-anchor: id '%s' appears twice on the page" % i)
+            seen.add(i)
     return data
 
 

@@ -26,8 +26,8 @@ Validate scenario parameters and complete them with default values
 ```
 
 ## Inputs:
-- **`scenpar_in`** — Scenario parameters; struct with any subset of the fields; numeric fields are real scalars of any
-  numeric class or logical; default: `[]` (the complete default set)
+- **`scenpar_in`** — Scenario parameters (from [[conf_file_read]]); struct with any subset of the fields; numeric fields
+  are real scalars of any numeric class or logical; default: `[]` (the complete default set)
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default (omitted, `[]` or `{}`): none
   - `'nocheck'`: only complete with defaults (`NaN` is accepted); without it, also check the values

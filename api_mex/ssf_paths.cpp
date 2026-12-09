@@ -15,40 +15,41 @@ SECTION!*/
 Antenna-free paths of one link at one position
 
 - Turns the rays of one link ([[gbsm_rays]]) into propagation paths at new Tx and Rx positions near the ray-data
-  positions: path gains with the link gain, lengths, polarization matrices, angles and scatterers. Pass them to a
-  channel function with your own antennas
-- Mobility, how the paths follow the moved ends: `'phase'` (plane waves; lengths and angles stay those of the rays, the
-  phase of each path turns with the displacement, TR 38.901 eq. (7.5-22)) or `'drift'` (spherical waves; the scatterers
-  of [[ssf_scatterers]] stay fixed, lengths and angles follow the ends). `'auto'`: `'phase'` for the TR methods,
-  `'drift'` for `'quadriga'`
+  positions: path gains with the link gain, lengths, polarization matrices, angles and scatterers
+- How the paths follow the moved ends is set by the mobility flags `'phase'` and `'drift'`, described with their
+  validity limits in [[ssf_models]]; beyond the limits, draw new rays
 - `'phase'`: use the outputs with [[get_channels_planar]] and the arrays at the positions of `rays`. `'drift'`: use them
   at the new positions with [[get_channels_spherical]] or [[get_channels_multifreq]]. [[gbsm_channel]] does
   this for one link with its antennas
-- Each end may move only a limited distance from the ray-data position: about 0.1 to 1 m in `'phase'` and 1.5 to 12 m in
-  `'drift'` (Notes); beyond it, draw new rays
 
 ## Usage:
 ```
 [ path_gain, path_length, polmat, aod, eod, aoa, eoa, fbs_pos, lbs_pos, path_type, ray_ind ] = ...
-    quadriga_lib.ssf_paths( rays, link_gain_dB, mobility, tx_pos, rx_pos, kf_ratio, flags );
+    quadriga_lib.ssf_paths( rays, flags, link_gain_dB, tx_pos, rx_pos, kf_ratio );
 ```
 
 ## Inputs:
-- **`rays`** — Ray struct of the link, see [[gbsm_rays]]; `[1, 1]` struct
-- **`link_gain_dB`** — Link gain (see Terms) at the position in [dB], per frequency; 0 for data from paths; `[n_freq]`
-- **`mobility`** — `'phase'`, `'drift'` or `'auto'`, see above; `'drift'` needs [[ssf_scatterers]]; default: `'auto'`
+- **`rays`** — Ray data of the link (from [[ssf_rays]], [[ssf_scatterers]] or [[gbsm_paths2rays]]), see [[gbsm_rays]];
+  `[1, 1]` struct
+- **`flags`** — Options, a char array or a cell array of char arrays
+  ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
+  - `'phase'`: mobility with plane waves; the default for the TR methods
+  - `'drift'`: mobility with spherical waves, needs rays with scatterers ([[ssf_scatterers]]); the default for
+    `'quadriga'`; not together with `'phase'`
+  - `'oxygen'`: oxygen absorption of each path over its length, TR 38.901 clause 7.6.1 (see [[ssf_models]])
+- **`link_gain_dB`** — Link gain in [dB] at the position, per frequency, finite: `-pl_dB - loss_dB + 10·lg(SF)` (from
+  [[path_loss]], [[o2i_loss]] and [[lsp_generate]], as for [[gbsm_channel]]); `[n_freq]`; default: 0 dB, which suits
+  rays from path data
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx position in [m]; `[3]`; default: the positions of `rays`
-- **`kf_ratio`** — K-factor at the position over the K-factor of the rays, KF(position) / KF(drop), >= 0, per
-  frequency; `[n_freq]`; default: 1
-- **`flags`** — Options, a char array or a cell array of char arrays ([usage
-  notes](mex_api.html#sec-general-usage-notes)); default: none
-  - `'oxygen'`: oxygen absorption of TR 38.901 clause 7.6.1
+- **`kf_ratio`** — KF(position) / KF(drop), >= 0, per frequency (from [[lsp_generate]], slice 2 of `lsp`, at the
+  position); `[n_freq]`; default: 1, the K-factor of the rays
 
 ## Outputs:
 - **`path_gain`** — Path gains (linear); `[n_path, n_freq]`
 - **`path_length`** — Path lengths in [m]; `[n_path, 1]`
 - **`polmat`** — Polarization transfer matrices, layout as in [[gbsm_rays]]; `[8, n_path, n_freq]`
-- **`aod`**, **`eod`**, **`aoa`**, **`eoa`** — Departure and arrival angles in [rad], GCS; `[n_path, 1]`
+- **`aod`**, **`eod`** — Azimuth and elevation of departure in [rad], GCS; `[n_path, 1]`
+- **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in [rad], GCS; `[n_path, 1]`
 - **`fbs_pos`**, **`lbs_pos`** — Scatterer positions in [m]; `[3, n_path]`, `[3, 0]` in `'phase'`
 - **`path_type`** — Path type, 0 = LOS, 1 = GR, 2 = NLOS; uint32; `[n_path, 1]`
 - **`ray_ind`** — Index of the ray in `rays`, 1-based, e.g. for `rays.tap(ray_ind)`; uint64; `[n_path, 1]`
@@ -67,28 +68,18 @@ Antenna-free paths of one link at one position
 
 - **Arrays in `'phase'`**: with the arrays at the new positions instead of those of `rays`, the LOS path is no longer
   identified and the displacement phase counts twice, without an error
-- **GR in `'drift'`** with an end moved (any coordinate differs from `rays`): GR power by the power law of `rays.method`
-  (`(d3D / d_GR)²` for the TR methods, 1 for `'quadriga'`), GR `polmat` the scalar multiple of `diag(R_par, -R_perp)`
-  (TR 38.901 eqs. (7.6-38), (7.6-39)) that best fits the stored matrix, which replaces a matrix of another form (e.g. a
-  conjugated one). Fallback rays have their longer polyline, also at the positions of `rays`
-- **Path gain** per frequency: the coefficient power; with `kf_ratio` LOS and GR are rescaled against NLOS so that the
-  K-factor of the coefficient powers changes by `kf_ratio`, LOS + NLOS keep their sum; times `10^(link_gain_dB / 10)`;
-  with the flag `'oxygen'` times the absorption of TR 38.901 clause 7.6.1 (Table 7.6.1-1 at each frequency) over each
-  path's own length, at the carrier only (no in-band variation of eq. (7.6-2))
-- **Oxygen delay offset**: the offset τ_Δ of eq. (7.6-1) is not added: NLOS delays with the absolute time of arrival
-  (`abs_toa` of [[ssf_clusters]]; [[generate_rays]] always passes it, and all shipped v19 NLOS and O2I files define it)
-  already contain it as Δτ. TR 38.901 clause 7.6.3.2 sets τ_Δ = Δτ with clause 7.6.9; its use in clause 7.6.1 is an
-  interpretation. In NLOS, the loss is too low only for `'38.901'` without this delay (no `abs_toa`, or a scenario file
-  without `absTOA_mu`)
-- **Validity** per moving end, with `b_eff` and `b_med` of [[ssf_scatterers]]: `'phase'` up to about
-  `sqrt(λ · b_eff / 8)`, typically 0.1 to 1 m at the carrier, about 0.15 to 0.35 m at the edges of a 400 MHz band;
-  `'drift'` up to about `0.2 · b_med`, typically 1.5 to 12 m, new segment from `0.5 · b_med`; in `'drift'` each path
-  length changes by at most the displacement. [[gbsm_channel]] reports the displacement relative to the
-  limit
+- **Path gain** per frequency: the coefficient power $P$ of the ray; with `kf_ratio` $r$, LOS and GR are rescaled
+  against NLOS so that the K-factor changes by $r$ and LOS + NLOS keep their sum; times $10^{\,g/10}$ with $g$ =
+  `link_gain_dB`
+- **Ground reflection and oxygen absorption**: see [[ssf_models]]; fallback rays keep their longer polyline, also at the
+  positions of `rays`
+- **Validity**: in `'drift'` each path length changes by at most the displacement; [[gbsm_channel]] reports the
+  displacement relative to the limit of [[ssf_models]]
 - **Errors**: raises an error for invalid input; in `'drift'` also without scatterers, and for a GR ray at moved ends
   without permittivity in `rays` or with an end below z = 0
 
 ## See also:
+- [[ssf_models]] (mobility and validity limits)
 - [[ssf_scatterers]] (scatterers for `'drift'`, validity scales `b_eff` and `b_med`)
 - [[gbsm_channel]] (channel coefficients of one link over a segment)
 - [[gbsm_paths2rays]] (ray data from path data, e.g. of a QRT file)
@@ -96,18 +87,17 @@ MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-    if (nrhs < 2 || nrhs > 7)
+    if (nrhs < 1 || nrhs > 6)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
     if (nlhs > 11)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
 
     const auto rays = qd_mex_struct2gbsm_rays(prhs[0], "rays");
-    const arma::vec link_gain_dB = qd_mex_get_Col<double>(prhs[1], false, "link_gain_dB");
-    const std::string mobility = (nrhs < 3) ? std::string("auto") : qd_mex_get_string(prhs[2], "auto", "mobility");
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 2) ? nullptr : prhs[1], {}, "flags");
+    const arma::vec link_gain_dB = (nrhs < 3) ? arma::vec() : qd_mex_get_Col<double>(prhs[2], false, "link_gain_dB");
     const arma::vec tx_pos = (nrhs < 4) ? arma::vec() : qd_mex_get_Col<double>(prhs[3], false, "tx_pos");
     const arma::vec rx_pos = (nrhs < 5) ? arma::vec() : qd_mex_get_Col<double>(prhs[4], false, "rx_pos");
     const arma::vec kf_ratio = (nrhs < 6) ? arma::vec() : qd_mex_get_Col<double>(prhs[5], false, "kf_ratio");
-    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 7) ? nullptr : prhs[6], {}, "flags");
 
     // Outputs of unknown size (n_path), copied after the call; optional outputs only when requested
     arma::mat path_gain, fbs_pos, lbs_pos;
@@ -115,9 +105,8 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     arma::cube polmat;
     arma::u32_vec path_type;
     arma::uvec ray_ind;
-    CALL_QD(quadriga_lib::ssf_paths(rays, link_gain_dB, path_gain, path_length, polmat, mobility,
-                                    tx_pos, rx_pos,
-                                    kf_ratio, flags, (nlhs > 3) ? &aod : nullptr,
+    CALL_QD(quadriga_lib::ssf_paths(rays, path_gain, path_length, polmat, flags, link_gain_dB, tx_pos, rx_pos,
+                                    kf_ratio, (nlhs > 3) ? &aod : nullptr,
                                     (nlhs > 4) ? &eod : nullptr, (nlhs > 5) ? &aoa : nullptr,
                                     (nlhs > 6) ? &eoa : nullptr, (nlhs > 7) ? &fbs_pos : nullptr,
                                     (nlhs > 8) ? &lbs_pos : nullptr, (nlhs > 9) ? &path_type : nullptr,

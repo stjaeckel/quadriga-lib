@@ -28,14 +28,15 @@ Serving Tx node of each terminal of a layout by the large-scale gain or by RSRP
 ```
 
 ## Inputs:
-- **`layout`** — Layout struct with links from [[init_link_states]]; fields in [[layout]]; Tx nodes required if
-  there are terminals
-- **`flags`** — Options, a char array or a cell array of char arrays ([usage
-  notes](mex_api.html#sec-general-usage-notes)); default: none
+- **`layout`** — Layout struct with links from [[init_link_states]]; fields in [[layout]]; Tx nodes required if there
+  are terminals
+- **`flags`** — Options, a char array or a cell array of char arrays
+  ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'rsrp'`: the RSRP of the rays decides (Notes); without it, the coupling gain
-  - `'oxygen'`: oxygen absorption of TR 38.901 clause 7.6.1 in the gains and the choice of the node (Notes)
-- **`i_port_freq`** — `[i_tx_port, i_freq]`: port of the Tx antennas and frequency index into `layout.center_freq`,
-  both 1-based; default: `[1, 1]`
+  - `'oxygen'`: oxygen absorption of each path over its length, TR 38.901 clause 7.6.1 (see [[ssf_models]]); also in the
+    gains and the choice of the node (Notes)
+- **`i_port_freq`** — `[i_tx_port, i_freq]`: port of the Tx antennas and frequency index into `layout.center_freq`, both
+  1-based; default: `[1, 1]`
 - **`rays`** — `'rsrp'`: rays of all links from [[generate_rays]], possibly edited; `{}` or `[]` = generated (Notes);
   cell array `[n_link, 1]` of `1xN` struct arrays, `N = 1` or `n_freq`; default: `{}`
 
@@ -48,8 +49,8 @@ Serving Tx node of each terminal of a layout by the large-scale gain or by RSRP
     small-scale fading
   - with `'rsrp'`: the RSRP for a transmit power of 1, i.e. the same with the small-scale fading of the rays
   - for the Tx port of `i_port_freq`, averaged over the Rx ports
-  - the serving Tx node of a terminal is the column with the highest value; the SIR and SINR follow from the row of
-    the terminal (Notes)
+  - the serving Tx node of a terminal is the column with the highest value; the SIR and SINR follow from the row of the
+    terminal (Notes)
 
 ## Example:
 ```
@@ -65,17 +66,17 @@ chan_site = quadriga_lib.get_channels_layout( layout );   % all sectors of the s
 - **Coupling gain** (default, TR 38.901 Table 7.8-1): the link gain of [[get_channels_from_rays]] plus the gain of one
   unit-gain LOS path through both antennas (port weights, element positions, orientations), as [[get_channels_planar]]
   gives it; no rays
-- **`'rsrp'`** (TR 36.873 eq. (8.1-1)): per Rx port the sum of $\lvert h \rvert^2$ over the rays of
-  [[gbsm_channel]] (flags `'rays'` and `'phase'`), link gain included, transmit power 1
+- **`'rsrp'`** (TR 36.873 eq. (8.1-1)): per Rx port the sum of $\lvert h \rvert^2$ over the rays of [[gbsm_channel]]
+  (flags `'rays'` and `'phase'`), link gain included, transmit power 1
 - **Rays**: without `rays`, `'rsrp'` generates the rays of the first segment of each link, at all frequencies of the
   layout and at the cost of one [[generate_rays]] call, from the current `layout.links` (also when edited), in batches
   of up to 4096 links that it discards after use. Edited rays must be passed. Passing the rays avoids generating them
   twice when the channels need them anyway
-- **Oxygen** (flag `'oxygen'`): the loss α in dB/km of TR 38.901 Table 7.6.1-1, 0 up to 52 GHz and from 68 GHz. `'rsrp'`
-  attenuates each ray over its path length, as the channel functions do; rays that are already attenuated get the loss
-  twice. The coupling gain subtracts α d3D / 1000 dB, with the LOS distance d3D in m to the wrap image of the site; the
-  TR does not define the loss for this rule, so this extends it, and in NLOS d3D is a lower bound of the path length.
-  Set the flag `'oxygen'` the same in the channel functions
+- **Oxygen** (flag `'oxygen'`, see [[ssf_models]]): `'rsrp'` attenuates each ray over its path length, as the channel
+  functions do; rays that are already attenuated get the loss twice. The coupling gain subtracts α d3D / 1000 dB, with
+  the LOS distance d3D in m to the wrap image of the site; the TR does not define the loss for this rule, so this
+  extends it, and in NLOS d3D is a lower bound of the path length. Set the flag `'oxygen'` the same in the channel
+  functions
 - **Ports**: both take $\lvert h \rvert^2$ of the Tx port of `i_port_freq` only (default: the first polarization,
   sub-array and beam) and average it over the Rx ports, so a dual-polarized UT (such as the generic antenna) reads 3 dB
   below one co-polarized element; a calibration sets the UT antenna of the TR. A Tx port with zero weights (a disabled

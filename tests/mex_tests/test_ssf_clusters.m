@@ -241,9 +241,9 @@ for s = { sg, sn }
     % The rays of the zero-link clusters: a 1 x 0 struct array with all fields
     rays = cell(1, 3);
     rays{1} = quadriga_lib.ssf_rays( sc, tx_pos, r0, fc(1), l0(:, 1, :), mu0(:, 1, :), sig0(:, 1, :), clu{1, 1:6}, ...
-        rr0(:, :, 1), '38.901', [], gre0(:, 1) );
-    rays{2} = quadriga_lib.ssf_rays( sc, tx_pos, r0, fc, l0, mu0, sig0, clu{2, 1:6}, rr0, '38.901_MF', 2, gre0 );
-    rays{3} = quadriga_lib.ssf_rays( sc, tx_pos, r0, fc, l0, mu0, sig0, clu{3, 1:6}, rq0, 'quadriga', [], gre0 );
+        rr0(:, :, 1), [], '38.901', [], gre0(:, 1) );
+    rays{2} = quadriga_lib.ssf_rays( sc, tx_pos, r0, fc, l0, mu0, sig0, clu{2, 1:6}, rr0, [], '38.901_MF', 2, gre0 );
+    rays{3} = quadriga_lib.ssf_rays( sc, tx_pos, r0, fc, l0, mu0, sig0, clu{3, 1:6}, rq0, [], 'quadriga', [], gre0 );
     for m = 1 : 3
         assertTrue( isstruct( rays{m} ) );
         assertEqual( size( rays{m} ), [1, 0] );

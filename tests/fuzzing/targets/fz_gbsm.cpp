@@ -370,8 +370,9 @@ void fuzz_one(const uint8_t *data, size_t size)
     mangle(in, rnd_r);
     std::vector<quadriga_lib::gbsm_rays> rays;
     const bool polvar = in.ConsumeBool() && !(g_ok && qd), rphase = in.ConsumeIntegralInRange<int>(0, 3) != 0;
-    fz::clean([&] { quadriga_lib::ssf_rays(sp, tx, rx, fc, lsp, lsp_mu, lsp_sigma, delay, power, aod, eod, aoa, eoa, rnd_r,
-                                           rays, method, i_freq, gr_eps, qdt_flags({{"polvar", polvar}, {"random", rphase}})); });
+    fz::clean([&] { rays = quadriga_lib::ssf_rays(sp, tx, rx, fc, lsp, lsp_mu, lsp_sigma, delay, power, aod, eod, aoa,
+                                                  eoa, rnd_r, qdt_flags({{"nophase", !rphase}, {"polvar", polvar}}),
+                                                  method, i_freq, gr_eps); });
 
     // Paths and channels of the first links
     const arma::uword n_use = std::min<arma::uword>(rays.size(), 2);
@@ -381,7 +382,7 @@ void fuzz_one(const uint8_t *data, size_t size)
         const bool scat = in.ConsumeBool();
         if (scat)
             fz::clean([&] { quadriga_lib::ssf_scatterers(r, (g_ok || in.ConsumeBool()) ? 2.0 : in.value<double>()); });
-        const std::vector<std::string> mobs = {"auto", "phase", "drift", "x"};
+        const std::vector<std::string> mobs = {"", "phase", "drift", "x"}; // "": mobility by the method
         const std::string mob = pick(in, mobs);
         const arma::uword nf = r.n_freq();
         arma::vec lg = g_ok ? arma::vec(nf).transform([&](double) { return coord(in, 150.0); }) : in.col<double>(near(in, nf)), kf;
@@ -398,7 +399,13 @@ void fuzz_one(const uint8_t *data, size_t size)
         arma::u32_vec pt;
         arma::uvec ri;
         const bool oxy = in.ConsumeBool();
-        fz::clean([&] { quadriga_lib::ssf_paths(r, lg, pg, plen, pm, mob, tpos, rpos, kf, qdt_flags({{"oxygen", oxy}}), &a1, &a2, &a3, &a4, &fbs, &lbs, &pt, &ri); });
+        std::vector<std::string> fl;
+        if (!mob.empty())
+            fl.push_back(mob);
+        if (oxy)
+            fl.push_back("oxygen");
+        fz::clean([&] { quadriga_lib::ssf_paths(r, pg, plen, pm, fl, lg, tpos, rpos, kf, &a1, &a2, &a3, &a4, &fbs, &lbs,
+                                                &pt, &ri); });
 
         if (in.ConsumeIntegralInRange<int>(0, 2) == 0)
         {

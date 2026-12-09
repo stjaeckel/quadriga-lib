@@ -104,7 +104,8 @@ Large-scale parameters of a set of links from normalized random values
   link is $$ \mathrm{DS} = 10^{\mu + \sigma x}, \qquad \mathrm{KF} = 10^{0.1 (\mu + \sigma x)} $$ the first form also
   for the angular spreads, the second also for SF and XPR, with standard normal $x$ from the columns 0 to 7 of `rnd`,
   correlated between the LSPs; `rnd = 0` gives the median LSPs
-- On request, it also returns the absolute TOA offset, the ground permittivity and the EoD offset, which [[ssf_clusters]] takes as inputs.
+- On request, it also returns the absolute TOA offset, the ground permittivity and the EoD offset, which
+  [[ssf_clusters]] takes as inputs.
 - For the links of a layout, [[get_link_lsp]] returns these values as [[generate_rays]] uses them: it calls this
   function with the random values and the SF standard deviation of each link
 
@@ -126,14 +127,15 @@ arma::cube quadriga_lib::lsp_generate(
 ```
 
 ## Inputs:
-- **`scenpar`** — Scenario parameters; the LSP cross-correlation matrix must be positive definite
+- **`scenpar`** — Scenario parameters (from [[conf_file_read]]); the LSP cross-correlation matrix must be positive
+  definite
 - **`center_freq`** — Carrier frequencies in [Hz], finite and > 0; `[n_freq]`
 - **`tx_pos`** — Tx positions in [m]; `[3, 1]`, `[1, 3]` or `[3, n_link]`
 - **`rx_pos`** — Rx positions in [m]; `[3, n_link]`
-- **`rnd`** — Random values from [[gbsm_draw]] (`"lsf"`), finite; column 8 the absolute TOA offset, column 9 in [0, 1]
-  when the ground permittivity is requested; column 10 is not used; `[n_link, 11]`
-- **`sf_sigma_dB`** *(optional)* — SF standard deviation in [dB] (e.g. from [[path_loss]]), finite and >= 0; replaces
-  the value from `scenpar`, also in `lsp_sigma`; `[n_link, n_freq]`
+- **`rnd`** — Random values of the `"lsf"` set (from [[gbsm_draw]]), finite; column 8 the absolute TOA offset, column 9
+  in [0, 1] when the ground permittivity is requested; column 10 is not used; `[n_link, 11]`
+- **`sf_sigma_dB`** *(optional)* — SF standard deviation in [dB] (from [[path_loss]]), finite and >= 0; replaces the
+  value from `scenpar`, also in `lsp_sigma`; `[n_link, n_freq]`
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"sqrtm"`: symmetric square root of the LSP cross-correlation matrix (as MATLAB `sqrtm`), which does not depend on
     the order of the LSPs; without it, the Cholesky root in the order of TR 38.901 clause 7.5 step 4 (SF, KF, DS, ASD,
@@ -142,17 +144,19 @@ arma::cube quadriga_lib::lsp_generate(
     and `lsp_sigma` are never limited
 
 ## Outputs:
-- **`abs_toa`** *(optional)* — Absolute TOA offset in [s], 0 if not active; `[n_link]`
-- **`gr_eps`** *(optional)* — Complex relative permittivity of the ground, imaginary part >= 0; the complex value of TR
-  38.901 eq. (7.6-40) is `conj(gr_eps)`; `[n_link, n_freq]`
-- **`eod_offset_deg`** *(optional)* — EoD offset in [deg], positive = up; `[n_link, n_freq]`
-- **`lsp_mu`** *(optional)* — Mean `mu` in the log domain, slices as the LSPs: lg of [s] for DS, lg of [deg] for the
-  angular spreads, [dB] for KF, SF and XPR; required by [[ssf_rays]]; `[n_link, n_freq, 8]`
-- **`lsp_sigma`** *(optional)* — Standard deviation `sigma` in the log domain of `lsp_mu`, >= 0; required by
-  [[ssf_rays]]; `[n_link, n_freq, 8]`
+- **`abs_toa`** *(optional)* — Absolute TOA offset in [s], 0 if not active (used by [[ssf_clusters]]); `[n_link]`
+- **`gr_eps`** *(optional)* — Complex relative permittivity of the ground, imaginary part >= 0 (used by
+  [[ssf_clusters]], [[ssf_rays]]); the complex value of TR 38.901 eq. (7.6-40) is `conj(gr_eps)`; ground reflection:
+  [[ssf_models]]; `[n_link, n_freq]`
+- **`eod_offset_deg`** *(optional)* — EoD offset in [deg], positive = up (used by [[ssf_clusters]]); `[n_link, n_freq]`
+- **`lsp_mu`** *(optional)* — Mean `mu` in the log domain (used by [[ssf_rays]]), slices as the LSPs: lg of [s] for DS,
+  lg of [deg] for the angular spreads, [dB] for KF, SF and XPR; `[n_link, n_freq, 8]`
+- **`lsp_sigma`** *(optional)* — Standard deviation `sigma` in the log domain of `lsp_mu`, >= 0 (used by [[ssf_rays]]);
+  `[n_link, n_freq, 8]`
 
 ## Returns:
-- Large-scale parameters (LSPs) of each link and frequency, `[n_link, n_freq, 8]`, with the slices:
+- Large-scale parameters (LSPs) of each link and frequency (used by [[ssf_clusters]], [[ssf_rays]]),
+  `[n_link, n_freq, 8]`, with the slices:
   - 0: delay spread DS in [s]
   - 1: K-factor KF, linear power ratio
   - 2: shadow fading SF, linear power ratio

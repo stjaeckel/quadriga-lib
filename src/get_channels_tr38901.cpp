@@ -59,11 +59,11 @@ std::vector<channel<double>> quadriga_lib::get_channels_tr38901(
 ```
 
 ## Inputs:
-- **`bs_array`** — BS antenna array, valid ([[arrayant]]), or one per frequency; every sector uses it, turned to the sector
-  heading; `[1 or n_freq]`
+- **`bs_array`** — BS antenna array, valid ([[arrayant]]), or one per frequency; every sector uses it, turned to the
+  sector heading; `[1 or n_freq]`
 - **`ut_array`** — UT antenna array, valid, or one per frequency; `[1 or n_freq]`
-- **`scenario`** — `"UMa"`, `"UMi"`, `"RMa"`, `"SMa"`, `"InH_Open"`, `"InH_Mixed"`, `"InF_SL"`, `"InF_DL"`,
-  `"InF_SH"`, `"InF_DH"` or `"InF_HH"`
+- **`scenario`** — `"UMa"`, `"UMi"`, `"RMa"`, `"SMa"`, `"InH_Open"`, `"InH_Mixed"`, `"InF_SL"`, `"InF_DL"`, `"InF_SH"`,
+  `"InF_DH"` or `"InF_HH"`
 - **`center_freq`** *(optional)* — Carrier frequencies in Hz, strictly ascending; one set of channels per frequency;
   `[n_freq]`
 - **`n_ut`** *(optional)* — UTs per cell (per BS sector), or in total with the flag `"global"`; 0 = only the UTs of
@@ -75,20 +75,20 @@ Optional changes to the scenario layout (defaults in Notes). Give only the value
 [[generate_layout]] describes all values:
 
 - **`spacing`** *(optional)* — Inter-site distance in m, e.g. `200`; indoor: BS spacing in x and y
-- **`grid`** *(optional)* — Rings of sites around the centre site, e.g. `0` = one site, `2` = 19 sites; the
-  number of sectors as third value, e.g. `{0, NAN, 1}`; indoor: BSs in x and y
+- **`grid`** *(optional)* — Rings of sites around the centre site, e.g. `0` = one site, `2` = 19 sites; the number of
+  sectors as third value, e.g. `{0, NAN, 1}`; indoor: BSs in x and y
 - **`area`** *(optional)* — Hall size in m, length, width, height (InH, InF)
-- **`bs`** *(optional)* — BS height in m, e.g. `30`; then the mechanical downtilt and an offset of the sector
-  headings in degrees
-- **`ut`** *(optional)* — UT height and minimum distance to the BS in m, speed in m/s, e.g. `{NAN, NAN, 30 / 3.6}` =
-  all UTs at 30 km/h; then the orientation (bank, tilt, heading) in degrees
+- **`bs`** *(optional)* — BS height in m, e.g. `30`; then the mechanical downtilt and an offset of the sector headings
+  in degrees
+- **`ut`** *(optional)* — UT height and minimum distance to the BS in m, speed in m/s, e.g. `{NAN, NAN, 30 / 3.6}` = all
+  UTs at 30 km/h; then the orientation (bank, tilt, heading) in degrees
 - **`indoor`** *(optional)* — Share of the UTs in buildings, e.g. `0.5` (UMa, UMi, RMa, SMa); then the range of floors
   and the floor height
 
 Simulation settings:
 
-- **`time_grid`** *(optional)* — `{T, dt}` in s: snapshots at 0, dt, 2 dt, … up to T, while the UTs move; `dt`
-  defaults to 1 ms, e.g. `0.1` = 101 snapshots over 100 ms; omitted = one snapshot (static channel)
+- **`time_grid`** *(optional)* — `{T, dt}` in s: snapshots at 0, dt, 2 dt, … up to T, while the UTs move; `dt` defaults
+  to 1 ms, e.g. `0.1` = 101 snapshots over 100 ms; omitted = one snapshot (static channel)
 - **`method`** *(optional)* — Channel model method, see [[ssf_rays]]: `"38.901"`, `"38.901_MF"`, `"38.901_LB"`,
   `"38.901_MF_LB"` (large bandwidths and arrays, TR 38.901 clause 7.6.2.2) or `"quadriga"`; `""` = `"38.901"` for one
   frequency, `"38.901_MF"` for several
@@ -100,20 +100,19 @@ Simulation settings:
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"rays"`: every ray as a path, with angles and path gains; without it, the rays of a cluster combined into taps
   - `"rsrp"`: the serving sector by the RSRP of the rays (Notes); without it, by the coupling gain
-  - `"nolinkgain"`: no path loss, building loss and shadow fading in the channels, so the power is that of the
-    antennas and the small-scale fading; `gain_dB` and the serving sector always include them
+  - `"nolinkgain"`: no path loss, building loss and shadow fading in the channels, so the power is that of the antennas
+    and the small-scale fading; `gain_dB` and the serving sector always include them
   - `"uplink"`: the uplink, with the UT as Tx (Notes)
-  - `"oxygen"`: the oxygen absorption of TR 38.901 clause 7.6.1 (52 to 68 GHz) in `gain_dB` and the serving sector
-    (first frequency) and in the channels (each frequency); it is not part of the link gain, so it stays with
-    `"nolinkgain"`
+  - `"oxygen"`: oxygen absorption of each path over its length, TR 38.901 clause 7.6.1 (see [[ssf_models]]); in
+    `gain_dB` and the serving sector (first frequency) and in the channels (each frequency); applied on top of the link
+    gain, so also with `"nolinkgain"`
   - `"wrap"`: wrap-around images, as in the system-level calibration of TR 38.901; without it (`layout_out` without wrap
     vectors), each link uses the real site; the random UTs are still dropped in the cells of the site cluster; no effect
     for InH and InF
-  - `"sns"`: visibility regions at the BS arrays (spatial non-stationarity at the TRP, TR 38.901 clause
-    7.6.14.1.3; flag `"sns"` of [[init_link_states]]) in the channels and, with `"rsrp"`, in the
-    choice of the serving sector
-  - `"global"`: `n_ut` UTs in total, uniform over all cells, as in [[generate_layout]]; without it, `n_ut` UTs in
-    each cell
+  - `"sns"`: visibility regions at the BS arrays (spatial non-stationarity at the TRP, TR 38.901 clause 7.6.14.1.3; flag
+    `"sns"` of [[init_link_states]]) in the channels and, with `"rsrp"`, in the choice of the serving sector
+  - `"global"`: `n_ut` UTs in total, uniform over all cells, as in [[generate_layout]]; without it, `n_ut` UTs in each
+    cell
 - **`o2i_low`** *(optional)* — Share of buildings with the low-loss model of the building penetration loss, in [0, 1];
   NAN = the TR 38.901 value (50 % in UMa and UMi); no effect for RMa and SMa (one building model); not for InH, InF
 - **`bandwidth`**, **`n_ray_max`** *(optional)* — Bandwidth in Hz and upper limit of the rays per cluster of the `_LB`
@@ -123,11 +122,11 @@ Simulation settings:
   origin), e.g. a line of positions from a site. They come first (`UT1`, `UT2`, … in column order), followed by the
   `n_ut` random UTs (per cell, or in total with `"global"`); with `n_ut` = 0 there are only these. A NaN z gets the
   usual UT height (Notes); a UT within 1e-4 m of a site or of a wrap image throws; `[3, n_pos]`
-- **`scenpar`** *(optional)* — Overrides of scenario parameters at all BS nodes, as in [[generate_layout]]; e.g.
-  with `los` = `"los"`, `{{"GR_enabled", 1.0}, {"NumClusters", 1.0}, {"SF_sigma", 0.0}}` gives the LOS path and its
-  ground reflection without shadow fading. The reflection is in the channels and the RSRP, not in the coupling
-  gain
+- **`scenpar`** *(optional)* — Overrides of scenario parameters at all BS nodes, as in [[generate_layout]]; e.g. with
+  `los` = `"los"`, `{{"GR_enabled", 1.0}, {"NumClusters", 1.0}, {"SF_sigma", 0.0}}` gives the LOS path and its ground
+  reflection without shadow fading. The reflection is in the channels and the RSRP, not in the coupling gain
 - **`config_dirs`** *(optional)* — Folders with own scenario files (`.conf`), searched before the shipped ones
+
 
 ## Outputs:
 - **`gain_dB`** *(optional)* — Received power over transmitted power in dB, of each UT from each BS sector;

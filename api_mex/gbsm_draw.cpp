@@ -29,32 +29,32 @@ rnd = quadriga_lib.gbsm_draw( scenpar, set_type, sos_phase, tx_pos, rx_pos, flag
 ```
 
 ## Inputs:
-- **`scenpar`** — Scenario parameters, see the [scenario keys](formats.html#conf-keys); the function uses the
-  decorrelation distances of the set (see [[random_sets]]), `NumClusters` and `NumSubPaths` (the size of the set) and,
-  for `'ray'`, the `PerClusterDS*` keys, `PerClusterAS_A` and `PerClusterAS_D`
+- **`scenpar`** — Scenario parameters (from [[conf_file_read]]); used: the decorrelation distances of the set (see
+  [[random_sets]]), `NumClusters` and `NumSubPaths` (the size of the set) and, for `'ray'`, the `PerClusterDS*` keys,
+  `PerClusterAS_A` and `PerClusterAS_D`
 - **`set_type`** — Random set: `'lsf'`, `'cluster'`, `'sns'`, `'clsf'` or `'ray'`; the one used for [[gbsm_init]];
   string
-- **`sos_phase`** — SOS phases from [[gbsm_init]], finite; `n_coeff` sinusoids (set by `preset`) for each of the `n_gen`
-  columns of the set; `[n_coeff, n_gen, 2]`
+- **`sos_phase`** — SOS phases (from [[gbsm_init]]), finite; `n_coeff` sinusoids (set by `preset`) for each of the
+  `n_gen` columns of the set; `[n_coeff, n_gen, 2]`
 - **`tx_pos`** — Tx positions in [m]; used only with `'dual'`, else it may be `[]`; `[3, 1]`, `[1, 3]` or `[3, n_link]`
-- **`rx_pos`** — Rx positions in [m]; `[3, n_link]`; empty = no links
+- **`rx_pos`** — Rx positions in [m]; empty = no links; `[3, n_link]`
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'dual'`: Tx and Rx both move (Notes, **Dual mobility**)
   - `'3d'`: 3D mode; without it, 2D mode (TR); `'3D'` is accepted too
 - **`i_freq`** — Frequency index of the set, as for [[gbsm_init]]; not used by `'lsf'`, `'cluster'` and `'sns'`;
   default: 0
-- **`sos_rotation`** — Rotation of the frequency set from [[gbsm_init]] (second output), orthogonal within 1e-6; empty =
-  no rotation; `[3, 3]`; default: `[]`
+- **`sos_rotation`** — Rotation of the frequency set (from [[gbsm_init]], second output), orthogonal within 1e-6;
+  empty = no rotation; `[3, 3]`; default: `[]`
 - **`preset`** — Preset of [[gbsm_init]]; default: `'Comb256'`
 - **`floor_id`** — Floor number of the UT per link, ground floor 0 (a label, not shifted; `n_fl - 1` for the UT heights
   of TR 38.901 Table 7.2-1, 0 for outdoor UTs); 2D mode only; `[n_link]`; default: all 0
-- **`center_freq`** *(optional)* — Carrier frequencies in [Hz]; required by the `'ray'` sets, whose block 14 uses the
-  c_DS of frequency `i_freq` or, for `i_freq = 0`, their mean c_DS: pass the list of the simulation (for 0 the same list
-  as to [[ssf_rays]]); not used by the other sets; `[n_freq]`
+- **`center_freq`** *(optional)* — Carrier frequencies in [Hz], finite and > 0; required by the `'ray'` sets, whose
+  block 14 uses the c_DS of frequency `i_freq` or, for `i_freq = 0`, their mean c_DS: pass the list of the simulation
+  (for 0 the same list as to [[ssf_rays]]); not used by the other sets; `[n_freq]`
 
 ## Output:
-- **`rnd`** — Random values; `[n_link, n_gen]`
+- **`rnd`** — Random values (used by [[lsp_generate]], [[path_loss]], [[ssf_clusters]], [[ssf_rays]]); `[n_link, n_gen]`
 
 ## Notes:
 - **Dual mobility** (`'dual'`): Tx and Rx both move; each column is the two-device generator of [[sos_val]] with the

@@ -23,13 +23,14 @@ rr = quadriga_lib.gbsm_draw( sp, 'ray', quadriga_lib.gbsm_init( sp, 'ray', [], 1
     [], [], fc );
 [ d, p, aod, eod, aoa, eoa ] = quadriga_lib.ssf_clusters( sp, tx_pos, rx_pos, lsp, rnd, '38.901', rf, [], [], [], ...
     gre );
-rays = quadriga_lib.ssf_rays( sp, tx_pos, rx_pos, fc, lsp, mu, sig, d, p, aod, eod, aoa, eoa, rr, '38.901', 1, gre );
+rays = quadriga_lib.ssf_rays( sp, tx_pos, rx_pos, fc, lsp, mu, sig, d, p, aod, eod, aoa, eoa, rr, [], '38.901', 1, ...
+    gre );
 rays = quadriga_lib.ssf_scatterers( rays );
 kept = find( any( rays.power > 0, 2 ) | rays.path_type < 2 );                 % LOS, GR and NLOS rays with power
 n_path = numel( kept );
 
 %% Basic call and values ('phase', the default of '38.901')
-[ pg, pl, M, aod_p, eod_p, aoa_p, eoa_p, fbs, lbs, pt, ri ] = quadriga_lib.ssf_paths( rays, -90 );
+[ pg, pl, M, aod_p, eod_p, aoa_p, eoa_p, fbs, lbs, pt, ri ] = quadriga_lib.ssf_paths( rays, [], -90 );
 assertEqual( size(pg), [n_path, 1] );
 assertEqual( size(pl), [n_path, 1] );
 assertEqual( size(M), [8, n_path] );
@@ -49,51 +50,58 @@ assertEqual( M, rays.polmat( :, kept ) );                                       
 assertEqual( aod_p, rays.aod( kept ) );
 assertEqual( eoa_p, rays.eoa( kept ) );
 
-%% Optional inputs: mobility, tx_pos, rx_pos, kf_ratio, oxygen
-[ g2, l2, M2 ] = quadriga_lib.ssf_paths( rays, -90, [], [], [], [] );
+%% Optional inputs: flags (mobility, oxygen), link_gain_dB, tx_pos, rx_pos, kf_ratio
+[ g2, l2, M2 ] = quadriga_lib.ssf_paths( rays, [], -90, [], [], [] );
 assertEqual( g2, pg );
 assertEqual( M2, M );
-[ g2, l2, M2, ~, ~, ~, ~, f2, b2, ~, r2 ] = quadriga_lib.ssf_paths( rays, -90, 'drift' );
+assertEqual( quadriga_lib.ssf_paths( rays ), quadriga_lib.ssf_paths( rays, [], 0 ) );   % link_gain_dB omitted: 0 dB
+assertEqual( quadriga_lib.ssf_paths( rays, {}, [] ), quadriga_lib.ssf_paths( rays, [], 0 ) );
+rq = rays;
+rq.method = 'quadriga';                                                       % default mobility 'drift'
+[ ~, ~, ~, ~, ~, ~, ~, fq ] = quadriga_lib.ssf_paths( rq );
+[ ~, ~, ~, ~, ~, ~, ~, fp ] = quadriga_lib.ssf_paths( rq, 'phase' );
+assertEqual( { size(fq), size(fp) }, { [3, n_path], [3, 0] } );
+[ g2, l2, M2, ~, ~, ~, ~, f2, b2, ~, r2 ] = quadriga_lib.ssf_paths( rays, 'drift', -90 );
 assertEqual( size(f2), [3, n_path] );
 assertEqual( f2, rays.fbs_pos( :, r2 ) );
 assertEqual( b2, rays.lbs_pos( :, r2 ) );
 assertTrue( max( abs( l2 - pl ) ) > 1e-6 );                                   % fallback rays: longer polyline
-[ g3, l3, M3 ] = quadriga_lib.ssf_paths( rays, -90, 'phase', tx_pos, rx_pos + [ 0.01; 0; 0 ] );
+[ g3, l3, M3 ] = quadriga_lib.ssf_paths( rays, 'phase', -90, tx_pos, rx_pos + [ 0.01; 0; 0 ] );
 assertEqual( g3, pg );
 assertEqual( l3, pl );
 assertTrue( max( abs( M3(:) - M(:) ) ) > 1e-3 );                              % displacement phase
-[ ~, ~, M4 ] = quadriga_lib.ssf_paths( rays, -90, 'phase', tx_pos', ( rx_pos + [ 0.01; 0; 0 ] )' );
+[ ~, ~, M4 ] = quadriga_lib.ssf_paths( rays, 'phase', -90, tx_pos', ( rx_pos + [ 0.01; 0; 0 ] )' );
 assertEqual( M4, M3 );                                                        % row or column
-[ ~, ~, M4 ] = quadriga_lib.ssf_paths( rays, -90, 'phase', [], rx_pos + [ 0.01; 0; 0 ] );
+[ ~, ~, M4 ] = quadriga_lib.ssf_paths( rays, 'phase', -90, [], rx_pos + [ 0.01; 0; 0 ] );
 assertEqual( M4, M3 );
-g4 = quadriga_lib.ssf_paths( rays, -90, [], [], [], 0 );
+g4 = quadriga_lib.ssf_paths( rays, [], -90, [], [], 0 );
 assertEqual( g4(1:2), [0; 0] );                                               % kf_ratio 0: no LOS and GR
 assertTrue( all( g4(3:end) >= pg(3:end) ) );
-g5 = quadriga_lib.ssf_paths( rays, -90, [], [], [], [], 'oxygen' );
+g5 = quadriga_lib.ssf_paths( rays, 'oxygen', -90 );
 assertTrue( all( g5 < pg ) );                                                 % oxygen at 60 GHz
-g6 = quadriga_lib.ssf_paths( rays, -90, [], [], [], [], 'oxygen' );
+g6 = quadriga_lib.ssf_paths( rays, { 'oxygen', 'phase' }, -90 );
 assertEqual( g6, g5 );
-g7 = quadriga_lib.ssf_paths( rays, -80 );
+g7 = quadriga_lib.ssf_paths( rays, [], -80 );
 assertElementsAlmostEqual( g7, pg * 10, 'absolute', 1e-18 );
 
 %% Outputs: 0 to 11, fewer outputs give the same values
-quadriga_lib.ssf_paths( rays, -90 );
-[ g8, l8 ] = quadriga_lib.ssf_paths( rays, -90 );
+quadriga_lib.ssf_paths( rays, [], -90 );
+[ g8, l8 ] = quadriga_lib.ssf_paths( rays, [], -90 );
 assertEqual( g8, pg );
 assertEqual( l8, pl );
-[ ~, ~, ~, ~, ~, ~, ~, ~, ~, p8 ] = quadriga_lib.ssf_paths( rays, -90 );
+[ ~, ~, ~, ~, ~, ~, ~, ~, ~, p8 ] = quadriga_lib.ssf_paths( rays, [], -90 );
 assertEqual( p8, pt );
 
 %% Type handling: single link gain, struct with a double 'path_type' and without optional fields
 s = rmfield( rays, { 'gr_eps', 'fallback' } );
 s.path_type = double( s.path_type );
-g9 = quadriga_lib.ssf_paths( s, single(-90) );
+g9 = quadriga_lib.ssf_paths( s, [], single(-90) );
 assertEqual( g9, pg );
 for cls = { 'uint8', 'int8', 'uint16', 'int16' }                              % integer fields of any real class
     s.path_type = cast( rays.path_type, cls{1} );
     s.tap = cast( rays.tap, cls{1} );
     s.fallback = logical( rays.fallback );
-    assertEqual( quadriga_lib.ssf_paths( s, -90 ), pg );
+    assertEqual( quadriga_lib.ssf_paths( s, [], -90 ), pg );
 end
 
 %% No path: empty outputs keep their shapes (two frequencies, so that M is [8, 0, n_freq])
@@ -108,24 +116,27 @@ s.gr_eps = [ gre; gre ];
 s.fbs_pos = zeros( 3, 0 );
 s.lbs_pos = zeros( 3, 0 );
 for mob = { 'phase', 'drift' }
-    [ g0, l0, M0, a0, ~, ~, ~, f0, ~, p0, r0 ] = quadriga_lib.ssf_paths( s, [ -90; -90 ], mob{1} );
+    [ g0, l0, M0, a0, ~, ~, ~, f0, ~, p0, r0 ] = quadriga_lib.ssf_paths( s, mob{1}, [ -90; -90 ] );
     assertEqual( { size(g0), size(l0), size(M0), size(a0), size(f0), size(p0), size(r0) }, ...
         { [0, 2], [0, 1], [8, 0, 2], [0, 1], [3, 0], [0, 1], [0, 1] } );
     assertTrue( isa(p0, 'uint32') && isa(r0, 'uint64') );
 end
 
 %% Errors
-assert_throws( @() quadriga_lib.ssf_paths( rays ), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.ssf_paths( rays, 0, 'auto', [], [], [], [], 1 ), 'Wrong number of input arguments.' );
-assert_throws( @() out12( rays, 0 ), 'Wrong number of output arguments.' );
-assert_throws( @() quadriga_lib.ssf_paths( [ rays, rays ], 0 ), 'Input ''rays'' must be a 1x1 struct.' );
-assert_throws( @() quadriga_lib.ssf_paths( rmfield( rays, 'tap' ), 0 ), 'Field ''tap'' is missing in ''rays''.' );
-assert_throws( @() quadriga_lib.ssf_paths( rays, 0, 'foo' ), 'Input ''mobility'' must be ''phase'', ''drift'' or ''auto''.' );
-assert_throws( @() quadriga_lib.ssf_paths( rays, [0, 0] ), 'Input ''link_gain_dB'' must have n_freq elements.' );
+assert_throws( @() quadriga_lib.ssf_paths(), 'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.ssf_paths( rays, [], 0, [], [], [], 1 ), 'Wrong number of input arguments.' );
+assert_throws( @() out12( rays ), 'Wrong number of output arguments.' );
+assert_throws( @() quadriga_lib.ssf_paths( [ rays, rays ] ), 'Input ''rays'' must be a 1x1 struct.' );
+assert_throws( @() quadriga_lib.ssf_paths( rmfield( rays, 'tap' ) ), 'Field ''tap'' is missing in ''rays''.' );
+assert_throws( @() quadriga_lib.ssf_paths( rays, 'auto' ), ...
+    'Input ''flags'' has the unknown flag ''auto''; allowed: ''phase'', ''drift'', ''oxygen''.' );
+assert_throws( @() quadriga_lib.ssf_paths( rays, { 'phase', 'drift' } ), ...
+    'Flags ''phase'' and ''drift'' cannot be combined.' );
+assert_throws( @() quadriga_lib.ssf_paths( rays, [], [0, 0] ), 'Input ''link_gain_dB'' must have n_freq elements.' );
 s = rays;
 s.fbs_pos = [];
 s.lbs_pos = [];
-assert_throws( @() quadriga_lib.ssf_paths( s, 0, 'drift' ), 'Mobility ''drift'' needs ''rays.fbs_pos''' );
+assert_throws( @() quadriga_lib.ssf_paths( s, 'drift' ), 'Mobility ''drift'' needs ''rays.fbs_pos''' );
 
 end
 

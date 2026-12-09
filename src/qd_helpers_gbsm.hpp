@@ -35,7 +35,7 @@ static const double qd_table_7_5_3[10] = {0.0447, 0.1413, 0.2492, 0.3715, 0.5129
 // - gbsm_channel.cpp
 // - lsp_generate.cpp
 // - path_loss.cpp
-// - qd_gbsm_phases.cpp
+// - gbsm_phases.cpp
 // - qd_helpers_gbsm.hpp
 // - ssf_clusters.cpp
 // - ssf_rays.cpp
@@ -69,7 +69,7 @@ static inline arma::uword qd_gbsm_n_link(const arma::mat &rx_pos)
 // Used by:
 // - lsp_generate.cpp (lsp_generate)
 // - path_loss.cpp (path_loss)
-// - qd_gbsm_phases.cpp (gbsm_init, gbsm_draw)
+// - gbsm_phases.cpp (gbsm_init, gbsm_draw)
 // - ssf_clusters.cpp (ssf_clusters)
 // - ssf_rays.cpp (ssf_rays)
 static inline void qd_gbsm_check_links(const arma::mat *tx_pos, const arma::mat *rx_pos)
@@ -93,7 +93,7 @@ static inline void qd_gbsm_check_links(const arma::mat *tx_pos, const arma::mat 
 // Used by:
 // - gbsm_paths2rays.cpp (qd_gbsm_method)
 // - layout_pipeline.cpp (both)
-// - qd_gbsm_rays.cpp (qd_gbsm_method_known)
+// - gbsm_rays.cpp (qd_gbsm_method_known)
 // - ssf_clusters.cpp, ssf_rays.cpp (qd_gbsm_method)
 static inline bool qd_gbsm_method_known(const std::string &method)
 {
@@ -145,7 +145,7 @@ static inline double qd_gbsm_elev(double t)
 // - lsp_generate.cpp
 // - o2i_loss.cpp
 // - path_loss.cpp
-// - qd_gbsm_phases.cpp
+// - gbsm_phases.cpp
 // - ssf_rays.cpp
 static inline void qd_gbsm_check_fc(const arma::vec &center_freq)
 {
@@ -159,7 +159,7 @@ static inline void qd_gbsm_check_fc(const arma::vec &center_freq)
 // True if all values of the ground permittivity are finite with real part >= 1 and imaginary part >= 0
 // Used by:
 // - gbsm_paths2rays.cpp (gbsm_paths2rays)
-// - qd_gbsm_rays.cpp (gbsm_rays::is_valid)
+// - gbsm_rays.cpp (gbsm_rays::is_valid)
 // - qd_helpers_gbsm.hpp (qd_gbsm_check_gr)
 template <typename T>
 static inline bool qd_gbsm_gr_eps_ok(const T &gr_eps)
@@ -191,7 +191,7 @@ static inline void qd_gbsm_check_gr(const arma::cx_mat &gr_eps, arma::uword n_li
 // else 0, n_ray = 1 + G + N·M rays per link (LOS, GR, then ray m of cluster n at 1 + G + n·M + m) and
 // n_gen = 14·N·M + N generators of a "ray" set
 // Used by:
-// - qd_gbsm_phases.cpp (qd_gbsm_n_gen, qd_gbsm_gen_ray)
+// - gbsm_phases.cpp (qd_gbsm_n_gen, qd_gbsm_gen_ray)
 // - ssf_rays.cpp (ssf_rays)
 // - api_mex/ssf_rays.cpp
 // - api_python/qpy_ssf.cpp (ssf_rays)
@@ -209,7 +209,7 @@ static inline void qd_gbsm_ray_layout(const std::unordered_map<std::string, doub
 // 3.91 ns if PerClusterDS = 0 (no value in the TR), else
 // max(PerClusterDS_min, PerClusterDS + PerClusterDS_gamma·lg(max(fc / 1e9, PerClusterDS_fc_min))) ns
 // Used by:
-// - qd_gbsm_phases.cpp (gbsm_draw)
+// - gbsm_phases.cpp (gbsm_draw)
 // - ssf_rays.cpp (ssf_rays)
 static inline double qd_gbsm_cds(const std::unordered_map<std::string, double> &sp, double fc)
 {
@@ -257,7 +257,7 @@ static inline double qd_gbsm_oxygen(double fc)
 // Used by:
 // - gbsm_paths2rays.cpp (gbsm_paths2rays)
 // - layout_pipeline.cpp (attach_terminals)
-// - qd_gbsm_rays.cpp (qd_rays_end_dist)
+// - gbsm_rays.cpp (qd_rays_end_dist)
 // - ssf_paths.cpp (ssf_paths)
 static inline double qd_gbsm_dist(const double *a, const double *b)
 {
@@ -283,7 +283,7 @@ static inline void qd_gbsm_direction(const double *O, std::initializer_list<cons
 // Specular point G on z = 0 of the ground reflection between T and R (z >= 0): G = T + h_t / (h_t + h_r)·(R' - T)
 // with R' = (R_x, R_y, -R_z); both ends on the ground: the midpoint
 // Used by:
-// - qd_gbsm_rays.cpp (ssf_scatterers)
+// - gbsm_rays.cpp (ssf_scatterers)
 // - ssf_paths.cpp (ssf_paths)
 static inline void qd_gbsm_specular_point(const double *T, const double *R, double *G)
 {

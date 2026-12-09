@@ -28,7 +28,7 @@ loss_dB = quadriga_lib.screen_loss( center_freq, tx_pos, rx_pos, aoa, eoa, scree
 
 ## Inputs:
 - **`center_freq`** — Carrier frequencies in [Hz], finite and > 0; `[n_freq]`
-- **`tx_pos`** — Tx position in [m], used by LOS rays; `[3, 1]`
+- **`tx_pos`** — Tx position in [m]; used by LOS rays; `[3, 1]`
 - **`rx_pos`** — Rx position in [m]; `[3, 1]`
 - **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in [rad], GCS; `[n_ray]`
 - **`screen_pos`** — Screen centres in [m]; `[3, n_screen]`, `n_screen = 0` allowed; one screen also `[1, 3]`
@@ -38,7 +38,7 @@ loss_dB = quadriga_lib.screen_loss( center_freq, tx_pos, rx_pos, aoa, eoa, scree
   [[channel]]; columns of LOS rays are not used; `[3, n_ray]`; default: the plane-wave form of the TR
 
 ## Outputs:
-- **`loss_dB`** — Loss in [dB], >= 0; `[n_ray, n_freq]`
+- **`loss_dB`** — Loss in [dB], >= 0 (used by [[gbsm_channel]] as `ray_loss_dB`); `[n_ray, n_freq]`
 
 ## Notes:
 - **Geometry**: each screen is turned about its centre to face the ray, with horizontal top and bottom edges. The edge

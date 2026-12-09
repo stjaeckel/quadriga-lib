@@ -42,7 +42,7 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
   - `'phase'`: mobility with plane waves, delays and angles fixed over a segment; the default for the TR methods
   - `'drift'`: mobility with spherical waves, delays and angles follow the node, needs rays with scatterers; the
     default for `'quadriga'`; not together with `'phase'`
-  - `'oxygen'`: oxygen absorption of TR 38.901 clause 7.6.1
+  - `'oxygen'`: oxygen absorption of each path over its length, TR 38.901 clause 7.6.1 (see [[ssf_models]])
   - `'absolute'`: include the LOS delay in all delays
   - `'nolinkgain'`: the link gain is left out of the coefficients (0 dB), so they have no path loss, O2I loss and
     shadow fading; the K-factor ratio stays

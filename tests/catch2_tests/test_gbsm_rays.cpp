@@ -128,7 +128,7 @@ TEST_CASE("gbsm_rays - is_valid reports each failed check")
         arma::mat pg;
         arma::vec pl;
         arma::cube M;
-        CHECK_THROWS_MATCHES(quadriga_lib::ssf_paths(r, arma::vec(2, arma::fill::zeros), pg, pl, M, "drift"),
+        CHECK_THROWS_MATCHES(quadriga_lib::ssf_paths(r, pg, pl, M, "drift"),
                              std::invalid_argument, Catch::Matchers::Message(m));
     }
     SECTION("11 fbs_pos finite")

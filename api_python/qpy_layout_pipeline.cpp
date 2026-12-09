@@ -37,8 +37,7 @@ channels, chan_ind = quadriga_lib.layout.get_channels_layout( layout, *, flags, 
   - `"phase"`: mobility with plane waves, as in [[get_channels_from_rays]]; the default for the TR methods
   - `"drift"`: mobility with spherical waves, as in [[get_channels_from_rays]]; the default for `"quadriga"`; not
     together with `"phase"`
-  - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1; it is not part of the link gain, so it stays with
-    `"nolinkgain"`
+  - `"oxygen"`: oxygen absorption of each path over its length, TR 38.901 clause 7.6.1 (see [[ssf_models]]); applied on top of the link gain, so also with `"nolinkgain"`
   - `"nolinkgain"`: the link gain left out of the coefficients, as in [[get_channels_from_rays]]
 - **`i_tx_node`** — Tx node of each Rx terminal, 0-based, e.g. from [[attach_terminals]]; `None` = all Tx nodes; default:
   None; `(n_rx_terminal,)`
@@ -409,7 +408,7 @@ channels, chan_ind = quadriga_lib.layout.get_channels_from_rays( layout, rays, *
   - `"phase"`: mobility with plane waves, delays and angles fixed over a segment; the default for the TR methods
   - `"drift"`: mobility with spherical waves, delays and angles follow the node, needs rays with scatterers; the
     default for `"quadriga"`; not together with `"phase"`
-  - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1
+  - `"oxygen"`: oxygen absorption of each path over its length, TR 38.901 clause 7.6.1 (see [[ssf_models]])
   - `"absolute"`: include the LOS delay in all delays
   - `"nolinkgain"`: the link gain is left out of the coefficients (0 dB), so they have no path loss, O2I loss and
     shadow fading; the K-factor ratio stays
@@ -516,7 +515,8 @@ i_tx_node, i_site, gain_dB = quadriga_lib.layout.attach_terminals( layout, *, fl
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
   default: none
   - `"rsrp"`: the RSRP of the rays decides (Notes); without it, the coupling gain
-  - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1 in the gains and the choice of the node (Notes)
+  - `"oxygen"`: oxygen absorption of each path over its length, TR 38.901 clause 7.6.1 (see [[ssf_models]]); also in the
+    gains and the choice of the node (Notes)
 - **`i_port_freq`** — `(i_tx_port, i_freq)`: port of the Tx antennas and frequency index into `layout["center_freq"]`,
   both 0-based; default: None (`(0, 0)`)
 - **`rays`** — `"rsrp"`: rays of all links from [[generate_rays]], possibly edited; `None` or `[]` = generated (Notes);
@@ -560,7 +560,7 @@ chan_site, chan_ind_site = qd.layout.get_channels_layout( layout )   # all secto
   layout and at the cost of one [[generate_rays]] call, from the current `layout["links"]` (also when edited), in
   batches of up to 4096 links that it discards after use. Edited rays must be passed. Passing the rays avoids generating
   them twice when the channels need them anyway
-- **Oxygen** (flag `"oxygen"`): the loss α in dB/km of TR 38.901 Table 7.6.1-1, 0 up to 52 GHz and from 68 GHz. `"rsrp"`
+- **Oxygen** (flag `"oxygen"`, see [[ssf_models]]): `"rsrp"`
   attenuates each ray over its path length, as the channel functions do; rays that are already attenuated get the loss
   twice. The coupling gain subtracts α d3D / 1000 dB, with the LOS distance d3D in m to the wrap image of the site; the
   TR does not define the loss for this rule, so this extends it, and in NLOS d3D is a lower bound of the path length.

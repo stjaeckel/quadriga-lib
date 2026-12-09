@@ -58,6 +58,17 @@ intro = "Quadriga-Lib continues the work on the QuaDRiGa channel model. These pu
 outro = "More QuaDRiGa publications are listed on [quadriga-channel-model.de](https://quadriga-channel-model.de)."
 
 [[group.entry]]
+id = "jaeckel-2019-d2d"
+year = 2019
+title = "A Spatially Consistent Geometric D2D Small-Scale Fading Model for Multiple Frequencies"
+authors = "S. Jaeckel, L. Raschkowski, F. Burkhardt, L. Thiele"
+venue = "2019 IEEE 90th Vehicular Technology Conference (VTC2019-Fall)"
+link = [
+  { label = "IEEE Xplore", url = "https://doi.org/10.1109/VTCFall.2019.8891407" },
+  { label = "arXiv (open access)", url = "https://arxiv.org/abs/1906.12149" },
+]
+
+[[group.entry]]
 year = 2017
 title = "Quasi-deterministic channel modeling and experimental validation in cooperative and massive MIMO deployment topologies"
 authors = "S. Jaeckel"

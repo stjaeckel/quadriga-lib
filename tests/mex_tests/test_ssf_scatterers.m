@@ -150,7 +150,7 @@ rnd = quadriga_lib.gbsm_draw( sp, 'cluster', quadriga_lib.gbsm_init( sp, 'cluste
     eod_off, abs_toa );
 rr = quadriga_lib.gbsm_draw( sp, 'ray', quadriga_lib.gbsm_init( sp, 'ray', [], 0, 3 ), tx_pos, rx_pos, [], 0, [], ...
     [], [], fc );
-rays = quadriga_lib.ssf_rays( sp, tx_pos, rx_pos, fc, lsp, mu, sig, d, p, aod, eod, aoa, eoa, rr, 'quadriga' );
+rays = quadriga_lib.ssf_rays( sp, tx_pos, rx_pos, fc, lsp, mu, sig, d, p, aod, eod, aoa, eoa, rr, [], 'quadriga' );
 end
 
 % Request 4 outputs so that the output-count guard fires

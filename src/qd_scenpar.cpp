@@ -612,141 +612,6 @@ static bool qd_conf_has_newline(const std::string &s)
 Geometry-based stochastic model
 SECTION!*/
 
-/*!SECTION_DESC
-A **geometry-based stochastic model** (GBSM) generates channels from the statistics of a type of environment, the
-*scenario* (e.g. urban macro-cell without line of sight), instead of from the geometry of one site. The functions of
-this section implement 3GPP TR 38.901 clause 7.5 steps 2 to 11 (LOS probability, path loss, O2I penetration loss,
-large-scale parameters, clusters, rays and the channel coefficients with the antennas), with the spatial consistency of
-clause 7.6.3 and further components of clause 7.6.<br><br>
-
-Most users get GBSM channels through [[get_channels_tr38901]] or the layout functions ([[get_channels_layout]],
-[[generate_rays]]), which run these steps for a whole network. The functions of this section are the building blocks:
-for own pipelines, for checks against the TR, or to inspect and edit intermediate results.<br><br>
-
-**Main objects**:
-
-- **Scenario parameters** `scenpar`: the statistics of a scenario as numeric keys, with its path-loss model, read from a
-  conf file by [[conf_file_read]]
-- **Random sets**: spatially correlated random values for the LSPs, clusters and rays, so that nearby links get similar
-  channels ([[gbsm_init]], [[gbsm_draw]])
-- **Large-scale parameters** (LSPs) per link and frequency: delay and angular spreads, K-factor, shadow fading, XPR
-  ([[lsp_generate]])
-- **Clusters** per link: the LOS path, the ground reflection and the NLOS clusters, each with delay, power and angles
-  ([[ssf_clusters]])
-- **Rays** of one link in a [[gbsm_rays]] object ([[ssf_rays]]); with the antennas they give the channel
-  ([[gbsm_channel]])
-
-**Scenarios.** A scenario is read from a [scenario configuration file](formats.html#conf) (conf file), which describes
-the format, the shipped files and the keys. The library looks for the folder of the shipped files at its path at build
-time, so a library moved after the installation does not find it. The functions that read `scenpar` complete a copy with
-the defaults of missing keys and validate it with [[scenpar_validate]], whose messages pass through, also for keys the
-function does not use.<br><br>
-
-**Workflow** for one drop of a set of links:
-
-1. [[conf_file_read]]: the scenarios, one per LOS and indoor state
-2. Per link, by the caller with own SOS generators ([[sos_init]], [[sos_rand]], [[sos_randn]]): the indoor
-   state, a Uniform(0,1) value at the decorrelation distance `IO_state_lambda` of the O2I files below an indoor ratio
-   of the caller's choice (e.g. TR 38.901 Table 7.2-1), and for indoor UTs [[o2i_loss]] (`loss_dB`, `d2d_in`); then the
-   LOS state, a Uniform(0,1) value at `LOS_state_lambda` of the NLOS file below `p_los` of [[los_probability]] at
-   `d2d_out = max(d2D - d2d_in, 0)`. The caller chooses the `los_probability` model and the `o2i_loss` models and
-   weights (TR 38.901 Tables 7.4.2-1, 7.4.3-2). The states assign each link to a scenario and give the `o2i` flags of
-   [[ssf_clusters]]; steps 3 to 6 run per scenario
-3. Per BS site and scenario, once, with one seed for all sets: [[gbsm_init]] of the random sets ([[random_sets]])
-   in the table below, with the rotation of each set (passed on to step 4); `"lsf"` with the link positions for the
-   bias removal
-4. [[gbsm_draw]] of each set at the links (the `"ray"` set of `i_freq = -1` with `center_freq`, the list later passed to
-   [[ssf_rays]]); [[path_loss]] (`pl_dB`, `sf_sigma_dB`; column 10 of the `"lsf"` set as `rnd_he`); [[lsp_generate]]
-   with `sf_sigma_dB` (`lsp`, `abs_toa`, `gr_eps`, `eod_offset_deg`, `lsp_mu`, `lsp_sigma` for step 5)
-5. [[ssf_clusters]] (`n_cluster` is the caller's choice) and [[ssf_rays]] (one [[gbsm_rays]] object per link), called
-   as in the table below
-6. Per link and segment: [[ssf_scatterers]] if the mobility is `drift`; then [[gbsm_channel]] with the
-   link gain (see Terms) as `link_gain_dB` (TR methods: once per object, which holds one frequency; `"quadriga"`:
-   once per `i_freq`), or [[ssf_paths]] for other channel functions and the QRT route ([[qrt_paths_from_scatterers]],
-   [[qrt_file_append]])
-
-| Method | Random sets (`set_type`, `i_freq`) | Calls in step 5 |
-| --- | --- | --- |
-| `"38.901"` | `"lsf"`; `"cluster"` (`"sns"` for visibility regions); `"clsf"` and `"ray"` per frequency `k` | per frequency `k`: [[ssf_clusters]] and [[ssf_rays]] (`i_freq = 0`) with slice `k` of all per-frequency inputs (`center_freq`, `lsp`, `lsp_mu`, `lsp_sigma`, `rnd_freq`, `rnd_ray`, `eod_offset_deg`, `gr_eps`) |
-| `"38.901_MF"` | as `"38.901"` | [[lsp_generate]] at the anchor frequency with the same `rnd` gives `lsp_anchor`; [[ssf_clusters]] once; [[ssf_rays]] per frequency `k` with `i_freq = k` |
-| `"38.901_LB"`, `"38.901_MF_LB"` | as `"38.901"` | as `"38.901"` and `"38.901_MF"`; the ray model of TR 38.901 clause 7.6.2.2 (table in [[ssf_rays]]), `NumSubPaths` rays per cluster |
-| `"quadriga"` | `"lsf"`; `"cluster"` (or `"sns"`); `"ray"` with `i_freq = -1` | [[ssf_clusters]] and [[ssf_rays]] once for all frequencies |
-
-For moved positions, evaluate [[gbsm_draw]] (`"lsf"`), [[path_loss]], [[lsp_generate]] and for indoor UTs
-[[o2i_loss]] again with the same SOS phases: they give the link gain (see Terms) and `kf_ratio` = KF(position) /
-KF(drop) from slice 1 of `lsp`. Ray data can also come from path data, with [[gbsm_paths2rays]] (e.g. of
-[[qrt_file_read]]), or fill a [[gbsm_rays]] object directly; continue with step 6.<br><br>
-
-**Terms**, with the TR 38.901 names where they exist:
-
-- **Scenario**: type of environment with its statistics: numeric keys `scenpar`, path-loss model, short names (one conf
-  file)
-- **Link**: one Tx-Rx pair of a batch (column `l` of `rx_pos`)
-- **Drop**: one realization of LSPs, clusters and rays at the link positions; the positions the ray data refer to
-- **Cluster**: one of the N NLOS clusters of a link: delay, power, angles (TR 38.901 clause 7.5 steps 5 to 7)
-- **Slot**: index in the [[ssf_clusters]] outputs: 0 LOS, 1 GR (if enabled), then the N clusters
-- **Sub-cluster**: one of the three parts of a split cluster (step 11, Table 7.5-5)
-- **Ray**: one of the `NumSubPaths` rays of a cluster, or the LOS or GR ray
-- **Kept ray**: a LOS or GR ray, or an NLOS ray with power > 0 at some frequency (at `i_freq` in
-  [[gbsm_channel]])
-- **Path**: a propagation path as `get_channels_*` and QRT take it; [[ssf_paths]] makes one per kept ray
-- **Tap**: rays summed in one output tap: the LOS ray, the GR ray, a sub-cluster (TR methods) or a cluster
-  (`"quadriga"`)
-- **Snapshot**: one Tx and Rx position and orientation at which coefficients are computed
-- **Segment**: the snapshots of one drop over which the ray data are kept
-- **Mobility**: how the paths follow moved ends within a segment: `"phase"` (plane waves; the phase of each ray turns,
-  delays and angles stay fixed) or `"drift"` (spherical waves; the scatterers stay fixed, delays and angles follow the
-  ends). Default: `"phase"` for the TR methods, `"drift"` for `"quadriga"`; how far an end may move:
-  [[ssf_paths]]
-- **Scatterer**: first-bounce (FBS) and last-bounce (LBS) interaction point of a ray; one point for LOS (direct line)
-  and GR (ground)
-- **Coefficient power**: power of a ray without link gain and oxygen loss (`gbsm_rays.power`): the powers of TR 38.901
-  eq. (7.5-30) split over the rays, GR as [[ssf_clusters]] sets it; for data from paths the path gain
-- **Path gain**: linear power gain of a path including link gain and oxygen loss
-- **Link gain**: `-pl_dB - loss_dB + 10·lg(SF)` in dB of a link at a position and frequency (`link_gain_dB`), with
-  `pl_dB` of [[path_loss]], `loss_dB` of [[o2i_loss]] (0 outdoors) and SF the linear shadow fading, slice 2 of `lsp`
-- **Random set**: the spatially correlated random values of one `set_type` and `i_freq` ([[random_sets]])
-- **Generator**: one spatially correlated random field, a
-  [sum-of-sinusoids (SOS)](cpp_api.html#sec-sum-of-sinusoids-random-number-generator)
-  generator; one column of a random set
-- **SOS phases**: the random phases of the sinusoids of the generators of a random set (`sos_phase`); evaluated at
-  positions, they give its random values. "Phase" alone is the phase of a coefficient, path or ray
-- **Block**: the generators of one random quantity in a set
-
-**Model properties**:
-
-- **Close UTs**: UTs closer than `SC_lambda` get correlated clusters and rays (TR 38.901 clause 7.6.3.1). In `"38.901"`
-  and `"38.901_MF"`, the tap fading of separately dropped UTs then stays correlated over metres instead of a few
-  wavelengths (tap-power correlation 0.5 at about 0.3·`SC_lambda`, 0.1 at 0.8·`SC_lambda`); `"quadriga"` and the `_LB`
-  methods, whose ray delays change over about 1.6·c·c_DS/c_ASA, avoid this from about two wavelengths on (with the
-  preset `Exp256`, nearer UTs decorrelate faster than a moved UT)
-- **Separate drops and motion**: in all methods, the cluster delays and angles of separately dropped UTs change faster
-  than for a moved UT, so their single-frequency channel and Doppler are wrong at small distances: for close UTs, drop
-  once and move them with [[ssf_paths]] or [[gbsm_channel]]
-- **Several bands**: `"quadriga"` uses one ray set, so the fading is correlated across bands; the TR methods draw
-  coupling, XPR and phases per frequency (the `_LB` methods also the ray offsets and delays), so it is independent, also
-  with `"38.901_MF"`, which keeps the delays and angles
-- **Path phase**: the coefficients of all paths include the phase −2π·`path_length`/λ. TR 38.901 eq. (7.5-22) has no
-  such phase for NLOS rays, so the single-frequency channels of nearby, separately dropped UTs are less correlated than
-  in the TR. For metric 6 of Table 7.8-5 (TR methods), use the flags `"rays"` and `"phase"` of
-  [[gbsm_channel]], and multiply only the coefficients of the NLOS paths (`path_type` 2) by
-  exp(+j·2π·`path_length`/λ) before summing the paths. Taps have no `path_length`, and in mobility `"drift"` the factor
-  would also remove the Doppler shift of a moving UT. With the UT orientation of Table 7.8-2 (β = 90°, random headings),
-  the correlation stays low also with this factor
-
-**Conventions.** `N = NumClusters - 1` is the number of NLOS clusters: `NumClusters` counts the LOS slot. Positions are
-in m; in the batch functions one column (x, y, z) per link: `rx_pos` is `[3, n_link]` (empty: no links), `tx_pos` is
-`[3, 1]` (one Tx for all links) or `[3, n_link]`; heights are the z coordinates. The one-link functions take a position
-as a `[3]` vector, and [[gbsm_channel]] one column per snapshot; scatterer positions are `[3, n]`. Angles
-are elevations, not TR zenith angles (EOD, EOA, ESD for ZOD, ZOA, ZSD; also in the conf-file keys): in rad in the GCS,
-azimuth in [-pi, pi), elevation in [-pi/2, pi/2] with +pi/2 up. Path types: 0 LOS, 1 GR, 2 NLOS. Tap index: rays with
-equal index form one tap; [[ssf_rays]] gives 3·slot + i, with i the sub-cluster (0, 1, 2) of a split cluster and 0
-otherwise: LOS 0, GR 3 if enabled, NLOS cluster `n` (from 0) 3·(1 + G + n) + i with G = 1 if GR is enabled (without GR
-the first cluster has 3). Defaults follow TR 38.901 except two deliberate library choices: the SOS preset `Comb256`
-([[gbsm_init]], [[gbsm_draw]]) and `method = "quadriga"` of [[gbsm_paths2rays]]; the other variants are options.
-Units: frequencies in Hz, path loss in dB, DS in s, KF, SF and XPR as linear power ratios, spreads and `_deg` offsets in
-degrees; conf-file and `scenpar` keys have the units of the file comments (e.g. `PerClusterDS` in ns).
-SECTION_DESC!*/
 
 /*!MD
 # conf_file_read
@@ -777,7 +642,7 @@ std::unordered_map<std::string, double> quadriga_lib::conf_file_read(
 ```
 
 ## Inputs:
-- **`fn`** — Path to a conf file, or the name or short name of a scenario, e.g. `"UMa_NLOS"` (see [[conf_file_list]]); a
+- **`fn`** — Path to a conf file, or the name or short name of a scenario, e.g. `"UMa_NLOS"` (from [[conf_file_list]]); a
   value without `.conf` and without a folder is a name (Notes)
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"nocheck"`: only the line grammar is checked; without it, also the values, as in [[scenpar_validate]]
@@ -785,19 +650,23 @@ std::unordered_map<std::string, double> quadriga_lib::conf_file_read(
   only the shipped files
 
 ## Outputs:
-- **`pl_model`** *(optional)* — Value of `PL_model`; empty if not in the file
-- **`plpar`** *(optional)* — Path-loss parameters: the `PL_` keys other than `PL_model`, without the prefix, with one or
-  more values each; `n_pl` entries
+- **`pl_model`** *(optional)* — Value of `PL_model` (used by [[path_loss]], [[conf_file_write]]); empty if not in the
+  file
+- **`plpar`** *(optional)* — Path-loss parameters (used by [[path_loss]], [[conf_file_write]]): the `PL_` keys other
+  than `PL_model`, without the prefix, with one or more values each; `n_pl` entries
 - **`lsp_xcorr`** *(optional)* — LSP cross-correlation matrix, see [[scenpar_validate]]; `[8, 8]`
 - **`lsp_xcorr_pd`** *(optional)* — `true` if `lsp_xcorr` is positive definite; `false` is no error here, but
   [[lsp_generate]] throws for the scenario
 - **`key_order`** *(optional)* — Canonical order of the keys in `scenpar`, see [[scenpar_validate]]; `[n_key]`
-- **`pl_order`** *(optional)* — Keys of `plpar` in the order of their first occurrence in the file; `[n_pl]`
-- **`short_names`** *(optional)* — Values of all `ShortName` lines in file order; `[n_short]`
+- **`pl_order`** *(optional)* — Keys of `plpar` in the order of their first occurrence in the file (used by
+  [[conf_file_write]]); `[n_pl]`
+- **`short_names`** *(optional)* — Values of all `ShortName` lines in file order (used by [[conf_file_write]]);
+  `[n_short]`
 - **`ignored_keys`** *(optional)* — Unknown keys, each once, in the order of their first occurrence; `[n_ignored]`
 
 ## Returns:
-- Numeric scenario parameters; `n_key` entries
+- Numeric scenario parameters (used by [[scenpar_validate]], [[conf_file_write]], [[gbsm_init]], [[gbsm_draw]],
+  [[path_loss]], [[lsp_generate]], [[ssf_clusters]], [[ssf_rays]]); `n_key` entries
 
 ## Notes:
 - **Names**: a name finds the file `<name>.conf` in the folders of `dirs`, then in the folder of the shipped files (the
@@ -983,8 +852,8 @@ bool quadriga_lib::scenpar_validate(
 ```
 
 ## Inputs:
-- **`scenpar`** — Numeric scenario parameters; updated in-place: given values are kept, missing keys are added with
-  their default; `n_key` entries on return
+- **`scenpar`** — Scenario parameters (from [[conf_file_read]]); updated in-place: given values are kept, missing keys
+  are added with their default; `n_key` entries on return
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"nocheck"`: only complete with defaults (`NaN` is accepted); without it, also check the values
 
@@ -1067,7 +936,7 @@ std::vector<std::string> quadriga_lib::conf_file_list(
   of the shipped folder; `[n_scen]`
 
 ## Returns:
-- Scenario names and short names; `[n_scen]`
+- Scenario names and short names (used by [[conf_file_read]]); `[n_scen]`
 
 ## Notes:
 - **Files**: the regular files and symbolic links to regular files named `<scenario>.conf` (case-sensitive, non-empty
@@ -1284,15 +1153,17 @@ void quadriga_lib::conf_file_write(
 
 ## Inputs:
 - **`fn`** — Path of the conf file to write
-- **`scenpar`** — Numeric scenario parameters; any subset of the `n_key` keys; missing keys have their default
+- **`scenpar`** — Scenario parameters (from [[conf_file_read]]); any subset of the `n_key` keys; missing keys have
+  their default
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"defaults"`: write all keys; without it, only keys that differ from their default
-- **`pl_model`** *(optional)* — Value of `PL_model`, one of the [path-loss models](formats.html#conf-path-loss); empty:
-  not written
-- **`plpar`** *(optional)* — Path-loss parameters, the keys of the [model](formats.html#conf-path-loss) without the
-  prefix `PL_`, one or more values each; `[n_pl]`
-- **`pl_order`** *(optional)* — Order in which the keys of `plpar` are written; omitted: sorted by name; `[n_pl]`
-- **`short_names`** *(optional)* — Values of the `ShortName` lines
+- **`pl_model`** *(optional)* — Value of `PL_model` (from [[conf_file_read]]), one of the
+  [path-loss models](formats.html#conf-path-loss); empty: not written
+- **`plpar`** *(optional)* — Path-loss parameters (from [[conf_file_read]]), the keys of the
+  [model](formats.html#conf-path-loss) without the prefix `PL_`, one or more values each; `[n_pl]`
+- **`pl_order`** *(optional)* — Order in which the keys of `plpar` are written (from [[conf_file_read]]); omitted:
+  sorted by name; `[n_pl]`
+- **`short_names`** *(optional)* — Values of the `ShortName` lines (from [[conf_file_read]])
 - **`ref`** *(optional)* — Reference of the parameters, e.g. `"3GPP TR 38.901 V19.5.0"`; written in the header as
   `% See: <ref>`
 - **`ref_sec`** *(optional)* — References per section, e.g. table numbers; a non-empty entry `k` is written at the start

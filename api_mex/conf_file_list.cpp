@@ -33,7 +33,7 @@ List the scenarios defined by the conf files in a set of directories
   - `'nobuiltin'`: search only `dirs`, not the folder of the shipped conf files
 
 ## Outputs:
-- **`scenarios`** — Scenario names and short names; cell array of strings; `[n_scen, 1]`
+- **`scenarios`** — Scenario names and short names (used by [[conf_file_read]]); cell array of strings; `[n_scen, 1]`
 - **`file_names`** — File name including `.conf` for each entry; cell array of strings; `[n_scen, 1]`
 - **`file_dirs`** — Directory of the file for each entry, exactly as given in `dirs`, or the absolute path of the
   shipped folder; cell array of strings; `[n_scen, 1]`

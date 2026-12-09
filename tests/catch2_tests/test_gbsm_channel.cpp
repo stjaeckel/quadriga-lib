@@ -119,9 +119,9 @@ namespace
             arma::cube M;
             arma::u32_vec type;
             arma::uvec ind;
-            quadriga_lib::ssf_paths(r, lgv, pg, pl, M, a.drift() ? "drift" : "phase", T, R,
-                                    a.kf.empty() ? arma::vec() : kfv,
-                                    qdt_flags({{"oxygen", a.o2}}), &aod, &eod, &aoa, &eoa, &fbs, &lbs, &type, &ind);
+            quadriga_lib::ssf_paths(r, pg, pl, M, qdt_flags({{a.drift() ? "drift" : "phase", true}, {"oxygen", a.o2}}),
+                                    lgv, T, R, a.kf.empty() ? arma::vec() : kfv, &aod, &eod, &aoa, &eoa, &fbs, &lbs,
+                                    &type, &ind);
             std::vector<arma::uword> v;
             for (arma::uword p = 0; p < ind.n_elem; ++p)
                 if (type(p) != 2 || r.power(ind(p), f) > 0.0)
@@ -443,8 +443,8 @@ TEST_CASE("gbsm_channel - taps of data from paths use the default taps")
     arma::vec pl;
     arma::cube M;
     arma::u32_vec type;
-    quadriga_lib::ssf_paths(s, arma::vec{-90.0}, pg, pl, M, "drift", {}, {}, {}, {}, nullptr, nullptr,
-                            nullptr, nullptr, &fbs, &lbs, &type);
+    quadriga_lib::ssf_paths(s, pg, pl, M, "drift", arma::vec{-90.0}, {}, {}, {}, nullptr, nullptr, nullptr, nullptr,
+                            &fbs, &lbs, &type);
     rays_t d;
     d = quadriga_lib::gbsm_paths2rays(s.center_freq, s.tx_pos, s.rx_pos, fbs, lbs, pg, pl, M, "quadriga", type, {},
                                       s.gr_eps);

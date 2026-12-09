@@ -47,7 +47,7 @@ class test_case(unittest.TestCase):
         self.rays = make_rays()
         r = self.rays
         self.kept = np.nonzero(np.any(r["power"] > 0, 1) | (r["path_type"] < 2))[0]
-        self.out = gbsm.ssf_paths(r, np.array([-90.0]))
+        self.out = gbsm.ssf_paths(r, link_gain_dB=np.array([-90.0]))
 
     def test_basic_call(self):
         out, r, kept = self.out, self.rays, self.kept
@@ -74,64 +74,84 @@ class test_case(unittest.TestCase):
         npt.assert_array_equal(eoa, r["eoa"][kept])
 
     def test_keywords(self):
-        out = gbsm.ssf_paths(rays=self.rays, link_gain_dB=np.array([-90.0]), mobility="auto", tx_pos=None,
+        out = gbsm.ssf_paths(rays=self.rays, flags=None, link_gain_dB=np.array([-90.0]), tx_pos=None,
                              rx_pos=None, kf_ratio=None)
         for a, b in zip(out, self.out):
             npt.assert_array_equal(a, b)
 
+    def test_defaults(self):
+        r = self.rays
+        # link_gain_dB omitted (None or empty): 0 dB
+        g0 = gbsm.ssf_paths(r, link_gain_dB=[0.0])
+        for out in [gbsm.ssf_paths(r), gbsm.ssf_paths(r, link_gain_dB=[])]:
+            for a, b in zip(out, g0):
+                npt.assert_array_equal(a, b)
+        # Mobility by the method: "phase" for "38.901", "drift" for "quadriga"
+        self.assertEqual(gbsm.ssf_paths(r)[7].shape, (3, 0))
+        q = dict(r, method="quadriga")
+        out, ref = gbsm.ssf_paths(q), gbsm.ssf_paths(q, flags="drift")
+        self.assertEqual(out[7].shape, (3, self.kept.size))
+        for a, b in zip(out, ref):
+            npt.assert_array_equal(a, b)
+
     def test_optional_inputs(self):
         r, pg, pl, M = self.rays, *self.out[:3]
-        out = gbsm.ssf_paths(r, [-90.0], mobility="drift")
+        out = gbsm.ssf_paths(r, flags="drift", link_gain_dB=[-90.0])
         npt.assert_array_equal(out[7], r["fbs_pos"][:, out[10]])
         npt.assert_array_equal(out[8], r["lbs_pos"][:, out[10]])
         self.assertGreater(np.max(np.abs(out[1] - pl)), 1e-6)  # fallback rays: longer polyline
         rx = RX[:, 0] + [0.01, 0.0, 0.0]
-        out = gbsm.ssf_paths(r, [-90.0], mobility="phase", tx_pos=TX[:, 0], rx_pos=rx)
+        out = gbsm.ssf_paths(r, flags="phase", link_gain_dB=[-90.0], tx_pos=TX[:, 0], rx_pos=rx)
         npt.assert_array_equal(out[0], pg)
         self.assertGreater(np.max(np.abs(out[2] - M)), 1e-3)  # displacement phase
-        out2 = gbsm.ssf_paths(r, [-90.0], mobility="phase", rx_pos=list(rx))
+        out2 = gbsm.ssf_paths(r, flags="phase", link_gain_dB=[-90.0], rx_pos=list(rx))
         npt.assert_array_equal(out2[2], out[2])
-        g = gbsm.ssf_paths(r, [-90.0], kf_ratio=np.zeros(1))[0]
+        g = gbsm.ssf_paths(r, link_gain_dB=[-90.0], kf_ratio=np.zeros(1))[0]
         npt.assert_array_equal(g[:2, 0], 0.0)  # kf_ratio 0: no LOS and GR
-        g = gbsm.ssf_paths(r, [-90.0], flags=["oxygen"])[0]
+        g = gbsm.ssf_paths(r, flags=["oxygen"], link_gain_dB=[-90.0])[0]
         self.assertTrue(np.all(g < pg))  # oxygen at 60 GHz
-        npt.assert_array_equal(gbsm.ssf_paths(r, [-90.0], flags="oxygen")[0], g)
-        npt.assert_array_equal(gbsm.ssf_paths(r, [-90.0], flags=None)[0], pg)
-        npt.assert_allclose(gbsm.ssf_paths(r, np.array([-80], dtype=np.int32))[0], pg * 10, atol=1e-18, rtol=0)
+        npt.assert_array_equal(gbsm.ssf_paths(r, flags="oxygen", link_gain_dB=[-90.0])[0], g)
+        npt.assert_array_equal(gbsm.ssf_paths(r, flags=None, link_gain_dB=[-90.0])[0], pg)
+        g = gbsm.ssf_paths(r, link_gain_dB=np.array([-80], dtype=np.int32))[0]
+        npt.assert_allclose(g, pg * 10, atol=1e-18, rtol=0)
 
     def test_dict_handling(self):
         d = {k: v for k, v in self.rays.items() if k not in ["gr_eps", "fallback"]}
         d["path_type"] = d["path_type"].astype(np.float32)
         d["polmat"] = np.ascontiguousarray(d["polmat"])
-        out = gbsm.ssf_paths(d, [-90.0])
+        out = gbsm.ssf_paths(d, link_gain_dB=[-90.0])
         npt.assert_array_equal(out[0], self.out[0])
         npt.assert_array_equal(out[9], self.out[9])
         m0 = self.rays["polmat"].copy()
-        gbsm.ssf_paths(self.rays, [-90.0], mobility="phase", rx_pos=RX[:, 0] + 1.0)
+        gbsm.ssf_paths(self.rays, flags="phase", link_gain_dB=[-90.0], rx_pos=RX[:, 0] + 1.0)
         npt.assert_array_equal(self.rays["polmat"], m0)  # input not modified
 
     def test_errors(self):
         r = self.rays
         with self.assertRaises(ValueError) as ctx:
-            gbsm.ssf_paths(r, [0.0], mobility="foo")
-        self.assertIn("Input 'mobility' must be 'phase', 'drift' or 'auto'.", str(ctx.exception))
+            gbsm.ssf_paths(r, flags="auto")
+        self.assertIn("Input 'flags' has the unknown flag 'auto'; allowed: 'phase', 'drift', 'oxygen'.",
+                      str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
-            gbsm.ssf_paths(r, [0.0, 0.0])
+            gbsm.ssf_paths(r, flags=["phase", "drift"])
+        self.assertIn("Flags 'phase' and 'drift' cannot be combined.", str(ctx.exception))
+        with self.assertRaises(ValueError) as ctx:
+            gbsm.ssf_paths(r, link_gain_dB=[0.0, 0.0])
         self.assertIn("Input 'link_gain_dB' must have n_freq elements.", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
-            gbsm.ssf_paths(dict(r, fbs_pos=None, lbs_pos=None), [0.0], mobility="drift")
+            gbsm.ssf_paths(dict(r, fbs_pos=None, lbs_pos=None), flags="drift")
         self.assertIn("Mobility 'drift' needs 'rays.fbs_pos'", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
-            gbsm.ssf_paths({k: v for k, v in r.items() if k != "tap"}, [0.0])
+            gbsm.ssf_paths({k: v for k, v in r.items() if k != "tap"})
         self.assertIn("Entry 'tap' of 'rays' is missing.", str(ctx.exception))
         with self.assertRaises(TypeError):
-            gbsm.ssf_paths(r, [0.0], flags=2.5)
+            gbsm.ssf_paths(r, flags=2.5)
         with self.assertRaises(TypeError):
-            gbsm.ssf_paths(r)
+            gbsm.ssf_paths()
         with self.assertRaises(TypeError):
-            gbsm.ssf_paths(r, None)
+            gbsm.ssf_paths(r, [0.0])  # keyword-only
         with self.assertRaises(TypeError):
-            gbsm.ssf_paths(r, [0.0], foo=1)
+            gbsm.ssf_paths(r, foo=1)
 
 
 if __name__ == "__main__":

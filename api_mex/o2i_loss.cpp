@@ -45,8 +45,9 @@ O2I building or car penetration loss of a set of UTs
   TR: 25 m for UMa, UMi and SMa commercial buildings, 10 m for RMa and SMa residential buildings); default: 25
 
 ## Outputs:
-- **`loss_dB`** — Penetration loss in [dB]; `[n_ut, n_freq]`
-- **`d2d_in`** — Indoor 2D distance in [m], 0 for the car models; `[n_ut, 1]`
+- **`loss_dB`** — Penetration loss in [dB] (used by [[gbsm_channel]] and [[ssf_paths]] in `link_gain_dB`);
+  `[n_ut, n_freq]`
+- **`d2d_in`** — Indoor 2D distance in [m], 0 for the car models (used by [[path_loss]]); `[n_ut, 1]`
 - **`model_ind`** — Chosen model per UT, 1-based index into `models`; uint64; `[n_ut, 1]`
 
 ## Notes:

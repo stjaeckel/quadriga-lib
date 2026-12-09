@@ -15,15 +15,15 @@ SECTION!*/
 # SSF_SCATTERERS
 Place the first- and last-bounce scatterers of the rays of one link
 
-- The mobility `'drift'` keeps the scatterers of a link fixed while the Tx or Rx moves, and recomputes the length and
-  angles of each path from the geometry. This function places these scatterers in a ray struct ([[gbsm_rays]]): for
-  each NLOS ray a first-bounce scatterer (FBS) in the departure direction and a last-bounce scatterer (LBS) in the
-  arrival direction, at equal distances from their ends, so that the path Tx, FBS, LBS, Rx has the length of the ray's
-  delay
+- The mobility `'drift'` ([[ssf_models]]) keeps the scatterers of a link fixed while the Tx or Rx moves, and recomputes
+  the length and angles of each path from the geometry. This function places these scatterers in a ray struct
+  ([[gbsm_rays]]): for each NLOS ray a first-bounce scatterer (FBS) in the departure direction and a last-bounce
+  scatterer (LBS) in the arrival direction, at equal distances from their ends, so that the path Tx, FBS, LBS, Rx has
+  the length of the ray's delay
 - Call it once per link after [[ssf_rays]] and before [[ssf_paths]] or [[gbsm_channel]] with `'drift'`. It
   sets `fbs_pos`, `lbs_pos` and `fallback` of all rays and nothing else; given scatterers are overwritten
 - It also returns the validity scales `b_med` and `b_eff`, which tell how far an end can move before the mobility
-  model gets inaccurate (see [[ssf_paths]])
+  model gets inaccurate (see [[ssf_models]])
 
 ## Usage:
 ```
@@ -31,12 +31,13 @@ Place the first- and last-bounce scatterers of the rays of one link
 ```
 
 ## Inputs:
-- **`rays`** — Ray struct of one link, see [[gbsm_rays]]; `[1, 1]` struct
+- **`rays`** — Ray data of one link (from [[ssf_rays]]), see [[gbsm_rays]]; `[1, 1]` struct
 - **`d_min`** — Minimum distance of the scatterers to both ends in [m], finite and > 0; default: 2
 
 ## Outputs:
 - **`rays_out`** — Copy of `rays` (all fields; unchanged fields keep their class) with new `fbs_pos`, `lbs_pos`
-  `[3, n_ray]` and `fallback` `[n_ray, 1]` (uint32); `rays` is not changed
+  `[3, n_ray]` and `fallback` `[n_ray, 1]` (uint32); `rays` is not changed (used by [[ssf_paths]] and [[gbsm_channel]]
+  with `'drift'`)
 - **`b_med`** — Typical distance in [m] from the Tx to its first-bounce scatterers (row 1) and from the Rx to its
   last-bounce scatterers (row 2); sets how far an end can move in the mobility `'drift'` (Notes); NaN without NLOS
   power; column `k` for frequency `k`; `[2, n_freq]`
@@ -46,8 +47,8 @@ Place the first- and last-bounce scatterers of the rays of one link
 
 ## Notes:
 - **How far an end can move**: about `0.2 · b_med` in `'drift'` and about `sqrt(λ · b_eff / 8)` in `'phase'` from the
-  ray-data position (see [[ssf_paths]]). `b_med` is the lower power-weighted median of the distances Tx to FBS and Rx to
-  LBS over the NLOS rays with power > 0, fallback rays included. `b_eff` is `sqrt(ΣP / Σ(P / b²))` over the rays with
+  ray-data position (see [[ssf_models]]). `b_med` is the lower power-weighted median of the distances Tx to FBS and Rx
+  to LBS over the NLOS rays with power > 0, fallback rays included. `b_eff` is `sqrt(ΣP / Σ(P / b²))` over the rays with
   power `P > 0`, with `b` the distance to the scatterer (NLOS), to the other end (LOS) or the length of the GR path
 - **No exact solution**: where no scatterer pair at least `d_min` from both ends fits the delay, both scatterers are
   placed at `d_min` in the ray's own directions and `fallback` is 1: the path is longer than the ray, `delay` keeps its

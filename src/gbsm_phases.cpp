@@ -467,77 +467,7 @@ namespace
 Geometry-based stochastic model
 SECTION!*/
 
-/*!SECTION_DESC
-# random_sets
-Random sets
 
-A **random set** holds the spatially correlated random values that one step of the GBSM needs per link: those of the
-large-scale parameters, of the clusters or of the rays. Each column comes from one sum-of-sinusoids (SOS) generator.
-[[gbsm_init]] draws the SOS phases of a set, once per BS site and scenario; [[gbsm_draw]] evaluates them at the
-links. Nearby links get similar values, links far apart independent ones. The functions in the column "Used by" turn the
-values into the model quantities.
-
-With `N = NumClusters - 1` NLOS clusters and `M = NumSubPaths` rays per cluster:
-
-| Set type | Columns | Content | Used by |
-| --- | --- | --- | --- |
-| `lsf` | 11 | large-scale parameters, absolute TOA, ground permittivity, environment height | [[lsp_generate]] `rnd`, [[path_loss]] `rnd_he` |
-| `cluster` | `9·N` | delays of the clusters, signs and offsets of their angles | [[ssf_clusters]] `rnd` |
-| `sns` | `13·N + 5` | the columns of `cluster`, then the visibility regions (TR 38.901 clause 7.6.14.1.3) | [[ssf_rays]] `rnd_cluster`, [[ssf_clusters]] `rnd` |
-| `clsf` | `N` | per-cluster shadowing at one frequency | [[ssf_clusters]] `rnd_freq` |
-| `ray` | `14·N·M + N` | coupling, XPR, initial phases and polarization variability of the rays; ray delays | [[ssf_rays]] `rnd_ray` |
-
-- **Frequency index** `i_freq`: `clsf` has one set per frequency `k` (`i_freq = k`, `k >= 0`); `ray` has one set for all
-  frequencies (`i_freq = -1`, method "quadriga") or one per frequency (TR methods); the other sets do not use it
-- **Decorrelation distance**: `SC_lambda` for all columns except those of `lsf` (table below) and block 14 of `ray`:
-  1.6·c·c_DS / `PerClusterAS_A` (in rad), within 0.1 m to 10 km, with the c_DS of frequency `k` or, for `i_freq = -1`,
-  the mean c_DS over `center_freq`; at the Tx in dual mobility `PerClusterAS_D` in place of `PerClusterAS_A`. A
-  decorrelation distance of 0 is used as 0.1 m
-- **Distribution**: Normal(0,1), except where the tables say Uniform(0,1)
-
-**Columns of `lsf`**:
-
-| Column | Content | Distribution | Decorrelation distance |
-| --- | --- | --- | --- |
-| 0 to 7 | DS, KF, SF, ASD, ASA, ESD, ESA, XPR | Normal(0,1) | `DS_lambda` ... `XPR_lambda` |
-| 8 | absolute TOA | Normal(0,1) | `absTOA_lambda` |
-| 9 | ground permittivity | Uniform(0,1) | `SC_lambda` |
-| 10 | environment height hE of the UMa path loss | Uniform(0,1) | `SF_lambda` |
-
-**Columns of `cluster`**: a block is one random quantity with one column per NLOS cluster `n` (0 to `N - 1`);
-block `b` is in column `b·N + n`:
-
-| Block | Content | Distribution |
-| --- | --- | --- |
-| 0 | delay of the cluster | Uniform(0,1) |
-| 1 to 4 | signs of the AOD, AOA, EOD and EOA offsets | Normal(0,1) |
-| 5 to 8 | AOD, AOA, EOD and EOA offsets | Normal(0,1) |
-
-`clsf` holds one such block: the shadowing of cluster `n` in column `n`.
-
-**Columns of `sns`**: columns 0 to `9·N - 1` are those of `cluster`; then four values per NLOS cluster
-`n` and for the LOS path, and Pr_sns. These columns are self-mirrored (dual mobility, see [[gbsm_draw]]):
-
-| Column, NLOS cluster `n` | Column, LOS | Content | Distribution |
-| --- | --- | --- | --- |
-| `9·N + n` | `13·N` | x_n; the cluster is affected if x_n < Pr_sns | Uniform(0,1) |
-| `10·N + n` | `13·N + 1` | delta_n | Normal(0,1) |
-| `11·N + n` | `13·N + 2` | the draw of a | Uniform(0,1) |
-| `12·N + n` | `13·N + 3` | the corner of the visible rectangle (two equiprobable bits from one value) | Uniform(0,1) |
-| | `13·N + 4` | Pr_sns | Uniform(0,1) |
-
-**Columns of `ray`**: a block is one random quantity with one column per ray `m` (0 to `M - 1`) of NLOS
-cluster `n` (0 to `N - 1`), or one column per cluster (block 13); block `b` is in the column given:
-
-| Block | Content | Column | Distribution |
-| --- | --- | --- | --- |
-| 0 to 3 | coupling ranks of AOD, AOA, EOD, EOA | `b·N·M + n·M + m` | Normal(0,1) |
-| 4 | XPR of the ray | `4·N·M + n·M + m` | Normal(0,1) |
-| 5 to 8 | initial phases θθ, θφ, φθ, φφ | `b·N·M + n·M + m` | Normal(0,1) |
-| 9 to 12 | polarization power variability of θθ, θφ, φθ, φφ | `b·N·M + n·M + m` | Normal(0,1) |
-| 13 | XPR of the cluster | `13·N·M + n` | Normal(0,1) |
-| 14 | ray delay of "quadriga" and the `_LB` methods | `13·N·M + N + n·M + m` | Uniform(0,1) |
-SECTION_DESC!*/
 
 /*!MD
 # gbsm_init
@@ -567,8 +497,8 @@ arma::cube quadriga_lib::gbsm_init(
 ```
 
 ## Inputs:
-- **`scenpar`** — Scenario parameters, see the [scenario keys](formats.html#conf-keys); the function uses `NumClusters`
-  and `NumSubPaths` (the size of the set) and, for the bias removal, the decorrelation distances of the `"lsf"` set
+- **`scenpar`** — Scenario parameters (from [[conf_file_read]]); used: `NumClusters` and `NumSubPaths` (the size of the
+  set) and, for the bias removal, the decorrelation distances of the `"lsf"` set
 - **`set_type`** — Random set: `"lsf"`, `"cluster"`, `"sns"`, `"clsf"` or `"ray"`, see [[random_sets]]
 - **`flags`** *(optional)* — Options of the bias removal ([usage notes](cpp_api.html#sec-general-usage-notes)); default:
   none
@@ -585,12 +515,12 @@ arma::cube quadriga_lib::gbsm_init(
   throw; omitted: no bias removal; `[3, 1]`, `[1, 3]` or `[3, n_link]` (Tx), `[3, n_link]` (Rx)
 
 ## Output:
-- **`sos_rotation`** *(optional)* — Random rotation of the frequency set, to pass on to [[gbsm_draw]]; not requested: no
+- **`sos_rotation`** *(optional)* — Random rotation of the frequency set (used by [[gbsm_draw]]); not requested: no
   rotation; `[3, 3]`
 
 ## Returns:
-- SOS phases `sos_phase` in [rad], in
-  [-pi, pi), row = sinusoid, column = generator; slice 0 = Rx side, slice 1 = Tx side; `[n_coeff, n_gen, 2]`
+- SOS phases `sos_phase` in [rad] (used by [[gbsm_draw]]), in [-pi, pi), row = sinusoid, column = generator; slice 0 =
+  Rx side, slice 1 = Tx side; `[n_coeff, n_gen, 2]`
 
 ## Notes:
 - **Bias removal**: [[sos_remove_bias]] sets the sample mean of columns 0 to 8 of the `"lsf"` set over the links (in 2D
@@ -745,30 +675,30 @@ arma::mat quadriga_lib::gbsm_draw(
 ```
 
 ## Inputs:
-- **`scenpar`** — Scenario parameters, see the [scenario keys](formats.html#conf-keys); the function uses the
-  decorrelation distances of the set (see [[random_sets]]), `NumClusters` and `NumSubPaths` (the size of the set) and,
-  for `"ray"`, the `PerClusterDS*` keys, `PerClusterAS_A` and `PerClusterAS_D`
+- **`scenpar`** — Scenario parameters (from [[conf_file_read]]); used: the decorrelation distances of the set (see
+  [[random_sets]]), `NumClusters` and `NumSubPaths` (the size of the set) and, for `"ray"`, the `PerClusterDS*` keys,
+  `PerClusterAS_A` and `PerClusterAS_D`
 - **`set_type`** — Random set: `"lsf"`, `"cluster"`, `"sns"`, `"clsf"` or `"ray"`; the one used for [[gbsm_init]]
-- **`sos_phase`** — SOS phases from [[gbsm_init]], finite; `n_coeff` sinusoids (set by `preset`) for each of the `n_gen`
-  columns of the set; `[n_coeff, n_gen, 2]`
+- **`sos_phase`** — SOS phases (from [[gbsm_init]]), finite; `n_coeff` sinusoids (set by `preset`) for each of the
+  `n_gen` columns of the set; `[n_coeff, n_gen, 2]`
 - **`tx_pos`** — Tx positions in [m]; used only with `"dual"`, else it may be empty; `[3, 1]`, `[1, 3]` or `[3, n_link]`
-- **`rx_pos`** — Rx positions in [m]; `[3, n_link]`; empty = no links
+- **`rx_pos`** — Rx positions in [m]; empty = no links; `[3, n_link]`
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"dual"`: Tx and Rx both move (Notes, **Dual mobility**)
   - `"3d"`: 3D mode; without it, 2D mode (TR); `"3D"` is accepted too
 - **`i_freq`** *(optional)* — Frequency index of the set, as for [[gbsm_init]]; not used by `"lsf"`, `"cluster"` and
   `"sns"`
-- **`sos_rotation`** *(optional)* — Rotation of the frequency set from [[gbsm_init]], orthogonal within 1e-6; omitted =
-  no rotation; `[3, 3]`
+- **`sos_rotation`** *(optional)* — Rotation of the frequency set (from [[gbsm_init]]), orthogonal within 1e-6;
+  omitted = no rotation; `[3, 3]`
 - **`preset`** *(optional)* — Preset of [[gbsm_init]]
 - **`floor_id`** *(optional)* — Floor number of the UT per link, ground floor 0 (`n_fl - 1` for the UT heights of TR
   38.901 Table 7.2-1, 0 for outdoor UTs); omitted = floor 0; 2D mode only; `[n_link]`
-- **`center_freq`** *(optional)* — Carrier frequencies in [Hz]; required by the `"ray"` sets, whose block 14 uses the
-  c_DS of frequency `i_freq` or, for `i_freq = -1`, their mean c_DS: pass the list of the simulation (for -1 the same
-  list as to [[ssf_rays]]); not used by the other sets; `[n_freq]`
+- **`center_freq`** *(optional)* — Carrier frequencies in [Hz], finite and > 0; required by the `"ray"` sets, whose
+  block 14 uses the c_DS of frequency `i_freq` or, for `i_freq = -1`, their mean c_DS: pass the list of the simulation
+  (for -1 the same list as to [[ssf_rays]]); not used by the other sets; `[n_freq]`
 
 ## Returns:
-- Random values `rnd`; `[n_link, n_gen]`
+- Random values `rnd` (used by [[lsp_generate]], [[path_loss]], [[ssf_clusters]], [[ssf_rays]]); `[n_link, n_gen]`
 
 ## Notes:
 - **Dual mobility** (`"dual"`): Tx and Rx both move; each column is the two-device generator of [[sos_val]] with the

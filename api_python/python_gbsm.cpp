@@ -154,10 +154,10 @@ void quadriga_lib_gbsm(py::module_ &m)
           py::arg("eoa").none(false),
           py::arg("rnd_ray").none(false),
           py::kw_only(),
+          py::arg("flags") = py::none(),
           py::arg("method") = "38.901",
           py::arg("i_freq") = 0,
           py::arg("gr_eps") = py::none(),
-          py::arg("flags") = py::none(),
           py::arg("rnd_cluster") = py::none(),
           qd_python_doc("gbsm.ssf_rays"));
 
@@ -170,13 +170,12 @@ void quadriga_lib_gbsm(py::module_ &m)
 
     m.def("ssf_paths", &ssf_paths,
           py::arg("rays"),
-          py::arg("link_gain_dB").none(false),
           py::kw_only(),
-          py::arg("mobility") = "auto",
+          py::arg("flags") = py::none(),
+          py::arg("link_gain_dB") = py::none(),
           py::arg("tx_pos") = py::none(),
           py::arg("rx_pos") = py::none(),
           py::arg("kf_ratio") = py::none(),
-          py::arg("flags") = py::none(),
           py::arg("strict") = py::none(),
           qd_python_doc("gbsm.ssf_paths"));
 

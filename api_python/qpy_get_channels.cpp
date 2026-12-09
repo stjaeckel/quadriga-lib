@@ -1067,9 +1067,8 @@ Simulation settings:
   - `"nolinkgain"`: no path loss, building loss and shadow fading in the channels, so the power is that of the
     antennas and the small-scale fading; `gain_dB` and the serving sector always include them
   - `"uplink"`: the uplink, with the UT as Tx (Notes)
-  - `"oxygen"`: the oxygen absorption of TR 38.901 clause 7.6.1 (52 to 68 GHz) in `gain_dB` and the serving sector
-    (first frequency) and in the channels (each frequency); it is not part of the link gain, so it stays with
-    `"nolinkgain"`
+  - `"oxygen"`: oxygen absorption of each path over its length, TR 38.901 clause 7.6.1 (see [[ssf_models]]); in
+    `gain_dB` and the serving sector (first frequency) and in the channels (each frequency); applied on top of the link gain, so also with `"nolinkgain"`
   - `"wrap"`: wrap-around images, as in the system-level calibration of TR 38.901; without it (`layout` without wrap
     vectors), each link uses the real site; the random UTs are still dropped in the cells of the site cluster; no effect
     for InH and InF

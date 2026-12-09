@@ -834,43 +834,6 @@ static inline quadriga_lib::gbsm_rays qd_python_dict2gbsm_rays(const py::dict &d
     return r;
 }
 
-// Creates a list of n_link gbsm_rays dicts with all keys and aliases the attributes of 'rays' (resized to n_link)
-// whose size is known, as qd_mex_init_gbsm_rays ('gr_eps' if 'has_gr')
-// - 'vis_region' [4, n_ray, n_freq] if 'has_vis'
-// - The other keys are empty arrays ('gr_eps' complex, 'fallback' uint32); the caller sets 'method' after the call
-static inline py::list qd_python_init_gbsm_rays(arma::uword n_link, arma::uword n_ray, arma::uword n_freq, bool has_gr,
-                                                std::vector<quadriga_lib::gbsm_rays> &rays, bool has_vis = false)
-{
-    py::list out;
-    rays.clear();
-    rays.resize(n_link);
-    const arma::uword n3 = 3, n8 = 8;
-    for (arma::uword l = 0; l < n_link; ++l)
-    {
-        auto &r = rays[l];
-        py::dict d;
-        d["method"] = "";
-        d["tx_pos"] = qd_python_init_output(n3, 1, &r.tx_pos).reshape({n3}); // (3,) view of the [3, 1] member
-        d["rx_pos"] = qd_python_init_output(n3, 1, &r.rx_pos).reshape({n3});
-        d["center_freq"] = qd_python_init_output(n_freq, &r.center_freq);
-        d["delay"] = qd_python_init_output(n_ray, &r.delay);
-        d["power"] = qd_python_init_output(n_ray, n_freq, &r.power);
-        d["aod"] = qd_python_init_output(n_ray, &r.aod);
-        d["eod"] = qd_python_init_output(n_ray, &r.eod);
-        d["aoa"] = qd_python_init_output(n_ray, &r.aoa);
-        d["eoa"] = qd_python_init_output(n_ray, &r.eoa);
-        d["polmat"] = qd_python_init_output(n8, n_ray, n_freq, &r.polmat);
-        d["path_type"] = qd_python_init_output(n_ray, &r.path_type);
-        d["tap"] = qd_python_init_output(n_ray, &r.tap);
-        d["gr_eps"] = has_gr ? py::object(qd_python_init_output(n_freq, &r.gr_eps)) : py::object(py::array_t<std::complex<double>>(0));
-        d["fbs_pos"] = py::array_t<double>(0), d["lbs_pos"] = py::array_t<double>(0);
-        d["fallback"] = py::array_t<unsigned>(0);
-        d["vis_region"] = has_vis ? py::object(qd_python_init_output((arma::uword)4, n_ray, n_freq, &r.vis_region)) : py::object(py::array_t<double>(0));
-        out.append(d);
-    }
-    return out;
-}
-
 // -------------------------------- Shipped conf folder --------------------------------
 
 // Folder of the shipped conf files, found at run time relative to the module folder: ../data/config (local lib/ build),

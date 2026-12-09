@@ -43,7 +43,7 @@ gbsm_rays quadriga_lib::gbsm_paths2rays(
 ```
 
 ## Inputs:
-- **`center_freq`** — Frequencies in [Hz]; `[n_freq]`
+- **`center_freq`** — Carrier frequencies in [Hz], finite and > 0; `[n_freq]`
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx position in [m]; `[3, 1]` or `[1, 3]`
 - **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in [m]; `[3, n_path]`
 - **`path_gain`** — Path gains (linear); `[n_path, n_freq]`
@@ -58,8 +58,8 @@ gbsm_rays quadriga_lib::gbsm_paths2rays(
   needed only where a GR ray is recomputed, i.e. in the mobility `"drift"` at moved ends; `[n_freq]`
 
 ## Returns:
-- Ray data with `n_ray = n_path`, see [[gbsm_rays]]; the path gains include the path loss, so use it with
-  [[gbsm_channel]] without `link_gain_dB` and `kf_ratio`
+- Ray data with `n_ray = n_path`, see [[gbsm_rays]] (used by [[ssf_paths]], [[gbsm_channel]]); the path gains include
+  the path loss, so use it with [[gbsm_channel]] without `link_gain_dB` and `kf_ratio`
 
 ## Notes:
 - **Path data** in the names and order of [[qrt_file_read]], read as `qrt_file_read<double>` without the flag `"raw"`

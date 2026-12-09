@@ -29,7 +29,7 @@ constexpr double qd_sns_C = 13.0;
 // the corner at 12·N + n for NLOS cluster n; the same four for LOS at 13·N to 13·N + 3; Pr_sns at 13·N + 4.
 // All Uniform(0, 1) except delta (Normal(0, 1)).
 // Used by:
-// - qd_gbsm_phases.cpp (generators of the "cluster" set)
+// - gbsm_phases.cpp (generators of the "cluster" set)
 // - ssf_rays.cpp (ssf_rays)
 static inline unsigned long long qd_sns_n_gen(unsigned long long N) { return 4ULL * N + 5ULL; }
 

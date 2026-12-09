@@ -22,7 +22,8 @@ rnd = quadriga_lib.gbsm_draw( sp, 'cluster', quadriga_lib.gbsm_init( sp, 'cluste
     [], gre );
 rr = quadriga_lib.gbsm_draw( sp, 'ray', quadriga_lib.gbsm_init( sp, 'ray', [], 0, 9 ), tx_pos, rx_pos, [], 0, [], ...
     [], [], fc );
-rays = quadriga_lib.ssf_rays( sp, tx_pos, rx_pos, fc, lsp, mu, sig, d, p, aod, eod, aoa, eoa, rr, 'quadriga', [], gre );
+rays = quadriga_lib.ssf_rays( sp, tx_pos, rx_pos, fc, lsp, mu, sig, d, p, aod, eod, aoa, eoa, rr, [], 'quadriga', ...
+    [], gre );
 rays = quadriga_lib.ssf_scatterers( rays );
 tx = quadriga_lib.generate_antenna( 'omni' );
 rx = quadriga_lib.generate_antenna( 'xpol' );

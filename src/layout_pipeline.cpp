@@ -1191,8 +1191,8 @@ namespace
                 ph = quadriga_lib::gbsm_init(sp, "ray", {}, -1, G.seed, preset, {}, {}, &rot);
                 rr = quadriga_lib::gbsm_draw(sp, "ray", ph, tx, rx, qd_flags({{"dual", dm}}), -1, rot, preset, fl, fc);
                 const arma::cube rnd_ray(rr.memptr(), rr.n_rows, rr.n_cols, 1, false, true);
-                quadriga_lib::ssf_rays(sp, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rnd_ray, rays, "quadriga", 0, gre,
-                                       qd_flags({{"random", true}, {"sns", K.sns}}), rc);
+                rays = quadriga_lib::ssf_rays(sp, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rnd_ray,
+                                              qd_flags({{"sns", K.sns}}), "quadriga", 0, gre, rc);
                 for (arma::uword j = 0; j < n; ++j)
                     out[pos[j]].assign(1, std::move(rays[j]));
             }
@@ -1228,16 +1228,18 @@ namespace
                     x = quadriga_lib::gbsm_draw(spk, "ray", ph, tx, rx, qd_flags({{"dual", dm}}), (arma::sword)k, rot, preset, fl, fc);
                     const arma::cube rr(x.memptr(), x.n_rows, x.n_cols, 1, false, true); // the set of frequency k
                     if (mf)
-                        quadriga_lib::ssf_rays(spk, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rr, rays, K.method, k, gre,
-                                               qd_flags({{"polvar", K.polvar}, {"random", true}, {"sns", K.sns}}), rc);
+                        rays = quadriga_lib::ssf_rays(spk, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rr,
+                                                      qd_flags({{"polvar", K.polvar}, {"sns", K.sns}}), K.method, k,
+                                                      gre, rc);
                     else
                     {
                         const arma::cube lk = lsp.cols(k, k), mk = mu.cols(k, k), sk = sg.cols(k, k), rfk = rf.slices(k, k);
                         const arma::mat ek = eod.col(k);
                         const arma::cx_mat grk = gr ? arma::cx_mat(gre.col(k)) : arma::cx_mat();
                         quadriga_lib::ssf_clusters(sp, tx, rx, lk, rc, D, P, AOD, EOD, AOA, EOA, K.method, rfk, {}, ek, toa, grk, o2i);
-                        quadriga_lib::ssf_rays(spk, tx, rx, arma::vec{fc(k)}, lk, mk, sk, D, P, AOD, EOD, AOA, EOA, rr, rays, K.method, 0, grk,
-                                               qd_flags({{"polvar", K.polvar}, {"random", true}, {"sns", K.sns}}), rc);
+                        rays = quadriga_lib::ssf_rays(spk, tx, rx, arma::vec{fc(k)}, lk, mk, sk, D, P, AOD, EOD, AOA,
+                                                      EOA, rr, qd_flags({{"polvar", K.polvar}, {"sns", K.sns}}),
+                                                      K.method, 0, grk, rc);
                     }
                     for (arma::uword j = 0; j < n; ++j)
                         out[pos[j]][k] = std::move(rays[j]);
@@ -1920,7 +1922,8 @@ namespace
             arma::vec len;
             arma::cube pm;
             arma::u32_vec type;
-            quadriga_lib::ssf_paths(*r, g.row(i).t(), pg, len, pm, "drift", T, R.col(i), kfr.row(i).t(), {}, nullptr, nullptr, nullptr, nullptr, &fbs, &lbs, &type);
+            quadriga_lib::ssf_paths(*r, pg, len, pm, "drift", g.row(i).t(), T, R.col(i), kfr.row(i).t(), nullptr,
+                                    nullptr, nullptr, nullptr, &fbs, &lbs, &type);
             std::vector<quadriga_lib::path> q = quadriga_lib::qrt_paths_from_scatterers(P.L.center_freq, tx, qd_local(R.col(i), E.shift), qd_local(fbs, E.shift),
                                                                                         qd_local(lbs, E.shift), pg, pm, type, E.cir_offset[t] + (unsigned)(r0 + i));
             out.insert(out.end(), std::make_move_iterator(q.begin()), std::make_move_iterator(q.end()));
@@ -2094,7 +2097,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_from_rays(
   - `"phase"`: mobility with plane waves, delays and angles fixed over a segment; the default for the TR methods
   - `"drift"`: mobility with spherical waves, delays and angles follow the node, needs rays with scatterers; the
     default for `"quadriga"`; not together with `"phase"`
-  - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1
+  - `"oxygen"`: oxygen absorption of each path over its length, TR 38.901 clause 7.6.1 (see [[ssf_models]])
   - `"absolute"`: include the LOS delay in all delays
   - `"nolinkgain"`: the link gain is left out of the coefficients (0 dB), so they have no path loss, O2I loss and
     shadow fading; the K-factor ratio stays
@@ -2208,19 +2211,21 @@ std::vector<channel<double>> quadriga_lib::get_channels_layout(
   - `"phase"`: mobility with plane waves, as in [[get_channels_from_rays]]; the default for the TR methods
   - `"drift"`: mobility with spherical waves, as in [[get_channels_from_rays]]; the default for `"quadriga"`; not
     together with `"phase"`
-  - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1; it is not part of the link gain, so it stays with
-    `"nolinkgain"`
+  - `"oxygen"`: oxygen absorption of each path over its length, TR 38.901 clause 7.6.1 (see [[ssf_models]]); applied on
+    top of the link gain, so also with `"nolinkgain"`
   - `"nolinkgain"`: the link gain left out of the coefficients, as in [[get_channels_from_rays]]
 - **`i_tx_node`** *(optional)* — Tx node of each Rx terminal, 0-based, e.g. from [[attach_terminals]]; omitted = all Tx
   nodes; `[n_rx_terminal]`
 - **`times`** *(optional)* — Times in [s] at which all nodes are sampled along their tracks, see [[sample_track]]; one
   time grid for all nodes; omitted = each row of a node's positions is one snapshot; `[n_snap]`
-- **`overlap`** *(optional)* — Length of the cross-fade ramp between consecutive segments as a part of the shorter one, in [0, 1],
-  centred on the first row of the new segment; 0 = a switch at that row, see [[crossfade_segments]]
-- **`method`** *(optional)* — `"38.901"`, `"38.901_MF"`, `"38.901_LB"`, `"38.901_MF_LB"` or `"quadriga"`; omitted = the method of filled links, else
-  `"38.901"`; another method than that of filled links throws
+- **`overlap`** *(optional)* — Length of the cross-fade ramp between consecutive segments as a part of the shorter one,
+  in [0, 1], centred on the first row of the new segment; 0 = a switch at that row, see [[crossfade_segments]]
+- **`method`** *(optional)* — `"38.901"`, `"38.901_MF"`, `"38.901_LB"`, `"38.901_MF_LB"` or `"quadriga"`; omitted = the
+  method of filled links, else `"38.901"`; another method than that of filled links throws
 - **`seed`** *(optional)* — Master seed for empty links, as in [[init_link_states]]; with filled links only -1
 - **`config_dirs`** *(optional)* — Folders of user conf files for empty links, searched before the shipped folder
+
+
 
 ## Output:
 - **`chan_ind`** *(optional)* — Indices of each channel, 0-based; `[3, n_channel]`:
@@ -2369,7 +2374,8 @@ arma::uvec quadriga_lib::attach_terminals(
 - **`layout`** — Layout with links from [[init_link_states]]; Tx nodes required if there are terminals
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"rsrp"`: the RSRP of the rays decides (Notes); without it, the coupling gain
-  - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1 in the gains and the choice of the node (Notes)
+  - `"oxygen"`: oxygen absorption of each path over its length, TR 38.901 clause 7.6.1 (see [[ssf_models]]); also in the
+    gains and the choice of the node (Notes)
 - **`i_port_freq`** *(optional)* — `{i_tx_port, i_freq}`: port of the Tx antennas and frequency index into
   `layout.center_freq`, both 0-based; empty: `{0, 0}`
 - **`rays`** *(optional)* — `"rsrp"`: rays of all links from [[generate_rays]], possibly edited; omitted = generated
@@ -2383,8 +2389,8 @@ arma::uvec quadriga_lib::attach_terminals(
     small-scale fading
   - with `"rsrp"`: the RSRP for a transmit power of 1, i.e. the same with the small-scale fading of the rays
   - for the Tx port of `i_port_freq`, averaged over the Rx ports
-  - the serving Tx node of a terminal is the column with the highest value; the SIR and SINR follow from the row of
-    the terminal (Notes)
+  - the serving Tx node of a terminal is the column with the highest value; the SIR and SINR follow from the row of the
+    terminal (Notes)
 
 ## Returns:
 - Serving Tx node per terminal, `i_tx_node`, 0-based; `[n_rx_terminal]`
@@ -2406,17 +2412,17 @@ auto chan_site = quadriga_lib::get_channels_layout(L);   // all sectors of the s
 - **Coupling gain** (default, TR 38.901 Table 7.8-1): the link gain of [[get_channels_from_rays]] plus the gain of one
   unit-gain LOS path through both antennas (port weights, element positions, orientations), as [[get_channels_planar]]
   gives it; no rays
-- **`"rsrp"`** (TR 36.873 eq. (8.1-1)): per Rx port the sum of $\lvert h \rvert^2$ over the rays of
-  [[gbsm_channel]] (flags `"rays"` and `"phase"`), link gain included, transmit power 1
+- **`"rsrp"`** (TR 36.873 eq. (8.1-1)): per Rx port the sum of $\lvert h \rvert^2$ over the rays of [[gbsm_channel]]
+  (flags `"rays"` and `"phase"`), link gain included, transmit power 1
 - **Rays**: without `rays`, `"rsrp"` generates the rays of the first segment of each link, at all frequencies of the
   layout and at the cost of one [[generate_rays]] call, from the current `layout.links` (also when edited), in batches
   of up to 4096 links that it discards after use. Edited rays must be passed. Passing the rays avoids generating them
   twice when the channels need them anyway
-- **Oxygen** (flag `"oxygen"`): the loss α in dB/km of TR 38.901 Table 7.6.1-1, 0 up to 52 GHz and from 68 GHz. `"rsrp"`
-  attenuates each ray over its path length, as the channel functions do; rays that are already attenuated get the loss
-  twice. The coupling gain subtracts α d3D / 1000 dB, with the LOS distance d3D in m to the wrap image of the site; the
-  TR does not define the loss for this rule, so this extends it, and in NLOS d3D is a lower bound of the path length.
-  Set the flag `"oxygen"` the same in the channel functions
+- **Oxygen** (flag `"oxygen"`, see [[ssf_models]]): `"rsrp"` attenuates each ray over its path length, as the channel
+  functions do; rays that are already attenuated get the loss twice. The coupling gain subtracts α d3D / 1000 dB, with
+  the LOS distance d3D in m to the wrap image of the site; the TR does not define the loss for this rule, so this
+  extends it, and in NLOS d3D is a lower bound of the path length. Set the flag `"oxygen"` the same in the channel
+  functions
 - **Ports**: both take $\lvert h \rvert^2$ of the Tx port of `i_port_freq` only (default: the first polarization,
   sub-array and beam) and average it over the Rx ports, so a dual-polarized UT (such as the generic antenna) reads 3 dB
   below one co-polarized element; a calibration sets the UT antenna of the TR. A Tx port with zero weights (a disabled

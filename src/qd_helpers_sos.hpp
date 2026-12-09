@@ -75,7 +75,7 @@ std::vector<arma::uword> qd_sos_permutation(arma::uword n_coeff);
 // Type and number of sinusoids of a preset of sos_preset (defined in qd_helpers_sos.cpp)
 // type: 0 = Exp, 1 = Gauss, 2 = Comb; returns false for a name that is not a preset
 // Used by:
-// - qd_gbsm_phases.cpp (qd_gbsm_n_coeff)
+// - gbsm_phases.cpp (qd_gbsm_n_coeff)
 // - sos_preset.cpp (sos_preset)
 // - sos_rand.cpp (qd_sos_rand_impl)
 bool qd_sos_preset_lookup(const std::string &name, int &type, arma::uword &n_coeff);

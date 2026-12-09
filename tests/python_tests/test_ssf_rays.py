@@ -122,10 +122,12 @@ class test_case(unittest.TestCase):
         r0 = self.mf()
         r1 = self.mf(flags=None)
         npt.assert_array_equal(r1[2]["polmat"], r0[2]["polmat"])
-        r = self.mf(flags=["polvar", "random"])
+        npt.assert_array_equal(self.mf(flags=[])[2]["polmat"], r0[2]["polmat"])
+        self.assertGreater(np.max(np.abs(r0[2]["polmat"][1::2, 2:])), 0.1)  # default: random initial phases
+        r = self.mf(flags="polvar")
         self.assertGreater(np.max(np.abs(r[2]["polmat"] - r0[2]["polmat"])), 1e-6)
         npt.assert_array_equal(r[2]["delay"], r0[2]["delay"])
-        r = self.mf(flags=[])
+        r = self.mf(flags="nophase")
         npt.assert_array_equal(r[2]["polmat"][1::2, 2:], 0.0)  # initial phases 0: real matrices
         # Default method "38.901" at one frequency
         cl = self.cm
@@ -181,8 +183,12 @@ class test_case(unittest.TestCase):
             gbsm.ssf_rays(*self.args, method="quadriga", gr_eps=self.gr_eps[:, :, None, None])
         self.assertIn("Input 'gr_eps' must have size (n_link, n_freq).", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
-            gbsm.ssf_rays(*self.args, method="quadriga", gr_eps=self.gr_eps, flags=["polvar", "random"])
+            gbsm.ssf_rays(*self.args, flags="polvar", method="quadriga", gr_eps=self.gr_eps)
         self.assertIn("Flag 'polvar' applies to the TR methods only.", str(ctx.exception))
+        with self.assertRaises(ValueError) as ctx:
+            gbsm.ssf_rays(*self.args, flags="random", method="quadriga", gr_eps=self.gr_eps)
+        self.assertIn("Input 'flags' has the unknown flag 'random'; allowed: 'nophase', 'polvar', 'sns'.",
+                      str(ctx.exception))
         with self.assertRaises(TypeError):
             gbsm.ssf_rays(*self.args, method="quadriga", gr_eps=self.gr_eps, flags=2.5)
         with self.assertRaises(TypeError):
@@ -199,15 +205,14 @@ class test_case(unittest.TestCase):
         ph = gbsm.init(sp, "sns", seed=7)
         self.assertEqual(ph.shape[1], 13 * N + 5)
         rc = gbsm.draw(sp, "sns", ph, TX, RX)
-        rays = gbsm.ssf_rays(*self.args, method="quadriga", gr_eps=self.gr_eps, flags=["random", "sns"],
-                             rnd_cluster=rc)
+        rays = gbsm.ssf_rays(*self.args, flags="sns", method="quadriga", gr_eps=self.gr_eps, rnd_cluster=rc)
         for r in rays:
             self.assertEqual(r["vis_region"].shape, (4, self.n_ray, 2))
             self.assertTrue(np.all((r["vis_region"][2:] >= 0) & (r["vis_region"][2:] <= 1)))
         plain = gbsm.ssf_rays(*self.args, method="quadriga", gr_eps=self.gr_eps)
         self.assertEqual(plain[0]["vis_region"].size, 0)
         with self.assertRaises(ValueError):  # the set with the SNS columns is required
-            gbsm.ssf_rays(*self.args, method="quadriga", gr_eps=self.gr_eps, flags="sns")
+            gbsm.ssf_rays(*self.args, flags="sns", method="quadriga", gr_eps=self.gr_eps)
 
 
 if __name__ == "__main__":

@@ -30,8 +30,8 @@ Draw the SOS phases of one random set of a BS site and scenario
 ```
 
 ## Inputs:
-- **`scenpar`** — Scenario parameters, see the [scenario keys](formats.html#conf-keys); the function uses `NumClusters`
-  and `NumSubPaths` (the size of the set) and, for the bias removal, the decorrelation distances of the `'lsf'` set
+- **`scenpar`** — Scenario parameters (from [[conf_file_read]]); used: `NumClusters` and `NumSubPaths` (the size of the
+  set) and, for the bias removal, the decorrelation distances of the `'lsf'` set
 - **`set_type`** — Random set: `'lsf'`, `'cluster'`, `'sns'`, `'clsf'` or `'ray'`, see [[random_sets]]; string
 - **`flags`** — Options of the bias removal, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
@@ -48,9 +48,9 @@ Draw the SOS phases of one random set of a BS site and scenario
   an error; omitted: no bias removal; `[3, 1]`, `[1, 3]` or `[3, n_link]` (Tx), `[3, n_link]` (Rx)
 
 ## Outputs:
-- **`sos_phase`** — SOS phases in [rad], in
-  [-pi, pi), row = sinusoid, column = generator; slice 1 = Rx side, slice 2 = Tx side; `[n_coeff, n_gen, 2]`
-- **`sos_rotation`** *(optional)* — Random rotation of the frequency set, to pass on to [[gbsm_draw]]; not requested: no
+- **`sos_phase`** — SOS phases in [rad] (used by [[gbsm_draw]]), in [-pi, pi), row = sinusoid, column = generator; slice
+  1 = Rx side, slice 2 = Tx side; `[n_coeff, n_gen, 2]`
+- **`sos_rotation`** *(optional)* — Random rotation of the frequency set (used by [[gbsm_draw]]); not requested: no
   rotation; `[3, 3]`
 
 ## Notes:

@@ -58,11 +58,11 @@ arma::mat quadriga_lib::o2i_loss(
   UMa, UMi and SMa commercial buildings, 10 m for RMa and SMa residential buildings)
 
 ## Outputs:
-- **`d2d_in`** *(optional)* — Indoor 2D distance in [m], 0 for the car models; `[n_ut]`
+- **`d2d_in`** *(optional)* — Indoor 2D distance in [m], 0 for the car models (used by [[path_loss]]); `[n_ut]`
 - **`model_ind`** *(optional)* — Chosen model per UT, 0-based index into `models`; `[n_ut]`
 
 ## Returns:
-- Penetration loss `loss_dB` in [dB]; `[n_ut, n_freq]`
+- Penetration loss `loss_dB` in [dB] (used by [[gbsm_channel]] and [[ssf_paths]] in `link_gain_dB`); `[n_ut, n_freq]`
 
 ## Notes:
 - **Model choice**: UT `u` gets the smallest `j` with `rnd(u, 0) < w_0 + ... + w_j`, else the last model with a weight >

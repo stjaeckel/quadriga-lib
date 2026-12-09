@@ -345,23 +345,10 @@ SECTION!*/
 Cluster delays, powers and angles of a set of links
 
 - The multipath of a link arrives in clusters: groups of echoes with a common delay and direction. This function turns
-  the LSPs of [[lsp_generate]] and the cluster random values of [[gbsm_draw]] into the clusters of each link (TR 38.901
-  clause 7.5 steps 5 to 7): the LOS slot, the ground reflection if enabled, and the NLOS clusters, each with delay,
-  power and angles. [[ssf_rays]] then splits them into rays
-- Three methods:
-  - `"38.901"` (default): TR 38.901 clause 7.5 steps 5 to 7 at one frequency, for drop-based calibration
-  - `"38.901_MF"`: TR 38.901 clause 7.6.5.1 as written, with the anchor LSPs `lsp_anchor`; where the multi-frequency
-    method of the TR is required
-  - `"quadriga"`: S. Jaeckel et al., "A Spatially Consistent Geometric D2D Small-Scale Fading Model for Multiple
-    Frequencies", 2019, with the LOS direction added to the cluster offsets; for tracks, several frequencies and
-    device-to-device links; delays and angles depend on the frequency list, so keep it fixed to reproduce a seed
-
-| Property | `"38.901"` | `"38.901_MF"` | `"quadriga"` |
-| --- | --- | --- | --- |
-| Continuous along tracks | no | NLOS only | yes |
-| Same delays and angles at all frequencies | n/a | NLOS, or K the same at all frequencies | yes |
-| Output spreads equal the input spreads | no | no | DS, and AS below the caps, at one frequency without ground reflection |
-| Per-cluster shadowing | yes | yes, per frequency | no |
+  the LSPs and the cluster random values of each link into its clusters (TR 38.901 clause 7.5 steps 5 to 7): the LOS
+  slot, the ground reflection if enabled and the NLOS clusters, each with delay, power and angles
+- The methods, the slot layout, the powers and delays and the ground reflection are described in [[ssf_models]].
+  [[ssf_rays]] then splits the clusters into rays
 
 ## Declaration:
 ```
@@ -389,63 +376,55 @@ void quadriga_lib::ssf_clusters(
 ```
 
 ## Inputs:
-- **`scenpar`** — Scenario parameters; used: `NumClusters`, `NumClusters_min`, `KF_mu`, `absTOA_mu`, `r_DS`, `LNS_ksi`,
-  `GR_enabled`
+- **`scenpar`** — Scenario parameters (from [[conf_file_read]]); used: `NumClusters`, `NumClusters_min`, `KF_mu`,
+  `absTOA_mu`, `r_DS`, `LNS_ksi`, `GR_enabled`
 - **`tx_pos`** — Tx positions in [m]; z >= 0 with ground reflection; `[3, 1]`, `[1, 3]` or `[3, n_link]`
 - **`rx_pos`** — Rx positions in [m]; z >= 0 with ground reflection; `[3, n_link]`
-- **`lsp`** — LSPs from [[lsp_generate]], slices and units as there; DS, ASD, ASA, ESD, ESA (slices 0, 3 to 6) > 0, KF
-  (slice 1) >= 0; `"38.901"`: one frequency, call once per frequency; `[n_link, n_freq, 8]`
-- **`rnd`** — The `"cluster"` set of [[gbsm_draw]], columns 0 to N-1 in [0, 1]; `[n_link, 9·N]`, or the `"sns"`
+- **`lsp`** — LSPs (from [[lsp_generate]]); DS, ASD, ASA, ESD, ESA (slices 0, 3 to 6) > 0, KF (slice 1) >= 0;
+  `"38.901"`: one frequency, call once per frequency; `[n_link, n_freq, 8]`
+- **`rnd`** — The `"cluster"` set (from [[gbsm_draw]]), columns 0 to N-1 in [0, 1]; `[n_link, 9·N]`, or the `"sns"`
   set, `[n_link, 13·N + 5]`, of which only the first `9·N` columns are read
-- **`method`** *(optional)* — `"38.901"` (default), `"38.901_MF"`, `"38.901_LB"`, `"38.901_MF_LB"` (clusters as
-  `"38.901"`, `"38.901_MF"`) or `"quadriga"`
-- **`rnd_freq`** *(optional)* — The `"clsf"` sets of [[gbsm_draw]], slice `k` from `i_freq = k` (`"38.901"`: one
-  slice, the set of the frequency in `lsp`); required by the TR methods; `[n_link, N, n_freq]`
-- **`lsp_anchor`** *(optional)* — LSPs at the anchor frequency (e.g. 2 GHz) from [[lsp_generate]]; required by
+- **`method`** *(optional)* — `"38.901"` (default), `"38.901_MF"`, `"38.901_LB"`, `"38.901_MF_LB"` or `"quadriga"`, see
+  [[ssf_models]]; the `_LB` methods give the clusters of `"38.901"` and `"38.901_MF"`
+- **`rnd_freq`** *(optional)* — One `"clsf"` set per frequency (from [[gbsm_draw]]), stacked as slices: slice `k` is
+  the set with `set_type = "clsf"` and `i_freq = k`; `"38.901"` takes one slice, the set of the frequency in `lsp`;
+  required by the TR methods; `[n_link, N, n_freq]`
+- **`lsp_anchor`** *(optional)* — LSPs at the anchor frequency, e.g. 2 GHz (from [[lsp_generate]]); required by
   `"38.901_MF"`; `[n_link, 1, 8]`
-- **`eod_offset_deg`** *(optional)* — EoD offset in [deg] from [[lsp_generate]]; used by `"38.901"` and `"quadriga"` in
-  NLOS scenarios; omitted = 0; `[n_link, n_freq]`
-- **`abs_toa`** *(optional)* — Absolute TOA offset in [s] from [[lsp_generate]], >= 0; required by `"quadriga"` in NLOS
-  scenarios with `absTOA_mu > -30`; omitted = no offset; `[n_link]`
-- **`gr_eps`** *(optional)* — Complex relative permittivity of the ground from [[lsp_generate]], real part >= 1,
-  imaginary part >= 0; required if `GR_enabled > 0`; `[n_link, n_freq]`
-- **`o2i`** *(optional)* — O2I flag per link (mean arrival elevation 0); used by `"38.901"` in NLOS scenarios; omitted =
-  none; `[n_link]`
-- **`n_cluster`** *(optional)* — Active NLOS clusters per link in `[min(max(1, NumClusters_min - 1), N), N]`; omitted =
-  N; `[n_link]`
+- **`eod_offset_deg`** *(optional)* — EoD offset in [deg] (from [[lsp_generate]]); used by `"38.901"` and `"quadriga"`
+  in NLOS scenarios; omitted: 0; `[n_link, n_freq]`
+- **`abs_toa`** *(optional)* — Absolute TOA offset in [s], >= 0 (from [[lsp_generate]]); required by `"quadriga"` in
+  NLOS scenarios with `absTOA_mu > -30`; omitted: no offset; `[n_link]`
+- **`gr_eps`** *(optional)* — Complex relative permittivity of the ground, real part >= 1, imaginary part >= 0 (from
+  [[lsp_generate]]); required if `GR_enabled > 0`; `[n_link, n_freq]`
+- **`o2i`** *(optional)* — O2I flag per link (mean arrival elevation 0); used by `"38.901"` in NLOS scenarios;
+  omitted: none; `[n_link]`
+- **`n_cluster`** *(optional)* — Active NLOS clusters per link in `[min(max(1, NumClusters_min - 1), N), N]`;
+  omitted: N; `[n_link]`
 
 ## Outputs:
-- **`delay`** — Delays in [s]; `[n_link, n_slot, n_freq]` for `"38.901_MF"`, else `[n_link, n_slot, 1]`
-- **`power`** — Coefficient powers (linear); `[n_link, n_slot, n_freq]`
-- **`aod`**, **`aoa`** — Azimuth of departure and arrival in [rad], in [-pi, pi); sizes as `delay`
-- **`eod`**, **`eoa`** — Elevation of departure and arrival in [rad], in [-pi/2, pi/2]; sizes as `delay`
+- **`delay`** — Delays in [s] (used by [[ssf_rays]]); `[n_link, n_slot, n_freq]` for `"38.901_MF"`, else
+  `[n_link, n_slot, 1]`
+- **`power`** — Coefficient powers, linear (used by [[ssf_rays]]); `[n_link, n_slot, n_freq]`
+- **`aod`**, **`eod`** — Azimuth in [-π, π) and elevation in [-π/2, π/2] of departure in [rad] (used by [[ssf_rays]]);
+  sizes as `delay`
+- **`aoa`**, **`eoa`** — Azimuth in [-π, π) and elevation in [-π/2, π/2] of arrival in [rad] (used by [[ssf_rays]]);
+  sizes as `delay`
 - **`n_active`** *(optional)* — Number of NLOS clusters with power > 0; `[n_link]`
 
 ## Notes:
-- **`"38.901"`**: clusters 25 dB below the strongest get power 0 (no renormalization); the K-factor in the scaling
-  factors is limited to >= -5 dB. Under spatial consistency (clause 7.6.3.1) evaluate the blocks 1 to 8 of `rnd` at the
-  drop or segment start and keep them along the track
-- **Slots**: `n_slot = NumClusters + G` slots per link (see Terms), `G = 1` if `GR_enabled > 0`. Slot `1 + G + n`
-  belongs to column `n` of each block of `rnd` (no sorting). Clusters `n >= n_cluster(l)` (TR clause 7.6.15) get delay
-  0, power 0 and the LOS angles. Identify the LOS path by its slot: NLOS clusters of the TR methods can have delay 0
-- **LOS and NLOS scenarios**: a scenario is LOS if `KF_mu > -30` dB. In an NLOS scenario the LOS and ground-reflection
-  powers are 0 whatever `lsp` holds (`NumClusters > 1`); files named NLOS but with `KF_mu > -30` run as LOS
-- **Delays and powers**: delays in [s] relative to the LOS delay `d3D/c`; slot 0 holds the geometric LOS direction.
-  Powers are the coefficient powers of TR eq. (7.5-30), LOS `K/(K+1)`, NLOS clusters `P_n/(K+1)`, without path loss and
-  shadow fading
-- **Absolute TOA** (TR clause 7.6.9), NLOS scenarios only: `"38.901"`, `"38.901_MF"` add `abs_toa(l)` to the NLOS
-  delays; `"quadriga"` places the first NLOS cluster at `abs_toa(l)` (where `absTOA_mu <= -30`: only where
-  `abs_toa(l) > 0`)
-- **Ground reflection** (TR clause 7.6.8) on the plane z = 0: slot power `K/(K+1)·(d3D/d_GR)²·R²` (TR methods, on top of
-  the other slots) or `K/(K+1)·R²` (`"quadriga"`), with `R²` the mean of `abs(R_par)²` and `abs(R_perp)²` of TR eqs.
-  (7.6-38), (7.6-39); the coefficient is `sqrt(power)·diag(R_par, -R_perp)/R`, without polarization
-  `sqrt(power)·exp(j·arg(R_par))`
-- **`NumClusters = 1`**: the LOS path only, power 1 in all scenarios, plus the ground reflection if enabled; `rnd` must
-  be empty (or `[n_link, 5]`, the set with `"sns"`), `rnd_freq` and `lsp_anchor` are not used
+- **Slots**: slot `1 + G + n` belongs to column `n` of each block of `rnd`; the slot layout and the clusters beyond
+  `n_cluster` are in [[ssf_models]]
+- **Spatial consistency** (TR clause 7.6.3.1) with `"38.901"`: evaluate the blocks 1 to 8 of `rnd` at the drop or
+  segment start and keep them along the track
+- **NLOS file names**: files named NLOS but with `KF_mu > -30` run as LOS (see [[ssf_models]])
+- **`NumClusters = 1`**: `rnd` must be empty (or `[n_link, 5]`, the `"sns"` set); `rnd_freq` and `lsp_anchor` are not
+  used
 - **Consistent inputs**: `scenpar`, `lsp`, `rnd` and `rnd_freq` must come from the same scenario; only their sizes are
   checked
 
 ## See also:
+- [[ssf_models]] (methods, slots, powers and delays)
 - [[gbsm_draw]] (the random values `rnd` and `rnd_freq`)
 - [[lsp_generate]] (the LSPs, EoD offset, absolute TOA and ground permittivity)
 - [[ssf_rays]] (the rays of the clusters)

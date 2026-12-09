@@ -25,7 +25,8 @@ Large-scale parameters of a set of links from normalized random values
   link is $$ \mathrm{DS} = 10^{\mu + \sigma x}, \qquad \mathrm{KF} = 10^{0.1 (\mu + \sigma x)} $$ the first form also
   for the angular spreads, the second also for SF and XPR, with standard normal $x$ from the columns 0 to 7 of `rnd`,
   correlated between the LSPs; `rnd = numpy.zeros((n_link, 11))` gives the median LSPs
-- It also returns the absolute TOA offset, the ground permittivity and the EoD offset, which [[ssf_clusters]] takes as inputs.
+- It also returns the absolute TOA offset, the ground permittivity and the EoD offset, which [[ssf_clusters]] takes as
+  inputs.
 - For the links of a layout, [[get_link_lsp]] returns these values as [[generate_rays]] uses them: it calls this
   function with the random values and the SF standard deviation of each link
 
@@ -36,13 +37,14 @@ lsp, abs_toa, gr_eps, eod_offset_deg, lsp_mu, lsp_sigma = quadriga_lib.gbsm.lsp_
 ```
 
 ## Inputs:
-- **`scenpar`** — Scenario parameters; the LSP cross-correlation matrix must be positive definite
+- **`scenpar`** — Scenario parameters (from [[conf_file_read]]); the LSP cross-correlation matrix must be positive
+  definite
 - **`center_freq`** — Carrier frequencies in Hz, finite and > 0; `(n_freq,)`
-- **`tx_pos`** — Tx positions in m; `(3,)` or `(3, n_link)`
+- **`tx_pos`** — Tx positions in m; `(3,)`, `(3, 1)`, `(1, 3)` or `(3, n_link)`
 - **`rx_pos`** — Rx positions in m; `(3, n_link)`
-- **`rnd`** — Random values from [[gbsm.draw]] (`"lsf"`), finite; column 8 the absolute TOA offset, column 9 in [0, 1]
-  (the permittivity is always computed); column 10 is not used; `(n_link, 11)`
-- **`sf_sigma_dB`** — SF standard deviation in dB (e.g. from [[path_loss]]), finite and >= 0; replaces the value from
+- **`rnd`** — Random values of the `"lsf"` set (from [[gbsm.draw]]), finite; column 8 the absolute TOA offset, column 9
+  in [0, 1] (the permittivity is always computed); column 10 is not used; `(n_link, 11)`
+- **`sf_sigma_dB`** — SF standard deviation in dB (from [[path_loss]]), finite and >= 0; replaces the value from
   `scenpar`, also in `lsp_sigma`; `None` or empty = the scenario value; `(n_link, n_freq)`; default: None
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
   `None` = none
@@ -53,7 +55,8 @@ lsp, abs_toa, gr_eps, eod_offset_deg, lsp_mu, lsp_sigma = quadriga_lib.gbsm.lsp_
     and `lsp_sigma` are never limited
 
 ## Outputs:
-- **`lsp`** — Large-scale parameters (LSPs) of each link and frequency, `(n_link, n_freq, 8)`, with the slices:
+- **`lsp`** — Large-scale parameters (LSPs) of each link and frequency (used by [[ssf_clusters]], [[ssf_rays]]),
+  `(n_link, n_freq, 8)`, with the slices:
   - 0: delay spread DS in s
   - 1: K-factor KF, linear power ratio
   - 2: shadow fading SF, linear power ratio
@@ -62,13 +65,14 @@ lsp, abs_toa, gr_eps, eod_offset_deg, lsp_mu, lsp_sigma = quadriga_lib.gbsm.lsp_
   - 5: elevation spread of departure ESD in deg
   - 6: elevation spread of arrival ESA in deg
   - 7: cross-polarization ratio XPR, linear power ratio
-- **`abs_toa`** — Absolute TOA offset in s, 0 if not active; `(n_link,)`
-- **`gr_eps`** — Relative permittivity of the ground, imaginary part >= 0; the complex value of TR 38.901 eq. (7.6-40)
-  is `gr_eps.conj()`; complex128; `(n_link, n_freq)`
-- **`eod_offset_deg`** — EoD offset in deg, positive = up; `(n_link, n_freq)`
-- **`lsp_mu`** — Mean `mu` in the log domain, slices as `lsp`: lg of s for DS, lg of deg for the angular spreads, dB for
-  KF, SF and XPR; required by [[ssf_rays]]; `(n_link, n_freq, 8)`
-- **`lsp_sigma`** — Standard deviation `sigma` in the log domain of `lsp_mu`, >= 0; required by [[ssf_rays]];
+- **`abs_toa`** — Absolute TOA offset in s, 0 if not active (used by [[ssf_clusters]]); `(n_link,)`
+- **`gr_eps`** — Complex relative permittivity of the ground, imaginary part >= 0 (used by [[ssf_clusters]],
+  [[ssf_rays]]); the complex value of TR 38.901 eq. (7.6-40) is `gr_eps.conj()`; complex128; ground reflection:
+  [[ssf_models]]; `(n_link, n_freq)`
+- **`eod_offset_deg`** — EoD offset in deg, positive = up (used by [[ssf_clusters]]); `(n_link, n_freq)`
+- **`lsp_mu`** — Mean `mu` in the log domain (used by [[ssf_rays]]), slices as `lsp`: lg of s for DS, lg of deg for the
+  angular spreads, dB for KF, SF and XPR; `(n_link, n_freq, 8)`
+- **`lsp_sigma`** — Standard deviation `sigma` in the log domain of `lsp_mu`, >= 0 (used by [[ssf_rays]]);
   `(n_link, n_freq, 8)`
 
 ## Notes:
@@ -142,22 +146,23 @@ pl_dB, sf_sigma_dB = quadriga_lib.gbsm.path_loss( plpar, scenpar, center_freq, t
 ```
 
 ## Inputs:
-- **`plpar`** — Path-loss parameters; dict as returned by [[conf_file_read]]: the entry `model` (str) and one real
+- **`plpar`** — Path-loss parameters (from [[conf_file_read]]); dict: the entry `model` (str) and one real
   scalar or 1D array per further parameter, named without "PL_"; keys not read are ignored; `None` or `{}`: no model
   (loss 0)
-- **`scenpar`** — Scenario parameters; the SF std terms and `LSP_fc_min` are used
+- **`scenpar`** — Scenario parameters (from [[conf_file_read]]); used: the SF std terms and `LSP_fc_min`
 - **`center_freq`** — Carrier frequencies in Hz, finite and > 0; `(n_freq,)`
-- **`tx_pos`** — Tx positions in m; `(3,)` or `(3, n_link)`
+- **`tx_pos`** — Tx positions in m; `(3,)`, `(3, 1)`, `(1, 3)` or `(3, n_link)`
 - **`rx_pos`** — Rx positions in m; `(3, n_link)`
-- **`d2d_in`** — Indoor 2D distance in m of the UT of each link, only for the outdoor part of the distances (leave it
-  `None` for TR 38.901, which uses the geometric distance); finite and >= 0; 0 = outdoor link; `(n_link,)`; default:
-  None
-- **`rnd_he`** — Uniform(0,1) value per link for the random environment height, column 10 of [[gbsm.draw]] (`"lsf"`);
+- **`d2d_in`** — Indoor 2D distance in m of the UT of each link (from [[o2i_loss]]), only for the outdoor part of the
+  distances (leave it `None` for TR 38.901, which uses the geometric distance); finite and >= 0; 0 = outdoor link;
+  `(n_link,)`; default: None
+- **`rnd_he`** — Uniform(0,1) value per link for the random environment height, column 10 of the `"lsf"` set
+  (from [[gbsm.draw]]);
   `None` or empty = fixed `hE`; `(n_link,)`; default: None
 
 ## Outputs:
-- **`pl_dB`** — Path loss in dB; `(n_link, n_freq)`
-- **`sf_sigma_dB`** — Shadow-fading standard deviation in dB; `(n_link, n_freq)`
+- **`pl_dB`** — Path loss in dB (used by [[gbsm.channel]] and [[ssf_paths]] in `link_gain_dB`); `(n_link, n_freq)`
+- **`sf_sigma_dB`** — Shadow-fading standard deviation in dB (used by [[lsp_generate]]); `(n_link, n_freq)`
 
 ## Example:
 ```
@@ -239,7 +244,8 @@ p_los, soft_los = quadriga_lib.gbsm.los_probability( model, h_bs, h_ut, d2d_out,
   - Other: `QuaDRiGa_Industrial`, `LOS` (always 1), `NLOS` (always 0)
 - **`h_bs`** — BS height in m, finite; float or `(n_link,)`
 - **`h_ut`** — UT height in m, finite; float or `(n_link,)`
-- **`d2d_out`** — 2D outdoor distance in m, finite and >= 0: `max(d2D - d2d_in, 0)` for O2I UTs (see [[o2i_loss]]), the 2D distance in indoor scenarios; its length is the number of links `n_link`; `(n_link,)`
+- **`d2d_out`** — 2D outdoor distance in m, finite and >= 0: `max(d2D - d2d_in, 0)` for O2I UTs (see [[o2i_loss]]), the
+  2D distance in indoor scenarios; its length is the number of links `n_link`; `(n_link,)`
 - **`clutter`** — Clutter parameters of the InF and SMa models, up to three values `[d_clutter, r_clutter, h_clutter]`;
   a missing value or NaN selects the TR default; the other models ignore them, but they are checked for every model;
   default: None
@@ -253,7 +259,9 @@ p_los, soft_los = quadriga_lib.gbsm.los_probability( model, h_bs, h_ut, d2d_out,
 
 ## Outputs:
 - **`p_los`** — LOS probability in [0, 1]; `(n_link,)`
-- **`soft_los`** — Soft LOS state in [0, 1]; `> 0.5` exactly when `rnd_g > -F(p_los)` of eq. (7.6-18), F the inverse standard-normal CDF, which has the probability `p_los`; `(n_link, n_freq)`; `None` if `rnd_g` or `center_freq` is `None` or empty
+- **`soft_los`** — Soft LOS state in [0, 1]; `> 0.5` exactly when `rnd_g > -F(p_los)` of eq. (7.6-18), F the inverse
+  standard-normal CDF, which has the probability `p_los`; `(n_link, n_freq)`; `None` if `rnd_g` or `center_freq` is
+  `None` or empty
 
 ## Notes:
 - **TR 38.901 models**:
@@ -342,8 +350,9 @@ loss_dB, d2d_in, model_ind = quadriga_lib.gbsm.o2i_loss( center_freq, rnd, model
   files; TR: 25 m for UMa, UMi and SMa commercial buildings, 10 m for RMa and SMa residential buildings); default: 25.0
 
 ## Outputs:
-- **`loss_dB`** — Penetration loss in dB; `(n_ut, n_freq)`
-- **`d2d_in`** — Indoor 2D distance in m, 0 for the car models; `(n_ut,)`
+- **`loss_dB`** — Penetration loss in dB (used by [[gbsm.channel]] and [[ssf_paths]] in `link_gain_dB`);
+  `(n_ut, n_freq)`
+- **`d2d_in`** — Indoor 2D distance in m, 0 for the car models (used by [[path_loss]]); `(n_ut,)`
 - **`model_ind`** — Chosen model per UT, 0-based index into `models`; uint64; `(n_ut,)`
 
 ## Notes:

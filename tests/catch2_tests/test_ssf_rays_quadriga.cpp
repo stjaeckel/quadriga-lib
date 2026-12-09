@@ -431,11 +431,12 @@ TEST_CASE("ssf_rays - TR and quadriga rays are swap-reciprocal for mirrored inpu
         for (int p = 0; p < (qd ? 1 : 2); ++p) // TR methods: without and with eta
             {
                 INFO(method << ", eta " << (p == 1));
-                std::vector<quadriga_lib::gbsm_rays> A, B;
-                quadriga_lib::ssf_rays(sp, a.tx, a.rx, fc, a.lsp, sa.mu, sa.sigma, ca.delay, ca.power, ca.aod, ca.eod,
-                                       ca.aoa, ca.eoa, ra, A, method, 0, a.eps, qdt_flags({{"polvar", p == 1}, {"random", true}}));
-                quadriga_lib::ssf_rays(sp, b.tx, b.rx, fc, b.lsp, sb.mu, sb.sigma, cb.delay, cb.power, cb.aod, cb.eod,
-                                       cb.aoa, cb.eoa, rb, B, method, 0, b.eps, qdt_flags({{"polvar", p == 1}, {"random", true}}));
+                const auto A = quadriga_lib::ssf_rays(sp, a.tx, a.rx, fc, a.lsp, sa.mu, sa.sigma, ca.delay, ca.power,
+                                                      ca.aod, ca.eod, ca.aoa, ca.eoa, ra,
+                                                      qdt_flags({{"polvar", p == 1}}), method, 0, a.eps);
+                const auto B = quadriga_lib::ssf_rays(sp, b.tx, b.rx, fc, b.lsp, sb.mu, sb.sigma, cb.delay, cb.power,
+                                                      cb.aod, cb.eod, cb.aoa, cb.eoa, rb,
+                                                      qdt_flags({{"polvar", p == 1}}), method, 0, b.eps);
                 double d_ang = 0.0, d_rel = 0.0, d_M = 0.0;
                 for (arma::uword l = 0; l < 6; ++l)
                     for (arma::uword i = 0; i < A[l].n_ray(); ++i)
@@ -509,9 +510,8 @@ TEST_CASE("Diagnostic - ssf_rays quadriga ray delay spread relative to the slot 
     const arma::cube rnd(x.memptr(), x.n_rows, x.n_cols, 1);
     arma::cube mu(200, 1, 8, arma::fill::value(1.0)), sigma(200, 1, 8, arma::fill::value(3.0));
     mu.slice(7).fill(9.0);
-    std::vector<quadriga_lib::gbsm_rays> rays;
-    quadriga_lib::ssf_rays(sp, tx, rx, fc, in.lsp, mu, sigma, o.delay, o.power, o.aod, o.eod, o.aoa, o.eoa, rnd, rays,
-                           "quadriga");
+    const auto rays = quadriga_lib::ssf_rays(sp, tx, rx, fc, in.lsp, mu, sigma, o.delay, o.power, o.aod, o.eod, o.aoa,
+                                             o.eoa, rnd, {}, "quadriga");
     std::vector<arma::vec> d_slot(200), p_slot(200), d_ray(200), p_ray(200);
     for (arma::uword l = 0; l < 200; ++l)
         d_slot[l] = rv(o.delay, l), p_slot[l] = rv(o.power, l), d_ray[l] = rays[l].delay, p_ray[l] = rays[l].power;

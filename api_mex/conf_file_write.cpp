@@ -27,17 +27,17 @@ quadriga_lib.conf_file_write( fn, scenpar, flags, plpar, short_names, ref, ref_s
 
 ## Inputs:
 - **`fn`** — Path of the conf file to write; string
-- **`scenpar`** — Scenario parameters; struct with any subset of the fields returned by [[conf_file_read]]; real scalars
+- **`scenpar`** — Scenario parameters (from [[conf_file_read]]); struct with any subset of its fields; real scalars
   of any numeric class or logical; missing fields have their default; `[]` writes the default set
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default (omitted, `[]` or `{}`): none
   - `'defaults'`: write all fields; without it, only fields that differ from their default
-- **`plpar`** — Path-loss parameters of one of the [path-loss models](formats.html#conf-path-loss); struct with the
-  field `model` (string) and one real vector (row or column) of any numeric class per further field, named without the
-  prefix `PL_`, as returned by [[conf_file_read]]; a matrix is an error; written in struct order; default: no path-loss
-  section
-- **`short_names`** — Short names of the scenario; cell array of strings or one string; each one name of the characters
-  `A-Z`, `a-z`, `0-9`, `_`; distinct; default: none
+- **`plpar`** — Path-loss parameters (from [[conf_file_read]]) of one of the
+  [path-loss models](formats.html#conf-path-loss); struct with the field `model` (string) and one real vector (row or
+  column) of any numeric class per further field, named without the prefix `PL_`; a matrix is an error; written in
+  struct order; default: no path-loss section
+- **`short_names`** — Short names of the scenario (from [[conf_file_read]]); cell array of strings or one string; each
+  one name of the characters `A-Z`, `a-z`, `0-9`, `_`; distinct; default: none
 - **`ref`** — Reference of the parameters, e.g. `'3GPP TR 38.901 V19.5.0'`; written in the header as `% See: <ref>`;
   string; default: no reference
 - **`ref_sec`** — References per section, e.g. table numbers; a non-empty entry `k` is written at the start of section

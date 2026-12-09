@@ -210,7 +210,8 @@ std::vector<std::vector<quadriga_lib::gbsm_rays>> chain(const std::string &metho
         ph = quadriga_lib::gbsm_init(sp, "ray", {}, -1, seed, preset, {}, {}, &rot);
         rr = quadriga_lib::gbsm_draw(sp, "ray", ph, tx, rx, qdt_flags({{"dual", dual}}), -1, rot, preset, fl, fc);
         const arma::cube rnd_ray(rr.memptr(), rr.n_rows, rr.n_cols, 1);
-        quadriga_lib::ssf_rays(sp, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rnd_ray, rays, method, 0, gre);
+        rays = quadriga_lib::ssf_rays(sp, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rnd_ray, {}, method, 0,
+                                      gre);
         for (arma::uword i = 0; i < n; ++i)
             out[i].push_back(rays[i]);
     }
@@ -236,7 +237,8 @@ std::vector<std::vector<quadriga_lib::gbsm_rays>> chain(const std::string &metho
             quadriga_lib::ssf_clusters(sp, tx, rx, lsp, rc, D, P, AOD, EOD, AOA, EOA, method, rf, la, eod, toa, gre, o2i);
             for (arma::uword k = 0; k < F; ++k)
             {
-                quadriga_lib::ssf_rays(sp, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rr, rays, method, k, gre, qdt_flags({{"polvar", polvar}, {"random", true}}));
+                rays = quadriga_lib::ssf_rays(sp, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rr,
+                                              qdt_flags({{"polvar", polvar}}), method, k, gre);
                 for (arma::uword i = 0; i < n; ++i)
                     out[i].push_back(rays[i]);
             }
@@ -247,7 +249,8 @@ std::vector<std::vector<quadriga_lib::gbsm_rays>> chain(const std::string &metho
                 const arma::cube lk = lsp.cols(k, k), mk = mu.cols(k, k), sk = sg.cols(k, k), rfk = rf.slices(k, k), rrk = rr.slices(k, k);
                 const arma::cx_mat grk = gr ? arma::cx_mat(gre.col(k)) : arma::cx_mat();
                 quadriga_lib::ssf_clusters(sp, tx, rx, lk, rc, D, P, AOD, EOD, AOA, EOA, method, rfk, {}, arma::mat(eod.col(k)), toa, grk, o2i);
-                quadriga_lib::ssf_rays(sp, tx, rx, arma::vec{fc(k)}, lk, mk, sk, D, P, AOD, EOD, AOA, EOA, rrk, rays, method, 0, grk, qdt_flags({{"polvar", polvar}, {"random", true}}));
+                rays = quadriga_lib::ssf_rays(sp, tx, rx, arma::vec{fc(k)}, lk, mk, sk, D, P, AOD, EOD, AOA, EOA, rrk,
+                                              qdt_flags({{"polvar", polvar}}), method, 0, grk);
                 for (arma::uword i = 0; i < n; ++i)
                     out[i].push_back(rays[i]);
             }

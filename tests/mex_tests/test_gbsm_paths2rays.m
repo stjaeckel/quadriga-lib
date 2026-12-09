@@ -48,7 +48,7 @@ assertElementsAlmostEqual( [ rays.aoa(3), rays.eoa(3) ], [ atan2( v(2), v(1) ), 
     'absolute', 1e-14 );
 
 % Round trip: the paths of 'drift' at the same positions are the input paths
-[ g2, l2, M2, ~, ~, ~, ~, f2, b2, p2 ] = quadriga_lib.ssf_paths( rays, [0; 0], 'drift' );
+[ g2, l2, M2, ~, ~, ~, ~, f2, b2, p2 ] = quadriga_lib.ssf_paths( rays, 'drift' );
 assertElementsAlmostEqual( g2, pg, 'absolute', 1e-20 );
 assertElementsAlmostEqual( l2, pl, 'absolute', 1e-9 );
 assertElementsAlmostEqual( M2, M, 'absolute', 1e-14 );
@@ -79,7 +79,7 @@ r7 = quadriga_lib.gbsm_paths2rays( fc, tx, rx, zeros( 3, 0 ), zeros( 3, 0 ), zer
 assertTrue( isempty(r7.delay) && isempty(r7.path_type) );
 assertEqual( { size(r7.power), size(r7.fbs_pos), size(r7.polmat, 1), size(r7.polmat, 2) }, { [0, 2], [3, 0], 8, 0 } );
 assertEqual( r7.center_freq, fc );
-assertTrue( isempty( quadriga_lib.ssf_paths( r7, [0; 0], 'drift' ) ) );
+assertTrue( isempty( quadriga_lib.ssf_paths( r7, 'drift' ) ) );
 
 %% Outputs and type handling
 quadriga_lib.gbsm_paths2rays( fc, tx, rx, fb, lb, pg, pl, M, 'quadriga', pt );

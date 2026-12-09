@@ -29,21 +29,22 @@ Path loss and shadow-fading standard deviation of a set of links
 ```
 
 ## Inputs:
-- **`plpar`** — Path-loss parameters; struct as returned by [[conf_file_read]]: the field `model` (string) and one
+- **`plpar`** — Path-loss parameters (from [[conf_file_read]]); struct: the field `model` (string) and one
   numeric field per parameter, named without "PL_"; fields not read are ignored; `[]`: no model (loss 0)
-- **`scenpar`** — Scenario parameters; the SF std terms and `LSP_fc_min` are used
+- **`scenpar`** — Scenario parameters (from [[conf_file_read]]); used: the SF std terms and `LSP_fc_min`
 - **`center_freq`** — Carrier frequencies in [Hz], finite and > 0; `[n_freq]`
-- **`tx_pos`** — Tx positions in [m]; `[3, 1]` or `[3, n_link]`
+- **`tx_pos`** — Tx positions in [m]; `[3, 1]`, `[1, 3]` or `[3, n_link]`
 - **`rx_pos`** — Rx positions in [m]; `[3, n_link]`
-- **`d2d_in`** — Indoor 2D distance in [m] of the UT of each link, only for the outdoor part of the distances (leave it
-  empty for TR 38.901, which uses the geometric distance); finite and >= 0; 0 = outdoor link; `[n_link]`; default: the
-  geometric distance
-- **`rnd_he`** — Uniform(0,1) value per link for the random environment height, column 11 of [[gbsm_draw]] (`'lsf'`);
+- **`d2d_in`** — Indoor 2D distance in [m] of the UT of each link (from [[o2i_loss]]), only for the outdoor part of the
+  distances (leave it empty for TR 38.901, which uses the geometric distance); finite and >= 0; 0 = outdoor link;
+  `[n_link]`; default: the geometric distance
+- **`rnd_he`** — Uniform(0,1) value per link for the random environment height, column 11 of the `'lsf'` set
+  (from [[gbsm_draw]]);
   `[n_link]`; default: fixed `hE`
 
 ## Outputs:
-- **`pl_dB`** — Path loss in [dB]; `[n_link, n_freq]`
-- **`sf_sigma_dB`** — Shadow-fading standard deviation in [dB]; `[n_link, n_freq]`
+- **`pl_dB`** — Path loss in [dB] (used by [[gbsm_channel]] and [[ssf_paths]] in `link_gain_dB`); `[n_link, n_freq]`
+- **`sf_sigma_dB`** — Shadow-fading standard deviation in [dB] (used by [[lsp_generate]]); `[n_link, n_freq]`
 
 ## Example:
 ```

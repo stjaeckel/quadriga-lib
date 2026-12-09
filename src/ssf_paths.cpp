@@ -22,31 +22,25 @@ SECTION!*/
 Antenna-free paths of one link at one position
 
 - Turns the rays of one link ([[gbsm_rays]]) into propagation paths at new Tx and Rx positions near the ray-data
-  positions: path gains with the link gain, lengths, polarization matrices and on request angles and scatterers. Pass
-  them to a channel function with your own antennas, or write them to a QRT file
-- Mobility, how the paths follow the moved ends: `"phase"` (plane waves; lengths and angles stay those of the rays, the
-  phase of each path turns with the displacement, TR 38.901 eq. (7.5-22)) or `"drift"` (spherical waves; the scatterers
-  of [[ssf_scatterers]] stay fixed, lengths and angles follow the ends). `"auto"`: `"phase"` for the TR methods,
-  `"drift"` for `"quadriga"`
+  positions: path gains with the link gain, lengths, polarization matrices and on request angles and scatterers
+- How the paths follow the moved ends is set by the mobility flags `"phase"` and `"drift"`, described with their
+  validity limits in [[ssf_models]]; beyond the limits, draw new rays
 - `"phase"`: use the outputs with [[get_channels_planar]] and the arrays at the positions of `rays`. `"drift"`: use them
   at the new positions with [[get_channels_spherical]] or [[get_channels_multifreq]], or pass them to
   [[qrt_paths_from_scatterers]]. [[gbsm_channel]] does this for one link with its antennas
-- Each end may move only a limited distance from the ray-data position: about 0.1 to 1 m in `"phase"` and 1.5 to 12 m in
-  `"drift"` (Notes); beyond it, draw new rays
 
 ## Declaration:
 ```
 void quadriga_lib::ssf_paths(
     const gbsm_rays &rays,
-    const double_list &link_gain_dB,
     arma::mat &path_gain,
     arma::vec &path_length,
     arma::cube &polmat,
-    const std::string &mobility = "auto",
+    const flag_list &flags = {},
+    const double_list &link_gain_dB = {},
     const double_mat &tx_pos = {},
     const double_mat &rx_pos = {},
     const double_list &kf_ratio = {},
-    const flag_list &flags = {},
     arma::vec *aod = nullptr,
     arma::vec *eod = nullptr,
     arma::vec *aoa = nullptr,
@@ -58,21 +52,26 @@ void quadriga_lib::ssf_paths(
 ```
 
 ## Inputs:
-- **`rays`** — Ray data of the link, see [[gbsm_rays]]
-- **`link_gain_dB`** — Link gain (see Terms) at the position in [dB], per frequency; 0 for data from paths; `[n_freq]`
-- **`mobility`** *(optional)* — `"phase"`, `"drift"` or `"auto"`, see above
+- **`rays`** — Ray data of the link (from [[ssf_rays]], [[ssf_scatterers]] or [[gbsm_paths2rays]]), see [[gbsm_rays]]
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
+  - `"phase"`: mobility with plane waves; the default for the TR methods
+  - `"drift"`: mobility with spherical waves, needs rays with scatterers ([[ssf_scatterers]]); the default for
+    `"quadriga"`; not together with `"phase"`
+  - `"oxygen"`: oxygen absorption of each path over its length, TR 38.901 clause 7.6.1 (see [[ssf_models]])
+- **`link_gain_dB`** *(optional)* — Link gain in [dB] at the position, per frequency, finite:
+  `-pl_dB - loss_dB + 10·lg(SF)` (from [[path_loss]], [[o2i_loss]] and [[lsp_generate]], as for [[gbsm_channel]]);
+  omitted: 0 dB, which suits rays from path data; `[n_freq]`
 - **`tx_pos`**, **`rx_pos`** *(optional)* — Tx and Rx position in [m]; omitted: the positions of `rays`; `[3, 1]` or
   `[1, 3]`
-- **`kf_ratio`** *(optional)* — K-factor at the position over the K-factor of the rays, KF(position) / KF(drop), >= 0,
-  per frequency; omitted: 1; `[n_freq]`
-- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
-  - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1
+- **`kf_ratio`** *(optional)* — KF(position) / KF(drop), >= 0, per frequency (from [[lsp_generate]], slice 1 of `lsp`,
+  at the position); omitted: 1, the K-factor of the rays; `[n_freq]`
 
 ## Outputs:
 - **`path_gain`** — Path gains (linear); `[n_path, n_freq]`
 - **`path_length`** — Path lengths in [m]; `[n_path]`
 - **`polmat`** — Polarization transfer matrices, layout as in [[gbsm_rays]]; `[8, n_path, n_freq]`
-- **`aod`**, **`eod`**, **`aoa`**, **`eoa`** *(optional)* — Departure and arrival angles in [rad], GCS; `[n_path]`
+- **`aod`**, **`eod`** *(optional)* — Azimuth and elevation of departure in [rad], GCS; `[n_path]`
+- **`aoa`**, **`eoa`** *(optional)* — Azimuth and elevation of arrival in [rad], GCS; `[n_path]`
 - **`fbs_pos`**, **`lbs_pos`** *(optional)* — Scatterer positions in [m]; `[3, n_path]`, `[3, 0]` in `"phase"`
 - **`path_type`** *(optional)* — Path type, 0 = LOS, 1 = GR, 2 = NLOS; `[n_path]`
 - **`ray_ind`** *(optional)* — Index of the ray in `rays`, 0-based, e.g. for `rays.tap(ray_ind)`; `[n_path]`
@@ -91,27 +90,18 @@ void quadriga_lib::ssf_paths(
 
 - **Arrays in `"phase"`**: with the arrays at the new positions instead of those of `rays`, the LOS path is no longer
   identified and the displacement phase counts twice, without an error
-- **GR in `"drift"`** with an end moved (any coordinate differs from `rays`): GR power by the power law of `rays.method`
-  (`(d3D / d_GR)²` for the TR methods, 1 for `"quadriga"`), GR `polmat` the scalar multiple of `diag(R_par, -R_perp)`
-  (TR 38.901 eqs. (7.6-38), (7.6-39)) that best fits the stored matrix, which replaces a matrix of another form (e.g. a
-  conjugated one). Fallback rays have their longer polyline, also at the positions of `rays`
-- **Path gain** per frequency: the coefficient power; with `kf_ratio` LOS and GR are rescaled against NLOS so that the
-  K-factor of the coefficient powers changes by `kf_ratio`, LOS + NLOS keep their sum; times `10^(link_gain_dB / 10)`;
-  with the flag `"oxygen"` times the absorption of TR 38.901 clause 7.6.1 (Table 7.6.1-1 at each frequency) over each
-  path's own length, at the carrier only (no in-band variation of eq. (7.6-2))
-- **Oxygen delay offset**: the offset τ_Δ of eq. (7.6-1) is not added: NLOS delays with the absolute time of arrival
-  (`abs_toa` of [[ssf_clusters]]; [[generate_rays]] always passes it, and all shipped v19 NLOS and O2I files define it)
-  already contain it as Δτ. TR 38.901 clause 7.6.3.2 sets τ_Δ = Δτ with clause 7.6.9; its use in clause 7.6.1 is an
-  interpretation. In NLOS, the loss is too low only for `"38.901"` without this delay (no `abs_toa`, or a scenario file
-  without `absTOA_mu`)
-- **Validity** per moving end, with `b_eff` and `b_med` of [[gbsm_rays]]: `"phase"` up to about `sqrt(λ · b_eff / 8)`,
-  typically 0.1 to 1 m at the carrier, about 0.15 to 0.35 m at the edges of a 400 MHz band; `"drift"` up to about
-  `0.2 · b_med`, typically 1.5 to 12 m, new segment from `0.5 · b_med`; in `"drift"` each path length changes by at most
-  the displacement. [[gbsm_channel]] reports the displacement relative to the limit
+- **Path gain** per frequency: the coefficient power $P$ of the ray; with `kf_ratio` $r$, LOS and GR are rescaled
+  against NLOS so that the K-factor changes by $r$ and LOS + NLOS keep their sum; times
+  $10^{\,\mathrm{link\_gain\_dB}/10}$
+- **Ground reflection and oxygen absorption**: see [[ssf_models]]; fallback rays keep their longer polyline, also at the
+  positions of `rays`
+- **Validity**: in `"drift"` each path length changes by at most the displacement; [[gbsm_channel]] reports the
+  displacement relative to the limit of [[ssf_models]]
 - **Errors**: throws `std::invalid_argument` for invalid input; in `"drift"` also without scatterers, and for a GR ray
   at moved ends without permittivity in `rays` or with an end below z = 0
 
 ## See also:
+- [[ssf_models]] (mobility and validity limits)
 - [[gbsm_rays]] (input data, validity scales `b_eff` and `b_med`)
 - [[gbsm_channel]] (channel coefficients of one link over a segment)
 - [[gbsm_paths2rays]] (ray data from path data, e.g. of a QRT file)
@@ -119,15 +109,14 @@ void quadriga_lib::ssf_paths(
 MD!*/
 
 void quadriga_lib::ssf_paths(const gbsm_rays &rays,
-                             const double_list &link_gain_dB_in,
                              arma::mat &path_gain,
                              arma::vec &path_length,
                              arma::cube &polmat,
-                             const std::string &mobility,
+                             const flag_list &flags,
+                             const double_list &link_gain_dB_in,
                              const double_mat &tx_pos_in,
                              const double_mat &rx_pos_in,
                              const double_list &kf_ratio_in,
-                             const flag_list &flags,
                              arma::vec *aod,
                              arma::vec *eod,
                              arma::vec *aoa,
@@ -145,10 +134,11 @@ void quadriga_lib::ssf_paths(const gbsm_rays &rays,
     const std::string err = rays.is_valid();
     if (!err.empty())
         throw std::invalid_argument(err);
-    if (mobility != "phase" && mobility != "drift" && mobility != "auto")
-        throw std::invalid_argument("Input 'mobility' must be 'phase', 'drift' or 'auto'.");
+    flags.check({"phase", "drift", "oxygen"});
+    if (flags.has("phase") && flags.has("drift"))
+        throw std::invalid_argument("Flags 'phase' and 'drift' cannot be combined.");
     const arma::uword n_ray = rays.n_ray(), n_freq = rays.n_freq();
-    if (link_gain_dB.n_elem != n_freq)
+    if (!link_gain_dB.empty() && link_gain_dB.n_elem != n_freq)
         throw std::invalid_argument("Input 'link_gain_dB' must have n_freq elements.");
     if (!link_gain_dB.is_finite())
         throw std::invalid_argument("Input 'link_gain_dB' must be finite.");
@@ -159,7 +149,6 @@ void quadriga_lib::ssf_paths(const gbsm_rays &rays,
     if (!kf_ratio.empty() && kf_ratio.n_elem != n_freq)
         throw std::invalid_argument("Input 'kf_ratio' must have n_freq elements.");
     qd_check_finite_nonneg(kf_ratio.memptr(), kf_ratio.n_elem, "kf_ratio");
-    flags.check({"oxygen"});
     const bool oxygen = flags.has("oxygen");
     auto check = [&](const auto *out, const char *name)
     {
@@ -174,7 +163,7 @@ void quadriga_lib::ssf_paths(const gbsm_rays &rays,
         check(outputs[i], names[i]);
     qd_check_alias_list(outputs, names);
 
-    const bool drift = mobility == "drift" || (mobility == "auto" && rays.method == "quadriga");
+    const bool drift = flags.has("drift") || (!flags.has("phase") && rays.method == "quadriga");
     const double *T0 = rays.tx_pos.memptr(), *R0 = rays.rx_pos.memptr();
     const double *T = !tx_pos.empty() ? tx_pos.memptr() : T0, *R = !rx_pos.empty() ? rx_pos.memptr() : R0;
     const bool moved = T[0] != T0[0] || T[1] != T0[1] || T[2] != T0[2] || R[0] != R0[0] || R[1] != R0[1] ||
@@ -225,7 +214,7 @@ void quadriga_lib::ssf_paths(const gbsm_rays &rays,
         const double r = !kf_ratio.empty() ? kf_ratio(k) : 1.0, q = r * S_L + S_N;
         if (S_L + S_N > 0.0)
             a_L(k) = (q > 0.0) ? r * (S_L + S_N) / q : 0.0, a_N(k) = (q > 0.0) ? (S_L + S_N) / q : 1.0;
-        lin(k) = std::pow(10.0, 0.1 * link_gain_dB(k));
+        lin(k) = !link_gain_dB.empty() ? std::pow(10.0, 0.1 * link_gain_dB(k)) : 1.0;
         alpha(k) = oxygen ? qd_gbsm_oxygen(rays.center_freq(k)) : 0.0; // each path's own length, τ_Δ is not added
     }
 

@@ -409,7 +409,7 @@ static inline void qd_rotate_inplace(dtype bank, dtype tilt, dtype heading, dtyp
 // - generate_layout.cpp
 // - generate_track.cpp
 // - get_channels_tdl.cpp
-// - qd_gbsm_phases.cpp
+// - gbsm_phases.cpp
 // - qd_helpers_channel.cpp
 // - qd_helpers_sos.cpp
 // - qd_layout.cpp
@@ -437,7 +437,7 @@ static inline std::mt19937_64 qd_rng(arma::sword seed)
 // - get_channels_ieee_indoor.cpp
 // - get_channels_tdl.cpp
 // - ieee_channel_model_functions.hpp
-// - qd_gbsm_phases.cpp
+// - gbsm_phases.cpp
 // - qd_helpers_channel.cpp
 // - qd_helpers_shared.hpp
 // - qd_helpers_sos.cpp
@@ -452,7 +452,7 @@ static inline double qd_rng_uniform(std::mt19937_64 &rng)
 // Seed of a derived random stream: SplitMix64( SplitMix64(seed) xor tag ), upper 63 bits; -1 (system random device)
 // passes on
 // Used by:
-// - qd_gbsm_phases.cpp (the "cluster" and "ray" sets)
+// - gbsm_phases.cpp (the "cluster" and "ray" sets)
 // - sos_init.cpp (the rotation)
 static inline arma::sword qd_derive_seed(arma::sword seed, unsigned long long tag)
 {

@@ -8,6 +8,409 @@
 Geometry-based stochastic model
 SECTION!*/
 
+/*!SECTION_DESC
+All functions of this section are in the submodule `quadriga_lib.gbsm`: `ssf_rays` is called as
+`quadriga_lib.gbsm.ssf_rays`, `gbsm.draw` as `quadriga_lib.gbsm.draw`.<br><br>
+
+A **geometry-based stochastic model** (GBSM) generates channels from the statistics of a type of environment, the
+*scenario* (e.g. urban macro-cell without line of sight), instead of from the geometry of one site. The functions of
+this section implement 3GPP TR 38.901 clause 7.5 steps 2 to 11 (LOS probability, path loss, O2I penetration loss,
+large-scale parameters, clusters, rays and the channel coefficients with the antennas), with the spatial consistency of
+clause 7.6.3 and further components of clause 7.6.<br><br>
+
+Most users get GBSM channels through [[channel.tr38901]] or the layout functions ([[get_channels_layout]],
+[[generate_rays]]), which run these steps for a whole network. The functions of this section are the building blocks:
+for own pipelines, for checks against the TR, or to inspect and edit intermediate results.<br><br>
+
+**Main objects**:
+
+- **Scenario parameters** `scenpar`: the statistics of a scenario as a dict of numeric keys, with its path-loss dict
+  `plpar`, read from a conf file by [[conf_file_read]]
+- **Random sets**: spatially correlated random values for the LSPs, clusters and rays, so that nearby links get similar
+  channels ([[gbsm.init]], [[gbsm.draw]])
+- **Large-scale parameters** (LSPs) per link and frequency: delay and angular spreads, K-factor, shadow fading, XPR
+  ([[lsp_generate]])
+- **Clusters** per link: the LOS path, the ground reflection and the NLOS clusters, each with delay, power and angles
+  ([[ssf_clusters]])
+- **Rays** of one link in a ray dict ([[gbsm_rays]], from [[ssf_rays]]); with the antennas they give the channel
+  ([[gbsm.channel]])
+
+**Scenarios.** A scenario is read from a [scenario configuration file](formats.html#conf) (conf file), which describes
+the format, the shipped files and the keys: a dict of numeric keys (`scenpar`), a path-loss dict (`plpar`: the entry
+`model` and the model parameters) and optional short names. The module finds the folder of the shipped files at run time
+(for pip below `sys.prefix` or the user base), also after the installation was moved. Every function that takes
+`scenpar` accepts the dict of [[conf_file_read]] or [[scenpar_validate]] or any subset of its keys (`None` = all
+defaults), completes a copy with the defaults of missing keys and validates it with [[scenpar_validate]], whose messages
+pass through, also for keys the function does not use. A key `SubpathMethod` (a line of older files, ignored) must be
+`"legacy"`. Invalid input raises `ValueError`, a problem with a file's access or content `RuntimeError`.<br><br>
+
+**Workflow** for one drop of a set of links:
+
+1. [[conf_file_read]]: the scenarios, one per LOS and indoor state
+2. Per link, by the caller with own SOS generators ([[sos.init]], [[sos.rand]], [[sos.randn]]): the indoor
+   state, a Uniform(0,1) value at the decorrelation distance `IO_state_lambda` of the O2I files below an indoor ratio
+   of the caller's choice (e.g. TR 38.901 Table 7.2-1), and for indoor UTs [[o2i_loss]] (`loss_dB`, `d2d_in`); then the
+   LOS state, a Uniform(0,1) value at `LOS_state_lambda` of the NLOS file below `p_los` of [[los_probability]] at
+   `d2d_out = max(d2D - d2d_in, 0)`. The caller chooses the `los_probability` model and the `o2i_loss` models and
+   weights (TR 38.901 Tables 7.4.2-1, 7.4.3-2). The states assign each link to a scenario and give the `o2i` flags of
+   [[ssf_clusters]]; steps 3 to 6 run per scenario
+3. Per BS site and scenario, once, with one seed for all sets: [[gbsm.init]] of the random sets ([[random_sets]])
+   in the table below, with the rotation of each set (passed on to step 4); `"lsf"` with the link positions for the
+   bias removal
+4. [[gbsm.draw]] of each set at the links (the `"ray"` set of `i_freq = -1` with `center_freq`, the list later passed to
+   [[ssf_rays]]); [[path_loss]] (`pl_dB`, `sf_sigma_dB`; column 10 of the `"lsf"` set as `rnd_he`); [[lsp_generate]]
+   with `sf_sigma_dB` (`lsp`, `abs_toa`, `gr_eps`, `eod_offset_deg`, `lsp_mu`, `lsp_sigma` for step 5)
+5. [[ssf_clusters]] (`n_cluster` is the caller's choice) and [[ssf_rays]] (one ray dict per link), called as in the
+   table below
+6. Per link and segment: [[ssf_scatterers]] if the mobility is `drift`; then [[gbsm.channel]] with the
+   link gain (see Terms) as `link_gain_dB` (TR methods: once per ray dict, which holds one frequency; `"quadriga"`:
+   once per `i_freq`), or [[ssf_paths]] for other channel functions
+
+| Method | Random sets (`set_type`, `i_freq`) | Calls in step 5 |
+| --- | --- | --- |
+| `"38.901"` | `"lsf"`; `"cluster"` (`"sns"` for visibility regions); `"clsf"` and `"ray"` per frequency `k` | per frequency `k`: [[ssf_clusters]] and [[ssf_rays]] (`i_freq = 0`) with frequency `k` of all per-frequency inputs, frequency axis kept (`lsp[:, k:k+1]`, likewise `center_freq`, `lsp_mu`, `lsp_sigma`, `eod_offset_deg`, `gr_eps`), and the sets of frequency `k` (`rnd_freq`, `rnd_ray`) as [[gbsm.draw]] returns them |
+| `"38.901_MF"` | as `"38.901"` | [[lsp_generate]] at the anchor frequency with the same `rnd` gives `lsp_anchor`; [[ssf_clusters]] once; [[ssf_rays]] per frequency `k` with `i_freq = k` |
+| `"38.901_LB"`, `"38.901_MF_LB"` | as `"38.901"` | as `"38.901"` and `"38.901_MF"`; the ray model of TR 38.901 clause 7.6.2.2 (see [[ssf_models]]), `NumSubPaths` rays per cluster |
+| `"quadriga"` | `"lsf"`; `"cluster"` (or `"sns"`); `"ray"` with `i_freq = -1` | [[ssf_clusters]] and [[ssf_rays]] once for all frequencies |
+
+For moved positions, evaluate [[gbsm.draw]] (`"lsf"`), [[path_loss]], [[lsp_generate]] and for indoor UTs [[o2i_loss]]
+again with the same SOS phases: they give the link gain (see Terms) and `kf_ratio` = KF(position) / KF(drop) from
+slice 1 of `lsp`. Ray dicts can also come from path data, with [[gbsm.paths2rays]] (e.g. of [[qrt_file_read]]), or
+be filled directly (keys in [[gbsm_rays]]); continue with step 6.<br><br>
+
+**Terms**, with the TR 38.901 names where they exist:
+
+- **Scenario**: type of environment with its statistics: numeric keys `scenpar`, path-loss model, short names (one conf
+  file)
+- **Link**: one Tx-Rx pair of a batch (column `l` of `rx_pos`)
+- **Drop**: one realization of LSPs, clusters and rays at the link positions; the positions the ray data refer to
+- **Cluster**: one of the N NLOS clusters of a link: delay, power, angles (TR 38.901 clause 7.5 steps 5 to 7)
+- **Slot**: index in the [[ssf_clusters]] outputs: 0 LOS, 1 GR (ground reflection, if enabled), then the N clusters
+- **Sub-cluster**: one of the three parts of a split cluster (step 11, Table 7.5-5)
+- **Ray**: one of the `NumSubPaths` rays of a cluster, or the LOS or GR ray
+- **Kept ray**: a LOS or GR ray, or an NLOS ray with power > 0 at some frequency (at `i_freq` in
+  [[gbsm.channel]])
+- **Path**: a propagation path as [[channel.spherical]] and [[channel.planar]] take it and QRT files store it;
+  [[ssf_paths]] makes one per kept ray
+- **Tap**: rays summed in one output tap: the LOS ray, the GR ray, a sub-cluster (TR methods) or a cluster
+  (`"quadriga"`)
+- **Snapshot**: one Tx and Rx position and orientation at which coefficients are computed
+- **Segment**: the snapshots of one drop over which the ray data are kept
+- **Mobility**: how the paths follow moved ends within a segment, plane waves (`"phase"`) or spherical waves
+  (`"drift"`); see [[ssf_models]]
+- **Scatterer**: first-bounce (FBS) and last-bounce (LBS) interaction point of a ray; one point for LOS (direct line)
+  and GR (ground)
+- **Coefficient power**: power of a ray without link gain and oxygen loss (key `power` of the ray dict): the powers of
+  TR 38.901 eq. (7.5-30) split over the rays, GR as [[ssf_clusters]] sets it; for data from paths the path gain
+- **Path gain**: linear power gain of a path including link gain and oxygen loss
+- **Link gain**: `-pl_dB - loss_dB + 10·lg(SF)` in dB of a link at a position and frequency (`link_gain_dB`), with
+  `pl_dB` of [[path_loss]], `loss_dB` of [[o2i_loss]] (0 outdoors) and SF the linear shadow fading, slice 2 of `lsp`
+- **Random set**: the spatially correlated random values of one `set_type` and `i_freq` ([[random_sets]])
+- **Generator**: one spatially correlated random field, a
+  [sum-of-sinusoids (SOS)](python_api.html#sec-sum-of-sinusoids-random-number-generator)
+  generator; one column of a random set
+- **SOS phases**: the random phases of the sinusoids of the generators of a random set (`sos_phase`); evaluated at
+  positions, they give its random values. "Phase" alone is the phase of a coefficient, path or ray
+- **Block**: the generators of one random quantity in a set
+
+**Model properties** of the methods (close UTs, separate drops and motion, several bands, path phase): see
+[[ssf_models]].<br><br>
+
+**Conventions.** `N = NumClusters - 1` is the number of NLOS clusters: `NumClusters` counts the LOS slot. Positions are
+in m; in the batch functions one column (x, y, z) per link: `rx_pos` is `(3, n_link)` (empty: no links), `tx_pos` is
+`(3,)` (one Tx for all links) or `(3, n_link)`; heights are the z coordinates. The one-link functions take a position as
+a `(3,)` array, and [[gbsm.channel]] one column per snapshot; scatterer positions are `(3, n)`. Angles are elevations,
+not TR zenith angles (EOD, EOA, ESD for ZOD, ZOA, ZSD; also in the conf-file keys): in rad in the GCS, azimuth in [-pi,
+pi), elevation in [-pi/2, pi/2] with +pi/2 up. Path types: 0 LOS, 1 GR, 2 NLOS. Slots, ray indices and tap indices:
+[[ssf_models]]. Defaults follow TR 38.901 except two deliberate library choices: the SOS preset `Comb256`
+([[gbsm.init]], [[gbsm.draw]]) and `method = "quadriga"` of [[gbsm.paths2rays]]; the other variants are options. Units:
+frequencies in Hz, path loss in dB, DS in s, KF, SF and XPR as linear power ratios, spreads and `_deg` offsets in
+degrees; conf-file keys and `scenpar` keys have the units of the file comments (e.g. `PerClusterDS` in ns).
+SECTION_DESC!*/
+
+/*!SECTION_DESC
+# random_sets
+Random sets
+
+A **random set** holds the spatially correlated random values that one step of the GBSM needs per link: those of the
+large-scale parameters, of the clusters or of the rays. Each column comes from one sum-of-sinusoids (SOS) generator.
+[[gbsm.init]] draws the SOS phases of a set, once per BS site and scenario; [[gbsm.draw]] evaluates them at the
+links. Nearby links get similar values, links far apart independent ones. The functions in the column "Used by" turn the
+values into the model quantities.
+
+With `N = NumClusters - 1` NLOS clusters and `M = NumSubPaths` rays per cluster:
+
+| Set type | Columns | Content | Used by |
+| --- | --- | --- | --- |
+| `lsf` | 11 | large-scale parameters, absolute TOA, ground permittivity, environment height | [[lsp_generate]] `rnd`, [[path_loss]] `rnd_he` |
+| `cluster` | `9·N` | delays of the clusters, signs and offsets of their angles | [[ssf_clusters]] `rnd` |
+| `sns` | `13·N + 5` | the columns of `cluster`, then the visibility regions (TR 38.901 clause 7.6.14.1.3) | [[ssf_rays]] `rnd_cluster`, [[ssf_clusters]] `rnd` |
+| `clsf` | `N` | per-cluster shadowing at one frequency | [[ssf_clusters]] `rnd_freq` |
+| `ray` | `14·N·M + N` | coupling, XPR, initial phases and polarization variability of the rays; ray delays | [[ssf_rays]] `rnd_ray` |
+
+- **Frequency index** `i_freq`: `clsf` has one set per frequency `k` (`i_freq = k`, `k >= 0`); `ray` has one set for all
+  frequencies (`i_freq = -1`, method "quadriga") or one per frequency (TR methods); the other sets do not use it
+- **Decorrelation distance**: `SC_lambda` for all columns except those of `lsf` (table below) and block 14 of `ray`:
+  1.6·c·c_DS / `PerClusterAS_A` (in rad), within 0.1 m to 10 km, with the c_DS of frequency `k` or, for `i_freq = -1`,
+  the mean c_DS over `center_freq`; at the Tx in dual mobility `PerClusterAS_D` in place of `PerClusterAS_A`. A
+  decorrelation distance of 0 is used as 0.1 m
+- **Distribution**: Normal(0,1), except where the tables say Uniform(0,1)
+
+**Columns of `lsf`**:
+
+| Column | Content | Distribution | Decorrelation distance |
+| --- | --- | --- | --- |
+| 0 to 7 | DS, KF, SF, ASD, ASA, ESD, ESA, XPR | Normal(0,1) | `DS_lambda` ... `XPR_lambda` |
+| 8 | absolute TOA | Normal(0,1) | `absTOA_lambda` |
+| 9 | ground permittivity | Uniform(0,1) | `SC_lambda` |
+| 10 | environment height hE of the UMa path loss | Uniform(0,1) | `SF_lambda` |
+
+**Columns of `cluster`**: a block is one random quantity with one column per NLOS cluster `n` (0 to `N - 1`);
+block `b` is in column `b·N + n`:
+
+| Block | Content | Distribution |
+| --- | --- | --- |
+| 0 | delay of the cluster | Uniform(0,1) |
+| 1 to 4 | signs of the AOD, AOA, EOD and EOA offsets | Normal(0,1) |
+| 5 to 8 | AOD, AOA, EOD and EOA offsets | Normal(0,1) |
+
+`clsf` holds one such block: the shadowing of cluster `n` in column `n`.
+
+**Columns of `sns`**: columns 0 to `9·N - 1` are those of `cluster`; then four values per NLOS cluster
+`n` and for the LOS path, and Pr_sns. These columns are self-mirrored (dual mobility, see [[gbsm.draw]]):
+
+| Column, NLOS cluster `n` | Column, LOS | Content | Distribution |
+| --- | --- | --- | --- |
+| `9·N + n` | `13·N` | x_n; the cluster is affected if x_n < Pr_sns | Uniform(0,1) |
+| `10·N + n` | `13·N + 1` | delta_n | Normal(0,1) |
+| `11·N + n` | `13·N + 2` | the draw of a | Uniform(0,1) |
+| `12·N + n` | `13·N + 3` | the corner of the visible rectangle (two equiprobable bits from one value) | Uniform(0,1) |
+| | `13·N + 4` | Pr_sns | Uniform(0,1) |
+
+**Columns of `ray`**: a block is one random quantity with one column per ray `m` (0 to `M - 1`) of NLOS
+cluster `n` (0 to `N - 1`), or one column per cluster (block 13); block `b` is in the column given:
+
+| Block | Content | Column | Distribution |
+| --- | --- | --- | --- |
+| 0 to 3 | coupling ranks of AOD, AOA, EOD, EOA | `b·N·M + n·M + m` | Normal(0,1) |
+| 4 | XPR of the ray | `4·N·M + n·M + m` | Normal(0,1) |
+| 5 to 8 | initial phases θθ, θφ, φθ, φφ | `b·N·M + n·M + m` | Normal(0,1) |
+| 9 to 12 | polarization power variability of θθ, θφ, φθ, φφ | `b·N·M + n·M + m` | Normal(0,1) |
+| 13 | XPR of the cluster | `13·N·M + n` | Normal(0,1) |
+| 14 | ray delay of "quadriga" and the `_LB` methods | `13·N·M + N + n·M + m` | Uniform(0,1) |
+SECTION_DESC!*/
+
+/*!SECTION_DESC
+# ssf_models
+Small-scale fading
+
+The small-scale fading (SSF) part of the model turns the LSPs of a link into clusters ([[ssf_clusters]]) and the
+clusters into rays ([[ssf_rays]]); [[ssf_scatterers]], [[ssf_paths]] and [[gbsm.channel]] then give the paths and the
+channel at moved Tx and Rx positions, the latter with the antennas. Five methods, chosen by `method` of [[ssf_clusters]]
+and [[ssf_rays]]:
+
+- `"38.901"`: TR 38.901 clause 7.5 steps 5 to 11 at one frequency
+- `"38.901_MF"`: the multi-frequency method of TR 38.901 clause 7.6.5.1 as written, with the LSPs at an anchor
+  frequency; where the TR method for several frequencies is required
+- `"38.901_LB"`, `"38.901_MF_LB"`: the clusters of `"38.901"` and `"38.901_MF"` with the rays of TR 38.901 clause
+  7.6.2.2 for large bandwidths and arrays
+- `"quadriga"`: the model of [Jaeckel et al. 2019](publications.html#jaeckel-2019-d2d), with the LOS direction added to
+  the cluster offsets; for tracks, several frequencies and device-to-device links
+
+| Property | `"38.901"` | `"38.901_MF"` | `_LB` methods | `"quadriga"` |
+| --- | --- | --- | --- | --- |
+| Frequencies per call | one | clusters once, rays per frequency | as the base method | all |
+| Continuous along tracks | no | NLOS only | as the base method | yes |
+| Same delays and angles at all frequencies | n/a | NLOS, or the same K at all frequencies | as the base method | yes |
+| Output spreads equal the LSPs | no | no | no | DS, and AS below the caps, at one frequency without GR |
+| Per-cluster shadowing | yes | per frequency | as the base method | no |
+| Ray offsets | Table 7.5-3, coupled (step 8) | as `"38.901"` | $c\,\alpha$, $\alpha = 4\Phi(x) - 2$ (item 1) | Table 7.5-3, coupled |
+| Ray angles | offsets added, elevation folded at the poles | as `"38.901"` | as `"38.901"` | offset pattern rotated to the cluster direction; equal at elevation 0 |
+| Ray delays | sub-clusters at +0, 1.28 and 2.56 $c_\mathrm{DS}$ (Table 7.5-5) | as `"38.901"` | $\tau_n + 2 c_\mathrm{DS} (u_m - \min u)$ (item 2) | $\tau_n + 2 c_\mathrm{DS} (u_m - \bar u)$, at least 0 |
+| Ray powers | $P_n / M$ | as `"38.901"` | $P_n\, w_m / \sum w$ (item 3) | $P_n / M$ |
+| Taps | sub-clusters of the two strongest clusters, else clusters | as `"38.901"` | clusters | clusters |
+| Polarization | XPR and four initial phases per ray (steps 9, 10) | as `"38.901"` | as `"38.901"` | rotation model: one phase, XPR per ray and cluster |
+| $c_\mathrm{DS}$ and cluster ESD | at the frequency of the call | at the frequency of the call | as the base method | mean over the frequencies |
+
+The base method of `"38.901_LB"` is `"38.901"`, that of `"38.901_MF_LB"` is `"38.901_MF"`; the items refer to clause
+7.6.2.2. In the `_LB` ray powers, $w_m = \exp(-2 u_m - \sqrt{2} \sum |\alpha|)$ over the four angles (eq. (7.6-6) in the
+form of clause 8.4), with $\alpha$ of item 1 and $u$ of item 2. The delays and angles of `"quadriga"` depend on the
+frequency list: keep it fixed to reproduce a seed.
+
+**Slots, rays and taps**, with $N$ = `NumClusters` - 1 NLOS clusters, $M$ = `NumSubPaths` rays per cluster and $G = 1$
+if `GR_enabled` (else 0):
+
+- Slots of [[ssf_clusters]]: 0 LOS (the geometric LOS direction), 1 GR (if enabled), NLOS cluster $n$ in slot
+  `1 + G + n` (n from 0), so `n_slot` = `NumClusters` + $G$; the NLOS clusters are not sorted. Identify the LOS path by
+  its slot: NLOS clusters of the TR methods can have delay 0
+- Rays of [[ssf_rays]]: LOS ray 0, GR ray 1, ray $m$ of NLOS cluster $n$ at `1 + G + n·M + m` (n, m from 0); clusters at
+  power 0 keep their rays at power 0
+- Tap index `3·s + k` for slot `s`, with $k$ = 0, or 0 to 2 for the three sub-clusters of a split cluster (step 11): the
+  two strongest clusters at the frequency of the call (equal powers: lower index first), rays 0 to 9, 10 to 15 and 16 to
+  19 (TR rays 1-8, 19, 20; 9-12, 17, 18; 13-16); every tap is a contiguous block of rays
+- Clusters beyond `n_cluster` (TR clause 7.6.15) get delay 0, power 0 and the LOS angles
+
+**Powers and delays**:
+
+- Delays relative to the LOS delay $d_\mathrm{3D}/c$. Powers are coefficient powers without path loss and shadow fading
+  (TR eq. (7.5-30)): LOS $K/(K+1)$, NLOS cluster $P_n/(K+1)$; `"38.901"` sets clusters more than 25 dB below the
+  strongest to 0 without renormalization and limits $K$ in the scaling factors to at least -5 dB
+- A scenario is LOS if `KF_mu` > -30 dB; in an NLOS scenario the LOS and GR powers are 0 whatever `lsp` holds
+- Absolute TOA (TR clause 7.6.9), NLOS scenarios only: the TR methods add `abs_toa` to the NLOS delays, `"quadriga"`
+  places the first NLOS cluster at `abs_toa` (with `absTOA_mu` <= -30 only where `abs_toa` > 0)
+- `NumClusters` = 1: the LOS path only, power 1 in all scenarios, plus the GR if enabled
+
+**Rays**:
+
+- NLOS ray offsets are scaled by the cluster spreads `PerClusterAS_D`, `PerClusterAS_A`, `PerClusterES_A` and the
+  cluster ESD of eq. (7.5-20), `PerClusterES_D_scale`$\cdot 10^{\mu_\mathrm{ESD}}$, or `PerClusterES_D` if the scale is
+  0
+- Coupling (step 8, not for the `_LB` methods): within a cluster or sub-cluster, the ray with the $k$-th smallest value
+  of a rank block gets the $k$-th smallest offset, separately for AOD, AOA, EOD and EOA
+- Cluster delay spread (Table 7.5-6), in ns: $c_\mathrm{DS} = \max(D_\mathrm{min}, D + D_\gamma \lg f')$ with $D$,
+  $D_\gamma$, $D_\mathrm{min}$ = `PerClusterDS`, `PerClusterDS_gamma`, `PerClusterDS_min` and $f'$ = max(f in GHz,
+  `PerClusterDS_fc_min`); 3.91 ns where `PerClusterDS` = 0
+- `NumSubPaths` other than 20 (TR offsets): below 20 the first values of a reordered Table 7.5-3, shifted to mean 0 and
+  scaled to rms 1; above 20 Laplacian quantiles at the rms of Table 7.5-3; no sub-clusters
+- `_LB` methods: `NumSubPaths` is the number of rays $M$ of eq. (7.6-8), which [[init_link_states]] sets from the
+  bandwidth and the BS array
+- `"quadriga"` polarization refers to the end with the larger z, then x, then y (within 1 mm counts as equal; the Tx if
+  all tie), so UTs dropped separately at equal heights may get transposed matrices
+
+**Visibility regions** (flag `"sns"` of [[ssf_rays]], TR 38.901 clause 7.6.14.1.3): a large BS array can be
+wider than the area a cluster illuminates. Some clusters then reach only a part of the array in full: a rectangle at
+one corner of the Tx array, the visibility region. Elements outside it receive the cluster weaker.
+
+- Which clusters: each cluster is affected with the probability $\mathrm{Pr}_\mathrm{sns}$, drawn once per link from
+  Normal(`SNS_mu`, `SNS_sigma`²) and limited to [0, 1]. The LOS path counts as one cluster; the GR path shares its
+  region
+- Size of the region: the stronger the cluster, the larger the part $V_n$ of the array area that sees it in full,
+  $$ V_n = A\, e^{-(P_\mathrm{max} - P_n)/R} + B + \delta_n $$
+  limited to [0, 1], with $P_n$ the cluster power in dB ($P_\mathrm{max}$ of the strongest cluster; LOS by its K-factor
+  share), A, B, R the keys `SNS_A`, `SNS_B`, `SNS_R` (A = 0 drops the first term) and $\delta_n$ a random value of
+  variance `SNS_delta_var`. The rectangle has this area: its width part $a/W$ is random in $[V_n, 1]$, its height part
+  $b/H = V_n / (a/W)$
+- Frequencies: the random values are the same at all frequencies; $V_n$ follows the cluster powers of each frequency
+- Ray data: per ray and frequency, `vis_region` holds four values: the azimuth in [rad] (GCS) that points to the
+  visible side, the visible vertical side (+1 upper, -1 lower), and the width and height parts $a/W$ and $b/H$. Empty,
+  or both parts 1: the whole array sees the ray
+- Channel: [[gbsm.channel]] scales the amplitude of the ray at element `e` by $\sqrt{\alpha_e}$ with
+  $\alpha_e = \exp(-13\, d_e / D)$ (eq. (7.6-58)), $d_e$ the distance of the element from the rectangle and $D$ the
+  distance from the inner corner of the rectangle to the opposite corner of the array
+- Array axes: horizontal is the direction in which the elements spread most (local x-y plane), vertical the local
+  z-axis; $W$ and $H$ are the spans of [[calc_aperture]]. The visible side is the end that points towards the azimuth
+  (with `tx_orientation`), so co-sited sectors share a region but see it from their own orientation. A single element
+  sees every ray in full
+
+**Ground reflection** (TR 38.901 clause 7.6.8, key `GR_enabled`): a specular reflection on the plane z = 0, in addition
+to the LOS path and the NLOS clusters:
+
+- Permittivity: the complex relative permittivity of the ground `gr_eps` of [[lsp_generate]], from fits of the library
+  for dry, medium and wet ground (not the materials of TR Table 7.6.8-1); kept in the ray data for moved ends
+- Slot and ray 1, path type 1, tap 3
+- Power, with $R^2$ the mean of $|R_\mathrm{par}|^2$ and $|R_\mathrm{perp}|^2$ (eqs. (7.6-38), (7.6-39)):
+  - TR methods: $\frac{K}{K+1} (d_\mathrm{3D}/d_\mathrm{GR})^2 R^2$ (eq. (7.6-32)), on top of the other slots
+  - Method `"quadriga"`: $\frac{K}{K+1} R^2$, without the distance factor
+- Jones matrix: $\mathrm{diag}(R_\mathrm{par}, -R_\mathrm{perp})/R$; without polarization the factor
+  $e^{j \arg R_\mathrm{par}}$
+- Geometry: the path runs via the specular point on z = 0 (both ends at z >= 0); its angles point to the image of the
+  other end (z mirrored); [[ssf_scatterers]] places both scatterers at the specular point
+- Moved ends: with `"phase"` the GR path keeps its ray data and turns its phase. With `"drift"` and an end moved (any
+  coordinate differs from the ray data), [[ssf_paths]] and [[gbsm.channel]] recompute it: power by the law of the
+  method, $(d_\mathrm{3D}/d_\mathrm{GR})^2$ for the TR methods and 1 for the method `"quadriga"`, and the Jones matrix
+  as the scalar multiple of $\mathrm{diag}(R_\mathrm{par}, -R_\mathrm{perp})$ that best fits the stored one (a matrix of
+  another form, e.g. a conjugated one, is replaced); this needs `gr_eps` in the ray data
+
+**Oxygen absorption** (flag `"oxygen"`, TR 38.901 clause 7.6.1): a loss of each path (one per kept ray, as TR 38.901
+defines it per ray) over its own length. It lowers the received power like the link gain, but per path, so
+`link_gain_dB` does not include it: [[ssf_paths]], [[gbsm.channel]] and the layout channel functions apply it to each
+path on top of the link gain:
+
+- $\alpha\, d / 1000$ dB for a path of length $d$ in m, with $\alpha$ in dB/km from Table 7.6.1-1, linearly interpolated
+  between 52 and 68 GHz and 0 outside
+- At the carrier only: no in-band variation of eq. (7.6-2)
+- The delay offset $\tau_\Delta$ of eq. (7.6-1) is not added: NLOS delays with the absolute TOA (`abs_toa` of
+  [[ssf_clusters]]) already contain it as $\Delta\tau$ (clause 7.6.3.2); this reading of clause 7.6.1 is an
+  interpretation. [[generate_rays]] always passes `abs_toa`, and all shipped v19 NLOS and O2I files define it; in NLOS
+  the loss is too low only for `"38.901"` without absolute TOA
+- Set the flag the same in all channel functions of a simulation
+
+**Mobility**: how the paths follow moved ends within a segment, the flags `"phase"` and `"drift"` of [[ssf_paths]] and
+[[gbsm.channel]]; without either, `"phase"` for the TR methods and `"drift"` for `"quadriga"`:
+
+- `"phase"`: plane waves; path lengths and angles stay those of the rays, the phase of each path turns with the
+  displacement (TR eq. (7.5-22)); valid up to about $\sqrt{\lambda\, b_\mathrm{eff}/8}$ per moving end, typically 0.1 to
+  1 m at the carrier and 0.15 to 0.35 m at the edges of a 400 MHz band
+- `"drift"`: spherical waves; the scatterers of [[ssf_scatterers]] stay fixed, lengths and angles follow the ends; valid
+  up to about $0.2\, b_\mathrm{med}$, typically 1.5 to 12 m; a new segment from $0.5\, b_\mathrm{med}$
+- $b_\mathrm{eff}$ and $b_\mathrm{med}$ are the validity scales of [[gbsm_rays]]; beyond the limit, draw new rays
+
+**Model properties**:
+
+- Close UTs: UTs closer than `SC_lambda` get correlated clusters and rays (TR clause 7.6.3.1). In `"38.901"` and
+  `"38.901_MF"` the tap fading of separately dropped UTs then stays correlated over metres (tap-power correlation 0.5 at
+  about 0.3·`SC_lambda`, 0.1 at 0.8·`SC_lambda`); `"quadriga"` and the `_LB` methods, whose ray delays change over about
+  1.6·c·$c_\mathrm{DS}$/$c_\mathrm{ASA}$, decorrelate from about two wavelengths on (with the SOS preset `Exp256` of
+  [[gbsm.init]], an exponential spatial correlation instead of the default `Comb256`, see [[sos.preset]], nearer UTs
+  decorrelate faster than a moved UT)
+- Separate drops and motion: the cluster delays and angles of separately dropped UTs change faster than for a moved UT,
+  so their single-frequency channel and Doppler are wrong at small distances: for close UTs, drop once and move them
+  with [[ssf_paths]] or [[gbsm.channel]]
+- Several bands: `"quadriga"` uses one ray set, so the fading is correlated across bands; the TR methods draw coupling,
+  XPR and phases per frequency (the `_LB` methods also offsets and delays), so it is independent, also with
+  `"38.901_MF"`, which keeps the delays and angles
+- Path phase: all paths include the phase $-2\pi\, d/\lambda$ of their length $d$. TR eq. (7.5-22) has no such phase for
+  NLOS rays, so nearby, separately dropped UTs are less correlated than in the TR. For metric 6 of Table 7.8-5 (TR
+  methods), use the flags `"rays"` and `"phase"` of [[gbsm.channel]] and multiply the NLOS path coefficients by
+  $e^{+j 2\pi d/\lambda}$ before summing. Taps have no path length, and in `"drift"` the factor would also remove the
+  Doppler shift of a moving UT; with the UT orientation of Table 7.8-2 the correlation stays low also with this factor
+SECTION_DESC!*/
+
+/*!SECTION_DESC
+# gbsm_rays
+Ray dict
+
+- Holds the rays of one link at one drop, without antennas: per ray the delay, power, departure and arrival angles and
+  polarization, with the Tx and Rx positions the data refer to. [[gbsm.channel]] turns it into channel
+  coefficients with the antennas, [[ssf_paths]] into paths at moved positions
+- Written by [[ssf_rays]] (from the clusters of a scenario) or by [[gbsm.paths2rays]] (from path data, e.g. of a
+  ray tracer); [[ssf_scatterers]] adds the scatterer positions that the mobility `"drift"` needs. [[ssf_rays]] returns
+  a list with one dict per link, [[generate_rays]] a list with one list of dicts per link (one dict per frequency
+  object)
+
+| Key | Type, shape | Meaning | Set by |
+| --- | --- | --- | --- |
+| `method` | str | Model that made the rays: `"38.901"`, `"38.901_MF"`, `"38.901_LB"`, `"38.901_MF_LB"` or `"quadriga"`; sets the GR power law and the default mobility | all |
+| `tx_pos`, `rx_pos` | float, `(3,)` | Tx and Rx position in [m] the ray data refer to | all |
+| `center_freq` | float, `(n_freq,)` | Carrier frequencies in [Hz] | all |
+| `delay` | float, `(n_ray,)` | Delays in [s] relative to the direct path, whose delay is the Tx-Rx distance / c | all |
+| `power` | float, `(n_ray, n_freq)` | Ray powers (linear) without the link gain; for data from paths the path gain | all |
+| `aod`, `eod`, `aoa`, `eoa` | float, `(n_ray,)` | Departure and arrival azimuth and elevation in [rad], GCS | all |
+| `polmat` | float, `(8, n_ray, n_freq)` | Polarization transfer (Jones) matrix of each ray including its initial phase: the 2×2 matrix in column-major order with real and imaginary parts interleaved, ReVV, ImVV, ReHV, ImHV, ReVH, ImVH, ReHH, ImHH (first letter Rx, second Tx; V = θ, H = φ) | all |
+| `path_type` | uint32, `(n_ray,)` | 0 = LOS, 1 = GR (ground reflection), 2 = NLOS | all |
+| `tap` | uint32, `(n_ray,)` | Tap index; the rays with equal index are summed into one tap; the numbering of [[ssf_rays]]: [[ssf_models]] | all |
+| `gr_eps` | complex, `(n_freq,)` or empty | Complex relative permittivity of the ground, imaginary part >= 0; needed only where a GR ray is recomputed (mobility `"drift"` with moved ends) | [[ssf_rays]], [[gbsm.paths2rays]] |
+| `fbs_pos`, `lbs_pos` | float, `(3, n_ray)` or empty | First- and last-bounce scatterer of each ray in [m]; needed by the mobility `"drift"` | [[ssf_scatterers]], [[gbsm.paths2rays]] |
+| `fallback` | uint32, `(n_ray,)` or empty | 1 where [[ssf_scatterers]] found no scatterers at least `d_min` from both ends that fit the delay; the ray then has its scatterers at `d_min` and a longer path than `delay` says | [[ssf_scatterers]] |
+| `vis_region` | float, `(4, n_ray, n_freq)` or empty | Visibility region of each ray at the Tx array, see [[ssf_models]]; per ray and frequency the azimuth of the visible side, the vertical side (±1), width and height as parts of the array | [[ssf_rays]] (flag `"sns"`) |
+
+- **Inputs and outputs**: on output all keys are present, empty where not set. As input, the keys set by all are
+  required and the others may be missing (then empty); integer keys accept any real dtype. Unknown keys raise
+  `ValueError` unless `strict` is `False` (argument of the call or key of the dict;
+  see [General usage notes](python_api.html#sec-general-usage-notes))
+- **How far an end can move**: [[ssf_scatterers]] returns the validity scales `b_med` and `b_eff` of a dict, which set
+  the distance an end can move from the ray-data position before the mobility model gets inaccurate, `limit` of
+  [[gbsm.channel]] (see [[ssf_paths]])
+- **Scatterers**: a dict has scatterers when `fbs_pos` has `n_ray` columns (a dict with no rays counts as having
+  them). [[ssf_scatterers]] overwrites given scatterers, so solve rays without scatterers separately and concatenate
+  the arrays
+- **Rays from another source**: when you add them to a dict, give them tap indices it does not use yet; at most one LOS
+  and one GR ray and one `method` for all rays
+- **Extreme inputs**: extreme but finite inputs (e.g. an XPR of 1000 dB, `kf_ratio` or positions near the range of
+  float) can give non-finite keys or outputs; the error message of the function that reads the dict then names the
+  key, not the input
+SECTION_DESC!*/
+
 /*!MD
 # gbsm.paths2rays
 Ray data of one link from path data, e.g. of a ray tracer
@@ -26,7 +429,7 @@ rays = quadriga_lib.gbsm.paths2rays( center_freq, tx_pos, rx_pos, fbs_pos, lbs_p
 ```
 
 ## Inputs:
-- **`center_freq`** — Frequencies in Hz; `(n_freq,)`
+- **`center_freq`** — Carrier frequencies in Hz, finite and > 0; `(n_freq,)`
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m; `(3,)`
 - **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in m; `(3, n_path)`
 - **`path_gain`** — Path gains (linear); `(n_path, n_freq)`
@@ -41,7 +444,8 @@ rays = quadriga_lib.gbsm.paths2rays( center_freq, tx_pos, rx_pos, fbs_pos, lbs_p
   where a GR ray is recomputed, i.e. in the mobility `"drift"` at moved ends; `(n_freq,)`; default: None (also if empty)
 
 ## Output:
-- **`rays`** — Ray dict with `n_ray = n_path`, see [[gbsm_rays]]; the path gains include the path loss, so use it with
+- **`rays`** — Ray dict with `n_ray = n_path`, see [[gbsm_rays]] (used by [[ssf_paths]], [[gbsm.channel]]); the path
+  gains include the path loss, so use it with
   [[gbsm.channel]] without `link_gain_dB` and `kf_ratio`
 
 ## Notes:
@@ -102,9 +506,8 @@ Channel coefficients of one link at one frequency over one segment
   Each snapshot gets the link gain and K-factor ratio of its position
 - Output form: taps, the rays summed per tap index as in TR 38.901, or with the flag `"rays"` one path per ray, which is
   exact at any bandwidth
-- Mobility, how the paths follow moving ends: `"phase"` (plane waves; delays and angles stay fixed, the phases turn) or
-  `"drift"` (spherical waves; the scatterers stay fixed, delays and angles follow the ends). Without either flag, the
-  method of `rays` decides: `"phase"` for the TR methods, `"drift"` for `"quadriga"`
+- Mobility, how the paths follow moving ends: the flags `"phase"` (plane waves) and `"drift"` (spherical waves);
+  without either, `"phase"` for the TR methods and `"drift"` for `"quadriga"` (see [[ssf_models]])
 - `par` also reports how far the ends moved relative to the validity limit of the mobility (keys `limit`, `ratio` and
   `ratio_total`); a new segment, i.e. new rays, is needed beyond it
 
@@ -116,14 +519,15 @@ chan, par = quadriga_lib.gbsm.channel( tx_array, rx_array, rays, *, flags, i_fre
 
 ## Inputs:
 - **`tx_array`**, **`rx_array`** — Dicts containing the arrayant data with `n_tx` and `n_rx` ports; keys in [[arrayant]]
-- **`rays`** — Ray dict of the link, see [[gbsm_rays]]
+- **`rays`** — Ray data of the link (from [[ssf_rays]], [[ssf_scatterers]] or [[gbsm.paths2rays]]), see
+  [[gbsm_rays]]; dict
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
   `None` = none
   - `"rays"`: one path per kept ray (Notes); without it, the rays summed per tap
   - `"phase"`: mobility with plane waves; the default for the TR methods
   - `"drift"`: mobility with spherical waves, needs rays with scatterers ([[ssf_scatterers]]); the default for
     `"quadriga"`; not together with `"phase"`
-  - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1, see [[ssf_paths]]
+  - `"oxygen"`: oxygen absorption of each path over its length, TR 38.901 clause 7.6.1 (see [[ssf_models]])
   - `"absolute"`: include the LOS delay in all delays (`"phase"`: of the ray-data positions)
 - **`i_freq`** — Frequency index in `rays["center_freq"]`, 0-based; default: 0 (ray data of the TR methods hold one
   frequency)
@@ -138,7 +542,7 @@ chan, par = quadriga_lib.gbsm.channel( tx_array, rx_array, rays, *, flags, i_fre
   default: None
 - **`kf_ratio`** — KF(snapshot) / KF(drop) at `i_freq`, >= 0, from [[lsp_generate]] (`lsp[:, :, 1]`) at the snapshot
   positions; `None`: 1, the K-factor of the rays; `(n_snap,)` or `(1,)`; default: None
-- **`ray_loss_dB`** — Extra loss per ray in dB at `i_freq`, e.g. of [[screen_loss]]; positive values attenuate, Inf
+- **`ray_loss_dB`** — Extra loss per ray in dB at `i_freq` (from [[screen_loss]]); positive values attenuate, Inf
   gives zero power, NaN and -Inf raise. Applied to the kept rays (Notes) after the K-factor rescale; one row per ray of
   the ray dict, where the rows of the other rays have no effect; `None`: no extra loss; `(n_ray, n_snap)` or `(n_ray,)`;
   default: None
@@ -163,7 +567,7 @@ chan, par = quadriga_lib.gbsm.channel( tx_array, rx_array, rays, *, flags, i_fre
 | `gr_pos` | `(3, n_snap)` | GR point per snapshot; `"drift"` with taps and a GR ray only; float32 |
 | `link_gain_dB` | `(n_snap,)` | Link gain per snapshot |
 | `b_med`, `b_eff` | `(2,)` | Validity scales in m of [[ssf_scatterers]] at `i_freq`, Tx and Rx; without scatterers from a solved copy (`d_min` = 2 m) |
-| `limit` | `(2,)` | Validity limit per end in m (see [[ssf_paths]]): `sqrt(λ·b_eff/8)` in `"phase"`, `0.2·b_med` in `"drift"`; Inf where `b_eff` or `b_med` is NaN |
+| `limit` | `(2,)` | Validity limit per end in m (see [[ssf_models]]): `sqrt(λ·b_eff/8)` in `"phase"`, `0.2·b_med` in `"drift"`; Inf where `b_eff` or `b_med` is NaN |
 | `ratio` | `(2,)` | Largest distance of the end from its ray-data position over the snapshots, divided by `limit` |
 | `ratio_total` | scalar | `sqrt(ratio[0]² + ratio[1]²)`; valid up to 1 |
 
@@ -193,7 +597,8 @@ chan, par = quadriga_lib.gbsm.channel( tx_array, rx_array, rays, *, flags, i_fre
 
 ## See also:
 - [[gbsm_rays]] (the ray dict)
-- [[ssf_paths]] (paths of one link at one position, validity limits)
+- [[ssf_models]] (mobility and validity limits)
+- [[ssf_paths]] (paths of one link at one position)
 - [[ssf_scatterers]] (scatterers for `"drift"`, `b_med` and `b_eff`)
 - [[gbsm.paths2rays]] (ray data from path data)
 - [[channel]] (the returned channel dict)
@@ -258,7 +663,7 @@ loss_dB = quadriga_lib.gbsm.screen_loss( center_freq, tx_pos, rx_pos, aoa, eoa, 
 
 ## Inputs:
 - **`center_freq`** — Carrier frequencies in Hz, finite and > 0; `(n_freq,)`
-- **`tx_pos`** — Tx position in m, used by LOS rays; `(3,)`
+- **`tx_pos`** — Tx position in m; used by LOS rays; `(3,)`
 - **`rx_pos`** — Rx position in m; `(3,)`
 - **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in rad, GCS; `(n_ray,)`
 - **`screen_pos`** — Screen centres in m; `(3, n_screen)`, `n_screen = 0` allowed; one screen also `(3,)` or `(1, 3)`
@@ -269,7 +674,7 @@ loss_dB = quadriga_lib.gbsm.screen_loss( center_freq, tx_pos, rx_pos, aoa, eoa, 
   [[channel]]; columns of LOS rays are not used; `None`: the plane-wave form of the TR; `(3, n_ray)`; default: None
 
 ## Outputs:
-- **`loss_dB`** — Loss in dB, >= 0; `(n_ray, n_freq)`
+- **`loss_dB`** — Loss in dB, >= 0 (used by [[gbsm.channel]] as `ray_loss_dB`); `(n_ray, n_freq)`
 
 ## Notes:
 - **Geometry**: each screen is turned about its centre to face the ray, with horizontal top and bottom edges. The edge

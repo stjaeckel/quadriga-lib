@@ -256,7 +256,7 @@ namespace quadriga_lib
     // - One geometry per call: the TR methods compute frequency 'i_freq' (with slice i_freq of 'rnd_ray');
     //   "quadriga" all frequencies; all other inputs as ssf_clusters and lsp_generate return them
     // - A pure function of the clusters, the LSPs and the random values: no seed, batch-independent
-    void ssf_rays(
+    std::vector<gbsm_rays> ssf_rays(
         const std::unordered_map<std::string, double> &scenpar, // Scenario parameters (NumClusters, NumSubPaths, PerCluster*, GR_enabled, PolVar_sigma)
         const double_mat &tx_pos,                               // Tx positions in [m], [3, 1], [1, 3] or [3, n_link]
         const double_mat &rx_pos,                               // Rx positions in [m], [3, n_link]
@@ -271,11 +271,10 @@ namespace quadriga_lib
         const arma::cube &aoa,                                  // Cluster AOA from ssf_clusters, size as 'delay'
         const arma::cube &eoa,                                  // Cluster EOA from ssf_clusters, size as 'delay'
         const arma::cube &rnd_ray,                              // "ray" sets from gbsm_draw, [n_link, n_gen, n_freq] (TR methods: slice k = set k), [n_link, n_gen, 1] (TR methods: set i_freq; quadriga: set -1)
-        std::vector<gbsm_rays> &rays,                           // Output: Ray data, n_link entries; fbs_pos, lbs_pos, fallback empty
+        const flag_list &flags = {},                            // Options "nophase" (all initial phases 0), "polvar" (TR 7.6.16 polarisation power variability; TR methods only), "sns" (visibility regions at the Tx, TR 7.6.14.1.3: writes rays.vis_region)
         const std::string &method = "38.901",                   // "38.901", "38.901_MF", "38.901_LB", "38.901_MF_LB" or "quadriga"
         arma::uword i_freq = 0,                                 // TR methods: index into center_freq and slice of rnd_ray, 0-based; quadriga: must be 0
         const arma::cx_mat &gr_eps = {},                        // Optional: Ground permittivity from lsp_generate, [n_link, n_freq]; required if GR_enabled
-        const flag_list &flags = {"random"},                    // Options "polvar" (TR 7.6.16 polarisation power variability; TR methods only), "random" (without: all initial phases 0), "sns" (visibility regions at the Tx, TR 7.6.14.1.3: writes rays.vis_region)
         const arma::mat &rnd_cluster = {});                     // Optional: shared "cluster" set with the SNS columns (gbsm_init flag "sns"), [n_link, 13·N + 5]; required by "sns"
 
     // Antenna-free paths of one link at one position
@@ -286,15 +285,14 @@ namespace quadriga_lib
     //   "drift" up to about 0.2 * b_med per moving end
     void ssf_paths(
         const gbsm_rays &rays,                // Ray data of the link
-        const double_list &link_gain_dB,      // Link gain -PL - O2I + 10·lg(SF) at the position in [dB], [n_freq]; 0 for data from paths
         arma::mat &path_gain,                 // Output: Path gains (linear), [n_path, n_freq]
         arma::vec &path_length,               // Output: Path lengths in [m], [n_path]
         arma::cube &polmat,                   // Output: Polarization transfer matrices, [8, n_path, n_freq]
-        const std::string &mobility = "auto", // "phase", "drift" or "auto" (phase for the TR methods, drift for quadriga)
+        const flag_list &flags = {},          // Options "phase", "drift" (mobility; neither: phase for the TR methods, drift for quadriga), "oxygen" (TR 7.6.1 oxygen absorption from each path's own length)
+        const double_list &link_gain_dB = {}, // Optional: Link gain -PL - O2I + 10·lg(SF) at the position in [dB], [n_freq]; empty = 0 dB
         const double_mat &tx_pos = {},        // Optional: Tx position in [m], [3, 1] or [1, 3]; empty = rays.tx_pos
         const double_mat &rx_pos = {},        // Optional: Rx position in [m], [3, 1] or [1, 3]; empty = rays.rx_pos
         const double_list &kf_ratio = {},     // Optional: K(position) / K(drop), [n_freq]; empty = 1
-        const flag_list &flags = {},          // Options "oxygen" (TR 7.6.1 oxygen absorption from each path's own length); default: none
         arma::vec *aod = nullptr,             // Optional output: Azimuth of departure in [rad], [n_path]
         arma::vec *eod = nullptr,             // Optional output: Elevation of departure in [rad], [n_path]
         arma::vec *aoa = nullptr,             // Optional output: Azimuth of arrival in [rad], [n_path]

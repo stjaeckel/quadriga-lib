@@ -88,6 +88,12 @@ def test_publications_key_check(tmp_path):
     assert [e.split("error: ")[1] for e in errors(diag)] == [
         "group[1].entry[1].pages: unknown key", "group[1].entry[1].year: missing", "group[1].entry[1].link: empty list",
         "group[2].title: not a string", "group[2].entry[1].year: not an integer", "group[2].entry[1].link[1].url: missing"]
+    # An entry id is an anchor of the page: it must differ from the group ids and the other entry ids
+    dup = good.replace("[[group.entry]]\n", '[[group.entry]]\nid = "g"\n', 1)
+    (tmp_path / "p.toml").write_text(dup, encoding="utf-8")
+    diag = cli.Diagnostics()
+    prose.read_publications(tmp_path / "p.toml", diag, tmp_path)
+    assert [e.split("error: ")[1] for e in errors(diag)] == ["E-anchor: id 'g' appears twice on the page"]
 
 
 def test_heading_ids_plain_text():

@@ -31,16 +31,16 @@ Channel coefficients of a layout in one call
 ```
 
 ## Inputs:
-- **`layout`** — Layout struct with `center_freq`; fields in [[layout]]; antennas as evaluated in
-  `layout.antenna`, nodes without one use the generic antenna (see [[get_channels_from_rays]])
-- **`flags`** — Options, a char array or a cell array of char arrays ([usage
-  notes](mex_api.html#sec-general-usage-notes)); default: none
+- **`layout`** — Layout struct with `center_freq`; fields in [[layout]]; antennas as evaluated in `layout.antenna`,
+  nodes without one use the generic antenna (see [[get_channels_from_rays]])
+- **`flags`** — Options, a char array or a cell array of char arrays
+  ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'rays'`: one path per ray; without it, the rays summed per tap, see [[gbsm_channel]]
   - `'phase'`: mobility with plane waves, as in [[get_channels_from_rays]]; the default for the TR methods
   - `'drift'`: mobility with spherical waves, as in [[get_channels_from_rays]]; the default for `'quadriga'`; not
     together with `'phase'`
-  - `'oxygen'`: oxygen absorption of TR 38.901 clause 7.6.1; it is not part of the link gain, so it stays with
-    `'nolinkgain'`
+  - `'oxygen'`: oxygen absorption of each path over its length, TR 38.901 clause 7.6.1 (see [[ssf_models]]); applied on
+    top of the link gain, so also with `'nolinkgain'`
   - `'nolinkgain'`: the link gain left out of the coefficients, as in [[get_channels_from_rays]]
 - **`i_tx_node`** — Tx node of each Rx terminal, 1-based, e.g. from [[attach_terminals]]; `[]` = all Tx nodes; default:
   `[]`; `[n_rx_terminal]`
@@ -48,11 +48,13 @@ Channel coefficients of a layout in one call
   all nodes; `[]` = each row of a node's positions is one snapshot; default: `[]`; `[n_snap]`
 - **`overlap`** — Length of the cross-fade ramp between consecutive segments as a part of the shorter one, in [0, 1],
   centred on the first row of the new segment; 0 = a switch at that row, see [[crossfade_segments]]; default: 0.5
-- **`method`** — `'38.901'`, `'38.901_MF'`, `'38.901_LB'`, `'38.901_MF_LB'` or `'quadriga'`; `''` = the method of filled links, else `'38.901'`; another
-  method than that of filled links raises an error; default: `''`
+- **`method`** — `'38.901'`, `'38.901_MF'`, `'38.901_LB'`, `'38.901_MF_LB'` or `'quadriga'`; `''` = the method of filled
+  links, else `'38.901'`; another method than that of filled links raises an error; default: `''`
 - **`seed`** — Master seed for empty links, as in [[init_link_states]]; with filled links only -1; default: -1
 - **`config_dirs`** — Folders of user conf files for empty links, searched before the shipped folder; string or cell
   array of strings; default: `{}`
+
+
 
 ## Outputs:
 - **`channels`** — Channels, Tx node fastest, then Rx node, then frequency; struct array, fields in
