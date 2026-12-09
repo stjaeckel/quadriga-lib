@@ -40,22 +40,39 @@ layout = quadriga_lib.generate_layout( type, n_ut, center_freq, spacing, grid, a
 - **`n_ut`** — UTs per cell, or in total with the flag `'global'`, at most 1e7 in total; 0 = no UTs; default: 0
 - **`center_freq`** — Simulation frequencies (bands) in [Hz], finite, positive and strictly ascending, stored as
   `layout.center_freq`; default: `[]` (not set)
-- **`spacing`** — `[d_x, d_y]` in [m], > 0: the ISD of a hexagonal preset (`d_y` not used), the spacing of the indoor
-  grid or of the urban road grid; default: `[]`
-- **`grid`** — `[n_x, n_y, n_sector]`, whole numbers: rings of a hexagonal preset (0 to 50, 0 = one site; `n_y` not
-  used) or the size of the indoor grid (1 to 100); sectors per site (1 to 12), with the boresights 30° (indoor 0°) + k ·
-  360° / `n_sector`; default: `[]`
-- **`area`** — `[length, width, height]` of the hall or road area along x, y and z in [m], > 0; indoor and road presets,
-  the height InF only, the width not for the highway; the BS grid must fit into it; default: `[]`
-- **`bs`** — `[height, tilt, azimuth offset]` of the BSs in [m], [deg], [deg]: the mechanical tilt (positive down) and
-  an offset added to the boresights; default: `[]`
-- **`ut`** — `[height, min distance, speed, bank, tilt, heading]` of the UTs in [m], [m], [m/s], [deg], [deg], [deg]; a
-  value replaces the rule of the preset for all UTs (building UTs get the floor from a given height, which must give
-  floor 1000 or less; the speed of the lanes also sets the gaps); min distance (not for roads) and speed >= 0;
-  default: `[]`
-- **`indoor`** — `[indoor ratio, min floors, max floors, floor height]`: share of building UTs in [0, 1] (presets with
-  O2I states); range of `N_fl`, whole numbers in [1, 1000] (UMi, UMa, Dense Urban); floor height in [m], > 0 (UMi, UMa,
-  SMa, Dense Urban); default: `[]`
+- **`spacing`** — Distances between the BSs in m, > 0; `[d_x, d_y]`; default: `[]`:
+  - `d_x`: ISD of a hexagonal preset, BS spacing along x of an indoor preset, road spacing along x of `37.885_Urban`
+  - `d_y`: spacing along y; indoor presets and `37.885_Urban` only
+- **`grid`** — Size of the BS layout, whole numbers; `[n_x, n_y, n_sector]`; default: `[]`:
+  - `n_x`: hexagonal presets: rings of sites around the center site, 0 to 50 (0: 1 site, 1: 7 sites, 2: 19 sites);
+    indoor presets: BSs along x, 1 to 100
+  - `n_y`: BSs along y, indoor presets only, 1 to 100
+  - `n_sector`: sectors per site, 1 to 12, boresights at 30° + k · 360° / `n_sector` (indoor: 0° + …)
+- **`area`** — Size of the hall or road area in m, > 0, indoor and road presets only; the BS grid must fit
+  into it; `[length, width, height]`; default: `[]`:
+  - `length`: along x
+  - `width`: along y; not for the highway
+  - `height`: InF presets only
+- **`bs`** — The BSs; `[height, tilt, azimuth_offset]`; default: `[]`:
+  - `height`: in m
+  - `tilt`: mechanical downtilt in degrees, positive down; SMa: Notes; others: 0°
+  - `azimuth_offset`: in degrees, added to all sector headings; all: 0°
+- **`ut`** — The UTs; a value replaces the rule of the preset (Notes, UT drop) for all UTs, also for those
+  of `ut_pos`; `[height, min_distance, speed, bank, tilt, heading, direction]`; default: `[]`:
+  - `height`: in m; puts all UTs in buildings on the floor at that height, which must be floor 1000 or lower
+  - `min_distance`: smallest 2D distance of the random UTs to the nearest site in m, >= 0; not for roads
+  - `speed`: in m/s, >= 0; on roads, it also sets the gaps between the vehicles
+  - `bank`: in degrees; all: 0°
+  - `tilt`: in degrees; all: 0°
+  - `heading`: in degrees, where the UT faces; all: random, uniform (roads: along the lane)
+  - `direction`: in degrees, the azimuth of the movement; all: random, uniform, independent of the heading; not for
+    roads, where the vehicles move along their lane
+- **`indoor`** — The UTs in buildings, presets with O2I states only;
+  `[indoor_ratio, min_floors, max_floors, floor_height]`; default: `[]`:
+  - `indoor_ratio`: share of the UTs in buildings, 0 to 1
+  - `min_floors`, `max_floors`: range of the number of floors N_fl of a building, whole numbers from 1 to 1000; UMi,
+    UMa and Dense Urban only
+  - `floor_height`: in m, > 0; UMi, UMa, SMa and Dense Urban only
 - **`ut_pos`** — UTs at given positions in [m], placed before the random UTs as `ut_pos` of [[drop_terminals]]
   describes; not for the road presets; `[3, n_pos]`; default: `[]`
 - **`flags`** — Options, a char array or a cell array of char arrays
@@ -133,13 +150,14 @@ layout = quadriga_lib.set_antenna( layout, '3GPP', struct( 'panel', [4 4 1 2] ) 
   - Minimum 2D distance to the nearest image of the nearest site: UMi 10 m, UMa 35 m (indoor UTs: to
     $d_\mathrm{2D,out}$, TR 36.873 Table 6-1), RMa and SMa 35 m, InH 0, InF 1 m. A rejected UT is drawn again with its
     O2I state, so the $d_\mathrm{2D,out}$ rule lowers the building share slightly below its nominal value; a building UT
-    of UMi and UMa needs $d_\mathrm{2D} \ge d_\mathrm{2D,in}$ also at `ut` min distance 0
+    of UMi and UMa needs $d_\mathrm{2D} \ge d_\mathrm{2D,in}$ also at `ut` entry `min_distance` 0
   - Height 1.5 m (InH 1 m, InF-HH 3 m); in UMi and UMa buildings $3 (n_\mathrm{fl} - 1) + 1.5$ m with
     $n_\mathrm{fl} \sim U(1, N_\mathrm{fl})$, $N_\mathrm{fl} \sim U(4, 8)$; SMa residential buildings 1 or 2 floors,
     commercial 1 to 5
-  - Speed 3 km/h, in cars (RMa, SMa) 40 km/h; heading uniform in [0°, 360°), bank and tilt 0; direction uniform in
-    azimuth, elevation 0. Calibration orientations by `ut`: TR Table 7.8-2 is tilt 90°, Table 7.8-2A configs B and C
-    tilt 45°, config D tilt 0° and heading 0°
+  - Speed 3 km/h, in cars (RMa, SMa) 40 km/h; heading uniform in [0°, 360°), bank and tilt 0; direction of movement
+    uniform in azimuth, independent of the heading, elevation 0. Angles count from the x-axis towards the y-axis (90° =
+    along y). Calibration orientations by `ut`: TR Table 7.8-2 is tilt 90°, Table 7.8-2A configs B and C tilt 45°,
+    config D tilt 0° and heading 0°
   - O2I states (`indoor`, `floor`, `d2d_in`) for UMi, UMa (80 % in buildings, the others outdoors), RMa (50 % in
     buildings, 50 % in cars) and SMa (80 % in buildings, 90 % of them residential, 20 % in cars), from spatially
     correlated fields at the UT positions (TR 38.901 clause 7.6.3.3); `d2d_in` up to 25 m (UMi, UMa, SMa commercial) or

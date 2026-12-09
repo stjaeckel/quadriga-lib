@@ -128,11 +128,11 @@ TEST_CASE("drop_terminals - input validation")
     }
     SECTION("arguments the scenarios do not use")
     {
-        CHECK(has(T(L0, 2, BOUNDS, {}, {0.5}), "'indoor ratio'"));
+        CHECK(has(T(L0, 2, BOUNDS, {}, {0.5}), "'indoor_ratio'"));
         CHECK(has(T(L0, 2, BOUNDS, {}, {}, {{"p_residential", 0.5}}), "'p_residential'"));
         CHECK(has(T(L0, 2, BOUNDS, {}, {}, {{"xyz", {0.5}}}), "unknown"));
-        CHECK(has(T(L0, 2, BOUNDS, {1.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}), "'ut'"));
-        CHECK(has(T(L0, 2, BOUNDS, {NaN, -1.0}), "'min distance'"));
+        CHECK(has(T(L0, 2, BOUNDS, {1.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}), "'ut'"));
+        CHECK(has(T(L0, 2, BOUNDS, {NaN, -1.0}), "'min_distance'"));
     }
     SECTION("sectors of a site with the same heading")
     {

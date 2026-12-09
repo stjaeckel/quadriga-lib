@@ -171,7 +171,7 @@ TEST_CASE("generate_layout - input validation")
         CHECK(has(G("UMa", {}, {1.0, NaN, 3.0, 1.0}), "'grid'"));
         CHECK(has(G("InH_Open", {}, {}, {120.0, 50.0, NaN, 1.0}), "'area'"));
         CHECK(has(G("UMa", {}, {1.0}, {}, {25.0, 0.0, 0.0, 1.0}), "'bs'"));
-        CHECK(has(G("UMa", {}, {1.0}, {}, {}, {1.5, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0}), "'ut'"));
+        CHECK(has(G("UMa", {}, {1.0}, {}, {}, {1.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0}), "'ut'"));
         CHECK(has(G("UMa", {}, {1.0}, {}, {}, {}, {0.8, 4.0, 8.0, 3.0, 1.0}), "'indoor'"));
     }
     SECTION("entries the preset does not use")
@@ -180,10 +180,10 @@ TEST_CASE("generate_layout - input validation")
         CHECK(has(G("UMa", {}, {1.0, 2.0}), "'n_y'"));
         CHECK(has(G("UMa", {}, {1.0}, {100.0}), "'length'"));
         CHECK(has(G("InH_Open", {}, {}, {120.0, 50.0, 3.0}), "'height'"));
-        CHECK(has(G("RMa", {}, {0.0}, {}, {}, {}, {NaN, 4.0}), "'min floors'"));
-        CHECK(has(G("SMa", {}, {0.0}, {}, {}, {}, {NaN, NaN, 5.0}), "'max floors'"));
-        CHECK(has(G("RMa", {}, {0.0}, {}, {}, {}, {NaN, NaN, NaN, 3.5}), "'floor height'"));
-        CHECK(has(G("InF_SL", {}, {}, {}, {}, {}, {0.5}), "'indoor ratio'"));
+        CHECK(has(G("RMa", {}, {0.0}, {}, {}, {}, {NaN, 4.0}), "'min_floors'"));
+        CHECK(has(G("SMa", {}, {0.0}, {}, {}, {}, {NaN, NaN, 5.0}), "'max_floors'"));
+        CHECK(has(G("RMa", {}, {0.0}, {}, {}, {}, {NaN, NaN, NaN, 3.5}), "'floor_height'"));
+        CHECK(has(G("InF_SL", {}, {}, {}, {}, {}, {0.5}), "'indoor_ratio'"));
         CHECK(has(G("UMa", {}, {1.0}, {}, {}, {}, {}, {{"p_residential", 0.5}}), "'p_residential'"));
     }
     SECTION("values")
@@ -199,13 +199,14 @@ TEST_CASE("generate_layout - input validation")
         CHECK(has(G("InH_Open", {}, {8.0}), "'grid'"));          // 8 BSs at 20 m do not fit into 120 m
         CHECK(has(G("InF_DH", {25.0}, {}, {}), "'spacing'"));    // 6 BSs at 25 m do not fit into 120 m
         CHECK(has(G("UMa", {}, {1.0}, {}, {arma::datum::inf}), "'height'"));
-        CHECK(has(G("UMa", {}, {1.0}, {}, {NaN, NaN, NaN}, {NaN, -1.0}), "'min distance'"));
+        CHECK(has(G("UMa", {}, {1.0}, {}, {NaN, NaN, NaN}, {NaN, -1.0}), "'min_distance'"));
         CHECK(has(G("UMa", {}, {1.0}, {}, {}, {NaN, NaN, -1.0}), "'speed'"));
         CHECK(has(G("UMa", {}, {1.0}, {}, {}, {NaN, NaN, NaN, NaN, NaN, arma::datum::inf}), "'heading'"));
-        CHECK(has(G("UMa", {}, {1.0}, {}, {}, {}, {1.5}), "'indoor ratio'"));
-        CHECK(has(G("UMa", {}, {1.0}, {}, {}, {}, {NaN, 0.5}), "'min floors'"));
-        CHECK(has(G("UMa", {}, {1.0}, {}, {}, {}, {NaN, 9.0}), "'min floors'")); // Above the max floors 8 of the preset
-        CHECK(has(G("UMa", {}, {1.0}, {}, {}, {}, {NaN, NaN, NaN, 0.0}), "'floor height'"));
+        CHECK(has(G("UMa", {}, {1.0}, {}, {}, {NaN, NaN, NaN, NaN, NaN, NaN, -arma::datum::inf}), "'direction'"));
+        CHECK(has(G("UMa", {}, {1.0}, {}, {}, {}, {1.5}), "'indoor_ratio'"));
+        CHECK(has(G("UMa", {}, {1.0}, {}, {}, {}, {NaN, 0.5}), "'min_floors'"));
+        CHECK(has(G("UMa", {}, {1.0}, {}, {}, {}, {NaN, 9.0}), "'min_floors'")); // Above the max floors 8 of the preset
+        CHECK(has(G("UMa", {}, {1.0}, {}, {}, {}, {NaN, NaN, NaN, 0.0}), "'floor_height'"));
     }
     SECTION("options")
     {
@@ -228,8 +229,8 @@ TEST_CASE("generate_layout - input validation")
         CHECK(has(G("UMa", {}, {1.0}, {}, {}, {}, {}, {{"config", 1.0}}), "'config'"));
         CHECK(has(G("M.2412_InH", {}, {}, {}, {}, {}, {}, {{"lane_width", 3.0}}), "'lane_width'"));
         CHECK(has(G("M.2412_InH", {}, {}, {}, {}, {}, {}, {{"xyz", {3.0}}}), "unknown"));
-        CHECK(has(G("M.2412_InH", {}, {}, {}, {}, {}, {0.5}), "'indoor ratio'"));
-        CHECK(has(G("M.2412_UrbanMacro", {}, {}, {}, {}, {}, {NaN, 4.0}), "'min floors'"));
+        CHECK(has(G("M.2412_InH", {}, {}, {}, {}, {}, {0.5}), "'indoor_ratio'"));
+        CHECK(has(G("M.2412_UrbanMacro", {}, {}, {}, {}, {}, {NaN, 4.0}), "'min_floors'"));
     }
     SECTION("TR 37.885 roads")
     {
@@ -245,9 +246,10 @@ TEST_CASE("generate_layout - input validation")
         CHECK(has(V("37.885_Highway", 0, {}, {}, {2000.0, 30.0}), "'width'"));
         CHECK(has(V("37.885_Urban", 0, {}, {}, {NaN, NaN, 5.0}), "'height'"));
         CHECK(has(V("37.885_Highway", 0, {}, {}, {}, {25.0}), "'bs'"));
-        CHECK(has(V("37.885_Highway", 0, {}, {}, {}, {}, {NaN, 10.0}), "'min distance'"));
+        CHECK(has(V("37.885_Highway", 0, {}, {}, {}, {}, {NaN, 10.0}), "'min_distance'"));
+        CHECK(has(V("37.885_Highway", 0, {}, {}, {}, {}, {NaN, NaN, NaN, NaN, NaN, NaN, 90.0}), "'direction'")); // The lanes set it
         CHECK(has(V("37.885_Highway", 0, {}, {}, {}, {}, {NaN, NaN, -1.0}), "'speed'"));
-        CHECK(has(V("37.885_Highway", 0, {}, {}, {}, {}, {}, {0.5}), "'indoor ratio'"));
+        CHECK(has(V("37.885_Highway", 0, {}, {}, {}, {}, {}, {0.5}), "'indoor_ratio'"));
         CHECK(has(V("37.885_Highway", 0, {}, {}, {0.0}), "'length'"));
         CHECK(has(V("37.885_Urban", 0, {15.0, 250.0}), "(20 m wide")); // Narrower than the street (20 m)
         CHECK(has(V("37.885_Highway", 0, {}, {}, {}, {}, {}, {}, {{"p_truck", 1.5}}), "'p_truck'"));
@@ -784,6 +786,12 @@ TEST_CASE("generate_layout - orientation, speed and direction of the UTs")
     CHECK(arma::all(L.rx.orientation.row(2) == 0.0));
     CHECK(arma::all(arma::abs(L.rx.orientation.row(0) - 5.0 * D) < 1.0e-15));
 
+    // Direction given (entry 6): azimuth for all UTs, elevation 0; the heading stays random
+    L = gen("UMi", 2, {}, {1.0}, {}, {}, {NaN, NaN, NaN, NaN, 30.0, NaN, 100.0});
+    CHECK(arma::all(arma::abs(L.rx.direction.row(0) - 100.0 * D) < 1.0e-15));
+    CHECK(arma::all(L.rx.direction.row(1) == 0.0));
+    CHECK(L.rx.orientation.row(2).max() > L.rx.orientation.row(2).min());
+
     // Minimum distance given
     L = gen("InH_Open", 5, {}, {}, {}, {}, {NaN, 6.0});
     CHECK(site_distance(L).min() >= 6.0 - 1.0e-9);
@@ -827,9 +835,17 @@ TEST_CASE("generate_layout - UTs at given positions")
     CHECK(B.rx.pos(2, 1) >= 1.5); // NaN z: the UMa rule (outdoor 1.5 m or a floor)
     CHECK(arma::approx_equal(B.rx.pos.submat(0, 2, 1, B.rx.pos.n_cols - 1), A.rx.pos.rows(0, 1), "absdiff", 1.0e-9));
     CHECK(B.rx.name[0] == "UT1");
+    CHECK(B.rx.direction(0, 0) != B.rx.direction(0, 1)); // No direction given: drawn per UT
     auto D = quadriga_lib::generate_layout("UMa", 0, {}, {}, {1.0}, {}, {}, {}, {}, {}, {}, {}, {}, 11);
     quadriga_lib::drop_terminals(D, 2, {}, {}, {}, P, {}, {}, 11);
     CHECK(qd_layout_diff(B, D) == "");
+
+    // The ut values apply to the placed UTs too: speed, heading and direction
+    const auto E = quadriga_lib::generate_layout("UMa", 0, {}, {}, {1.0}, {}, {}, {NaN, NaN, 2.0, NaN, NaN, 45.0, -90.0}, {}, P, {}, {}, {}, 11);
+    REQUIRE(E.rx.n_node() == 2);
+    CHECK(arma::all(E.rx.speed == 2.0));
+    CHECK(arma::all(arma::abs(E.rx.orientation.row(2) - arma::datum::pi / 4.0) < 1.0e-15));
+    CHECK(arma::all(arma::abs(E.rx.direction.row(0) + arma::datum::pi / 2.0) < 1.0e-15));
 
     // Only placed UTs with n_ut = 0; errors: a UT at a site or at a wrap image, the road presets, the shape
     const auto W = quadriga_lib::generate_layout("UMa", 0, {}, {}, {0.0}, {}, {}, {}, {}, {}, {}, {}, {}, 1);

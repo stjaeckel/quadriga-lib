@@ -116,7 +116,7 @@ static void stage_layout(fz::input &in)
     const arma::vec grid = int_tuple(in, {{0, 2}, {0, 3}, {0, 4}});
     const arma::vec area = tuple(in, {{5.0, 300.0}, {5.0, 200.0}, {1.0, 30.0}});
     const arma::vec bs = tuple(in, {{-5.0, 60.0}, {-90.0, 90.0}, {-360.0, 360.0}});
-    const arma::vec ut = tuple(in, {{-2.0, 30.0}, {0.0, 100.0}, {-5.0, 50.0}, {-180.0, 180.0}, {-180.0, 180.0}, {-360.0, 360.0}});
+    const arma::vec ut = tuple(in, {{-2.0, 30.0}, {0.0, 100.0}, {-5.0, 50.0}, {-180.0, 180.0}, {-180.0, 180.0}, {-360.0, 360.0}, {-360.0, 360.0}});
     const arma::vec indoor = tuple(in, {{0.0, 1.0}, {0.0, 8.0}, {0.0, 8.0}, {0.0, 5.0}});
     const optmap opt = options(in);
     const bool per_cell = in.ConsumeBool();
@@ -140,7 +140,7 @@ static void stage_layout(fz::input &in)
             for (auto &v : ut_pos)
                 v = num(in, -200.0, 200.0);
         }
-        const arma::vec ut2 = tuple(in, {{-2.0, 30.0}, {0.0, 100.0}, {-5.0, 50.0}, {-180.0, 180.0}, {-180.0, 180.0}, {-360.0, 360.0}});
+        const arma::vec ut2 = tuple(in, {{-2.0, 30.0}, {0.0, 100.0}, {-5.0, 50.0}, {-180.0, 180.0}, {-180.0, 180.0}, {-360.0, 360.0}, {-360.0, 360.0}});
         const arma::vec ind2 = tuple(in, {{0.0, 1.0}, {0.0, 8.0}, {0.0, 8.0}, {0.0, 5.0}});
         const arma::uword n2 = in.size(3);
         const optmap opt2 = options(in);
@@ -285,9 +285,9 @@ static void stage_tr38901(fz::input &in)
     if (!small_grid(tg))
         return;
     const std::vector<std::string> methods = {"", "38.901", "38.901_MF", "38.901_LB", "quadriga", "x"};
-    const std::vector<std::string> loss = {"auto", "los", "nlos", "x"}, outs = {"taps", "rays", "x"}, att = {"large_scale", "rsrp", "x"},
-                                   links = {"serving", "site", "all", "x"};
-    const std::string m = pick(in, methods), l = pick(in, loss), o = pick(in, outs), a = pick(in, att), lk = pick(in, links);
+    const std::vector<std::string> outs = {"taps", "rays", "x"}, att = {"large_scale", "rsrp", "x"};
+    const std::string m = pick(in, methods), o = pick(in, outs), a = pick(in, att);
+    const bool f_los = in.ConsumeBool(), f_nlos = in.ConsumeBool(), f_site = in.ConsumeBool(), f_all = in.ConsumeBool();
     const bool lg = in.ConsumeBool(), up = in.ConsumeBool(), oxy = in.ConsumeBool(), wrap = in.ConsumeBool();
     const double o2i = in.ConsumeBool() ? NAN : num(in, 0.0, 1.0), bw = in.ConsumeBool() ? 0.0 : num(in, 0.0, 1e9);
     const arma::uword n_ray_max = in.ConsumeBool() ? 100 : in.size(20);
@@ -298,14 +298,14 @@ static void stage_tr38901(fz::input &in)
         for (auto &v : ut_pos)
             v = num(in, -300.0, 300.0);
     }
-    const arma::vec ut_t = tuple(in, {{-2.0, 30.0}, {0.0, 100.0}, {-5.0, 50.0}, {-180.0, 180.0}, {-180.0, 180.0}, {-360.0, 360.0}});
+    const arma::vec ut_t = tuple(in, {{-2.0, 30.0}, {0.0, 100.0}, {-5.0, 50.0}, {-180.0, 180.0}, {-180.0, 180.0}, {-360.0, 360.0}, {-360.0, 360.0}});
     const arma::vec ind_t = tuple(in, {{0.0, 1.0}, {0.0, 8.0}, {0.0, 8.0}, {0.0, 5.0}});
     arma::mat gain;
     quadriga_lib::layout Lo;
     arma::umat ci;
     const int omask = in.ConsumeIntegralInRange<int>(0, 7);
     fz::clean([&] { quadriga_lib::get_channels_tr38901(bs, ut, scen, fc, n_ut, in.ConsumeIntegralInRange<int>(0, 100), {}, grid, {}, {},
-                                                       ut_t, ind_t, tg, m, l, lk, qdt_flags({{"rays", o == "rays"}, {"rsrp", a == "rsrp"}, {"nolinkgain", lg}, {"uplink", up}, {"oxygen", oxy}, {"wrap", wrap}}), o2i, bw, n_ray_max, ut_pos, {}, {},
+                                                       ut_t, ind_t, tg, m, qdt_flags({{"los", f_los}, {"nlos", f_nlos}, {"site", f_site}, {"all", f_all}, {"rays", o == "rays"}, {"rsrp", a == "rsrp"}, {"nolinkgain", lg}, {"uplink", up}, {"oxygen", oxy}, {"wrap", wrap}}), o2i, bw, n_ray_max, ut_pos, {}, {},
                                                        (omask & 1) ? &gain : nullptr, (omask & 2) ? &Lo : nullptr, (omask & 4) ? &ci : nullptr); });
 }
 

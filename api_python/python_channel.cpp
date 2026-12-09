@@ -181,8 +181,6 @@ void quadriga_lib_channel(py::module_ &m)
           py::arg("indoor") = py::none(),
           py::arg("time_grid") = py::none(),
           py::arg("method") = "",
-          py::arg("los") = "auto",
-          py::arg("links") = "serving",
           py::arg("flags") = py::none(),
           py::arg("o2i_low") = NAN,
           py::arg("bandwidth") = 0.0,

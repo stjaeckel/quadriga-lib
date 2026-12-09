@@ -44,8 +44,6 @@ std::vector<channel<double>> quadriga_lib::get_channels_tr38901(
     const double_list &indoor = {},
     const double_list &time_grid = {},
     const std::string &method = "",
-    const std::string &los = "auto",
-    const std::string &links = "serving",
     const flag_list &flags = {},
     double o2i_low = NAN,
     double bandwidth = 0.0,
@@ -71,33 +69,65 @@ std::vector<channel<double>> quadriga_lib::get_channels_tr38901(
 - **`seed`** *(optional)* — Seed of the random numbers: the same seed gives the same drop and channels; -1 = a random
   seed, which `layout_out.seed` returns
 
-Optional changes to the scenario layout (defaults in Notes). Give only the values to change; NAN keeps a default.
-[[generate_layout]] describes all values:
+Changes to the scenario layout. Each input is a list of values in the order below; give only the values to change: an
+omitted value or NaN keeps the value of the scenario, which follows each value below. A value the scenario does not use
+throws. [[generate_layout]] takes the same inputs.
 
-- **`spacing`** *(optional)* — Inter-site distance in m, e.g. `200`; indoor: BS spacing in x and y
-- **`grid`** *(optional)* — Rings of sites around the center site, e.g. `0` = one site, `2` = 19 sites; the number of
-  sectors as third value, e.g. `{0, NAN, 1}`; indoor: BSs in x and y
-- **`area`** *(optional)* — Hall size in m, length, width, height (InH, InF)
-- **`bs`** *(optional)* — BS height in m, e.g. `30`; then the mechanical downtilt and an offset of the sector headings
-  in degrees
-- **`ut`** *(optional)* — UT height and minimum distance to the BS in m, speed in m/s, e.g. `{NAN, NAN, 30 / 3.6}` = all
-  UTs at 30 km/h; then the orientation (bank, tilt, heading) in degrees
-- **`indoor`** *(optional)* — Share of the UTs in buildings, e.g. `0.5` (UMa, UMi, RMa, SMa); then the range of floors
-  and the floor height
+- **`spacing`** *(optional)* — Distances between the BSs in m; `[d_x, d_y]`:
+  - `d_x`: inter-site distance (ISD) of the hexagonal scenarios, BS spacing along x indoors; UMa: 500 m; UMi: 200 m;
+    RMa: 1732 m; SMa: 1299 m; [InH, InF_SL, InF_DH]: 20 m; [InF_DL, InF_SH, InF_HH]: 50 m
+  - `d_y`: BS spacing along y, indoor scenarios only; [InH, InF_SL, InF_DH]: 20 m; [InF_DL, InF_SH, InF_HH]: 50 m
+- **`grid`** *(optional)* — Size of the BS layout, whole numbers; `[n_x, n_y, n_sector]`:
+  - `n_x`: hexagonal scenarios: rings of sites around the center site, 0 to 50 (0: 1 site, 1: 7 sites, 2: 19 sites);
+    indoor: BSs along x, 1 to 100; [UMa, UMi, RMa, SMa]: 2; [InH, InF]: 6
+  - `n_y`: BSs along y, indoor scenarios only, 1 to 100; InH: 2; InF: 3
+  - `n_sector`: sectors per site, 1 to 12, boresights at 30° + k · 360° / `n_sector` (indoor: 0° + …);
+    [UMa, UMi, RMa, SMa]: 3; [InH, InF]: 1
+- **`area`** *(optional)* — Size of the hall in m, indoor scenarios only, centered at the origin;
+  `[length, width, height]`:
+  - `length`: along x; [InH, InF_SL, InF_DH]: 120 m; [InF_DL, InF_SH, InF_HH]: 300 m
+  - `width`: along y; InH: 50 m; [InF_SL, InF_DH]: 60 m; [InF_DL, InF_SH, InF_HH]: 150 m
+  - `height`: InF only; InF: 10 m
+- **`bs`** *(optional)* — The BSs; `[height, tilt, azimuth_offset]`:
+  - `height`: UMa: 25 m; UMi: 10 m; [RMa, SMa]: 35 m; InH: 3 m; [InF_SL, InF_DL]: 1.5 m; [InF_DH, InF_SH, InF_HH]: 8 m
+  - `tilt`: mechanical downtilt in degrees, positive down; SMa: 5° at ISD 1299 m, 2° at ISD 1732 m; others: 0°
+  - `azimuth_offset`: in degrees, added to all sector headings; all: 0°
+- **`ut`** *(optional)* — The UTs, the same values for all, also for those of `ut_pos`;
+  `[height, min_distance, speed, bank, tilt, heading, direction]`:
+  - `height`: in m; outdoors: 1.5 m; InH: 1 m; InF_HH: 3 m. In buildings (UMa, UMi, SMa), each UT is on a random
+    floor n_fl at 3 m · (n_fl − 1) + 1.5 m; a given height puts all UTs in buildings on the floor at that height
+  - `min_distance`: smallest 2D distance of the random UTs to the BS in m; UMi: 10 m; [UMa, RMa, SMa]: 35 m; InH: 0 m;
+    InF: 1 m. In UMa and UMi buildings, only the part outside the building counts
+  - `speed`: in m/s; walking: 3 km/h (0.83 m/s); in cars (RMa, SMa): 40 km/h (11.1 m/s)
+  - `bank`: in degrees; all: 0°
+  - `tilt`: in degrees; all: 0°; e.g. 90° for the calibration of TR 38.901 Table 7.8-2
+  - `heading`: in degrees, where the UT faces; all: random, uniform over 0° to 360°
+  - `direction`: in degrees, the azimuth of the movement; all: random, uniform, independent of the heading
+- **`indoor`** *(optional)* — The UTs in buildings, hexagonal scenarios only (indoors, all UTs are inside);
+  `[indoor_ratio, min_floors, max_floors, floor_height]`:
+  - `indoor_ratio`: share of the UTs in buildings, 0 to 1; [UMa, UMi, SMa]: 0.8; RMa: 0.5; the rest are outdoors
+    (UMa, UMi) or in cars (RMa, SMa)
+  - `min_floors`, `max_floors`: range of the number of floors N_fl of a building, whole numbers from 1 to 1000, UMa and
+    UMi only; [UMa, UMi]: 4, 8
+  - `floor_height`: in m, UMa, UMi and SMa only; [UMa, UMi, SMa]: 3 m
 
 Simulation settings:
 
-- **`time_grid`** *(optional)* — `{T, dt}` in s: snapshots at 0, dt, 2 dt, … up to T, while the UTs move; `dt` defaults
-  to 1 ms, e.g. `0.1` = 101 snapshots over 100 ms; omitted = one snapshot (static channel)
+- **`time_grid`** *(optional)* — Time steps of moving UTs; omitted = one static snapshot;
+  `[observation_time, update_interval]`:
+  - `observation_time`: duration in s, >= 0
+  - `update_interval`: time between snapshots in s, > 0; omitted: 1 ms
+
 - **`method`** *(optional)* — Channel model method, see [[ssf_rays]]: `"38.901"`, `"38.901_MF"`, `"38.901_LB"`,
   `"38.901_MF_LB"` (large bandwidths and arrays, TR 38.901 clause 7.6.2.2) or `"quadriga"`; `""` = `"38.901"` for one
   frequency, `"38.901_MF"` for several
-- **`los`** *(optional)* — `"auto"`: LOS or NLOS as drawn from the LOS probability of the scenario; `"los"` or `"nlos"`:
-  that state for all links, also of the UTs in buildings and to the other sectors, so it can change the serving sector
-  (`"InF_HH"` is always LOS)
-- **`links`** *(optional)* — Which links are returned: `"serving"`, the serving sector of each UT; `"site"`, all sectors
-  of its serving site; `"all"`, all BS sectors, e.g. for interference studies (Returns)
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
+  - `"site"`: the channels to all sectors of the serving site of each UT; without `"site"` and `"all"`, only to the
+    serving sector (Returns)
+  - `"all"`: the channels to all BS sectors, e.g. for interference studies; not with `"site"`
+  - `"los"`: all links in LOS, also those of the UTs in buildings and to the other sectors, so it can change the serving
+    sector; without `"los"` and `"nlos"`, each link is LOS or NLOS as drawn from the LOS probability of the scenario
+  - `"nlos"`: all links in NLOS; not with `"los"`, and not for `"InF_HH"`, which is always LOS
   - `"rays"`: every ray as a path, with angles and path gains; without it, the rays of a cluster combined into taps
   - `"rsrp"`: the serving sector by the RSRP of the rays (Notes); without it, by the coupling gain
   - `"nolinkgain"`: no path loss, building loss and shadow fading in the channels, so the power is that of the antennas
@@ -113,17 +143,20 @@ Simulation settings:
     `"sns"` of [[init_link_states]]) in the channels and, with `"rsrp"`, in the choice of the serving sector
   - `"global"`: `n_ut` UTs in total, uniform over all cells, as in [[generate_layout]]; without it, `n_ut` UTs in each
     cell
-- **`o2i_low`** *(optional)* — Share of buildings with the low-loss model of the building penetration loss, in [0, 1];
-  NAN = the TR 38.901 value (50 % in UMa and UMi); no effect for RMa and SMa (one building model); not for InH, InF
-- **`bandwidth`**, **`n_ray_max`** *(optional)* — Bandwidth in Hz and upper limit of the rays per cluster of the `_LB`
-  methods only (an error otherwise), from which the number of rays follows (see [[init_link_states]]); 0 = only the
-  array size counts; wide bands need the flag `"rays"`: a tap sums rays of different delays
-- **`ut_pos`** *(optional)* — UTs at given positions in [m], in the layout coordinates (BS1 or the hall center at the
-  origin), e.g. a line of positions from a site. They come first (`UT1`, `UT2`, … in column order), followed by the
-  `n_ut` random UTs (per cell, or in total with `"global"`); with `n_ut` = 0 there are only these. A NaN z gets the
-  usual UT height (Notes); a UT within 1e-4 m of a site or of a wrap image throws; `[3, n_pos]`
+- **`o2i_low`** *(optional)* — Share of the buildings with the low-loss model of the building penetration loss, 0 to 1;
+  NAN = the TR 38.901 value (50 % in UMa and UMi); no effect in RMa and SMa (one building model); not for InH, InF
+- **`bandwidth`** *(optional)* — Bandwidth in Hz for the number of rays per cluster of the `_LB` methods (see
+  [[init_link_states]]); 0 = only the array size counts; must be 0 for the other methods. Wide bands need the flag
+  `"rays"`: a tap sums rays of different delays
+- **`n_ray_max`** *(optional)* — Upper limit of the rays per cluster of the `_LB` methods (M_max of TR 38.901 eq.
+  (7.6-8)), 1 to 1000; must be 100 for the other methods
+- **`ut_pos`** *(optional)* — UTs at given positions in m, in the layout coordinates (BS1 or the hall center at the
+  origin), e.g. a line of positions along a street. They come first (`UT1`, `UT2`, … in column order), followed by the
+  `n_ut` random UTs; with `n_ut` = 0 there are only these. `ut` sets their speed, orientation and direction of
+  movement; a NaN z gets the usual UT height (Notes); a UT within 1e-4 m of a site or of a wrap image throws;
+  `[3, n_pos]`
 - **`scenpar`** *(optional)* — Overrides of scenario parameters at all BS nodes, as in [[generate_layout]]; e.g. with
-  `los` = `"los"`, `{{"GR_enabled", 1.0}, {"NumClusters", 1.0}, {"SF_sigma", 0.0}}` gives the LOS path and its ground
+  the flag `"los"`, `{{"GR_enabled", 1.0}, {"NumClusters", 1.0}, {"SF_sigma", 0.0}}` gives the LOS path and its ground
   reflection without shadow fading. The reflection is in the channels and the RSRP, not in the coupling gain
 - **`config_dirs`** *(optional)* — Folders with own scenario files (`.conf`), searched before the shipped ones
 
@@ -147,10 +180,11 @@ Simulation settings:
 
 ## Returns:
 - Channels as [[channel]] objects; what taps and rays hold: [[gbsm_channel]]
-  - `"serving"`: one channel per UT and frequency, all UTs at the first frequency, then at the next: `chan[i_ut + i_freq * n_ut_total]`, 0-based
-  - `"site"`, `"all"`: one channel per BS sector, UT and frequency; the sectors of the first UT one after the other,
-    then those of the next UT, then the next frequency; `chan_ind` names the BS sector, UT, frequency and link of
-    each channel
+  - by default: one channel per UT and frequency, to its serving sector; all UTs at the first frequency, then at the
+    next: `chan[i_ut + i_freq * n_ut_total]`, 0-based
+  - with `"site"` or `"all"`: one channel per BS sector, UT and frequency; the sectors of the first UT one after
+    the other, then those of the next UT, then the next frequency; `chan_ind` names the BS sector, UT, frequency and
+    link of each channel
   - UTs in order: those of `ut_pos` in column order, then the drop (without `"global"`): the first `n_ut` were dropped
     in cell 0 (site BS1, sector 0), the next `n_ut` in cell 1, …; the serving sector is the one with the highest gain,
     often not the cell of the drop. The name says it too, e.g. `"BS5:0_UT11"` = site BS5, sector 0, UT 11
@@ -161,25 +195,25 @@ Simulation settings:
 const auto bs = quadriga_lib::generate_antenna<double>("3gpp", 10.0, 3.5e9, {}, {4, 4, 1, 1});
 const auto ut = quadriga_lib::generate_antenna<double>("xpol");
 
-// 19 sites, 10 UTs per cell, with wrap-around (input 17, flags)
+// 19 sites, 10 UTs per cell, with wrap-around (input 15, flags)
 auto chan = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", {3.5e9}, 10, 1, {}, {}, {}, {}, {}, {},
-                                               {}, "", "auto", "serving", "wrap");
+                                               {}, "", "wrap");
 
 // One site, 100 ms
 auto c2 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMi", 3.5e9, 10, 1, {}, 0, {}, {}, {}, {},
                                              0.1);
 
-// 4 outdoor UTs on a line from the site (input 21, ut_pos)
+// 4 outdoor UTs on a line from the site (input 19, ut_pos), walking along x (0°) at 5 km/h for 1 s
 const arma::mat P = {{50.0, 100.0, 200.0, 400.0}, {0.0, 0.0, 0.0, 0.0}, {1.5, 1.5, 1.5, 1.5}};
-auto c3 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", 3.5e9, 0, 1, {}, 0, {}, {}, {},
-                                             {0.0}, {}, "", "auto", "serving",
+auto c3 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", 3.5e9, 0, 1, {}, 0, {}, {},
+                                             {NAN, NAN, 5.0 / 3.6, NAN, NAN, NAN, 0.0}, {0.0}, 1.0, "",
                                              {}, NAN, 0.0, 100, P);
 
-// The LOS path and its ground reflection (TR 38.901 clause 7.6.8) without shadow fading (input 22, scenpar)
+// The LOS path and its ground reflection (TR 38.901 clause 7.6.8), no shadow fading (input 20, scenpar)
+const std::unordered_map<std::string, double> sp = {{"GR_enabled", 1.0}, {"NumClusters", 1.0},
+                                                     {"SF_sigma", 0.0}};
 auto c4 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", 3.5e9, 0, 1, {}, 0, {}, {}, {},
-                                             {0.0}, {}, "", "los", "serving",
-                                             {}, NAN, 0.0, 100, P,
-                                             {{"GR_enabled", 1.0}, {"NumClusters", 1.0}, {"SF_sigma", 0.0}});
+                                             {0.0}, {}, "", "los", NAN, 0.0, 100, P, sp);
 ```
 
 ## Notes:
@@ -188,31 +222,31 @@ auto c4 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", 3.5e9, 0, 1, {},
 
   | Scenario | BS layout | BS height | UTs indoors | UT speed |
   | --- | --- | --- | --- | --- |
-  | UMa | 19 sites × 3 sectors, ISD 500 m, wrap-around | 25 m | 80 % | 3 km/h |
-  | UMi | 19 sites × 3 sectors, ISD 200 m, wrap-around | 10 m | 80 % | 3 km/h |
-  | RMa | 19 sites × 3 sectors, ISD 1732 m, wrap-around | 35 m | 50 %, the others in cars | 3 km/h, cars 40 km/h |
-  | SMa | 19 sites × 3 sectors, ISD 1299 m, wrap-around | 35 m | 80 %, the others in cars | 3 km/h, cars 40 km/h |
+  | UMa | 19 sites × 3 sectors, ISD 500 m | 25 m | 80 % | 3 km/h |
+  | UMi | 19 sites × 3 sectors, ISD 200 m | 10 m | 80 % | 3 km/h |
+  | RMa | 19 sites × 3 sectors, ISD 1732 m | 35 m | 50 %, the others in cars | 3 km/h, cars 40 km/h |
+  | SMa | 19 sites × 3 sectors, ISD 1299 m | 35 m | 80 %, the others in cars | 3 km/h, cars 40 km/h |
   | InH_Open, InH_Mixed | Hall 120 × 50 m, 12 BSs 20 m apart | 3 m | all | 3 km/h |
   | InF_SL, InF_DH | Hall 120 × 60 × 10 m, 18 BSs 20 m apart | 1.5 m (SL), 8 m (DH) | all | 3 km/h |
   | InF_DL, InF_SH, InF_HH | Hall 300 × 150 × 10 m, 18 BSs 50 m apart | 1.5 m (DL), 8 m (SH, HH) | all | 3 km/h |
 
   `n_ut` UTs are dropped in each cell (`n_ut_total` = `n_ut` × the number of BS sectors, plus the UTs of `ut_pos`;
   with `"global"`, `n_ut` plus the UTs of `ut_pos`);
-  with the wrap-around, the outer cells see the interference of a large network, also with one site
+  with the flag `"wrap"`, the outer cells see the interference of a large network, also with one site
 - **Serving sector**: the BS sector with the highest coupling gain (TR 38.901 Table 7.8-1) or, with `"rsrp"`, the RSRP
   (Table 7.8-2) at the first frequency, with its arrays and the first BS port with non-zero weights (no beam selection),
-  see [[attach_terminals]]. `links` = `"all"` generates the rays of all links once; the others generate only those to
+  see [[attach_terminals]]. With `"all"`, the rays of all links are generated once; else only those to
   the serving sites, and with `"rsrp"` the attachment first generates the rays of all links in batches and discards
   them: about 1/n_site more ray generation than `"all"` (5 % with 19 sites), while only the rays to the serving
   sites are held
 - **UTs at given positions** get the drop rules of the site with the nearest wrap image:
-  - indoor or car state from the O2I fields at their position with the `indoor` share, floor, heading, speed and
-    direction
+  - indoor or car state from the O2I fields at their position with the `indoor` share
+  - speed, heading and direction from `ut` if given, else as for the random UTs (drawn heading and direction)
   - height: a finite z is used as given (in a building: its floor, which must be at most 1000); NaN = the `ut` height
     if given, else that of the scenario (in a building: a drawn floor)
   - no minimum distance (`ut` entry 1 applies to the random UTs only) and no drop area
   - they move with `time_grid` like dropped UTs; `ut` = `{NAN, NAN, 0}` keeps them still
-  - the random UTs follow with names after them, so placing UTs changes their heading, direction and floor
+  - the random UTs follow with names after them, so placing UTs changes their drawn heading, direction and floor
 - **Time evolution**: the UTs move from their drop position along their direction at their speed; delays and angles of
   the clusters stay, the phases follow the motion (mobility `"phase"` of [[get_channels_from_rays]]; `"quadriga"`:
   `"drift"`, with fixed scatterers)
@@ -227,7 +261,7 @@ auto c4 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", 3.5e9, 0, 1, {},
   values of channel `c`; its LOS state is `layout_out->links.los[chan_ind(3, c)]` (1 = LOS; a UT in a building uses
   the `*_LOS_O2I` conf, which has no LOS ray: [[get_link_lsp]] gives KF = 1e-10)
 - **Memory**: about 90 kB per snapshot for the 57 UTs of the default UMa drop with 2 × 2 ports (16 to 25 taps);
-  `links` = `"all"` multiplies it by the number of BS sectors; `"site"` by the sectors per site (3)
+  `"all"` multiplies it by the number of BS sectors, `"site"` by the sectors per site (3)
 
 ## See also:
 - [[channel]] (the returned objects)
@@ -241,8 +275,7 @@ MD!*/
 std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
     const std::vector<arrayant<double>> &bs_array, const std::vector<arrayant<double>> &ut_array, const std::string &scenario, const double_list &center_freq_in,
     arma::uword n_ut, arma::sword seed, const double_list &spacing_in, const double_list &grid_in, const double_list &area_in, const double_list &bs_in,
-    const double_list &ut_in, const double_list &indoor_in, const double_list &time_grid_in, const std::string &method, const std::string &los,
-    const std::string &links, const flag_list &flags, double o2i_low,
+    const double_list &ut_in, const double_list &indoor_in, const double_list &time_grid_in, const std::string &method, const flag_list &flags, double o2i_low,
     double bandwidth, arma::uword n_ray_max, const double_mat &ut_pos_in, const std::unordered_map<std::string, double> &scenpar,
     const std::vector<std::string> &config_dirs, arma::mat *gain_dB, layout *layout_out, arma::umat *chan_ind)
 {
@@ -268,11 +301,12 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
     if (n_ut == 0 && ut_pos_in.view<double>(true).is_empty())
         throw std::invalid_argument("Input 'n_ut' must be at least 1 when 'ut_pos' is empty.");
     const arma::vec times = qd_time_grid(time_grid);
-    if (los != "auto" && los != "los" && los != "nlos")
-        throw std::invalid_argument("Input 'los' must be 'auto', 'los' or 'nlos'.");
-    if (links != "serving" && links != "site" && links != "all")
-        throw std::invalid_argument("Input 'links' must be 'serving', 'site' or 'all'.");
-    flags.check({"rays", "rsrp", "nolinkgain", "uplink", "oxygen", "wrap", "sns", "global"});
+    flags.check({"site", "all", "los", "nlos", "rays", "rsrp", "nolinkgain", "uplink", "oxygen", "wrap", "sns", "global"});
+    const bool all = flags.has("all"), site_links = flags.has("site"), los = flags.has("los"), nlos = flags.has("nlos");
+    if (site_links && all)
+        throw std::invalid_argument("Input 'flags' cannot have both 'site' and 'all'.");
+    if (los && nlos)
+        throw std::invalid_argument("Input 'flags' cannot have both 'los' and 'nlos'.");
     const bool nolinkgain = flags.has("nolinkgain"), uplink = flags.has("uplink"), oxygen = flags.has("oxygen"), wrap = flags.has("wrap");
     const bool sns = flags.has("sns"), global = flags.has("global");
     if (!std::isnan(o2i_low) && !(o2i_low >= 0.0 && o2i_low <= 1.0))
@@ -287,8 +321,8 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
                                     "'InF_SH', 'InF_DH' or 'InF_HH'.");
     if (scenario.rfind("In", 0) == 0 && !std::isnan(o2i_low))
         throw std::invalid_argument("Input 'o2i_low' must be NaN for the indoor preset '" + scenario + "'.");
-    if (scenario == "InF_HH" && los == "nlos")
-        throw std::invalid_argument("Input 'los' cannot be 'nlos' for 'InF_HH', which is always LOS.");
+    if (scenario == "InF_HH" && nlos)
+        throw std::invalid_argument("Input 'flags' cannot have 'nlos' for 'InF_HH', which is always LOS.");
 
     layout L = generate_layout(scenario, n_ut, center_freq, spacing, grid, area, bs, ut, indoor, ut_pos_in, global ? flag_list("global") : flag_list(), {}, scenpar,
                                seed);
@@ -303,15 +337,14 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
     const std::string m = !method.empty() ? method : (center_freq.n_elem > 1 ? "38.901_MF" : "38.901");
     init_link_states(L, m, std::isnan(o2i_low) ? arma::vec() : arma::vec{o2i_low}, sns ? flag_list("sns") : flag_list(), 2.0e9,
                      bandwidth, n_ray_max, "", -1, config_dirs);
-    if (los != "auto")
+    if (los || nlos)
     {
-        L.links.los.fill(los == "los" ? 1 : 0);
+        L.links.los.fill(los ? 1 : 0);
         qd_layout::update_link_confs(L);
     }
 
     // Serving sector of each UT; "all" generates the rays of all links once (for the attachment and the channels), else
     // "rsrp" generates its own in batches and the channels need the pairs of the serving site and the rays to it
-    const bool all = links == "all";
     std::vector<std::vector<gbsm_rays>> rays;
     if (all)
         rays = generate_rays(L);
@@ -336,7 +369,7 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
     }
 
     std::vector<channel<double>> out = get_channels_from_rays(L, rays, qd_flags({{"rays", flags.has("rays")}, {"oxygen", oxygen}, {"nolinkgain", nolinkgain}}),
-                                                              sel, links == "serving" ? node : arma::uvec(), times, 0.5, chan_ind);
+                                                              sel, all || site_links ? arma::uvec() : node, times, 0.5, chan_ind);
     if (chan_ind != nullptr) // Row 3: the link of the site of the BS sector and the UT; each UT has one segment, so one link per pair
     {
         size_t n_site = 0, n_term = 0;

@@ -115,15 +115,15 @@ namespace
     // UT values that the 'ut' tuple fixes for all UTs, NaN = rule of the site; angles in [rad]
     struct qd_ut_values
     {
-        double h_ut = qd_nan, d_min = qd_nan, speed = qd_nan, bank = 0.0, tilt = 0.0, heading = qd_nan;
+        double h_ut = qd_nan, d_min = qd_nan, speed = qd_nan, bank = 0.0, tilt = 0.0, heading = qd_nan, direction = qd_nan;
     };
 
     // Applies 'ut', 'indoor' and 'options' to the rules of the sites; 'by' names the preset or the layout in messages
     qd_ut_values qd_apply_args(std::vector<qd_rules> &rules, const arma::vec &ut, const arma::vec &indoor, const qd_options &options,
                                const std::string &by)
     {
-        const qd_tuple U{ut, "ut", {"height", "min distance", "speed", "bank", "tilt", "heading"}};
-        const qd_tuple I{indoor, "indoor", {"indoor ratio", "min floors", "max floors", "floor height"}};
+        const qd_tuple U{ut, "ut", {"height", "min_distance", "speed", "bank", "tilt", "heading", "direction"}};
+        const qd_tuple I{indoor, "indoor", {"indoor_ratio", "min_floors", "max_floors", "floor_height"}};
         U.check_size();
         I.check_size();
         qd_ut_values o;
@@ -133,6 +133,7 @@ namespace
         o.bank = U.get(3, 0.0, -qd_inf, qd_inf, false, false, "finite") * qd_rad;
         o.tilt = U.get(4, 0.0, -qd_inf, qd_inf, false, false, "finite") * qd_rad;
         o.heading = U.get(5, qd_nan, -qd_inf, qd_inf, false, false, "finite") * qd_rad;
+        o.direction = U.get(6, qd_nan, -qd_inf, qd_inf, false, false, "finite") * qd_rad;
 
         bool any_o2i = false, any_nfl = false, any_class = false;
         for (const qd_rules &r : rules)
@@ -173,7 +174,7 @@ namespace
                 r.v.n_fl_min = std::isnan(n_min) ? r.v.n_fl_min : (int)n_min;
                 r.v.n_fl_max = std::isnan(n_max) ? r.v.n_fl_max : (int)n_max;
                 if (r.v.n_fl_min > r.v.n_fl_max)
-                    throw std::invalid_argument("Input 'indoor': 'min floors' must not exceed 'max floors' (" + std::to_string(r.v.n_fl_min) +
+                    throw std::invalid_argument("Input 'indoor': 'min_floors' must not exceed 'max_floors' (" + std::to_string(r.v.n_fl_min) +
                                                 " > " + std::to_string(r.v.n_fl_max) + ").");
             }
             if (!std::isnan(fh))
@@ -570,7 +571,7 @@ namespace
             const double u_head = g.uniform(), u_dir = g.uniform();
             R.orientation(0, k) = o.bank, R.orientation(1, k) = o.tilt;
             R.orientation(2, k) = std::isnan(o.heading) ? qd_wrap_pi(qd_two_pi * u_head) : o.heading;
-            R.direction(0, k) = qd_wrap_pi(qd_two_pi * u_dir), R.direction(1, k) = 0.0;
+            R.direction(0, k) = std::isnan(o.direction) ? qd_wrap_pi(qd_two_pi * u_dir) : o.direction, R.direction(1, k) = 0.0;
             const double v_kmh = state == 2 ? r.v.speed_car : (state == 0 && !std::isnan(r.v.speed_out) ? r.v.speed_out : r.v.speed);
             R.speed[k] = !std::isnan(o.speed) ? o.speed : v_kmh * qd_kmh;
         }
@@ -1025,7 +1026,9 @@ namespace
         std::vector<qd_rules> no_rules; // No O2I family: all entries of 'indoor' throw
         const qd_ut_values o = qd_apply_args(no_rules, a.ut, a.indoor, qd_options(), by);
         if (!std::isnan(o.d_min))
-            throw std::invalid_argument("Input 'ut': 'min distance' is not used by " + by + ".");
+            throw std::invalid_argument("Input 'ut': 'min_distance' is not used by " + by + ".");
+        if (!std::isnan(o.direction)) // The vehicles move along their lane
+            throw std::invalid_argument("Input 'ut': 'direction' is not used by " + by + ".");
         const double v = std::isnan(o.speed) ? p.drop.speed * qd_kmh : o.speed;
         const double len = a.area.get(0, p.area[0], 0.0, qd_inf, true, false, "finite and > 0");
         const double wid = urban ? a.area.get(1, p.area[1], 0.0, qd_inf, true, false, "finite and > 0") : 0.0;
@@ -1281,22 +1284,39 @@ quadriga_lib::layout quadriga_lib::generate_layout(
 - **`n_ut`** *(optional)* — UTs per cell, or in total with the flag `"global"`, at most 1e7 in total; 0 = no UTs
 - **`center_freq`** *(optional)* — Simulation frequencies (bands) in [Hz], finite, positive and strictly ascending,
   stored as `layout.center_freq`; empty: not set
-- **`spacing`** *(optional)* — `[d_x, d_y]` in [m], > 0: the ISD of a hexagonal preset (`d_y` not used), the spacing of
-  the indoor grid or of the urban road grid
-- **`grid`** *(optional)* — `[n_x, n_y, n_sector]`, whole numbers: rings of a hexagonal preset (0 to 50, 0 = one site;
-  `n_y` not used) or the size of the indoor grid (1 to 100); sectors per site (1 to 12), with the boresights 30° (indoor
-  0°) + k · 360° / `n_sector`
-- **`area`** *(optional)* — `[length, width, height]` of the hall or road area along x, y and z in [m], > 0; indoor and
-  road presets, the height InF only, the width not for the highway; the BS grid must fit into it
-- **`bs`** *(optional)* — `[height, tilt, azimuth offset]` of the BSs in [m], [deg], [deg]: the mechanical tilt
-  (positive down) and an offset added to the boresights
-- **`ut`** *(optional)* — `[height, min distance, speed, bank, tilt, heading]` of the UTs in [m], [m], [m/s], [deg],
-  [deg], [deg]; a value replaces the rule of the preset for all UTs (building UTs get the floor from a given height,
-  which must give floor 1000 or less; the speed of the lanes also sets the gaps); min distance (not for roads) and
-  speed >= 0
-- **`indoor`** *(optional)* — `[indoor ratio, min floors, max floors, floor height]`: share of building UTs in [0, 1]
-  (presets with O2I states); range of `N_fl`, whole numbers in [1, 1000] (UMi, UMa, Dense Urban); floor height in [m], >
-  0 (UMi, UMa, SMa, Dense Urban)
+- **`spacing`** *(optional)* — Distances between the BSs in m, > 0; `[d_x, d_y]`:
+  - `d_x`: ISD of a hexagonal preset, BS spacing along x of an indoor preset, road spacing along x of `37.885_Urban`
+  - `d_y`: spacing along y; indoor presets and `37.885_Urban` only
+- **`grid`** *(optional)* — Size of the BS layout, whole numbers; `[n_x, n_y, n_sector]`:
+  - `n_x`: hexagonal presets: rings of sites around the center site, 0 to 50 (0: 1 site, 1: 7 sites, 2: 19 sites);
+    indoor presets: BSs along x, 1 to 100
+  - `n_y`: BSs along y, indoor presets only, 1 to 100
+  - `n_sector`: sectors per site, 1 to 12, boresights at 30° + k · 360° / `n_sector` (indoor: 0° + …)
+- **`area`** *(optional)* — Size of the hall or road area in m, > 0, indoor and road presets only; the BS grid must fit
+  into it; `[length, width, height]`:
+  - `length`: along x
+  - `width`: along y; not for the highway
+  - `height`: InF presets only
+- **`bs`** *(optional)* — The BSs; `[height, tilt, azimuth_offset]`:
+  - `height`: in m
+  - `tilt`: mechanical downtilt in degrees, positive down; SMa: Notes; others: 0°
+  - `azimuth_offset`: in degrees, added to all sector headings; all: 0°
+- **`ut`** *(optional)* — The UTs; a value replaces the rule of the preset (Notes, UT drop) for all UTs, also for those
+  of `ut_pos`; `[height, min_distance, speed, bank, tilt, heading, direction]`:
+  - `height`: in m; puts all UTs in buildings on the floor at that height, which must be floor 1000 or lower
+  - `min_distance`: smallest 2D distance of the random UTs to the nearest site in m, >= 0; not for roads
+  - `speed`: in m/s, >= 0; on roads, it also sets the gaps between the vehicles
+  - `bank`: in degrees; all: 0°
+  - `tilt`: in degrees; all: 0°
+  - `heading`: in degrees, where the UT faces; all: random, uniform (roads: along the lane)
+  - `direction`: in degrees, the azimuth of the movement; all: random, uniform, independent of the heading; not for
+    roads, where the vehicles move along their lane
+- **`indoor`** *(optional)* — The UTs in buildings, presets with O2I states only;
+  `[indoor_ratio, min_floors, max_floors, floor_height]`:
+  - `indoor_ratio`: share of the UTs in buildings, 0 to 1
+  - `min_floors`, `max_floors`: range of the number of floors N_fl of a building, whole numbers from 1 to 1000; UMi,
+    UMa and Dense Urban only
+  - `floor_height`: in m, > 0; UMi, UMa, SMa and Dense Urban only
 - **`ut_pos`** *(optional)* — UTs at given positions in [m], placed before the random UTs as `ut_pos` of
   [[drop_terminals]] describes; not for the road presets; `[3, n_pos]`
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
@@ -1372,13 +1392,14 @@ quadriga_lib::set_antenna(L, "3gpp", {{"panel", {4, 4, 1, 2}}});
   - Minimum 2D distance to the nearest image of the nearest site: UMi 10 m, UMa 35 m (indoor UTs: to
     $d_\mathrm{2D,out}$, TR 36.873 Table 6-1), RMa and SMa 35 m, InH 0, InF 1 m. A rejected UT is drawn again with its
     O2I state, so the $d_\mathrm{2D,out}$ rule lowers the building share slightly below its nominal value; a building UT
-    of UMi and UMa needs $d_\mathrm{2D} \ge d_\mathrm{2D,in}$ also at `ut` min distance 0
+    of UMi and UMa needs $d_\mathrm{2D} \ge d_\mathrm{2D,in}$ also at `ut` entry `min_distance` 0
   - Height 1.5 m (InH 1 m, InF-HH 3 m); in UMi and UMa buildings $3 (n_\mathrm{fl} - 1) + 1.5$ m with
     $n_\mathrm{fl} \sim U(1, N_\mathrm{fl})$, $N_\mathrm{fl} \sim U(4, 8)$; SMa residential buildings 1 or 2 floors,
     commercial 1 to 5
-  - Speed 3 km/h, in cars (RMa, SMa) 40 km/h; heading uniform in [0°, 360°), bank and tilt 0; direction uniform in
-    azimuth, elevation 0. Calibration orientations by `ut`: TR Table 7.8-2 is tilt 90°, Table 7.8-2A configs B and C
-    tilt 45°, config D tilt 0° and heading 0°
+  - Speed 3 km/h, in cars (RMa, SMa) 40 km/h; heading uniform in [0°, 360°), bank and tilt 0; direction of movement
+    uniform in azimuth, independent of the heading, elevation 0. Angles count from the x-axis towards the y-axis (90° =
+    along y). Calibration orientations by `ut`: TR Table 7.8-2 is tilt 90°, Table 7.8-2A configs B and C tilt 45°,
+    config D tilt 0° and heading 0°
   - O2I states (`indoor`, `floor`, `d2d_in`) for UMi, UMa (80 % in buildings, the others outdoors), RMa (50 % in
     buildings, 50 % in cars) and SMa (80 % in buildings, 90 % of them residential, 20 % in cars), from spatially
     correlated fields at the UT positions (TR 38.901 clause 7.6.3.3); `d2d_in` up to 25 m (UMi, UMa, SMa commercial) or
@@ -1447,7 +1468,7 @@ quadriga_lib::layout quadriga_lib::generate_layout(const std::string &type, arma
     const qd_geometry_args a{{spacing, "spacing", {"d_x", "d_y"}},
                              {grid, "grid", {"n_x", "n_y", "n_sector"}},
                              {area, "area", {"length", "width", "height"}},
-                             {bs, "bs", {"height", "tilt", "azimuth offset"}},
+                             {bs, "bs", {"height", "tilt", "azimuth_offset"}},
                              ut,
                              indoor,
                              options};
@@ -1509,9 +1530,9 @@ void quadriga_lib::drop_terminals(
 - **`n_ut`** — UTs per cell, or in total with the flag `"global"`, at most 1e7 in total; 0 = no random UTs
 - **`bounds`** *(optional)* — `[x_min, x_max, y_min, y_max]` in [m], finite, `x_min < x_max`, `y_min < y_max`; required
   unless `layout.wrap` has two vectors or `n_ut` is 0
-- **`ut`** *(optional)* — `[height, min distance, speed, bank, tilt, heading]` of the UTs, as in [[generate_layout]];
-  NaN or omitted = the rule of the scenario family of each site
-- **`indoor`** *(optional)* — `[indoor ratio, min floors, max floors, floor height]`, as in [[generate_layout]]; an
+- **`ut`** *(optional)* — `[height, min_distance, speed, bank, tilt, heading, direction]` of the UTs, as in
+  [[generate_layout]]; NaN or omitted = the rule of the scenario family of each site
+- **`indoor`** *(optional)* — `[indoor_ratio, min_floors, max_floors, floor_height]`, as in [[generate_layout]]; an
   entry that no scenario family of the sites uses throws
 - **`ut_pos`** *(optional)* — UTs at given positions in [m], in the coordinates of the Tx nodes, e.g. a line of
   positions from a site. They come first (`UT1`, `UT2`, … in column order), followed by the `n_ut` random UTs; with

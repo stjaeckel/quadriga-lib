@@ -91,10 +91,10 @@ class test_case(unittest.TestCase):
         self.assertEqual(len(b[0]["coeff"]), 3)
         npt.assert_allclose(np.linalg.norm(b[0]["rx_pos"][:, 2] - b[0]["rx_pos"][:, 0]), 0.1, atol=1e-9)
         self.assertEqual(len(quadriga_lib.channel.tr38901(self.bs, self.ut, "UMi", time_grid=[0.002], **kw)[0][0]["coeff"]), 3)
-        c = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMi", 3.5e9, los="nlos", flags=["rays", "wrap", "nolinkgain"], **kw)
+        c = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMi", 3.5e9, flags=["nlos", "rays", "wrap", "nolinkgain"], **kw)
         self.assertTrue(np.all(c[2]["links"]["los"] == 0))
         self.assertIn("path_gain", c[0][0])
-        c_on = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMi", 3.5e9, los="nlos", flags="rays", **kw)[0]
+        c_on = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMi", 3.5e9, flags=["nlos", "rays"], **kw)[0]
         self.assertGreater(np.sum(np.abs(c[0][0]["coeff"][0]) ** 2), 1e4 * np.sum(np.abs(c_on[0]["coeff"][0]) ** 2))  # no path loss
         d = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMi", 3.5e9, indoor=[0.0], flags="rsrp", **kw)
         d_ls = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMi", 3.5e9, indoor=[0.0], **kw)
@@ -107,12 +107,23 @@ class test_case(unittest.TestCase):
         npt.assert_array_equal(f[0]["tx_pos"], quadriga_lib.channel.tr38901(self.bs, self.ut, "UMi", 3.5e9, **kw)[0][0]["rx_pos"])
         g = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMi", 3.5e9, stack=True, **kw)[0]
         self.assertEqual(g[0]["coeff"].ndim, 4)
-        s, _, _, i_s = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMi", 3.5e9, links="site", **kw)
+        s, _, _, i_s = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMi", 3.5e9, flags="site", **kw)
         self.assertEqual(len(s), 9)  # the 3 sectors of the serving site per UT
         npt.assert_array_equal(i_s[1, :], [0, 0, 0, 1, 1, 1, 2, 2, 2])
-        a7, g7, L7, i7 = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMi", 3.5e9, n_ut=1, seed=5, grid=[1], links="all")
+        a7, g7, L7, i7 = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMi", 3.5e9, n_ut=1, seed=5, grid=[1], flags="all")
         self.assertEqual(len(a7), 21 * 21)  # 7 sites x 3 sectors to 21 UTs
         self.assertEqual(L7["pairing"].shape[1], 0)
+        # Speed, heading and direction of placed UTs from ut
+        P = np.array([[50.0, 100.0], [0.0, 0.0], [1.5, 1.5]])
+        _, _, Ld, _ = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", n_ut=0, seed=1, grid=[0], indoor=[0.0], ut_pos=P,
+                                                    ut=[np.nan, np.nan, 2.0, np.nan, np.nan, 180.0, 90.0])
+        npt.assert_allclose(Ld["rx"]["direction"][0], np.pi / 2, atol=1e-12)
+        npt.assert_allclose(Ld["rx"]["orientation"][2], np.pi, atol=1e-12)
+        npt.assert_allclose(Ld["rx"]["speed"], 2.0, atol=0)
+        # Without "los" and "nlos", the states are drawn: UTs from 30 m to 1 km see both
+        Q = np.array([np.linspace(30.0, 1000.0, 20), np.zeros(20), np.full(20, 1.5)])
+        Lq = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", n_ut=0, seed=1, grid=[0], indoor=[0.0], ut_pos=Q)[2]
+        self.assertTrue(0 < np.mean(Lq["links"]["los"]) < 1)
 
     def test_oxygen(self):
         # 60 GHz: gain_dB and the channels as attach_terminals and get_channels_layout with the same flag; off by default
@@ -195,13 +206,13 @@ class test_case(unittest.TestCase):
         # layout keeps them
         P = np.array([[100.0, 300.0, 1751.0], [0.0, 0.0, 0.0], [1.5, 1.5, 1.5]])
         sp = {"GR_enabled": 1, "NumClusters": 1, "SF_sigma": 0}
-        chan, _, layout, _ = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", n_ut=0, seed=1, grid=[0], indoor=[0.0], ut_pos=P, los="los", flags="rays", scenpar=sp)
+        chan, _, layout, _ = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", n_ut=0, seed=1, grid=[0], indoor=[0.0], ut_pos=P, flags=["los", "rays"], scenpar=sp)
         self.assertEqual([np.asarray(c["coeff"][0]).shape[2] for c in chan], [2, 2, 2])
         n = layout["tx"]["pos"].shape[1]
         self.assertEqual(sorted(layout["tx"]["scenpar_override"]), sorted(sp))
         for k, v in sp.items():
             npt.assert_array_equal(layout["tx"]["scenpar_override"][k], np.full(n, float(v)))
-        one = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", n_ut=0, seed=1, grid=[0], indoor=[0.0], ut_pos=P, los="los", flags="rays", scenpar={"NumClusters": 1})[0]
+        one = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", n_ut=0, seed=1, grid=[0], indoor=[0.0], ut_pos=P, flags=["los", "rays"], scenpar={"NumClusters": 1})[0]
         self.assertEqual([np.asarray(c["coeff"][0]).shape[2] for c in one], [1, 1, 1])  # without the ground reflection
         with self.assertRaisesRegex(ValueError, "Input 'scenpar': 'Foo' is not a scenario parameter."):
             quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", grid=[0], scenpar={"Foo": 1})
@@ -220,9 +231,9 @@ class test_case(unittest.TestCase):
     def test_errors(self):
         with self.assertRaisesRegex(ValueError, "Input 'time_grid' must have at most 2 entries"):
             quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", grid=[0], time_grid=[1, 2, 3])
-        with self.assertRaisesRegex(ValueError, "Input 'los' must be 'auto', 'los' or 'nlos'."):
-            quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", los="LOS")
-        with self.assertRaisesRegex(ValueError, "Input 'flags' has the unknown flag 'yes'; allowed: 'rays', 'rsrp', 'nolinkgain', 'uplink', 'oxygen', 'wrap'."):
+        with self.assertRaisesRegex(ValueError, "Input 'flags' cannot have both 'los' and 'nlos'."):
+            quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", flags=["los", "nlos"])
+        with self.assertRaisesRegex(ValueError, "Input 'flags' has the unknown flag 'yes'; allowed: 'site', 'all', 'los', 'nlos', 'rays', 'rsrp',"):
             quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", flags="yes")
 
 

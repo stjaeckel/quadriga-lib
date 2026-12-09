@@ -241,9 +241,9 @@ namespace quadriga_lib
         const double_list &spacing = {},        // [d_x, d_y] in [m]; hexagonal: d_x = ISD
         const double_list &grid = {},           // [n_x, n_y, n_sector]; hexagonal: n_x = rings (0 = one site), n_y unused
         const double_list &area = {},           // [length, width, height] of the hall, floor or road area in [m]
-        const double_list &bs = {},             // [height, tilt, sector azimuth offset] in [m], [deg], [deg]
-        const double_list &ut = {},             // [height, min 2D distance, speed, bank, tilt, heading] in [m], [m], [m/s], [deg]
-        const double_list &indoor = {},         // [indoor ratio, min floors, max floors, floor height in [m]]
+        const double_list &bs = {},             // [height, tilt, azimuth_offset] in [m], [deg], [deg]
+        const double_list &ut = {},             // [height, min_distance, speed, bank, tilt, heading, direction] in [m], [m], [m/s], [deg]
+        const double_list &indoor = {},         // [indoor_ratio, min_floors, max_floors, floor_height in [m]]
         const double_mat &ut_pos = {},          // UT positions in [m], placed before the n_ut random UTs, [3, n_pos]; NaN z = scenario height
         const flag_list &flags = {},            // Options "global" (n_ut in total; without it, n_ut per cell), "urllc" (M.2412_UrbanMacro URLLC)
         const std::unordered_map<std::string, double> &options = {},  // Settings of single presets, e.g. {{"p_residential", 0.8}}
@@ -356,14 +356,12 @@ namespace quadriga_lib
         const double_list &spacing = {},                     // [d_x, d_y] in [m]; hexagonal: d_x = ISD (generate_layout)
         const double_list &grid = {},                        // [n_x, n_y, n_sector]; hexagonal: n_x = rings (generate_layout)
         const double_list &area = {},                        // [length, width, height] of the hall in [m] (generate_layout)
-        const double_list &bs = {},                          // [height, tilt, sector azimuth offset] in [m], [deg], [deg] (generate_layout)
-        const double_list &ut = {},                          // [height, min 2D distance, speed, bank, tilt, heading] in [m], [m], [m/s], [deg] (generate_layout)
-        const double_list &indoor = {},                      // [indoor ratio, min floors, max floors, floor height in [m]] (generate_layout)
+        const double_list &bs = {},                          // [height, tilt, azimuth_offset] in [m], [deg], [deg] (generate_layout)
+        const double_list &ut = {},                          // [height, min_distance, speed, bank, tilt, heading, direction] in [m], [m], [m/s], [deg] (generate_layout)
+        const double_list &indoor = {},                      // [indoor_ratio, min_floors, max_floors, floor_height in [m]] (generate_layout)
         const double_list &time_grid = {},                   // [observation_time, update_interval] in [s]; empty = one snapshot; one entry: interval 1 ms
         const std::string &method = "",                      // A method of ssf_rays; "" = "38.901" for one frequency, "38.901_MF" for several
-        const std::string &los = "auto",                     // "auto", "los" or "nlos"
-        const std::string &links = "serving",                // Links returned: "serving" (sector), "site" (its sectors) or "all"
-        const flag_list &flags = {},                         // Options "rays" (one path per ray; without it, taps), "rsrp" (serving sector by RSRP), "nolinkgain" (no path loss, O2I loss, SF in the coefficients), "uplink" (UT as Tx), "oxygen" (TR 38.901 clause 7.6.1), "wrap" (wrap-around images), "sns" (visibility regions), "global" (n_ut in total)
+        const flag_list &flags = {},                         // Options "site", "all" (links returned; none: the serving sector), "los", "nlos" (state of all links; none: drawn), "rays" (one path per ray; without it, taps), "rsrp" (serving sector by RSRP), "nolinkgain" (no path loss, O2I loss, SF in the coefficients), "uplink" (UT as Tx), "oxygen" (TR 38.901 clause 7.6.1), "wrap" (wrap-around images), "sns" (visibility regions), "global" (n_ut in total)
         double o2i_low = NAN,                                // Share of the low-loss building model, 0 to 1; NaN = family value
         double bandwidth = 0.0,                              // Bandwidth in [Hz] for the rays per cluster of the _LB methods (init_link_states); 0 = array size only
         arma::uword n_ray_max = 100,                         // Upper limit of the rays per cluster of the _LB methods

@@ -32,9 +32,9 @@ layout_out = quadriga_lib.drop_terminals( layout_in, n_ut, bounds, ut, indoor, u
 - **`n_ut`** — UTs per cell, or in total with the flag `'global'`, at most 1e7 in total; 0 = no random UTs
 - **`bounds`** — `[x_min, x_max, y_min, y_max]` in [m], finite, `x_min < x_max`, `y_min < y_max`; required unless
   `layout_in.wrap` has two vectors or `n_ut` is 0; default: `[]`
-- **`ut`** — `[height, min distance, speed, bank, tilt, heading]` of the UTs, as in [[generate_layout]]; NaN or
-  omitted = the rule of the scenario family of each site; default: `[]`
-- **`indoor`** — `[indoor ratio, min floors, max floors, floor height]`, as in [[generate_layout]]; an entry that no
+- **`ut`** — `[height, min_distance, speed, bank, tilt, heading, direction]` of the UTs, as in [[generate_layout]];
+  NaN or omitted = the rule of the scenario family of each site; default: `[]`
+- **`indoor`** — `[indoor_ratio, min_floors, max_floors, floor_height]`, as in [[generate_layout]]; an entry that no
   scenario family of the sites uses raises an error; default: `[]`
 - **`ut_pos`** — UTs at given positions in [m], in the coordinates of the Tx nodes, e.g. a line of positions from a
   site. They come first (`UT1`, `UT2`, … in column order), followed by the `n_ut` random UTs; with `n_ut` = 0 there are
