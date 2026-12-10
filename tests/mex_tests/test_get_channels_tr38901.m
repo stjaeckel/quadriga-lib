@@ -172,7 +172,7 @@ assert_throws( @() quadriga_lib.get_channels_tr38901( bs, ut ), 'Wrong number of
 assert_throws( @() quadriga_lib.get_channels_tr38901( bs, ut, '38.901_UMa' ), 'Input ''scenario'' must be ''UMa'', ' );   % C++, short names only
 assert_throws( @() quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 1, 1, [], 0, [], [], [], [], [], '', [], NaN, [], [], [], {}, 1 ), 'Wrong number of input arguments.' );
 assert_throws( @() call( [ true, false ] ), 'Input ''flags'' must be a char array, a string or a cell array of strings.' );
-assert_throws( @() call( 'y' ), 'Input ''flags'' has the unknown flag ''y''; allowed: ''site'', ''all'', ''los'', ''nlos'', ''rays'', ''rsrp'', ''nolinkgain'', ''uplink'', ''oxygen'', ''wrap'', ''sns'', ''blockage'', ''selfblock'', ''grip'', ''global''.' );   % C++
+assert_throws( @() call( 'y' ), 'Input ''flags'' has the unknown flag ''y''; allowed: ''site'', ''all'', ''los'', ''nlos'', ''rays'', ''rsrp'', ''nolinkgain'', ''uplink'', ''oxygen'', ''wrap'', ''sns'', ''nearfield'', ''blockage'', ''selfblock'', ''grip'', ''global''.' );   % C++
 assert_throws( @() call( [], 2 ), 'Input ''o2i_low'' must be in [0, 1], or NaN.' );                                    % C++, input 16
 assert_throws( @() call( [], NaN, [ NaN, 4e8 ] ), 'Input ''anchor'': entry ''bandwidth'' applies to the methods' );   % C++, input 17
 assert_throws( @() call( [], NaN, [], [], [], 5 ), 'Input ''config_dirs'' must be a cell array of strings.' );         % input 20

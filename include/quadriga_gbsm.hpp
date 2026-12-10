@@ -79,7 +79,7 @@ namespace quadriga_lib
 
     // Draw the SOS phases of one random set of a BS site and scenario: the random phases of the sinusoids of its n_gen
     // generators, and on request the random rotation of its frequency set (pass both on to gbsm_draw)
-    // - Set types: "lsf" large-scale values, "cluster" cluster values, "sns" cluster values with the visibility regions,
+    // - Set types: "lsf" large-scale values, "cluster" cluster values (also near-field scales and visibility regions),
     //   "clsf" per-cluster shadowing of one frequency, "ray" ray values; generators and columns: see the random sets
     // - The SOS phases and the rotation are a fixed function of seed, set_type and i_freq (within rounding); the sets are
     //   independent; bias-removed "lsf" phases also depend on whether the rotation is requested
@@ -87,7 +87,7 @@ namespace quadriga_lib
     // - Returns the SOS phases in [rad], [n_coeff, n_gen, 2]; slice 0 = Rx side, slice 1 = Tx side
     arma::cube gbsm_init(
         const std::unordered_map<std::string, double> &scenpar, // Scenario parameters (decorrelation distances; NumClusters; NumSubPaths for "ray")
-        const std::string &set_type,                            // "lsf", "cluster", "sns", "clsf" or "ray"
+        const std::string &set_type,                            // "lsf", "cluster", "clsf" or "ray"
         const flag_list &flags = {},                            // "lsf" bias removal: options "dual" (Tx side a second device), "3d" (3D mode; without: 2D, TR)
         arma::sword i_freq = -1,                                // "clsf": frequency index, >= 0; "ray": -1 = one set for all frequencies, k = set of frequency k; else ignored
         arma::sword seed = -1,                                  // Seed of the site and scenario, the same for all set types; -1 = system random device
@@ -194,7 +194,7 @@ namespace quadriga_lib
         const double_mat &tx_pos,                               // Tx positions in [m], [3, 1], [1, 3] or [3, n_link]
         const double_mat &rx_pos,                               // Rx positions in [m], [3, n_link]
         const arma::cube &lsp,                                  // LSPs from lsp_generate, [n_link, n_freq, 8]
-        const arma::mat &rnd,                                   // Shared cluster set from gbsm_draw ("cluster", set_id = -1), [n_link, 9·N]
+        const arma::mat &rnd,                                   // Shared cluster set from gbsm_draw ("cluster", set_id = -1), [n_link, 14·N + 5] or its first 9·N columns
         arma::cube &delay,                                      // Output: Delays in [s], [n_link, n_slot, n_freq] for 38.901_MF, else [n_link, n_slot, 1]
         arma::cube &power,                                      // Output: Powers (linear), [n_link, n_slot, n_freq]
         arma::cube &aod,                                        // Output: Azimuth of departure in [rad], [n_link, n_slot, n_freq] for 38.901_MF, else [n_link, n_slot, 1]
@@ -237,6 +237,8 @@ namespace quadriga_lib
         arma::u32_vec fallback;        // 1 = no exact scatterer pair, scatterers at d_min, path longer than delay, [n_ray]; empty until ssf_scatterers
         arma::cube vis_region;         // Visibility region at the Tx array per ray (TR 38.901 7.6.14.1.3): azimuth of the visible side in [rad] (GCS),
                                        // vertical side (+1 upper, -1 lower), a/W, b/H; [4, n_ray, n_freq]; empty = all elements see all rays
+        arma::mat nf_scale;            // Near-field scale per ray (TR 38.901 7.6.13): source at nf_scale · path length from the Tx along the departure
+                                       // direction; LOS and GR 1, NLOS s_TRP in [0, 1], NaN = plane wave; [n_ray, n_freq]; empty = plane waves
         gbsm_rays() {};                // Default constructor
 
         arma::uword n_ray() const;                     // Number of rays, length of 'delay'
@@ -271,11 +273,11 @@ namespace quadriga_lib
         const arma::cube &aoa,                                  // Cluster AOA from ssf_clusters, size as 'delay'
         const arma::cube &eoa,                                  // Cluster EOA from ssf_clusters, size as 'delay'
         const arma::cube &rnd_ray,                              // "ray" sets from gbsm_draw, [n_link, n_gen, n_freq] (TR methods: slice k = set k), [n_link, n_gen, 1] (TR methods: set i_freq; quadriga: set -1)
-        const flag_list &flags = {},                            // Options "nophase" (all initial phases 0), "polvar" (TR 7.6.16 polarization power variability; TR methods only), "sns" (visibility regions at the Tx, TR 7.6.14.1.3: writes rays.vis_region)
+        const flag_list &flags = {},                            // Options "nophase" (all initial phases 0), "polvar" (TR 7.6.16 polarization power variability; TR methods only), "sns" (visibility regions at the Tx, TR 7.6.14.1.3: writes rays.vis_region), "nearfield" (near field, TR 7.6.13: writes rays.nf_scale)
         const std::string &method = "38.901",                   // "38.901", "38.901_MF", "38.901_LB", "38.901_MF_LB" or "quadriga"
         arma::uword i_freq = 0,                                 // TR methods: index into center_freq and slice of rnd_ray, 0-based; quadriga: must be 0
         const arma::cx_mat &gr_eps = {},                        // Optional: Ground permittivity from lsp_generate, [n_link, n_freq]; required if GR_enabled
-        const arma::mat &rnd_cluster = {});                     // Optional: shared "cluster" set with the SNS columns (gbsm_init flag "sns"), [n_link, 13·N + 5]; required by "sns"
+        const arma::mat &rnd_cluster = {});                     // Optional: shared "cluster" set from gbsm_draw, [n_link, 14·N + 5]; required by "sns" and "nearfield"
 
     // Antenna-free paths of one link at one position
     // - "phase": use the outputs with get_channels_planar and the arrays at the positions of 'rays' (the displacement

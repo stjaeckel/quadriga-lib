@@ -186,6 +186,17 @@ static inline void qd_gbsm_check_gr(const arma::cx_mat &gr_eps, arma::uword n_li
         throw std::invalid_argument("Ground reflection requires z >= 0 in 'tx_pos' and 'rx_pos'.");
 }
 
+// Column layout of the shared "cluster" set (gbsm_draw set table) for N NLOS clusters: 14·N + 5 columns; 0 to 9·N - 1
+// the cluster values (ssf_clusters), 9·N to 10·N - 1 the near-field uniforms (ssf_rays "nearfield", TR 38.901 clause
+// 7.6.13), from 10·N the 4·N + 5 columns of the visibility regions (ssf_rays "sns", clause 7.6.14.1.3)
+// Used by:
+// - gbsm_phases.cpp (qd_gbsm_n_gen, qd_gbsm_gen_cluster)
+// - ssf_clusters.cpp (ssf_clusters)
+// - ssf_rays.cpp (ssf_rays)
+static inline arma::uword qd_gbsm_cluster_cols(arma::uword N) { return 14 * N + 5; }
+static inline arma::uword qd_gbsm_nf_col(arma::uword N) { return 9 * N; }
+static inline arma::uword qd_gbsm_sns_col(arma::uword N) { return 10 * N; }
+
 // Counts of the ray level of a completed scenpar (output of scenpar_validate; a missing key throws
 // std::out_of_range): N = NumClusters - 1 NLOS clusters, M = NumSubPaths rays per cluster, G = 1 if GR_enabled > 0
 // else 0, n_ray = 1 + G + N·M rays per link (LOS, GR, then ray m of cluster n at 1 + G + n·M + m) and

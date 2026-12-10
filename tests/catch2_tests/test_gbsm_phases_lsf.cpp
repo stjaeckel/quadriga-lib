@@ -436,7 +436,7 @@ TEST_CASE("gbsm_init - input validation")
         {
             INFO("set_type " << t);
             CHECK_THROWS_MATCHES(keep = quadriga_lib::gbsm_init(sp, t, {}, -5, -2, "Comb999", tx, rx), std::invalid_argument,
-                                 Message("Input 'set_type' must be 'lsf', 'cluster', 'sns', 'clsf' or 'ray'."));
+                                 Message("Input 'set_type' must be 'lsf', 'cluster', 'clsf' or 'ray'."));
         }
         CHECK(keep.n_rows == 2);
         CHECK(arma::all(arma::vectorise(keep) == 1.0));

@@ -216,7 +216,7 @@ class test_case(unittest.TestCase):
         kw = dict(method="38.901", rnd_freq=self.rnd_f)
         of = f(self.sp, np.asfortranarray(TX), np.asfortranarray(RX), np.asfortranarray(self.lsp),
                np.asfortranarray(self.rnd), method="38.901", rnd_freq=np.asfortranarray(self.rnd_f))
-        big = np.zeros((8, 2 * 9 * self.N))
+        big = np.zeros((8, 2 * self.rnd.shape[1]))
         big[::2, ::2] = self.rnd
         os_ = f(self.sp, TX, RX, self.lsp, big[::2, ::2], method="38.901", rnd_freq=self.rnd_f)  # strided view
         o32 = f(self.sp, TX.astype(np.float32), RX.astype(np.float32), *args[3:], **kw)  # positions exact in float32
@@ -239,7 +239,7 @@ class test_case(unittest.TestCase):
         self.assertIn("Input 'method' must be '38.901', '38.901_MF', '38.901_LB', '38.901_MF_LB' or 'quadriga'.", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
             f(self.sp, TX, RX, self.lsp, self.rnd[:, 1:], method="quadriga")
-        self.assertIn("Input 'rnd' must have size [n_link, 108] or [n_link, 161].", str(ctx.exception))
+        self.assertIn("Input 'rnd' must have size [n_link, 173] or [n_link, 108].", str(ctx.exception))
         with self.assertRaises(TypeError):
             f(self.sp, TX, RX, self.lsp)
         with self.assertRaises(TypeError):

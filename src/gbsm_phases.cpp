@@ -5,7 +5,6 @@
 #include "quadriga_gbsm.hpp"
 #include "qd_helpers_shared.hpp"
 #include "qd_helpers_gbsm.hpp"
-#include "qd_helpers_sns.hpp"
 #include "qd_helpers_sos.hpp"
 #include "quadriga_sos.hpp"
 
@@ -50,32 +49,30 @@ namespace
         return qd_sos_preset_lookup(preset, type, n_coeff) ? n_coeff : 0;
     }
 
-    // Number of generators n_gen of a random set of a completed scenpar: "lsf" 11; "cluster" 9·N for set_id -1 and N
+    // Number of generators n_gen of a random set of a completed scenpar: "lsf" 11; "cluster" 14·N + 5 for set_id -1 and N
     // for set_id >= 0; "ray" 14·N·M + N for any set_id; 0 for an unknown set type, so that the caller throws its own
     // message in its order of checks
-    // ('sns': the shared "cluster" set with the 4·N + 5 columns of the visibility regions, 13·N + 5 in total)
     arma::uword qd_gbsm_n_gen(const std::unordered_map<std::string, double> &sp, const std::string &set_type,
-                              arma::sword set_id, bool sns = false)
+                              arma::sword set_id)
     {
         if (set_type == "lsf")
             return 11;
         arma::uword N, M, G, n_ray, n_gen;
         qd_gbsm_ray_layout(sp, N, M, G, n_ray, n_gen);
         if (set_type == "cluster")
-            return (set_id < 0) ? 9 * N + (sns ? (arma::uword)qd_sns_n_gen(N) : 0) : N;
+            return (set_id < 0) ? qd_gbsm_cluster_cols(N) : N;
         return (set_type == "ray") ? n_gen : 0;
     }
 
-    // The set types of the API on the internal sets: "lsf"; "cluster" the shared cluster set; "sns" the shared cluster
-    // set with the 4·N + 5 columns of the visibility regions; "clsf" the per-cluster shadowing of frequency i_freq
-    // (the per-frequency cluster set, i_freq >= 0); "ray" the shared ray set (i_freq = -1) or that of frequency i_freq.
-    // Sets 'type' ("lsf", "cluster" or "ray"), 'set_id' (-1 shared, k frequency k) and 'sns'; throws for an unknown
-    // type or an invalid i_freq
-    void qd_gbsm_set(const std::string &set_type, arma::sword i_freq, std::string &type, arma::sword &set_id, bool &sns)
+    // The set types of the API on the internal sets: "lsf"; "cluster" the shared cluster set; "clsf" the per-cluster
+    // shadowing of frequency i_freq (the per-frequency cluster set, i_freq >= 0); "ray" the shared ray set (i_freq = -1)
+    // or that of frequency i_freq. Sets 'type' ("lsf", "cluster" or "ray") and 'set_id' (-1 shared, k frequency k);
+    // throws for an unknown type or an invalid i_freq
+    void qd_gbsm_set(const std::string &set_type, arma::sword i_freq, std::string &type, arma::sword &set_id)
     {
-        sns = false, set_id = -1;
-        if (set_type == "lsf" || set_type == "cluster" || set_type == "sns")
-            type = set_type == "lsf" ? "lsf" : "cluster", sns = set_type == "sns";
+        set_id = -1;
+        if (set_type == "lsf" || set_type == "cluster")
+            type = set_type;
         else if (set_type == "clsf")
         {
             if (i_freq < 0)
@@ -89,7 +86,7 @@ namespace
             type = "ray", set_id = i_freq;
         }
         else
-            throw std::invalid_argument("Input 'set_type' must be 'lsf', 'cluster', 'sns', 'clsf' or 'ray'.");
+            throw std::invalid_argument("Input 'set_type' must be 'lsf', 'cluster', 'clsf' or 'ray'.");
     }
 
     // The flags of gbsm_init and gbsm_draw with "3D" read as "3d"
@@ -137,17 +134,18 @@ namespace
     }
 
     // Generators of the "cluster" sets from a completed scenpar (column layout in the gbsm_draw set table):
-    // set_id = -1 shared set (9·N, with 'sns' 13·N + 5), >= 0 per-frequency set (N); N = NumClusters - 1, empty for
-    // N = 0 (with 'sns': 5); the SNS columns (qd_sns_n_gen) are self-mirrored, Uniform except the delta values
-    std::vector<qd_gbsm_gen> qd_gbsm_gen_cluster(const std::unordered_map<std::string, double> &sp, arma::sword set_id,
-                                                 bool sns = false)
+    // set_id = -1 shared set (14·N + 5, qd_gbsm_cluster_cols), >= 0 per-frequency set (N); N = NumClusters - 1, the
+    // per-frequency set empty for N = 0; the columns from 9·N (near field, visibility regions) are self-mirrored,
+    // Uniform except the SNS delta values
+    std::vector<qd_gbsm_gen> qd_gbsm_gen_cluster(const std::unordered_map<std::string, double> &sp, arma::sword set_id)
     {
         const arma::uword mirror_b[9] = {0, 2, 1, 4, 3, 6, 5, 8, 7};
         const arma::uword N = (arma::uword)sp.at("NumClusters") - 1;
         const double lambda = sp.at("SC_lambda");
         const bool shared = set_id < 0;
 
-        std::vector<qd_gbsm_gen> gen(shared ? 9 * N + (sns ? (arma::uword)qd_sns_n_gen(N) : 0) : N);
+        std::vector<qd_gbsm_gen> gen(shared ? qd_gbsm_cluster_cols(N) : N);
+        const arma::uword s0 = qd_gbsm_sns_col(N); // first SNS column
         for (arma::uword c = 0; c < (arma::uword)gen.size(); ++c)
         {
             gen[c].lambda = (lambda > 0.0) ? lambda : 0.1;
@@ -159,9 +157,9 @@ namespace
                 gen[c].uniform = shared && b == 0;
                 gen[c].mirror = shared ? mirror_b[b] * N + n : c;
             }
-            else // SNS: delta_n at 10·N + n, delta of LOS at 13·N + 1
+            else // near field and SNS: delta_n at s0 + N + n, delta of LOS at s0 + 4·N + 1
             {
-                gen[c].uniform = !((c >= 10 * N && c < 11 * N) || c == 13 * N + 1);
+                gen[c].uniform = !((c >= s0 + N && c < s0 + 2 * N) || c == s0 + 4 * N + 1);
                 gen[c].mirror = c;
             }
         }
@@ -253,10 +251,10 @@ namespace
     //   otherwise (block 14 with different cluster angle spreads) not reciprocal
     struct qd_gbsm_dual
     {
-        arma::uword owner;  // Generator whose phases and Rx table define the field
-        bool swapped;       // true: evaluated with R and T exchanged (partner of the owner)
-        double scale;       // spatial_freq_scale_b of sos_val: Rx-side over Tx-side decorrelation distance of the owner
-        bool reciprocal;    // reciprocal mode of sos_val
+        arma::uword owner; // Generator whose phases and Rx table define the field
+        bool swapped;      // true: evaluated with R and T exchanged (partner of the owner)
+        double scale;      // spatial_freq_scale_b of sos_val: Rx-side over Tx-side decorrelation distance of the owner
+        bool reciprocal;   // reciprocal mode of sos_val
     };
 
     qd_gbsm_dual qd_gbsm_dual_of(const std::vector<qd_gbsm_gen> &gen, arma::uword g)
@@ -467,8 +465,6 @@ namespace
 Geometry-based stochastic model
 SECTION!*/
 
-
-
 /*!MD
 # gbsm_init
 Draw the SOS phases of one random set of a BS site and scenario
@@ -499,7 +495,7 @@ arma::cube quadriga_lib::gbsm_init(
 ## Inputs:
 - **`scenpar`** — Scenario parameters (from [[conf_file_read]]); used: `NumClusters` and `NumSubPaths` (the size of the
   set) and, for the bias removal, the decorrelation distances of the `"lsf"` set
-- **`set_type`** — Random set: `"lsf"`, `"cluster"`, `"sns"`, `"clsf"` or `"ray"`, see [[random_sets]]
+- **`set_type`** — Random set: `"lsf"`, `"cluster"`, `"clsf"` or `"ray"`, see [[random_sets]]
 - **`flags`** *(optional)* — Options of the bias removal ([usage notes](cpp_api.html#sec-general-usage-notes)); default:
   none
   - `"dual"`: Tx and Rx both move, as in [[gbsm_draw]]
@@ -537,9 +533,8 @@ arma::cube quadriga_lib::gbsm_init(
   over drops
 - **Reproducibility**: the SOS phases and the rotation are a fixed function of `seed`, `set_type` and `i_freq`, equal on
   all platforms within rounding (bias-removed `"lsf"` phases within about 2e-14 rad; they also depend on whether the
-  rotation is requested); the sets are independent, `"sns"` holds the columns of `"cluster"`; each scenario of a site
-  needs its own seed
-- **`NumClusters = 1`**: all sets but `"lsf"` and `"sns"` (5 columns) are empty
+  rotation is requested); the sets are independent; each scenario of a site needs its own seed
+- **`NumClusters = 1`**: all sets but `"lsf"` and `"cluster"` (5 columns) are empty
 - **TR 38.901 clause 7.4.4 literally**: the default preset `Exp256` and no positions (no bias removal)
 
 ## See also:
@@ -549,14 +544,14 @@ arma::cube quadriga_lib::gbsm_init(
 MD!*/
 
 arma::cube quadriga_lib::gbsm_init(const std::unordered_map<std::string, double> &scenpar,
-                                          const std::string &set_type_in,
-                                          const flag_list &flags_in,
-                                          arma::sword i_freq,
-                                          arma::sword seed,
-                                          const std::string &preset,
-                                          const double_mat &tx_pos_in,
-                                          const double_mat &rx_pos_in,
-                                          arma::mat *sos_rotation)
+                                   const std::string &set_type_in,
+                                   const flag_list &flags_in,
+                                   arma::sword i_freq,
+                                   arma::sword seed,
+                                   const std::string &preset,
+                                   const double_mat &tx_pos_in,
+                                   const double_mat &rx_pos_in,
+                                   arma::mat *sos_rotation)
 {
     const arma::mat tx_pos = tx_pos_in.view<double>();
     const arma::mat rx_pos = rx_pos_in.view<double>();
@@ -564,8 +559,7 @@ arma::cube quadriga_lib::gbsm_init(const std::unordered_map<std::string, double>
     // Validation
     std::string set_type;
     arma::sword set_id;
-    bool sns;
-    qd_gbsm_set(set_type_in, i_freq, set_type, set_id, sns);
+    qd_gbsm_set(set_type_in, i_freq, set_type, set_id);
     const bool lsf = set_type == "lsf";
     if (seed < -1)
         throw std::invalid_argument("Input 'seed' must be >= -1.");
@@ -596,8 +590,8 @@ arma::cube quadriga_lib::gbsm_init(const std::unordered_map<std::string, double>
     // The decorrelation distances of the "ray" generators are not used here (no bias removal)
     const bool ray = set_type == "ray";
     const std::vector<qd_gbsm_gen> gen = lsf ? qd_gbsm_gen_lsf(sp)
-                                             : (ray ? qd_gbsm_gen_ray(sp, 0.1, 0.1) : qd_gbsm_gen_cluster(sp, set_id, sns));
-    const arma::uword n_gen = qd_gbsm_n_gen(sp, set_type, set_id, sns);
+                                             : (ray ? qd_gbsm_gen_ray(sp, 0.1, 0.1) : qd_gbsm_gen_cluster(sp, set_id));
+    const arma::uword n_gen = qd_gbsm_n_gen(sp, set_type, set_id);
     arma::cube phase(n_coeff, n_gen, 2, arma::fill::none);
     // Seed of a "cluster" or "ray" set (qd_derive_seed): tag set_id + 2 (set_id >= -1), "cluster" 1 shared, 2 + k
     // frequency k; "ray" the same plus 2^63 + 2^32
@@ -679,7 +673,7 @@ arma::mat quadriga_lib::gbsm_draw(
 - **`scenpar`** — Scenario parameters (from [[conf_file_read]]); used: the decorrelation distances of the set (see
   [[random_sets]]), `NumClusters` and `NumSubPaths` (the size of the set) and, for `"ray"`, the `PerClusterDS*` keys,
   `PerClusterAS_A` and `PerClusterAS_D`
-- **`set_type`** — Random set: `"lsf"`, `"cluster"`, `"sns"`, `"clsf"` or `"ray"`; the one used for [[gbsm_init]]
+- **`set_type`** — Random set: `"lsf"`, `"cluster"`, `"clsf"` or `"ray"`; the one used for [[gbsm_init]]
 - **`sos_phase`** — SOS phases (from [[gbsm_init]]), finite; `n_coeff` sinusoids (set by `preset`) for each of the
   `n_gen` columns of the set; `[n_coeff, n_gen, 2]`
 - **`tx_pos`** — Tx positions in [m]; used only with `"dual"`, else it may be empty; `[3, 1]`, `[1, 3]` or `[3, n_link]`
@@ -687,8 +681,7 @@ arma::mat quadriga_lib::gbsm_draw(
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"dual"`: Tx and Rx both move (Notes, **Both ends move**)
   - `"3d"`: 3D mode; without it, 2D mode (TR); `"3D"` is accepted too
-- **`i_freq`** *(optional)* — Frequency index of the set, as for [[gbsm_init]]; not used by `"lsf"`, `"cluster"` and
-  `"sns"`
+- **`i_freq`** *(optional)* — Frequency index of the set, as for [[gbsm_init]]; not used by `"lsf"` and `"cluster"`
 - **`sos_rotation`** *(optional)* — Rotation of the frequency set (from [[gbsm_init]]), orthogonal within 1e-6;
   omitted = no rotation; `[3, 3]`
 - **`preset`** *(optional)* — Preset of [[gbsm_init]]; default: `"Exp256"`
@@ -747,8 +740,7 @@ arma::mat quadriga_lib::gbsm_draw(const std::unordered_map<std::string, double> 
     // Validation, before any output is touched; 'center_freq' is used by the "ray" sets only
     std::string set_type;
     arma::sword set_id;
-    bool sns;
-    qd_gbsm_set(set_type_in, i_freq, set_type, set_id, sns);
+    qd_gbsm_set(set_type_in, i_freq, set_type, set_id);
     const bool lsf = set_type == "lsf";
     const flag_list flags = qd_gbsm_flags(flags_in);
     flags.check({"dual", "3d"});
@@ -768,7 +760,7 @@ arma::mat quadriga_lib::gbsm_draw(const std::unordered_map<std::string, double> 
 
     std::unordered_map<std::string, double> sp = scenpar;
     quadriga_lib::scenpar_validate(sp);
-    const arma::uword n_gen = qd_gbsm_n_gen(sp, set_type, set_id, sns);
+    const arma::uword n_gen = qd_gbsm_n_gen(sp, set_type, set_id);
 
     // An empty set accepts any empty cube (MATLAB passes zeros(n_coeff, 0, 2) as 0x0x0)
     if (n_gen == 0 ? phase.n_elem != 0 : (phase.n_rows != n_coeff || phase.n_cols != n_gen || phase.n_slices != 2))
@@ -831,7 +823,7 @@ arma::mat quadriga_lib::gbsm_draw(const std::unordered_map<std::string, double> 
     }
 
     const std::vector<qd_gbsm_gen> gen = lsf ? qd_gbsm_gen_lsf(sp)
-                                             : (ray ? qd_gbsm_gen_ray(sp, lambda_14, lambda_14_tx) : qd_gbsm_gen_cluster(sp, set_id, sns));
+                                             : (ray ? qd_gbsm_gen_ray(sp, lambda_14, lambda_14_tx) : qd_gbsm_gen_cluster(sp, set_id));
 
     std::vector<arma::mat> freq;
     std::vector<arma::uword> tab;

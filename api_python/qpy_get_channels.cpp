@@ -415,6 +415,10 @@ coeff, delay, aod, eod, aoa, eoa = quadriga_lib.channel.spherical( ..., angles=T
   interactions as in [[qrt_file_read]], is added to the FBS-LBS segment
 - **LOS path**: the path whose length is closest to the Tx-Rx distance, within 0.1 mm; its element pairs use the
   direct line between the elements instead of the FBS and LBS
+- **Ground reflection**: a path whose FBS and LBS are one point, the specular point on the ground z = 0 between the Tx and
+  Rx phase centers (neither below the ground), and whose length is that of the image path, both within the LOS
+  tolerance; each element pair then uses the image of its Tx element below the ground (length, departure and arrival
+  angles) instead of that point
 - **`"losfirst"`**: slot 0 holds the LOS path, with zero power if there is none; a LOS path among the inputs moves
   to slot 0 and leaves a zero-power path in its own slot (input index + 1); the other paths keep their order; with
   `tx_element_gain`, the LOS slot takes the gains of the LOS path found among the inputs, an empty LOS slot none
@@ -597,7 +601,7 @@ coeff, delay = quadriga_lib.channel.multifreq( tx_array, rx_array, tx_pos, tx_or
   the phase along the shorter arc (linear for nearly opposite phases); constant outside the range of each grid
 - **Scalar `polmat`**: only the $F_\theta$ patterns are used,
   $a_l = \sqrt{g_l} \, F_{\theta,r} \, m_l \, F_{\theta,t} \, e^{-j 2\pi f d / c}$ with the complex scalar $m_l$
-- **Paths**: NLOS path length, LOS path, `"losfirst"` and 0 paths as in [[channel.spherical]]
+- **Paths**: NLOS path length, LOS path, ground reflection, `"losfirst"` and 0 paths as in [[channel.spherical]]
 - **Relative delays**: negative delays as in [[channel.spherical]], with $c$ = `propagation_speed`; for sound, this
   affects practically every array, so use absolute delays for [[quantize_delays]]
 - **Delay phase**: the coefficients carry the phase of the absolute path length also with relative delays;
@@ -1105,8 +1109,10 @@ Simulation settings:
   - `"wrap"`: wrap-around images, as in the system-level calibration of TR 38.901; without it (`layout` without wrap
     vectors), each link uses the real site; the random UTs are still dropped in the cells of the site cluster; no effect
     for InH and InF
-  - `"sns"`: visibility regions at the BS arrays (spatial non-stationarity at the TRP, TR 38.901 clause 7.6.14.1.3; flag
-    `"sns"` of [[init_link_states]]) in the channels and, with `"rsrp"`, in the choice of the serving sector
+  - `"sns"`: visibility regions at the BS arrays (spatial non-stationarity, TR 38.901 clause 7.6.14.1.3, see
+    [[ssf_models]]) in the channels and, with `"rsrp"`, in the choice of the serving sector
+  - `"nearfield"`: curved wavefronts at the BS arrays (near field, TR 38.901 clause 7.6.13, see [[ssf_models]]) in the
+    channels and, with `"rsrp"`, in the choice of the serving sector; TR methods only
   - `"blockage"`: four blockers around each UT (blockage model A, TR 38.901 clause 7.6.4.1, see [[ssf_models]]) in
     the channels and, with `"rsrp"`, in the choice of the serving sector; not in the coupling gain
   - `"selfblock"`: the self-blocking region of each UT (see [[ssf_models]]), as `"blockage"`; its mode follows the

@@ -382,8 +382,9 @@ void quadriga_lib::ssf_clusters(
 - **`rx_pos`** — Rx positions in [m]; z >= 0 with ground reflection; `[3, n_link]`
 - **`lsp`** — LSPs (from [[lsp_generate]]); DS, ASD, ASA, ESD, ESA (slices 0, 3 to 6) > 0, KF (slice 1) >= 0;
   `"38.901"`: one frequency, call once per frequency; `[n_link, n_freq, 8]`
-- **`rnd`** — The `"cluster"` set (from [[gbsm_draw]]), columns 0 to N-1 in [0, 1]; `[n_link, 9·N]`, or the `"sns"`
-  set, `[n_link, 13·N + 5]`, of which only the first `9·N` columns are read
+- **`rnd`** — The `"cluster"` set (from [[gbsm_draw]]), `[n_link, 14·N + 5]`. Only its first 9·N columns are used
+  here, so a matrix of just these columns, `[n_link, 9·N]`, is accepted as well; the first N columns (cluster
+  delays) must be in [0, 1]
 - **`method`** *(optional)* — `"38.901"` (default), `"38.901_MF"`, `"38.901_LB"`, `"38.901_MF_LB"` or `"quadriga"`, see
   [[ssf_models]]; the `_LB` methods give the clusters of `"38.901"` and `"38.901_MF"`
 - **`rnd_freq`** *(optional)* — One `"clsf"` set per frequency (from [[gbsm_draw]]), stacked as slices: slice `k` is
@@ -421,8 +422,8 @@ void quadriga_lib::ssf_clusters(
   when `ssf_clusters` is called again at moved positions: cluster angles from separate evaluations change much faster
   than for a moving UT (Model properties in [[ssf_models]])
 - **NLOS file names**: files named NLOS but with `KF_mu > -30` run as LOS (see [[ssf_models]])
-- **`NumClusters = 1`**: `rnd` must be empty (or `[n_link, 5]`, the `"sns"` set); `rnd_freq` and `lsp_anchor` are not
-  used
+- **`NumClusters = 1`**: `rnd` must be empty or `[n_link, 5]` (the `"cluster"` set); `rnd_freq` and
+  `lsp_anchor` are not used
 - **Consistent inputs**: `scenpar`, `lsp`, `rnd` and `rnd_freq` must come from the same scenario; only their sizes are
   checked
 
@@ -487,12 +488,12 @@ void quadriga_lib::ssf_clusters(const std::unordered_map<std::string, double> &s
         throw std::invalid_argument(
             "Input 'lsp' must have one frequency (n_freq = 1) for method '" + method + "'; use a multi-frequency method for several frequencies.");
 
-    // The "sns" set (the cluster set with the visibility-region columns) is accepted; its first 9·N columns are read
-    const arma::uword n_sns = 13 * N + 5;
-    if (N == 0 ? !(rnd.n_elem == 0 || (rnd.n_rows == n_link && rnd.n_cols == n_sns))
-               : (rnd.n_rows != n_link || (rnd.n_cols != 9 * N && rnd.n_cols != n_sns)))
-        throw std::invalid_argument("Input 'rnd' must have size [n_link, " + std::to_string(9 * N) + "] or [n_link, " +
-                                    std::to_string(n_sns) + "].");
+    // The "cluster" set of gbsm_draw, or only its first 9·N columns, which are the ones read
+    const arma::uword n_set = qd_gbsm_cluster_cols(N);
+    if (N == 0 ? !(rnd.n_elem == 0 || (rnd.n_rows == n_link && rnd.n_cols == n_set))
+               : (rnd.n_rows != n_link || (rnd.n_cols != 9 * N && rnd.n_cols != n_set)))
+        throw std::invalid_argument("Input 'rnd' must have size [n_link, " + std::to_string(n_set) + "] or [n_link, " +
+                                    std::to_string(9 * N) + "].");
     if (!rnd.is_finite())
         throw std::invalid_argument("Input 'rnd' must be finite.");
     for (arma::uword i = 0; i < n_link * N; ++i)

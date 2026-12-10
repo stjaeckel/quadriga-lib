@@ -26,7 +26,7 @@ TX = np.array([[0.0, 0.0, 10.0]]).T
 RX = np.array([[60.0, 10.0, 1.5], [-30.0, 80.0, 1.5], [120.0, -40.0, 7.5]]).T
 FC = np.array([6e9, 30e9])
 KEYS = ["method", "tx_pos", "rx_pos", "center_freq", "delay", "power", "aod", "eod", "aoa", "eoa", "polmat",
-        "path_type", "tap", "gr_eps", "fbs_pos", "lbs_pos", "fallback", "vis_region"]
+        "path_type", "tap", "gr_eps", "fbs_pos", "lbs_pos", "fallback", "vis_region", "nf_scale"]
 
 
 def lsps(sp, fc):
@@ -90,7 +90,7 @@ class test_case(unittest.TestCase):
             npt.assert_array_equal(r["tap"][:3], [0, 3, 6])
             self.assertEqual(r["gr_eps"].dtype, np.complex128)
             npt.assert_array_equal(r["gr_eps"], self.gr_eps[l])
-            for k in ["fbs_pos", "lbs_pos", "fallback", "vis_region"]:
+            for k in ["fbs_pos", "lbs_pos", "fallback", "vis_region", "nf_scale"]:
                 self.assertEqual(r[k].size, 0)
             npt.assert_allclose(r["power"][0], self.cl[1][l, 0], atol=1e-14, rtol=0)
 
@@ -187,7 +187,7 @@ class test_case(unittest.TestCase):
         self.assertIn("Flag 'polvar' applies to the TR methods only.", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
             gbsm.ssf_rays(*self.args, flags="random", method="quadriga", gr_eps=self.gr_eps)
-        self.assertIn("Input 'flags' has the unknown flag 'random'; allowed: 'nophase', 'polvar', 'sns'.",
+        self.assertIn("Input 'flags' has the unknown flag 'random'; allowed: 'nophase', 'polvar', 'sns', 'nearfield'.",
                       str(ctx.exception))
         with self.assertRaises(TypeError):
             gbsm.ssf_rays(*self.args, method="quadriga", gr_eps=self.gr_eps, flags=2.5)
@@ -199,20 +199,34 @@ class test_case(unittest.TestCase):
 
 
     def test_sns(self):
-        # Visibility regions at the Tx (TR 38.901 clause 7.6.14.1.3): the "sns" set
+        # Visibility regions at the Tx (TR 38.901 clause 7.6.14.1.3): the "cluster" set
         sp = self.sp
         N = int(sp["NumClusters"]) - 1
-        ph = gbsm.init(sp, "sns", seed=7)
-        self.assertEqual(ph.shape[1], 13 * N + 5)
-        rc = gbsm.draw(sp, "sns", ph, TX, RX)
+        ph = gbsm.init(sp, "cluster", seed=7)
+        self.assertEqual(ph.shape[1], 14 * N + 5)
+        rc = gbsm.draw(sp, "cluster", ph, TX, RX)
         rays = gbsm.ssf_rays(*self.args, flags="sns", method="quadriga", gr_eps=self.gr_eps, rnd_cluster=rc)
         for r in rays:
             self.assertEqual(r["vis_region"].shape, (4, self.n_ray, 2))
             self.assertTrue(np.all((r["vis_region"][2:] >= 0) & (r["vis_region"][2:] <= 1)))
         plain = gbsm.ssf_rays(*self.args, method="quadriga", gr_eps=self.gr_eps)
         self.assertEqual(plain[0]["vis_region"].size, 0)
-        with self.assertRaises(ValueError):  # the set with the SNS columns is required
+        with self.assertRaises(ValueError):  # the cluster set is required
             gbsm.ssf_rays(*self.args, flags="sns", method="quadriga", gr_eps=self.gr_eps)
+
+    def test_nearfield(self):
+        # Near field (TR 38.901 clause 7.6.13): nf_scale (n_ray, n_freq), LOS and GR 1, NLOS in [0, 1]
+        sp = dict(self.sp, NF_k1=2, NF_alpha=1.53, NF_beta=1.42)
+        rc = gbsm.draw(sp, "cluster", gbsm.init(sp, "cluster", seed=7), TX, RX)
+        args = (sp,) + tuple(self.args[1:])
+        rays = gbsm.ssf_rays(*args, flags=["sns", "nearfield"], method="quadriga", gr_eps=self.gr_eps, rnd_cluster=rc)
+        for r in rays:
+            self.assertEqual(r["nf_scale"].shape, (self.n_ray, 2))
+            npt.assert_array_equal(r["nf_scale"][:2], 1.0)
+            self.assertTrue(np.all((r["nf_scale"] >= 0) & (r["nf_scale"] <= 1)))
+            self.assertTrue(np.any(r["nf_scale"] < 1))
+            self.assertEqual(r["vis_region"].shape, (4, self.n_ray, 2))
+        self.assertEqual(gbsm.ssf_rays(*self.args, method="quadriga", gr_eps=self.gr_eps)[0]["nf_scale"].size, 0)
 
 
 if __name__ == "__main__":

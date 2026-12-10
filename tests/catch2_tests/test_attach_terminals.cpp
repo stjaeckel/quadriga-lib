@@ -976,6 +976,49 @@ TEST_CASE("attach_terminals - sns: regions in the rays, the rest unchanged, no Q
     }
 }
 
+// nearfield (TR 38.901 clause 7.6.13) in the layout pipeline: init_link_states keeps the flag, generate_rays writes the
+// near-field scales and leaves all other ray data as without the flag, "drift" (default of "quadriga") throws in the
+// channels, export_rays_qrt refuses the rays
+TEST_CASE("attach_terminals - nearfield: scales in the rays, the rest unchanged, no drift, no QRT export")
+{
+    quadriga_lib::layout L = two_sites(uts().cols(0, 2), {3.5e9, 28.0e9});
+    for (const char *method : {"38.901", "38.901_MF", "quadriga"})
+    {
+        INFO("method " << method);
+        quadriga_lib::layout A = L, B = L;
+        quadriga_lib::init_link_states(A, method);
+        quadriga_lib::init_link_states(B, method, "nearfield");
+        CHECK(!A.links.nearfield);
+        CHECK(B.links.nearfield);
+        const auto ra = quadriga_lib::generate_rays(A), rb = quadriga_lib::generate_rays(B);
+        REQUIRE(ra.size() == rb.size());
+        double d = 0.0;
+        arma::uword n_one = 0, n_beta = 0;
+        for (size_t l = 0; l < ra.size(); ++l)
+            for (size_t f = 0; f < ra[l].size(); ++f)
+            {
+                const auto &a = ra[l][f], &b = rb[l][f];
+                CHECK(a.nf_scale.empty());
+                REQUIRE(b.is_valid() == "");
+                REQUIRE(arma::size(b.nf_scale) == arma::size(b.n_ray(), b.n_freq()));
+                n_one += arma::accu(b.nf_scale == 1.0), n_beta += arma::accu(b.nf_scale < 1.0);
+                REQUIRE(a.n_ray() == b.n_ray());
+                d = std::max({d, arma::abs(a.delay - b.delay).max(), arma::abs(a.power - b.power).max() / a.power.max(),
+                              arma::abs(a.aod - b.aod).max(), arma::abs(a.eoa - b.eoa).max(),
+                              arma::abs(arma::vectorise(a.polmat - b.polmat)).max()});
+            }
+        CHECK(d < 1e-12);
+        CHECK(n_one > 0);
+        CHECK(n_beta > 0);
+        if (std::string(method) == "quadriga")
+            CHECK_THROWS_AS(quadriga_lib::get_channels_from_rays(B, rb), std::invalid_argument);
+        else
+            CHECK_NOTHROW(quadriga_lib::get_channels_from_rays(B, rb));
+        CHECK_THROWS_AS(quadriga_lib::export_rays_qrt("nf_export.qrt", B), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::export_rays_qrt("nf_export.qrt", A, rb), std::invalid_argument);
+    }
+}
+
 TEST_CASE("attach_terminals - RSRP with screens: the power of the phase channel of the first row, screens at its time")
 {
     // One site, one UT on a five-row track from (60, -2, 1.5) at 1 m/s; a tall screen on the LOS ray of the first row at

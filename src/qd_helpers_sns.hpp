@@ -24,14 +24,10 @@
 // Roll-off factor C of Table 7.6.14.1.2-3, the same for all scenarios
 constexpr double qd_sns_C = 13.0;
 
-// Number of SNS columns of the shared "cluster" set for N NLOS clusters: 4 per NLOS cluster, 4 for LOS, 1 for Pr_sns
-// Column layout behind the 9·N columns of the set: x_n at 9·N + n, delta_n at 10·N + n, the draw of a at 11·N + n,
-// the corner at 12·N + n for NLOS cluster n; the same four for LOS at 13·N to 13·N + 3; Pr_sns at 13·N + 4.
-// All Uniform(0, 1) except delta (Normal(0, 1)).
-// Used by:
-// - gbsm_phases.cpp (generators of the "cluster" set)
-// - ssf_rays.cpp (ssf_rays)
-static inline unsigned long long qd_sns_n_gen(unsigned long long N) { return 4ULL * N + 5ULL; }
+// SNS columns of the shared "cluster" set for N NLOS clusters: 4 per NLOS cluster, 4 for LOS, 1 for Pr_sns.
+// Column layout from the first SNS column s0 = 10·N of the set (qd_gbsm_sns_col): x_n at s0 + n, delta_n at
+// s0 + N + n, the draw of a at s0 + 2·N + n, the corner at s0 + 3·N + n for NLOS cluster n; the same four for LOS at
+// s0 + 4·N to s0 + 4·N + 3; Pr_sns at s0 + 4·N + 4. All Uniform(0, 1) except delta (Normal(0, 1)).
 
 // Whether a cluster is affected (Step I): x < Pr_sns with Pr_sns from the normal N(mu, sigma^2) truncated to [0, 1] and
 // drawn from the uniform value u by the inverse CDF. Both sides are compared through the CDF, which is exact and needs
@@ -146,28 +142,28 @@ static inline void qd_sns_amplitudes(const arma::mat &pos, double ux, double uy,
 
 // Regions of the cluster slots of one link at one frequency (ssf_rays slot layout: 0 LOS, 1 GR if G = 1, then the N
 // NLOS clusters); the GR slot takes the region of the LOS slot
-// - P [n_slot], aod [n_slot]: slot powers (linear) and departure azimuths in [rad]; rnd: shared "cluster" set with the
-//   SNS columns [n_link, 13·N + 5], row l
+// - P [n_slot], aod [n_slot]: slot powers (linear) and departure azimuths in [rad]; rnd: shared "cluster" set
+//   [n_link, 14·N + 5], row l, its SNS columns from s0
 // - Writes reg [4, n_slot]
 // Used by:
 // - ssf_rays.cpp (ssf_rays)
 static inline void qd_sns_link_regions(const qd_sns_par &p, const arma::vec &P, const arma::vec &aod, arma::uword G,
-                                       arma::uword N, const arma::mat &rnd, arma::uword l, arma::mat &reg)
+                                       arma::uword N, const arma::mat &rnd, arma::uword s0, arma::uword l, arma::mat &reg)
 {
     const arma::uword n_slot = 1 + G + N, n_cl = N + 1; // clusters: LOS and the NLOS clusters
     arma::vec Pc(n_cl), ac(n_cl);
     arma::mat rc(n_cl, 4);
     Pc(0) = P(0) + (G == 1 ? P(1) : 0.0), ac(0) = aod(0); // LOS: the whole K-factor share (the GR ray takes part of it)
     for (int j = 0; j < 4; ++j)
-        rc(0, j) = rnd(l, 13 * N + j);
+        rc(0, j) = rnd(l, s0 + 4 * N + j);
     for (arma::uword n = 0; n < N; ++n)
     {
         Pc(1 + n) = P(1 + G + n), ac(1 + n) = aod(1 + G + n);
         for (arma::uword j = 0; j < 4; ++j)
-            rc(1 + n, j) = rnd(l, (9 + j) * N + n);
+            rc(1 + n, j) = rnd(l, s0 + j * N + n);
     }
     arma::mat r;
-    qd_sns_regions(p, Pc, ac, rc, rnd(l, 13 * N + 4), r);
+    qd_sns_regions(p, Pc, ac, rc, rnd(l, s0 + 4 * N + 4), r);
     reg.set_size(4, n_slot);
     reg.col(0) = r.col(0);
     if (G == 1)

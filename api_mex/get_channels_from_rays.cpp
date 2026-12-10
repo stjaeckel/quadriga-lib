@@ -82,7 +82,8 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
   the antenna in `layout.antenna`, or its one entry for all bands) and the Tx positions moved by the wrap image of the
   link. Nodes without an antenna use the generic antenna, as do antennas that are not evaluated, except the antennas
   listed under **Evaluation** in [[eval_antennas]]. Rays with `vis_region` apply the visibility regions at the Tx array
-  of each node in its own orientation, so the sectors of a site share the regions of their link
+  of each node in its own orientation, so the sectors of a site share the regions of their link; rays with `nf_scale` the
+  near field ([[ssf_models]])
 - **Screens** (`layout.screens`, see [[layout]]): each path loses the loss of [[screen_loss]] at its snapshot, with the
   screens at the snapshot time, also in the cross-fade ramps
 - **Blockers** (flags `'blockage'` and `'selfblock'` of [[init_link_states]]): the loss of [[blocker_loss]] attenuates each

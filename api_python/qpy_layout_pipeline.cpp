@@ -135,9 +135,12 @@ layout_out = quadriga_lib.layout.init_link_states( layout_in, *, method, flags, 
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
   `None` = none
   - `"polvar"`: polarization power variability of TR 38.901 clause 7.6.16; TR methods only
-  - `"sns"`: visibility regions at the Tx arrays (spatial non-stationarity at the TRP, TR 38.901 clause 7.6.14.1.3, see
-    [[ssf_models]]), stored in the links as `sns`; [[generate_rays]] then draws the regions, and the channels and the
-    `"rsrp"` rule of [[attach_terminals]] apply them; all methods; a conf without the `SNS_*` keys gives no regions
+  - `"sns"`: visibility regions at the Tx arrays (spatial non-stationarity, TR 38.901 clause 7.6.14.1.3, see
+    [[ssf_models]]); stored in the links as `sns`; [[generate_rays]] draws them, and the channels and the `"rsrp"` rule
+    of [[attach_terminals]] apply them
+  - `"nearfield"`: curved wavefronts at the Tx arrays (near field, TR 38.901 clause 7.6.13, see [[ssf_models]]); stored
+    in the links as `nearfield`; [[generate_rays]] draws them, and the channels and the `"rsrp"` rule of
+    [[attach_terminals]] apply them
   - `"blockage"`: blockers around each terminal (TR 38.901 clause 7.6.4.1, blockage model A; [[ssf_models]]), stored in the
     links as `blockage`
   - `"selfblock"`: the self-blocking region of each terminal ([[ssf_models]]); the mode comes from the grip of its antenna, so
@@ -306,8 +309,9 @@ rays = quadriga_lib.layout.generate_rays( layout, *, i_link, flags, strict )
 - **Chain**: [[gbsm.init]] and [[gbsm.draw]] of the random sets, [[path_loss]] (for `rnd_he` and the SF standard
   deviation), [[lsp_generate]], [[ssf_clusters]], [[ssf_rays]] and, with the flag `"scatterers"`, [[ssf_scatterers]],
   once for the links of one site, image, conf and seed
-- **Visibility regions** (`sns` of the links, flag `"sns"` of [[init_link_states]]): the `"sns"` set of [[random_sets]]
-  and [[ssf_rays]] with the flag `"sns"`, so the rays hold `vis_region`
+- **Visibility regions and near field**: with the flags `"sns"` and `"nearfield"` of [[init_link_states]] (stored in
+  the links of the layout), generate_rays draws both for each link, from the `"cluster"` set of [[random_sets]] and with the same flags
+  of [[ssf_rays]]; the rays then hold `vis_region` and `nf_scale`
 - **Position**: the first row of the segment of the terminal and the site (moved by its wrap image) at the same time; a
   moving site is sampled at the time of the row, without times on the Rx track at the row of the same index. A site with
   more than one row or a speed moves with both ends of its links (flag `"dual"` of [[gbsm.draw]]); the other sites are
@@ -479,7 +483,8 @@ channels, chan_ind = quadriga_lib.layout.get_channels_from_rays( layout, rays, *
   antenna in `layout["antenna"]`, or entry 0 for all bands) and the Tx positions moved by the wrap image of the link.
   Nodes without an antenna use the generic antenna, as do antennas that are not evaluated, except the antennas listed
   under **Evaluation** in [[eval_antennas]]. Rays with `vis_region` apply the visibility regions at the Tx array of each
-  node in its own orientation, so the sectors of a site share the regions of their link
+  node in its own orientation, so the sectors of a site share the regions of their link; rays with `nf_scale` the near
+  field ([[ssf_models]])
 - **Screens** (`layout["screens"]`, see [[layout]]): each path loses the loss of [[screen_loss]] at its snapshot, with
   the screens at the snapshot time, also in the cross-fade ramps
 - **Blockers** (flags `"blockage"` and `"selfblock"` of [[init_link_states]]): the loss of [[blocker_loss]] attenuates each
@@ -600,6 +605,8 @@ chan_site, chan_ind_site = qd.layout.get_channels_layout( layout )   # all secto
   the first row of the Rx node; the coupling gain has no rays and ignores them
 - **Blockers** (flags `"blockage"` and `"selfblock"` of [[init_link_states]]): `"rsrp"` includes their loss at the first
   row of the terminal; the coupling gain ignores them
+- **Visibility regions and near field** (flags `"sns"` and `"nearfield"` of [[init_link_states]]): `"rsrp"` applies them
+  as the channels do; the coupling gain ignores them
 - **Rays**: without `rays`, `"rsrp"` generates the rays of the first segment of each link, at all frequencies of the
   layout and at the cost of one [[generate_rays]] call, from the current `layout["links"]` (also when edited), in
   batches of up to 4096 links that it discards after use. Edited rays must be passed. Passing the rays avoids generating
@@ -698,8 +705,9 @@ shift = quadriga_lib.layout.export_rays_qrt( fn, layout, *, rays, strict )
 - **Pairs**: only the pairs of `layout["pairing"]` (empty: all) are written; the other CIRs of an origin hold no paths
 - **Shift**: the centroid of the site and CIR positions in x and y is subtracted; z is unchanged
 - **Limits of the [QRT file format](formats.html#qrt)**: no tap index and no ground permittivity, so a CIR gives rays,
-  not the taps of the TR, and moving a ground-reflection ray from a file raises an error; no visibility regions, so
-  links drawn with the flag `"sns"` of [[init_link_states]] and rays with `vis_region` raise an error
+  not the taps of the TR, and moving a ground-reflection ray from a file raises an error; no visibility regions and no near
+  field, so links drawn with the flags `"sns"` or `"nearfield"` of [[init_link_states]] and rays with `vis_region` or
+  `nf_scale` raise an error
 - The file is written to `fn + ".part"` and renamed at the end; a failed call leaves an existing file unchanged
 
 ## See also:

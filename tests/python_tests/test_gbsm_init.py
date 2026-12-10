@@ -206,12 +206,13 @@ class test_cluster(unittest.TestCase):
         self.N = int(self.sp["NumClusters"]) - 1
         blk = np.array([0, 2, 1, 4, 3, 6, 5, 8, 7])
         self.mirror = (blk[:, None] * self.N + np.arange(self.N)[None, :]).ravel()
+        self.mirror = np.concatenate([self.mirror, np.arange(9 * self.N, 14 * self.N + 5)])  # self-mirrored from 9 * N
         self.phase = quadriga_lib.gbsm.init(self.sp, "cluster", seed=42)
 
     def test_basic_call(self):
         phase = self.phase
         self.assertIsInstance(phase, np.ndarray)
-        self.assertEqual(phase.shape, (256, 9 * self.N, 2))
+        self.assertEqual(phase.shape, (256, 14 * self.N + 5, 2))
         self.assertEqual(phase.dtype, np.float64)
         self.assertTrue(np.all((phase >= -np.pi) & (phase < np.pi)))
         npt.assert_array_equal(phase[:, :, 1], phase[:, self.mirror, 0])  # slice 1 mirrors slice 0
@@ -221,13 +222,13 @@ class test_cluster(unittest.TestCase):
         # Seeds of the sets: SplitMix64 of the large-scale seed and the set tag (test vectors of the seed rule)
         f = quadriga_lib.gbsm.init
         npt.assert_array_equal(self.phase[:, :, 0],
-                               quadriga_lib.sos.init(256, 9 * self.N, seed=8766244108781592946))
+                               quadriga_lib.sos.init(256, 14 * self.N + 5, seed=8766244108781592946))
         npt.assert_array_equal(f(self.sp, "clsf", seed=42, i_freq=0)[:, :, 0],
                                quadriga_lib.sos.init(256, self.N, seed=4119046106699552547))
         npt.assert_array_equal(f(self.sp, "clsf", seed=42, i_freq=1)[:, :, 0],
                                quadriga_lib.sos.init(256, self.N, seed=9018399064009245349))
         npt.assert_array_equal(f(self.sp, "cluster", seed=0)[:, :, 0],
-                               quadriga_lib.sos.init(256, 9 * self.N, seed=313702574736366215))
+                               quadriga_lib.sos.init(256, 14 * self.N + 5, seed=313702574736366215))
 
     def test_keyword_arguments(self):
         pk = quadriga_lib.gbsm.init( scenpar=self.sp, set_type="cluster", seed=42, preset="Exp256")
@@ -244,14 +245,14 @@ class test_cluster(unittest.TestCase):
         npt.assert_array_equal(f0[:, :, 1], f0[:, :, 0])  # shadowing mirrors itself
         self.assertTrue(np.max(np.abs(f(self.sp, "clsf", seed=42, i_freq=1) - f0)) > 1)
         pc = f(self.sp, "cluster", seed=42, preset="Comb1024")
-        self.assertEqual(pc.shape, (1024, 9 * self.N, 2))
+        self.assertEqual(pc.shape, (1024, 14 * self.N + 5, 2))
 
     def test_scenpar(self):
         f = quadriga_lib.gbsm.init
-        self.assertEqual(f({"NumClusters": 5, "NumClusters_min": 1}, "cluster", seed=42).shape, (256, 36, 2))
+        self.assertEqual(f({"NumClusters": 5, "NumClusters_min": 1}, "cluster", seed=42).shape, (256, 61, 2))
         p0 = f({"NumClusters": 1, "NumClusters_min": 1}, "clsf", seed=42, i_freq=0)  # N = 0: empty set
         self.assertEqual(p0.shape, (256, 0, 2))
-        self.assertEqual(f(None, "cluster", seed=42).shape[1] % 9, 0)  # all defaults
+        self.assertEqual((f(None, "cluster", seed=42).shape[1] - 5) % 14, 0)  # all defaults
 
     def test_errors(self):
         f = quadriga_lib.gbsm.init
@@ -286,7 +287,7 @@ class test_set_types(unittest.TestCase):
         npt.assert_array_equal(f(self.sp, "lsf", seed=7, i_freq=5), self.phase)  # set_id is ignored for "lsf"
         with self.assertRaises(ValueError) as ctx:
             f(self.sp, "LSF", seed=7)
-        self.assertIn("Input 'set_type' must be 'lsf', 'cluster', 'sns', 'clsf' or 'ray'.", str(ctx.exception))
+        self.assertIn("Input 'set_type' must be 'lsf', 'cluster', 'clsf' or 'ray'.", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
             f(self.sp, "cluster", seed=7, rx_pos=np.zeros((3, 3)))
         self.assertIn("Inputs 'tx_pos' and 'rx_pos' are used for set type 'lsf' only.", str(ctx.exception))

@@ -247,7 +247,7 @@ for s = { sg, sn }
     for m = 1 : 3
         assertTrue( isstruct( rays{m} ) );
         assertEqual( size( rays{m} ), [1, 0] );
-        assertEqual( numel( fieldnames( rays{m} ) ), 18 );
+        assertEqual( numel( fieldnames( rays{m} ) ), 19 );
     end
 end
 

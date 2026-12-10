@@ -582,7 +582,7 @@ inline mxArray *qd_mex_any2matlab(const std::any &dset)
 // the others optional (missing = empty), also any field appended later
 inline const std::vector<std::string> qd_mex_gbsm_rays_fields = {
     "method", "tx_pos", "rx_pos", "center_freq", "delay", "power", "aod", "eod", "aoa",
-    "eoa", "polmat", "path_type", "tap", "gr_eps", "fbs_pos", "lbs_pos", "fallback", "vis_region"};
+    "eoa", "polmat", "path_type", "tap", "gr_eps", "fbs_pos", "lbs_pos", "fallback", "vis_region", "nf_scale"};
 inline constexpr size_t qd_mex_gbsm_rays_n_required = 13; // "method" to "tap"
 
 // Element 'n' of a gbsm_rays struct array -> gbsm_rays; the rules of qd_mex_struct2gbsm_rays apply (the struct array
@@ -630,7 +630,7 @@ inline quadriga_lib::gbsm_rays qd_mex_struct2gbsm_rays_at(const mxArray *s, size
     col("path_type", r.path_type), col("tap", r.tap), col("fallback", r.fallback);
     if ((a = get("gr_eps")) != nullptr && !mxIsEmpty(a)) // complex double in place, other input converted
         qd_mex_get_complex_Col<double>(a, var_name + ".gr_eps", r.gr_eps, false);
-    mat("power", r.power), mat("fbs_pos", r.fbs_pos), mat("lbs_pos", r.lbs_pos);
+    mat("power", r.power), mat("fbs_pos", r.fbs_pos), mat("lbs_pos", r.lbs_pos), mat("nf_scale", r.nf_scale);
     if ((a = get("polmat")) != nullptr)
         r.polmat = qd_mex_get_Cube<double>(a, false, var_name + ".polmat");
     if ((a = get("vis_region")) != nullptr && !mxIsEmpty(a))
@@ -782,7 +782,7 @@ inline void qd_mex_layout_put(mxArray *, const char *, const T &, std::integral_
 #define QD_ML_LINKS(X)                                                                                                    \
     X(i_tx, 1) X(i_rx, 1) X(i_segment, 1) X(image, 0) X(i_conf, 1) X(conf_names, 0) X(los, 0) X(indoor, 0) X(floor_id, 0)   \
     X(d2d_in, 0) X(o2i_rnd, 0) X(o2i_model, 1) X(gbsm_seed, 0) X(seed, 2) X(method, 0) X(sos_preset, 0) X(anchor_freq, 2)    \
-    X(polvar, 2) X(sns, 2) X(bandwidth, 2) X(n_ray_max, 2) X(blockage, 0) X(selfblock, 2) X(conf_files, 0) X(layout_hash, 2)
+    X(polvar, 2) X(sns, 2) X(nearfield, 2) X(bandwidth, 2) X(n_ray_max, 2) X(blockage, 0) X(selfblock, 2) X(conf_files, 0) X(layout_hash, 2)
 #define QD_ML_LAYOUT(X)                                                                                                   \
     X(name, 0) X(tx, 2) X(rx, 2) X(links, 2) X(seed, 2) X(center_freq, 0) X(antenna, 2) X(antenna_cols, 0) X(antenna_args, 2) \
     X(wrap, 0) X(pairing, 2) X(screens, 2)
@@ -855,6 +855,8 @@ inline quadriga_lib::layout_links qd_mex_struct2links(const mxArray *s, const st
         o.polvar = qd_mex_get_scalar<bool>(a, var_name + ".polvar", false);
     if (const mxArray *a = qd_mex_layout_get(s, "sns"))
         o.sns = qd_mex_get_scalar<bool>(a, var_name + ".sns", false);
+    if (const mxArray *a = qd_mex_layout_get(s, "nearfield"))
+        o.nearfield = qd_mex_get_scalar<bool>(a, var_name + ".nearfield", false);
     if (const mxArray *a = qd_mex_layout_get(s, "bandwidth"))
         o.bandwidth = qd_mex_get_scalar<double>(a, var_name + ".bandwidth", 0.0);
     if (const mxArray *a = qd_mex_layout_get(s, "n_ray_max"))
@@ -874,6 +876,7 @@ inline mxArray *qd_mex_links2struct(const quadriga_lib::layout_links &o)
     qd_mex_set_field(s, "anchor_freq", qd_mex_copy2matlab(&o.anchor_freq));
     qd_mex_set_field(s, "polvar", mxCreateLogicalScalar(o.polvar));
     qd_mex_set_field(s, "sns", mxCreateLogicalScalar(o.sns));
+    qd_mex_set_field(s, "nearfield", mxCreateLogicalScalar(o.nearfield));
     qd_mex_set_field(s, "bandwidth", qd_mex_copy2matlab(&o.bandwidth));
     qd_mex_set_field(s, "n_ray_max", qd_mex_copy2matlab(&o.n_ray_max));
     qd_mex_set_field(s, "selfblock", mxCreateLogicalScalar(o.selfblock));
@@ -1051,6 +1054,7 @@ inline mxArray *qd_mex_gbsm_rays2struct(const std::vector<quadriga_lib::gbsm_ray
         set("lbs_pos", qd_mex_copy2matlab(&r.lbs_pos));
         set("fallback", qd_mex_copy2matlab(&r.fallback));
         set("vis_region", qd_mex_copy2matlab(&r.vis_region));
+        set("nf_scale", qd_mex_copy2matlab(&r.nf_scale));
     }
     return s;
 }

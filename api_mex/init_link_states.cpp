@@ -33,9 +33,12 @@ layout_out = quadriga_lib.init_link_states( layout_in, method, flags, anchor, o2
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'polvar'`: polarization power variability of TR 38.901 clause 7.6.16; TR methods only
-  - `'sns'`: visibility regions at the Tx arrays (spatial non-stationarity at the TRP, TR 38.901 clause 7.6.14.1.3, see
-    [[ssf_models]]), stored in the links as `sns`; [[generate_rays]] then draws the regions, and the channels and the
-    `'rsrp'` rule of [[attach_terminals]] apply them; all methods; a conf without the `SNS_*` keys gives no regions
+  - `'sns'`: visibility regions at the Tx arrays (spatial non-stationarity, TR 38.901 clause 7.6.14.1.3, see
+    [[ssf_models]]); stored in the links as `sns`; [[generate_rays]] draws them, and the channels and the `'rsrp'` rule
+    of [[attach_terminals]] apply them
+  - `'nearfield'`: curved wavefronts at the Tx arrays (near field, TR 38.901 clause 7.6.13, see [[ssf_models]]); stored
+    in the links as `nearfield`; [[generate_rays]] draws them, and the channels and the `'rsrp'` rule of
+    [[attach_terminals]] apply them
   - `'blockage'`: blockers around each terminal (TR 38.901 clause 7.6.4.1, blockage model A; [[ssf_models]]), stored in the
     links as `blockage`
   - `'selfblock'`: the self-blocking region of each terminal ([[ssf_models]]); the mode comes from the grip of its antenna, so

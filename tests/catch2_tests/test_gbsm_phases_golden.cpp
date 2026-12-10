@@ -130,6 +130,13 @@ namespace
         l = dl[i], c = dc[i];
     }
 
+    // Columns sampled: all, but of the shared "cluster" set only the first 9·N (ssf_clusters); the columns behind them
+    // were added later (near field, visibility regions)
+    arma::uword n_cols(const golden_set &g, const arma::cube &ph)
+    {
+        return (std::string(g.type) == "cluster" && g.set_id < 0) ? 9 * ((ph.n_cols - 5) / 14) : ph.n_cols;
+    }
+
     // The set type of the API: the per-frequency cluster sets are "clsf"
     std::string set_type(const golden_set &g)
     {
@@ -163,7 +170,7 @@ namespace
                 for (int i = 0; i < 8; ++i)
                 {
                     arma::uword r, c, s;
-                    phase_index(ph.n_cols, i, r, c, s);
+                    phase_index(n_cols(g, ph), i, r, c, s);
                     INFO("set " << g.name << ", seed " << seeds[is] << ", value " << i);
                     CHECK(std::abs(ph(r, c, s) - g.phase[is][i]) <= tol);
                     max_diff = std::max(max_diff, std::abs(ph(r, c, s) - g.phase[is][i]));
@@ -197,7 +204,7 @@ namespace
                 for (int i = 0; i < 6; ++i)
                 {
                     arma::uword l, c;
-                    draw_index(rnd[m].n_cols, i, l, c);
+                    draw_index(n_cols(g, ph), i, l, c);
                     INFO("set " << g.name << ", " << mode[m] << ", value " << i);
                     CHECK(std::abs(rnd[m](l, c) - g.draw[m][i]) < 2e-5); // AVX2 vs GENERIC kernel of sos_val
                     max_diff = std::max(max_diff, std::abs(rnd[m](l, c) - g.draw[m][i]));

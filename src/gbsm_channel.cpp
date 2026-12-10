@@ -9,6 +9,44 @@
 #include "qd_helpers_gbsm.hpp"
 #include "qd_helpers_sns.hpp"
 
+// Near-field factors of the NLOS rays at the Tx (TR 38.901 clause 7.6.13, eq. (7.6-47)) for one Tx orientation, applied
+// on top of the plane-wave phase of get_channels_planar: exp(j·k0·((d1 - |d1·r - p|) - r·p)) per Tx element p (GCS,
+// relative to the array centre) and ray of direction r with d1 = s·L (scale s, path length L); (d1 - |d1·r - p|) in the
+// form (2·d1·r·p - |p|²) / (d1 + |d1·r - p|), which does not cancel for large d1
+// - pos_in [3, n_el] element positions (empty: all at the center, no factor); orientation [3]; r_tx [3, n_ray];
+//   L [n_ray]; s [n_ray, 1] (NaN: plane wave); path_type [n_ray]: only NLOS rays (2)
+// - Multiplies G [n_el, n_ray] (empty: ones) by the factors; leaves G unchanged without a finite NLOS scale
+static void qd_nf_tx_gain(const arma::mat &pos_in, const double *orientation, const arma::mat &r_tx,
+                          const arma::vec &L, const arma::mat &s, const arma::u32_vec &path_type, double k0,
+                          arma::cx_mat &G)
+{
+    const arma::uword n_ray = s.n_rows;
+    bool any = false;
+    for (arma::uword r = 0; r < n_ray; ++r)
+        any = any || (path_type(r) == 2 && std::isfinite(s(r, 0)));
+    if (!any || pos_in.n_elem == 0)
+        return;
+    const arma::uword n_el = pos_in.n_cols;
+    arma::mat P = pos_in;
+    qd_rotate_inplace(orientation[0], orientation[1], orientation[2], P.memptr(), n_el);
+    if (G.empty())
+        G.ones(n_el, n_ray);
+    for (arma::uword r = 0; r < n_ray; ++r)
+    {
+        if (path_type(r) != 2 || !std::isfinite(s(r, 0)))
+            continue;
+        const double d1 = s(r, 0) * L(r), *rt = r_tx.colptr(r);
+        for (arma::uword e = 0; e < n_el; ++e)
+        {
+            const double *p = P.colptr(e);
+            const double rp = rt[0] * p[0] + rt[1] * p[1] + rt[2] * p[2], pp = p[0] * p[0] + p[1] * p[1] + p[2] * p[2];
+            const double q = std::sqrt(std::max(d1 * d1 - 2.0 * d1 * rp + pp, 0.0)), den = d1 + q;
+            const double v = (den > 0.0 ? (2.0 * d1 * rp - pp) / den : 0.0) - rp;
+            G(e, r) *= std::complex<double>(std::cos(k0 * v), std::sin(k0 * v));
+        }
+    }
+}
+
 #include <algorithm>
 #include <any>
 #include <cmath>
@@ -110,13 +148,12 @@ With `N = NumClusters - 1` NLOS clusters and `M = NumSubPaths` rays per cluster:
 | Set type | Columns | Content | Used by |
 | --- | --- | --- | --- |
 | `lsf` | 11 | large-scale parameters, absolute TOA, ground permittivity, environment height | [[lsp_generate]] `rnd`, [[path_loss]] `rnd_he` |
-| `cluster` | `9·N` | delays of the clusters, signs and offsets of their angles | [[ssf_clusters]] `rnd` |
-| `sns` | `13·N + 5` | the columns of `cluster`, then the visibility regions (TR 38.901 clause 7.6.14.1.3) | [[ssf_rays]] `rnd_cluster`, [[ssf_clusters]] `rnd` |
+| `cluster` | `14·N + 5` | delays of the clusters, signs and offsets of their angles; near-field scales (TR 38.901 clause 7.6.13) and visibility regions (clause 7.6.14.1.3) | [[ssf_clusters]] `rnd`, [[ssf_rays]] `rnd_cluster` |
 | `clsf` | `N` | per-cluster shadowing at one frequency | [[ssf_clusters]] `rnd_freq` |
 | `ray` | `14·N·M + N` | coupling, XPR, initial phases and polarization variability of the rays; ray delays | [[ssf_rays]] `rnd_ray` |
 
-Sets per method: the TR methods (`"38.901"`, `"38.901_MF"` and the `_LB` methods) use `lsf`, `cluster` (or `sns`), and
-`clsf` and `ray` once per frequency; `"quadriga"` uses `lsf`, `cluster` (or `sns`) and one `ray` set with `i_freq = -1`.
+Sets per method: the TR methods (`"38.901"`, `"38.901_MF"` and the `_LB` methods) use `lsf`, `cluster`, and `clsf` and
+`ray` once per frequency; `"quadriga"` uses `lsf`, `cluster` and one `ray` set with `i_freq = -1`.
 
 - **Frequency index** `i_freq`: `clsf` has one set per frequency `k` (`i_freq = k`, `k >= 0`); `ray` has one set for all
   frequencies (`i_freq = -1`, method "quadriga") or one per frequency (TR methods); the other sets do not use it
@@ -143,20 +180,20 @@ is in column `b·N + n`:
 | 0 | delay of the cluster | Uniform(0,1) |
 | 1 to 4 | signs of the AOD, AOA, EOD and EOA offsets | Normal(0,1) |
 | 5 to 8 | AOD, AOA, EOD and EOA offsets | Normal(0,1) |
+| 9 | near-field scale $s_\mathrm{TRP}$ of the cluster, by the inverse CDF of its Beta distribution ([[ssf_models]]) | Uniform(0,1) |
 
 `clsf` holds one such block: the shadowing of cluster `n` in column `n`.
 
-**Columns of `sns`**: columns 0 to `9·N - 1` are those of `cluster`; then four values per NLOS cluster `n` and for the
-LOS path, and $\mathrm{Pr}_\mathrm{sns}$, with the symbols of the visibility regions in [[ssf_models]]. These columns
-are self-mirrored (flag `"dual"`, see [[gbsm_draw]]):
+Then the visibility regions: four values per NLOS cluster `n` and for the LOS path, and $\mathrm{Pr}_\mathrm{sns}$, with
+the symbols of [[ssf_models]]. Block 9 and these columns are self-mirrored (flag `"dual"`, see [[gbsm_draw]]):
 
 | Column, NLOS cluster `n` | Column, LOS | Content | Distribution |
 | --- | --- | --- | --- |
-| `9·N + n` | `13·N` | $x_n$; the cluster is affected if $x_n < \mathrm{Pr}_\mathrm{sns}$ | Uniform(0,1) |
-| `10·N + n` | `13·N + 1` | $\delta_n$ | Normal(0,1) |
-| `11·N + n` | `13·N + 2` | the draw of the width part $a/W$ | Uniform(0,1) |
-| `12·N + n` | `13·N + 3` | the corner of the visible rectangle (two equiprobable bits from one value) | Uniform(0,1) |
-| | `13·N + 4` | $\mathrm{Pr}_\mathrm{sns}$ | Uniform(0,1) |
+| `10·N + n` | `14·N` | $x_n$; the cluster is affected if $x_n < \mathrm{Pr}_\mathrm{sns}$ | Uniform(0,1) |
+| `11·N + n` | `14·N + 1` | $\delta_n$ | Normal(0,1) |
+| `12·N + n` | `14·N + 2` | the draw of the width part $a/W$ | Uniform(0,1) |
+| `13·N + n` | `14·N + 3` | the corner of the visible rectangle (two equiprobable bits from one value) | Uniform(0,1) |
+| | `14·N + 4` | $\mathrm{Pr}_\mathrm{sns}$ | Uniform(0,1) |
 
 **Columns of `ray`**: a block is one random quantity with one column per ray `m` (0 to `M - 1`) of NLOS cluster `n` (0
 to `N - 1`), or one column per cluster (block 13); block `b` is in the column given:
@@ -319,7 +356,8 @@ the Tx array, the visibility region. Elements outside it receive the cluster wea
 
 - Which clusters: each cluster is affected with the probability $\mathrm{Pr}_\mathrm{sns}$, drawn once per link from a
   normal distribution with mean `SNS_mu` and variance `SNS_sigma`², truncated to [0, 1] (eq. (7.6-54)). The LOS path
-  counts as one cluster; the GR path shares its region
+  counts as one cluster; the GR path shares its region. A scenario without `SNS_*` values (`SNS_mu` = 0) affects no
+  cluster
 - Size of the region: the stronger the cluster, the larger the part $V_n$ of the array area that sees it in full,
   $$ V_n = A\, e^{-(P^\mathrm{dB}_\mathrm{max} - P^\mathrm{dB}_n)/R} + B + \delta_n $$
   limited to [0, 1], with $P^\mathrm{dB}_n$ the cluster power in dB ($P^\mathrm{dB}_\mathrm{max}$ of the strongest
@@ -337,6 +375,28 @@ the Tx array, the visibility region. Elements outside it receive the cluster wea
   z-axis; $W$ and $H$ are the spans of [[calc_aperture]]. The visible side is the end that points toward the azimuth
   (with `tx_orientation`), so co-sited sectors share a region but see it from their own orientation. A single element
   sees every ray in full
+
+**Near field** (flag `"nearfield"` of [[ssf_rays]], TR 38.901 clause 7.6.13): near a large array the wavefront is
+curved, while a plane wave gives each element only the phase of its projection on the ray direction.
+
+- LOS and GR rays: [[gbsm_channel]] uses the distance of each element pair (eq. (7.6-50); GR from the image of the Tx
+  element below z = 0) and reads the element patterns at the angles of the pair, as [[get_channels_spherical]] does (the
+  optional eq. (7.6-51))
+- NLOS rays: a virtual source at $d_1 = s\, L$ from the Tx center along the departure direction, with $L$ the path
+  length $d_\mathrm{3D} + c\,\tau$ (including the absolute TOA where the scenario has it); Tx element $\mathbf{p}$
+  (relative to the array center) gets the phase $k\,(d_1 - \lvert d_1 \hat{\mathbf{r}} - \mathbf{p} \rvert)$ in place
+  of $k\, \hat{\mathbf{r}} \cdot \mathbf{p}$ (eq. (7.6-47)). The Rx keeps the plane wave (the optional UT side of the TR
+  is not modeled); element delays and amplitudes stay those of the plane wave
+- Scale $s$ (`nf_scale` of [[gbsm_rays]]): 1 for the `NF_k1` clusters of largest power at each frequency (equal
+  powers: lower index first), else drawn from Beta(`NF_alpha`, `NF_beta`) by the inverse CDF of block 9 of the
+  `cluster` set ([[random_sets]]), once per cluster and the same at all frequencies; LOS and GR 1. A scenario without
+  `NF_*` values (both Beta parameters 0, e.g. RMa and SMa) gives NaN for the NLOS rays: plane waves, while LOS and GR
+  stay exact
+- Validity: the model sets phases only, so sources closer than about twice the array size get no change of amplitude or
+  pattern across the array; [[get_channels_spherical]] with scatterers includes them. Each ray uses its own delay in
+  $L$ (the TR the cluster delay for the weaker clusters; they differ in the `_LB` methods only)
+- Path model `"phase"` only: rays with `nf_scale` throw with `"drift"`, which curves the wavefronts by its own
+  scatterers; within a segment the element terms stay those of the ray-data positions
 
 **Ground reflection** (TR 38.901 clause 7.6.8, key `GR_enabled`): a specular reflection on the plane z = 0, in addition
 to the LOS path and the NLOS clusters:
@@ -535,11 +595,13 @@ channel<double> quadriga_lib::gbsm_channel(
   1 or `n_snap` columns, `link_gain_dB` and `kf_ratio` 1 or `n_snap` entries, `ray_loss_dB` 1 or `n_snap` columns; one
   column or entry applies to all snapshots. A static link with a gain per snapshot repeats its position
 - **Visibility regions** of the rays (`vis_region`) weight the Tx elements, see [[gbsm_rays]]
+- **Near field** (`nf_scale` of the rays, path model `"phase"` only): LOS and GR from the distance of each element pair
+  ([[get_channels_spherical]]), NLOS with a virtual source at the Tx, see [[ssf_models]]
 - **Power**: the path powers are the ray powers with the link gain, the K-factor rescale and `ray_loss_dB`; they are not
   scaled to a total of 1. `initial_position` of the result stays 0
 - **Errors**: throws `std::invalid_argument` for an invalid `tx_array` or `rx_array`, invalid `rays` (the `is_valid()`
-  message), `"drift"` without scatterers or with a GR ray at moved ends without permittivity or below z = 0, and a
-  column or entry count other than 1 or `n_snap`
+  message), `"drift"` without scatterers, with near-field scales or with a GR ray at moved ends without permittivity or
+  below z = 0, and a column or entry count other than 1 or `n_snap`
 
 ## See also:
 - [[ssf_models]] (path model and validity limits)
@@ -604,9 +666,9 @@ quadriga_lib::channel<double> qd_gbsm_channel(const quadriga_lib::arrayant<doubl
     if (!link_gain_dB.is_finite())
         throw std::invalid_argument("Input 'link_gain_dB' must be finite.");
     const bool ox = flags.has("oxygen");
-    const flag_list ph_flags = ox ? flag_list{"phase", "oxygen"} : flag_list("phase"),         // for ssf_paths
-        dr_flags = ox ? flag_list{"drift", "oxygen"} : flag_list("drift"),                     // for ssf_paths
-        abs_flags = flags.has("absolute") ? flag_list("absolute") : flag_list(); // for get_channels_*
+    const flag_list ph_flags = ox ? flag_list{"phase", "oxygen"} : flag_list("phase"), // for ssf_paths
+        dr_flags = ox ? flag_list{"drift", "oxygen"} : flag_list("drift"),             // for ssf_paths
+        abs_flags = flags.has("absolute") ? flag_list("absolute") : flag_list();       // for get_channels_*
     // Positions and orientations as [3, n] (qd_gbsm_cols: [1, 3] is one snapshot); empty = omitted
     const char *pn[4] = {"tx_pos", "rx_pos", "tx_orientation", "rx_orientation"};
     const arma::mat *pp[4] = {&tx_pos, &rx_pos, &tx_orientation, &rx_orientation};
@@ -628,10 +690,7 @@ quadriga_lib::channel<double> qd_gbsm_channel(const quadriga_lib::arrayant<doubl
     if (ray_loss_dB.has_nan() || arma::any(arma::vectorise(ray_loss_dB) == -arma::datum::inf))
         throw std::invalid_argument("Input 'ray_loss_dB' must not be NaN or -Inf.");
     const std::pair<std::string, arma::uword> cnt[7] = {
-        {"tx_pos", pc[0].empty() ? 1 : pc[0].n_cols}, {"rx_pos", pc[1].empty() ? 1 : pc[1].n_cols},
-        {"tx_orientation", pc[2].empty() ? 1 : pc[2].n_cols}, {"rx_orientation", pc[3].empty() ? 1 : pc[3].n_cols},
-        {"link_gain_dB", link_gain_dB.n_elem}, {"kf_ratio", !kf_ratio.empty() ? kf_ratio.n_elem : 1},
-        {"ray_loss_dB", !ray_loss_dB.empty() ? ray_loss_dB.n_cols : 1}};
+        {"tx_pos", pc[0].empty() ? 1 : pc[0].n_cols}, {"rx_pos", pc[1].empty() ? 1 : pc[1].n_cols}, {"tx_orientation", pc[2].empty() ? 1 : pc[2].n_cols}, {"rx_orientation", pc[3].empty() ? 1 : pc[3].n_cols}, {"link_gain_dB", link_gain_dB.n_elem}, {"kf_ratio", !kf_ratio.empty() ? kf_ratio.n_elem : 1}, {"ray_loss_dB", !ray_loss_dB.empty() ? ray_loss_dB.n_cols : 1}};
     for (const auto &c : cnt)
         if (c.second != 1 && c.second != n_snap)
             throw std::invalid_argument("Number of snapshots in '" + c.first + "' must be 1 or " +
@@ -671,6 +730,15 @@ quadriga_lib::channel<double> qd_gbsm_channel(const quadriga_lib::arrayant<doubl
         rr.fallback = rays.fallback.elem(kept);
     if (!rays.vis_region.empty() && n_kept > 0)
         rr.vis_region.set_size(4, n_kept, 1), rr.vis_region.slice(0) = rays.vis_region.slice(i_freq).cols(kept);
+    if (!rays.nf_scale.empty())
+    {
+        if (drift)
+            throw std::invalid_argument("Rays with near-field scales ('nf_scale') need the path model 'phase'; 'drift' "
+                                        "curves the wavefronts by its own scatterers.");
+        rr.nf_scale = arma::mat(n_kept, 1);
+        for (arma::uword r = 0; r < n_kept; ++r)
+            rr.nf_scale(r, 0) = rays.nf_scale(kept(r), i_freq);
+    }
 
     // Visibility regions (TR 38.901 clause 7.6.14.1.3): complex Tx element gains sqrt(alpha) of the kept rays for one Tx
     // orientation; empty without regions or when all elements see all rays
@@ -803,15 +871,52 @@ quadriga_lib::channel<double> qd_gbsm_channel(const quadriga_lib::arrayant<doubl
         }
         const arma::vec ones(n_kept, arma::fill::ones);
         const arma::mat &M0 = rr.polmat.slice(0);
+
+        // Near field (TR 38.901 clause 7.6.13): rows of the LOS and GR rays, computed per element pair by
+        // get_channels_spherical (GR through the image of each Tx element), and the NLOS rays with a finite scale
+        std::vector<arma::uword> nf_rows;
+        for (arma::uword r = 0; r < n_kept && !rr.nf_scale.empty(); ++r)
+            if (rr.path_type(r) != 2 && std::isfinite(rr.nf_scale(r, 0)))
+                nf_rows.push_back(r);
+
+        // Their geometry, the same for all orientations: LOS through a point on the direct line, GR through the specular
+        // point on the ground z = 0
+        const arma::uvec nf_ix(nf_rows);
+        const arma::vec nf_T = arma::vectorise(rays.tx_pos), nf_R = arma::vectorise(rays.rx_pos);
+        arma::mat nf_sc(3, nf_ix.n_elem);
+        for (arma::uword j = 0; j < nf_ix.n_elem; ++j)
+        {
+            const double f = (nf_T(2) + nf_R(2) > 0.0) ? nf_T(2) / (nf_T(2) + nf_R(2)) : 0.5;
+            nf_sc.col(j) = (rr.path_type(nf_ix(j)) == 0) ? arma::vec(0.5 * (nf_T + nf_R))
+                                                         : arma::vec{nf_T(0) + f * (nf_R(0) - nf_T(0)), nf_T(1) + f * (nf_R(1) - nf_T(1)), 0.0};
+        }
+
+        const arma::mat nf_M = M0.cols(nf_ix);
+        const arma::vec nf_g = ones.rows(nf_ix), nf_L = L_ph.rows(nf_ix);
+
         auto unit = [&](arma::uword t)
         {
             const arma::vec To = c.tx_orientation.col(t), Ro = c.rx_orientation.col(t);
+            arma::cx_mat Gt = tx_gain(To);
+            if (!rr.nf_scale.empty())
+                qd_nf_tx_gain(tx_array.element_pos, To.memptr(), r_tx, L_ph, rr.nf_scale,
+                              rr.path_type, k0, Gt);
             get_channels_planar(tx_array, rx_array, rays.tx_pos, To, rays.rx_pos, Ro, rr.aod, rr.eod, rr.aoa, rr.eoa,
-                                ones, L_ph, M0, u_c[t], u_dl[t], fc, abs_flags, tx_gain(To));
+                                ones, L_ph, M0, u_c[t], u_dl[t], fc, abs_flags, Gt);
+            if (nf_ix.empty())
+                return;
+            arma::cx_cube ce;
+            arma::cube de;
+            const arma::cx_mat Ge = Gt.empty() ? arma::cx_mat() : arma::cx_mat(Gt.cols(nf_ix));
+            get_channels_spherical<double>(tx_array, rx_array, nf_T, To, nf_R, Ro, nf_sc, nf_sc, nf_g, nf_L, nf_M, ce, de, fc,
+                                           abs_flags, Ge, nullptr, nullptr, nullptr, nullptr, 1);
+            for (arma::uword j = 0; j < nf_ix.n_elem; ++j)
+                u_c[t].slice(nf_ix(j)) = ce.slice(j), u_dl[t].slice(nf_ix(j)) = de.slice(j);
         };
         const int n_o = (int)o_start.size();
         loop(n_o, n_o > 1 && (arma::uword)n_o * n_kept * n_rx * n_tx >= L_chan,
-             [&](arma::uword s) { unit((arma::uword)o_start[s]); });
+             [&](arma::uword s)
+             { unit((arma::uword)o_start[s]); });
     }
 
     // Snapshot loop. OpenMP pays from 2 snapshots in "drift" (about 1 µs per element pair and path) and from
@@ -966,4 +1071,3 @@ quadriga_lib::channel<double> qd_gbsm_channel(const quadriga_lib::arrayant<doubl
     c.par_names.push_back("ratio_total"), c.par_data.push_back(std::sqrt(ratio(0) * ratio(0) + ratio(1) * ratio(1)));
     return c;
 }
-

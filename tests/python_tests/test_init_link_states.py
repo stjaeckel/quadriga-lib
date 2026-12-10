@@ -191,9 +191,23 @@ class test_case(unittest.TestCase):
         L2 = quadriga_lib.layout.init_link_states(self.L, seed=5, flags="sns")
         self.assertTrue(L2["links"]["sns"])
         self.assertFalse(quadriga_lib.layout.init_link_states(self.L, seed=5)["links"]["sns"])
+        L3 = quadriga_lib.layout.init_link_states(self.L, seed=5, flags="nearfield")
+        self.assertTrue(L3["links"]["nearfield"])
+        self.assertFalse(L2["links"]["nearfield"])
         rays = quadriga_lib.layout.generate_rays(L2)
         r = rays[0][0]
         self.assertEqual(r["vis_region"].shape, (4, r["delay"].size, 1))
+        r3 = quadriga_lib.layout.generate_rays(L3)[0][0]  # the flag is read back from the layout dict
+        self.assertEqual(r3["nf_scale"].shape, (r3["delay"].size, 1))
+        r3s = quadriga_lib.gbsm.ssf_scatterers(r3)[0]  # and from a rays dict
+        np.testing.assert_array_equal(r3s["nf_scale"], r3["nf_scale"])
+        # nf_scale is read from a rays dict: a large panel gives other coefficients than without it
+        panel = quadriga_lib.arrayant.generate_antenna("3gpp", 10.0, center_freq=3.5e9, panel=[8, 8])
+        omni = quadriga_lib.arrayant.generate_antenna("omni", 10.0)
+        c_nf = quadriga_lib.gbsm.channel(panel, omni, r3)[0]
+        c_pw = quadriga_lib.gbsm.channel(panel, omni, dict(r3, nf_scale=np.zeros(0)))[0]
+        a, b = np.asarray(c_nf["coeff"][0]), np.asarray(c_pw["coeff"][0])
+        self.assertGreater(np.max(np.abs(a - b)), 1e-3 * np.max(np.abs(b)))
 
 
 if __name__ == "__main__":

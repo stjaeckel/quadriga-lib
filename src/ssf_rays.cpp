@@ -112,7 +112,7 @@ std::vector<gbsm_rays> quadriga_lib::ssf_rays(
 
 ## Inputs:
 - **`scenpar`** — Scenario parameters (from [[conf_file_read]]); used: `NumClusters`, `NumSubPaths`, the
-  `PerCluster*` keys, `GR_enabled`, `PolVar_sigma`, the `SNS_*` keys with `"sns"`
+  `PerCluster*` keys, `GR_enabled`, `PolVar_sigma`, the `SNS_*` keys with `"sns"`, the `NF_*` keys with `"nearfield"`
 - **`tx_pos`** — Tx positions in [m]; `[3, 1]`, `[1, 3]` or `[3, n_link]`
 - **`rx_pos`** — Rx positions in [m]; `[3, n_link]`
 - **`center_freq`** — Carrier frequencies in [Hz], finite and > 0; `[n_freq]`
@@ -128,15 +128,17 @@ std::vector<gbsm_rays> quadriga_lib::ssf_rays(
   - `"nophase"`: all initial phases 0; without it, random initial phases from the ray set
   - `"polvar"`: TR methods: polarization power variability of TR 38.901 clause 7.6.16 on the NLOS rays, with std
     `PolVar_sigma` (key default 0: no effect)
-  - `"sns"`: draws the visibility regions at the Tx ([[ssf_models]]) into `vis_region` ([[gbsm_rays]]); needs
-    `rnd_cluster`; all methods
+  - `"sns"`: visibility regions at the Tx arrays (spatial non-stationarity, TR 38.901 clause 7.6.14.1.3, see
+    [[ssf_models]]); writes the visibility region of each ray to `vis_region` ([[gbsm_rays]]); needs `rnd_cluster`
+  - `"nearfield"`: curved wavefronts at the Tx arrays (near field, TR 38.901 clause 7.6.13, see [[ssf_models]]); writes
+    the near-field scale of each ray to `nf_scale` ([[gbsm_rays]]); needs `rnd_cluster`
 - **`method`** *(optional)* — Method of [[ssf_clusters]]: `"38.901"`, `"38.901_MF"`, `"38.901_LB"`, `"38.901_MF_LB"` or
   `"quadriga"`, see [[ssf_models]]
 - **`i_freq`** *(optional)* — TR methods: index into `center_freq`, 0-based; `"quadriga"`: must be 0
 - **`gr_eps`** *(optional)* — Complex relative permittivity of the ground, imaginary part <= 0 (from
   [[lsp_generate]]); required if `GR_enabled`, else ignored; `[n_link, n_freq]`
-- **`rnd_cluster`** *(optional)* — The `"sns"` set (from [[gbsm_draw]]); required by the flag `"sns"`, else ignored;
-  `[n_link, 13·N + 5]`
+- **`rnd_cluster`** *(optional)* — The `"cluster"` set (from [[gbsm_draw]]); required by the flags `"sns"` and
+  `"nearfield"`, else ignored; `[n_link, 14·N + 5]`
 
 ## Returns:
 - Ray data, one object per link, TR methods at frequency `i_freq` only (used by [[ssf_scatterers]], [[ssf_paths]],
@@ -154,6 +156,51 @@ std::vector<gbsm_rays> quadriga_lib::ssf_rays(
 - [[gbsm_rays]] (attributes of the output)
 - [[ssf_paths]] (paths of one link)
 MD!*/
+
+// Inverse CDF of the Beta(a, b) distribution (a, b > 0) at u in [0, 1]: bisection of the regularized incomplete beta
+// function I_x(a, b) (continued fraction of Numerical Recipes, eq. 6.4.5, modified Lentz method) to double precision
+static double qd_beta_inv(double u, double a, double b)
+{
+    const double ln_beta = std::lgamma(a) + std::lgamma(b) - std::lgamma(a + b);
+    auto cf = [](double x, double a, double b) // continued fraction of I_x(a, b), valid for x < (a + 1) / (a + b + 2)
+    {
+        const double tiny = 1e-300;
+        double c = 1.0, d = 1.0 - (a + b) * x / (a + 1.0);
+        d = 1.0 / (std::abs(d) < tiny ? tiny : d);
+        double h = d;
+        for (int m = 1; m <= 300; ++m)
+        {
+            const double m2 = 2.0 * m;
+            for (int odd = 0; odd < 2; ++odd)
+            {
+                const double aa = odd == 0 ? m * (b - m) * x / ((a + m2 - 1.0) * (a + m2))
+                                           : -(a + m) * (a + b + m) * x / ((a + m2) * (a + m2 + 1.0));
+                d = 1.0 + aa * d, c = 1.0 + aa / c;
+                d = 1.0 / (std::abs(d) < tiny ? tiny : d), c = std::abs(c) < tiny ? tiny : c;
+                h *= d * c;
+                if (odd == 1 && std::abs(d * c - 1.0) < 1e-16)
+                    return h;
+            }
+        }
+        return h;
+    };
+    auto cdf = [&](double x)
+    {
+        if (x <= 0.0)
+            return 0.0;
+        if (x >= 1.0)
+            return 1.0;
+        const double front = std::exp(a * std::log(x) + b * std::log1p(-x) - ln_beta);
+        return (x < (a + 1.0) / (a + b + 2.0)) ? front * cf(x, a, b) / a : 1.0 - front * cf(1.0 - x, b, a) / b;
+    };
+    double lo = 0.0, hi = 1.0;
+    for (int i = 0; i < 64 && hi - lo > 0.0; ++i)
+    {
+        const double m = 0.5 * (lo + hi);
+        (cdf(m) < u ? lo : hi) = m;
+    }
+    return 0.5 * (lo + hi);
+}
 
 std::vector<quadriga_lib::gbsm_rays> quadriga_lib::ssf_rays(const std::unordered_map<std::string, double> &scenpar,
                                                             const double_mat &tx_pos_in,
@@ -183,9 +230,9 @@ std::vector<quadriga_lib::gbsm_rays> quadriga_lib::ssf_rays(const std::unordered
     const qd_gbsm_method_t mt = qd_gbsm_method(method);
     const bool m_tr = mt.tr, m_mf = mt.mf, m_qd = mt.qd, lb = mt.lb;
     const bool pol_qd = m_qd; // rotation polarization model of QuaDRiGa
-    flags.check({"nophase", "polvar", "sns"});
+    flags.check({"nophase", "polvar", "sns", "nearfield"});
     const bool polvar = flags.has("polvar"), random = !flags.has("nophase");
-    const bool sns = flags.has("sns");
+    const bool sns = flags.has("sns"), nearfield = flags.has("nearfield");
     if (polvar && m_qd)
         throw std::invalid_argument("Flag 'polvar' applies to the TR methods only.");
 
@@ -226,26 +273,36 @@ std::vector<quadriga_lib::gbsm_rays> quadriga_lib::ssf_rays(const std::unordered
                                     std::to_string(n_gen) + ", 1] for 'quadriga'.");
     if (G)
         qd_gbsm_check_gr(gr_eps, n_link, F, tx, rx);
-    // Visibility regions at the Tx (TR 38.901 clause 7.6.14.1.3): the "sns" set of gbsm_draw
+    // Visibility regions at the Tx (TR 38.901 clause 7.6.14.1.3) and near field (clause 7.6.13): the "cluster" set of
+    // gbsm_draw, its columns from 9·N (qd_gbsm_cluster_cols)
+    const arma::uword c_nf = qd_gbsm_nf_col(N), c_sns = qd_gbsm_sns_col(N);
+    if (sns || nearfield)
+    {
+        const arma::uword n_c = qd_gbsm_cluster_cols(N);
+        if (rnd_cluster.n_rows != n_link || rnd_cluster.n_cols != n_c)
+            throw std::invalid_argument("Input 'rnd_cluster' must have size [n_link, " + std::to_string(n_c) +
+                                        "] for 'sns' and 'nearfield': the \"cluster\" set of gbsm_draw.");
+        if (!rnd_cluster.is_finite())
+            throw std::invalid_argument("Input 'rnd_cluster' must be finite.");
+        for (arma::uword c = c_nf; c < n_c; ++c)
+        {
+            if ((c >= c_sns + N && c < c_sns + 2 * N) || c == c_sns + 4 * N + 1) // SNS delta values, Normal
+                continue;
+            if (arma::any(rnd_cluster.col(c) < 0.0) || arma::any(rnd_cluster.col(c) > 1.0))
+                throw std::invalid_argument("Values of the uniform columns of 'rnd_cluster' (from column " +
+                                            std::to_string(c_nf) + ") must be in [0, 1].");
+        }
+    }
     qd_sns_par snsp;
     if (sns)
     {
-        const arma::uword n_c = 9 * N + (arma::uword)qd_sns_n_gen(N);
-        if (rnd_cluster.n_rows != n_link || rnd_cluster.n_cols != n_c)
-            throw std::invalid_argument("Input 'rnd_cluster' must have size [n_link, " + std::to_string(n_c) +
-                                        "] for 'sns': the \"sns\" set of gbsm_draw.");
-        if (!rnd_cluster.is_finite())
-            throw std::invalid_argument("Input 'rnd_cluster' must be finite.");
-        for (arma::uword c = 9 * N; c < n_c; ++c)
-        {
-            if ((c >= 10 * N && c < 11 * N) || c == 13 * N + 1) // delta values, Normal
-                continue;
-            if (arma::any(rnd_cluster.col(c) < 0.0) || arma::any(rnd_cluster.col(c) > 1.0))
-                throw std::invalid_argument("Values of the uniform SNS columns of 'rnd_cluster' must be in [0, 1].");
-        }
         snsp.mu = sp.at("SNS_mu"), snsp.sigma = sp.at("SNS_sigma"), snsp.A = sp.at("SNS_A"), snsp.B = sp.at("SNS_B");
         snsp.R = sp.at("SNS_R"), snsp.delta_std = std::sqrt(sp.at("SNS_delta_var"));
     }
+    // Near field: NF_k1, NF_alpha, NF_beta (both 0: not defined, plane waves for NLOS)
+    const arma::uword nf_k1 = nearfield ? (arma::uword)sp.at("NF_k1") : 0;
+    const double nf_a = nearfield ? sp.at("NF_alpha") : 0.0, nf_b = nearfield ? sp.at("NF_beta") : 0.0;
+    const bool nf_beta = nf_a > 0.0 && nf_b > 0.0;
 
     // Values used: the TR methods read frequency i_freq (geometry slice i_freq for "38.901_MF", else 0), "quadriga"
     // all frequencies
@@ -386,12 +443,40 @@ std::vector<quadriga_lib::gbsm_rays> quadriga_lib::ssf_rays(const std::unordered
             {
                 for (arma::uword s = 0; s < n_slot; ++s)
                     Ps(s) = power(l, s, k);
-                qd_sns_link_regions(snsp, Ps, As, G, N, rnd_cluster, l, reg);
+                qd_sns_link_regions(snsp, Ps, As, G, N, rnd_cluster, c_sns, l, reg);
                 double *V = r.vis_region.slice_memptr(k - k0);
                 for (arma::uword i = 0; i < n_ray; ++i)
                 {
                     const arma::uword s = (i < 1 + G) ? i : 1 + G + (i - 1 - G) / M;
                     std::memcpy(V + 4 * i, reg.colptr(s), 4 * sizeof(double));
+                }
+            }
+        }
+        // Near field (TR 38.901 clause 7.6.13): s = 1 for LOS and GR (exact distances in gbsm_channel), for the NF_k1
+        // clusters of largest power at each frequency (equal powers: lower index first) and Beta(NF_alpha, NF_beta)
+        // of column 9·N + n for the others, shared by the rays of a cluster and by the frequencies; NaN (plane wave)
+        // for the NLOS rays of a scenario without NF values
+        if (nearfield)
+        {
+            r.nf_scale.set_size(n_ray, Fo);
+            std::vector<double> s_n(N);
+            for (arma::uword n = 0; n < N; ++n)
+                s_n[n] = nf_beta ? qd_beta_inv(rnd_cluster(l, c_nf + n), nf_a, nf_b) : arma::datum::nan;
+            std::vector<arma::uword> ord(N);
+            for (arma::uword k = k0; k <= k1; ++k)
+            {
+                double *S = r.nf_scale.colptr(k - k0);
+                for (arma::uword s = 0; s < 1 + G; ++s)
+                    S[s] = 1.0;
+                for (arma::uword n = 0; n < N; ++n)
+                    ord[n] = n;
+                std::stable_sort(ord.begin(), ord.end(), [&](arma::uword a, arma::uword b)
+                                 { return power(l, 1 + G + a, k) > power(l, 1 + G + b, k); });
+                for (arma::uword j = 0; j < N; ++j)
+                {
+                    const double v = (nf_beta && j < nf_k1) ? 1.0 : s_n[ord[j]];
+                    for (arma::uword m = 0; m < M; ++m)
+                        S[1 + G + ord[j] * M + m] = v;
                 }
             }
         }

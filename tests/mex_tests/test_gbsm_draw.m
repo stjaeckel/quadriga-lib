@@ -140,11 +140,11 @@ phase_f = quadriga_lib.gbsm_init( sp, 'clsf', [], 1, 7 );
 rx_pos = [ 0, 0, 1.5; 20, 5, 1.5; 45, -10, 3; 80, 30, 1.5; 3, 4, 10 ]';
 tx_pos = [ 10; 10; 25 ];
 blk = [ 0, 2, 1, 4, 3, 6, 5, 8, 7 ];
-swap = reshape( (0:N-1)' + blk * N + 1, 1, [] );                             % departure <-> arrival blocks
+swap = [ reshape( (0:N-1)' + blk * N + 1, 1, [] ), 9 * N + 1 : 14 * N + 5 ];     % departure <-> arrival blocks
 
 %% Basic call and values
 rnd = quadriga_lib.gbsm_draw( sp, 'cluster', phase, tx_pos, rx_pos );
-assertEqual( size(rnd), [5, 9 * N] );
+assertEqual( size(rnd), [5, 14 * N + 5] );
 assertTrue( isa(rnd, 'double') );
 assertTrue( all( all( rnd(:, 1:N) > 0 & rnd(:, 1:N) < 1 ) ) );               % Uniform delay block
 assertTrue( max(max(abs(rnd(:, N+1:end)))) < 6 && std(rnd(:)) > 0.1 );
@@ -193,7 +193,7 @@ assertEqual( quadriga_lib.gbsm_draw( sp, 'cluster', phase, tx_d, rx_pos ), rnd )
 %% Optional inputs: preset and horizontal
 phase_c = quadriga_lib.gbsm_init( sp, 'cluster', [], 0, 7, 'Comb1024' );
 rc = quadriga_lib.gbsm_draw( sp, 'cluster', phase_c, tx_pos, rx_pos, [], 0, [], 'Comb1024' );
-assertEqual( size(rc), [5, 9 * N] );
+assertEqual( size(rc), [5, 14 * N + 5] );
 assertTrue( max(abs(rc(:) - rnd(:))) > 1e-3 );
 assertEqual( quadriga_lib.gbsm_draw( sp, 'cluster', phase, tx_pos, rx_pos ), rnd );
 rx_z = rx_pos;
@@ -205,10 +205,10 @@ assertTrue( max(abs(r3z(:) - r3(:))) > 1e-3 );                               % 3
 assertEqual( quadriga_lib.gbsm_draw( sp, 'cluster', phase, tx_pos, rx_pos ), rnd );
 assertEqual( quadriga_lib.gbsm_draw( sp, 'cluster', phase, tx_pos, rx_pos ), rnd );
 
-%% scenpar: NumClusters = 1 gives an empty set and accepts an empty phase
+%% scenpar: NumClusters = 1 gives the 5 visibility-region columns of LOS
 sp0 = struct( 'NumClusters', 1, 'NumClusters_min', 1 );
 r0 = quadriga_lib.gbsm_draw( sp0, 'cluster', quadriga_lib.gbsm_init( sp0, 'cluster', [], 0, 7 ) , tx_pos, rx_pos );
-assertTrue( isempty(r0) );
+assertEqual( size(r0), [5, 5] );
 
 %% Outputs: none
 quadriga_lib.gbsm_draw( sp, 'cluster', phase, tx_pos, rx_pos );
@@ -231,7 +231,7 @@ msg_fl = 'Entries in ''floor_id'' must be integers from 0 to 4294967295.';
 assert_throws( @() quadriga_lib.gbsm_draw( sp, 'cluster', phase, tx_pos, rx_pos, [], 0, [], [], [ 0; -1; 0; 0; 0 ] ), msg_fl );
 assert_throws( @() quadriga_lib.gbsm_draw( sp, 'cluster', phase, tx_pos, rx_pos, [], 0, [], [], [ 0; 1.5; 0; 0; 0 ] ), msg_fl );
 assert_throws( @() quadriga_lib.gbsm_draw( sp, 'cluster', phase_f, tx_pos, rx_pos ), ...
-    'Input ''sos_phase'' must have size [256, 108, 2] for preset ''Exp256'' and this set.' );      % C++
+    'Input ''sos_phase'' must have size [256, 173, 2] for preset ''Exp256'' and this set.' );      % C++
 assert_throws( @() quadriga_lib.gbsm_draw( sp, 'clsf', phase, tx_pos, rx_pos, [], 1 ), '[256, 12, 2]' );     % C++
 r0 = quadriga_lib.gbsm_draw( sp, 'cluster', phase, tx_pos, [] );                                  % zero links
 assertEqual( size(r0), [ 0, size(phase, 2) ] );
@@ -258,7 +258,7 @@ pc = quadriga_lib.gbsm_init( sp, 'cluster', [], 0, 7 );
 rc = quadriga_lib.gbsm_draw( sp, 'cluster', pc, tx_pos, rx_pos );
 assertEqual( quadriga_lib.gbsm_draw( sp, 'cluster', pc, tx_pos, rx_pos, [], 0, [], [], [], 3.5e9 ), rc );
 assert_throws( @() quadriga_lib.gbsm_draw( sp, 'rays', ph, tx_pos, rx_pos ), ...
-    'Input ''set_type'' must be ''lsf'', ''cluster'', ''sns'', ''clsf'' or ''ray''.' );                               % C++
+    'Input ''set_type'' must be ''lsf'', ''cluster'', ''clsf'' or ''ray''.' );                               % C++
 
 %% Set type 'ray': [n_link, 14·N·M + N]; center_freq is required by the ray sets; set k reads frequency k
 sr = struct( 'NumClusters', 3, 'NumClusters_min', 1, 'NumSubPaths', 4, 'SC_lambda', 15, ...

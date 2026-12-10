@@ -337,7 +337,7 @@ TEST_CASE("init_link_states - input validation")
         thr(ok(), "quadriga", {}, true, 2e9, "", -1, "Flag 'polvar' applies to the TR methods only.");
         {
             quadriga_lib::layout L = ok();
-            CHECK(qd_layout_throws([&] { quadriga_lib::init_link_states(L, "38.901", "bogus"); }) == "Input 'flags' has the unknown flag 'bogus'; allowed: 'polvar', 'sns', 'blockage', 'selfblock'.");
+            CHECK(qd_layout_throws([&] { quadriga_lib::init_link_states(L, "38.901", "bogus"); }) == "Input 'flags' has the unknown flag 'bogus'; allowed: 'polvar', 'sns', 'nearfield', 'blockage', 'selfblock'.");
         }
         thr(ok(), "38.901_MF", {}, false, 0.0, "", -1, "Input 'anchor': entry 'anchor_freq' must be positive and finite.");
         thr(ok(), "38.901", {}, false, 2e9, "Comb999", -1, "Input 'sos_preset' is not a known preset ('Comb999').");

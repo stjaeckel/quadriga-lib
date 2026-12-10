@@ -54,6 +54,7 @@ State of the propagation links of one realization of a layout
 | `double anchor_freq` | scalar | Anchor frequency of the multi-frequency model in [Hz], default 2e9 |
 | `bool polvar` | scalar | Polarization power variability, default false |
 | `bool sns` | scalar | Visibility regions at the Tx arrays (TR 38.901 clause 7.6.14.1.3), flag `"sns"` of [[init_link_states]], default false |
+| `bool nearfield` | scalar | Curved wavefronts at the Tx arrays (near field, TR 38.901 clause 7.6.13), flag `"nearfield"` of [[init_link_states]], default false |
 | `double bandwidth` | scalar | Bandwidth in [Hz] for the rays per cluster of the `_LB` methods, default 0 (only the array size counts) |
 | `arma::uword n_ray_max` | scalar | Upper limit of the rays per cluster of the `_LB` methods, default 100 |
 | `arma::vec blockage` | `[8]` or empty | Blockers of blockage model A, input `blockage` of [[init_link_states]] (NaN = family value); empty = none |
@@ -472,7 +473,7 @@ static void qd_anchor(const arma::vec &a, double &anchor_freq, double &bandwidth
 
 // Stage 1 into 'K' without changing the layout; get_channels_layout draws local links with it
 static void qd_init_links(const quadriga_lib::layout &L, const std::string &method, const arma::vec &o2i_low, bool polvar, bool sns,
-                          double anchor_freq, double bandwidth, arma::uword n_ray_max, const arma::vec &blockage, bool blockers, bool selfblock,
+                          bool nearfield, double anchor_freq, double bandwidth, arma::uword n_ray_max, const arma::vec &blockage, bool blockers, bool selfblock,
                           const std::string &sos_preset, arma::sword seed, const std::vector<std::string> &config_dirs, quadriga_lib::layout_links &K)
 {
     // Arguments
@@ -769,7 +770,7 @@ static void qd_init_links(const quadriga_lib::layout &L, const std::string &meth
     K.conf_names = conf_names, K.conf_files = conf_files;
     K.o2i_rnd = o2i_rnd, K.o2i_model = o2i_model;
     K.seed = master, K.method = method, K.sos_preset = preset, K.anchor_freq = anchor_freq, K.polvar = polvar;
-    K.sns = sns;
+    K.sns = sns, K.nearfield = nearfield;
     K.bandwidth = bandwidth, K.n_ray_max = n_ray_max;
     if (blockers) // all NaN = family values; a terminal without family needs the given values
     {
@@ -819,9 +820,12 @@ void quadriga_lib::init_link_states(
   (clause 7.6.2.2) or `"quadriga"`, see [[ssf_models]] and [[generate_rays]]
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"polvar"`: polarization power variability of TR 38.901 clause 7.6.16; TR methods only
-  - `"sns"`: visibility regions at the Tx arrays (spatial non-stationarity at the TRP, TR 38.901 clause 7.6.14.1.3, see
-    [[ssf_models]]), stored in `layout.links.sns`; [[generate_rays]] then draws the regions, and the channels and the
-    `"rsrp"` rule of [[attach_terminals]] apply them; all methods; a conf without the `SNS_*` keys gives no regions
+  - `"sns"`: visibility regions at the Tx arrays (spatial non-stationarity, TR 38.901 clause 7.6.14.1.3, see
+    [[ssf_models]]); stored in `layout.links.sns`; [[generate_rays]] draws them, and the channels and the `"rsrp"` rule
+    of [[attach_terminals]] apply them
+  - `"nearfield"`: curved wavefronts at the Tx arrays (near field, TR 38.901 clause 7.6.13, see [[ssf_models]]); stored
+    in `layout.links.nearfield`; [[generate_rays]] draws them, and the channels and the `"rsrp"` rule of
+    [[attach_terminals]] apply them
   - `"blockage"`: blockers around each terminal (TR 38.901 clause 7.6.4.1, blockage model A; [[ssf_models]]), stored in
     `layout.links.blockage`
   - `"selfblock"`: the self-blocking region of each terminal ([[ssf_models]]); the mode comes from the grip of its antenna, so
@@ -923,7 +927,7 @@ void quadriga_lib::init_link_states(layout &layout, const std::string &method, c
                                     const std::vector<std::string> &config_dirs)
 {
     const arma::vec &o2i_low = o2i_low_in.vec();
-    flags.check({"polvar", "sns", "blockage", "selfblock"});
+    flags.check({"polvar", "sns", "nearfield", "blockage", "selfblock"});
     double anchor_freq = 2.0e9, bandwidth = 0.0;
     arma::uword n_ray_max = 100;
     qd_anchor(anchor_in.vec(), anchor_freq, bandwidth, n_ray_max);
@@ -931,7 +935,7 @@ void quadriga_lib::init_link_states(layout &layout, const std::string &method, c
     if (!blockage.is_empty() && !flags.has("blockage"))
         throw std::invalid_argument("Input 'blockage' needs the flag 'blockage'.");
     layout_links K;
-    qd_init_links(layout, method, o2i_low, flags.has("polvar"), flags.has("sns"), anchor_freq, bandwidth, n_ray_max,
+    qd_init_links(layout, method, o2i_low, flags.has("polvar"), flags.has("sns"), flags.has("nearfield"), anchor_freq, bandwidth, n_ray_max,
                   flags.has("blockage") ? arma::vec(blockage) : arma::vec(), flags.has("blockage"), flags.has("selfblock"), sos_preset, seed, config_dirs, K);
     layout.seed = K.seed;
     layout.links = std::move(K);
@@ -1294,8 +1298,8 @@ namespace
             arma::vec toa;
             group_lsp(g, ls, rx, fl, rnd, lsp, &toa, gr ? &gre : nullptr, &eod, &mu, &sg);
             arma::mat rot;
-            // The shared cluster set with the columns of the visibility regions (TR 38.901 clause 7.6.14.1.3) if sns
-            const char *cl_set = K.sns ? "sns" : "cluster";
+            // The shared cluster set, also with the columns of the near field and the visibility regions
+            const char *cl_set = "cluster";
             arma::cube ph = quadriga_lib::gbsm_init(sp, cl_set, {}, -1, G.seed, preset, {}, {}, &rot);
             rc = quadriga_lib::gbsm_draw(sp, cl_set, ph, tx, rx, qd_flags({{"dual", dm}}), -1, rot, preset, fl);
             arma::cube D, P, AOD, EOD, AOA, EOA;
@@ -1308,7 +1312,7 @@ namespace
                 rr = quadriga_lib::gbsm_draw(sp, "ray", ph, tx, rx, qd_flags({{"dual", dm}}), -1, rot, preset, fl, fc);
                 const arma::cube rnd_ray(rr.memptr(), rr.n_rows, rr.n_cols, 1, false, true);
                 rays = quadriga_lib::ssf_rays(sp, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rnd_ray,
-                                              qd_flags({{"sns", K.sns}}), "quadriga", 0, gre, rc);
+                                              qd_flags({{"sns", K.sns}, {"nearfield", K.nearfield}}), "quadriga", 0, gre, rc);
                 for (arma::uword j = 0; j < n; ++j)
                     out[pos[j]].assign(1, std::move(rays[j]));
             }
@@ -1345,7 +1349,7 @@ namespace
                     const arma::cube rr(x.memptr(), x.n_rows, x.n_cols, 1, false, true); // the set of frequency k
                     if (mf)
                         rays = quadriga_lib::ssf_rays(spk, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rr,
-                                                      qd_flags({{"polvar", K.polvar}, {"sns", K.sns}}), K.method, k,
+                                                      qd_flags({{"polvar", K.polvar}, {"sns", K.sns}, {"nearfield", K.nearfield}}), K.method, k,
                                                       gre, rc);
                     else
                     {
@@ -1354,7 +1358,7 @@ namespace
                         const arma::cx_mat grk = gr ? arma::cx_mat(gre.col(k)) : arma::cx_mat();
                         quadriga_lib::ssf_clusters(sp, tx, rx, lk, rc, D, P, AOD, EOD, AOA, EOA, K.method, rfk, {}, ek, toa, grk, o2i);
                         rays = quadriga_lib::ssf_rays(spk, tx, rx, arma::vec{fc(k)}, lk, mk, sk, D, P, AOD, EOD, AOA,
-                                                      EOA, rr, qd_flags({{"polvar", K.polvar}, {"sns", K.sns}}),
+                                                      EOA, rr, qd_flags({{"polvar", K.polvar}, {"sns", K.sns}, {"nearfield", K.nearfield}}),
                                                       K.method, 0, grk, rc);
                     }
                     for (arma::uword j = 0; j < n; ++j)
@@ -2289,8 +2293,9 @@ std::vector<std::vector<gbsm_rays>> quadriga_lib::generate_rays(
 - **Chain**: [[gbsm_init]] and [[gbsm_draw]] of the random sets, [[path_loss]] (for `rnd_he` and the SF standard
   deviation), [[lsp_generate]], [[ssf_clusters]], [[ssf_rays]] and, with the flag `"scatterers"`, [[ssf_scatterers]],
   once for the links of one site, image, conf and seed
-- **Visibility regions** (`layout.links.sns`, flag `"sns"` of [[init_link_states]]): the `"sns"` set of [[random_sets]]
-  and [[ssf_rays]] with the flag `"sns"`, so the rays hold `vis_region`
+- **Visibility regions and near field**: with the flags `"sns"` and `"nearfield"` of [[init_link_states]] (stored in
+  `layout.links`), generate_rays draws both for each link, from the `"cluster"` set of [[random_sets]] and with the same flags
+  of [[ssf_rays]]; the rays then hold `vis_region` and `nf_scale`
 - **Position**: the first row of the segment of the terminal and the site (moved by its wrap image) at the same time; a
   moving site is sampled at the time of the row, without times on the Rx track at the row of the same index. A site with
   more than one row or a speed moves with both ends of its links (flag `"dual"` of [[gbsm_draw]]); the other sites are
@@ -2465,7 +2470,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_from_rays(
   or its only entry for all bands) and the Tx positions moved by the wrap image of the link. Nodes without an antenna
   use the generic antenna, as do antennas that are not evaluated, except the antennas listed under **Evaluation** in
   [[layout]]. Rays with `vis_region` apply the visibility regions at the Tx array of each node in its own orientation,
-  so the sectors of a site share the regions of their link
+  so the sectors of a site share the regions of their link; rays with `nf_scale` the near field ([[ssf_models]])
 - **Screens** (`layout.screens`, see [[layout_screens]]): each path loses the loss of [[screen_loss]] at its snapshot,
   with the screens at the snapshot time, also in the cross-fade ramps
 - **Blockers** (flags `"blockage"` and `"selfblock"` of [[init_link_states]]): the loss of [[blocker_loss]] attenuates each
@@ -2621,7 +2626,7 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_layout(con
             throw std::invalid_argument("Input 'seed' must be -1 when the links of the layout are filled.");
     }
     else
-        qd_init_links(layout, method.empty() ? "38.901" : method, {}, false, false, 2.0e9, 0.0, 100, {}, false, false, "", seed, config_dirs, local);
+        qd_init_links(layout, method.empty() ? "38.901" : method, {}, false, false, false, 2.0e9, 0.0, 100, {}, false, false, "", seed, config_dirs, local);
     qd_pipe P(layout, filled ? layout.links : local, filled);
     const std::vector<char> pair = qd_pairs(P, i_tx_node);
     const bool scatterers = mobility == "drift" || (mobility == "auto" && P.qd);
@@ -2757,6 +2762,8 @@ auto chan_site = quadriga_lib::get_channels_layout(L);   // all sectors of the s
   the first row of the Rx node; the coupling gain has no rays and ignores them
 - **Blockers** (flags `"blockage"` and `"selfblock"` of [[init_link_states]]): `"rsrp"` includes their loss at the first
   row of the terminal; the coupling gain ignores them
+- **Visibility regions and near field** (flags `"sns"` and `"nearfield"` of [[init_link_states]]): `"rsrp"` applies them
+  as the channels do; the coupling gain ignores them
 - **Rays**: without `rays`, `"rsrp"` generates the rays of the first segment of each link, at all frequencies of the
   layout and at the cost of one [[generate_rays]] call, from the current `layout.links` (also when edited), in batches
   of up to 4096 links that it discards after use. Edited rays must be passed. Passing the rays avoids generating them
@@ -3041,8 +3048,9 @@ arma::vec quadriga_lib::export_rays_qrt(
 - **Pairs**: only the pairs of `layout.pairing` (empty: all) are written; the other CIRs of an origin hold no paths
 - **Shift**: the centroid of the site and CIR positions in x and y is subtracted; z is unchanged
 - **Limits of the [QRT file format](formats.html#qrt)**: no tap index and no ground permittivity, so a CIR gives rays,
-  not the taps of the TR, and moving a ground-reflection ray from a file throws; no visibility regions, so links drawn
-  with the flag `"sns"` of [[init_link_states]] and rays with `vis_region` throw
+  not the taps of the TR, and moving a ground-reflection ray from a file throws; no visibility regions and no near
+  field, so links drawn with the flags `"sns"` or `"nearfield"` of [[init_link_states]] and rays with `vis_region` or
+  `nf_scale` throw
 - The file is written to `fn + ".part"` and renamed at the end; a failed call leaves an existing file unchanged
 
 ## See also:
@@ -3059,12 +3067,19 @@ arma::vec quadriga_lib::export_rays_qrt(const std::string &fn, const layout &lay
     if (std::filesystem::is_directory(fn, ec))
         throw std::invalid_argument("Input 'fn' is a folder; give the name of a file.");
     // The visibility regions of the Tx arrays (TR 38.901 clause 7.6.14.1.3) have no place in a QRT file
+    // nor the near-field scales (clause 7.6.13)
     if (layout.links.sns)
         throw std::invalid_argument("QRT files cannot store the visibility regions of 'sns'; draw the link states without this flag to export the rays.");
+    if (layout.links.nearfield)
+        throw std::invalid_argument("QRT files cannot store the near-field scales of 'nearfield'; draw the link states without this flag to export the rays.");
     for (const auto &link : rays)
         for (const auto &r : link)
+        {
             if (!r.vis_region.empty())
                 throw std::invalid_argument("Input 'rays' holds visibility regions ('vis_region'), which QRT files cannot store.");
+            if (!r.nf_scale.empty())
+                throw std::invalid_argument("Input 'rays' holds near-field scales ('nf_scale'), which QRT files cannot store.");
+        }
     qd_pipe P(layout, layout.links, true);
     const qd_export E = qd_export_setup(P, rays);
     arma::mat cp(E.n_cir, 3), co(E.n_cir, 3);

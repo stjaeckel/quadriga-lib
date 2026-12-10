@@ -231,6 +231,10 @@ static inline dtype qd_phase_center_freq(double center_freq)
 // - dist_rx_tx: distance between the TX and RX phase centers
 // - Returns the output slot of the path whose length is closest to dist_rx_tx, within qd_los_tolerance (the true LOS
 //   path); 0 if there is none; only this path uses the direct line between the elements
+// - Ground reflection: an NLOS path with FBS = LBS at the specular point of the phase centers on the ground z = 0
+//   (TX and RX not below it, not both on it) and the length of the image path |RX - TX'|, TX' = (x, y, -z), both within
+//   qd_los_tolerance,
+//   uses the image of each TX element: length |RX_u - TX_s'|, departure towards the image of RX_u, arrival from TX_s'
 // Used by:
 // - get_channels_multifreq.cpp (get_channels_multifreq)
 // - get_channels_spherical.cpp (get_channels_spherical)
@@ -295,6 +299,17 @@ static inline arma::uword qd_channels_spherical_geometry(const arma::Mat<dtype> 
             true_los_path = i_out, shortest_path = std::abs(d_length - dist_rx_tx), has_los = true;
     }
 
+    // Ground reflection: the specular point of the phase centers and the length of the image path
+    const bool above = Tz >= zero && Rz >= zero && Tz + Rz > zero;
+    const dtype f_gr = above ? Tz / (Tz + Rz) : zero;
+    const dtype Gx = Tx + f_gr * (Rx - Tx), Gy = Ty + f_gr * (Ry - Ty);
+    const dtype dist_gr = qd_calc_length(Tx, Ty, -Tz, Rx, Ry, Rz), tol_gr = qd_los_tolerance(dist_gr);
+    auto is_gr = [&](const dtype *pf, const dtype *pl, dtype d_length)
+    {
+        return above && pf[0] == pl[0] && pf[1] == pl[1] && pf[2] == pl[2] && std::abs(pf[2]) < tol_gr &&
+               std::abs(pf[0] - Gx) < tol_gr && std::abs(pf[1] - Gy) < tol_gr && std::abs(d_length - dist_gr) < tol_gr;
+    };
+
     std::vector<dtype> dr(n_rx);
     for (arma::uword i_out = 0; i_out < n_out; ++i_out)
     {
@@ -323,6 +338,25 @@ static inline arma::uword qd_channels_spherical_geometry(const arma::Mat<dtype> 
                     eod[io] = (d < los_limit) ? zero : std::asin(z / d);
                     aoa[io] = std::atan2(-y, -x);
                     eoa[io] = -eod[io];
+                    len[io] = d;
+                }
+            }
+        }
+        else if (is_gr(pf, pl, d_length)) // Ground reflection: image of each TX element
+        {
+            for (arma::uword t = 0; t < n_tx; ++t)
+            {
+                const dtype *pt = &p_tx[3 * t];
+                for (arma::uword r = 0; r < n_rx; ++r)
+                {
+                    const dtype *pr = &p_rx[3 * r];
+                    const dtype x = pr[0] - pt[0], y = pr[1] - pt[1], z = pr[2] + pt[2]; // RX_u - TX_s'
+                    const dtype d = std::sqrt(x * x + y * y + z * z);
+                    const arma::uword io = o_slice + t * n_rx + r;
+                    aod[io] = std::atan2(y, x); // towards the image of RX_u: (x, y, -z)
+                    eod[io] = (d < los_limit) ? zero : std::asin(-z / d);
+                    aoa[io] = std::atan2(-y, -x); // from TX_s': (-x, -y, -z)
+                    eoa[io] = eod[io];
                     len[io] = d;
                 }
             }

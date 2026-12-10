@@ -45,7 +45,7 @@ def same(a, b):
 
 
 RAY_KEYS = ["method", "tx_pos", "rx_pos", "center_freq", "delay", "power", "aod", "eod", "aoa", "eoa", "polmat", "path_type", "tap",
-            "gr_eps", "fbs_pos", "lbs_pos", "fallback", "vis_region"]
+            "gr_eps", "fbs_pos", "lbs_pos", "fallback", "vis_region", "nf_scale"]
 
 
 class test_case(unittest.TestCase):

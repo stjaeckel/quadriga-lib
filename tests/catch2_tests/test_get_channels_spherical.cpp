@@ -144,6 +144,91 @@ TEST_CASE("Get Channels Spherical - Minimal test")
     CHECK(std::abs(phase.at(1, 1, 1) - 20.0f * pi * std::fmod(e3, 0.1f)) < 1.0e-3f);
 }
 
+// Ground reflection (TR 38.901 clause 7.6.8): a path with FBS = LBS at the specular point of the phase centers on the
+// ground z = 0 and the length of the image path uses, per element pair, the image of the Tx element: length
+// |R_u - T_s'| with T_s' = (x, y, -z), departure towards the image of the Rx element, arrival from T_s'. A bounce on
+// z = 0 away from the specular point, or at another length, keeps the FBS-LBS route. Oracle: closed-form image geometry.
+TEST_CASE("Get Channels Spherical - Ground reflection uses the image of each Tx element")
+{
+    const double fc = 3.5e9, c0 = 299792458.0, k0 = 2.0 * arma::datum::pi * fc / c0;
+    auto tx = quadriga_lib::generate_antenna<double>("omni", 10.0);
+    auto rx = tx;
+    quadriga_lib::copy_element(tx, 0, {1, 2});
+    tx.element_pos = arma::mat({{0.0, 0.3, -0.2}, {0.4, -0.25, 0.1}, {-0.35, 0.5, 0.2}}).t(); // off-centre, 3D
+    quadriga_lib::copy_element(rx, 0, {1});
+    rx.element_pos = arma::mat({{0.05, -0.03, 0.04}, {-0.06, 0.02, -0.05}}).t();
+    const arma::vec T = {0.0, 0.0, 10.0}, R = {30.0, 8.0, 1.5}, Tm = {T(0), T(1), -T(2)}, z3(3, arma::fill::zeros);
+    const double f = T(2) / (T(2) + R(2));
+    const arma::vec G = {T(0) + f * (R(0) - T(0)), T(1) + f * (R(1) - T(1)), 0.0};
+    const double L_gr = arma::norm(R - Tm);
+
+    // Path 0 the GR path; path 1 a bounce on z = 0 away from the specular point (polyline route)
+    const arma::vec B = {12.0, -3.0, 0.0};
+    const arma::mat fbs = arma::join_rows(G, B);
+    const arma::vec gain = {1.0, 1.0}, len = {L_gr, 0.0};
+    arma::mat M(8, 2, arma::fill::zeros);
+    M(0, 0) = M(0, 1) = 1.0, M(6, 0) = M(6, 1) = -1.0;
+    arma::cx_cube coeff;
+    arma::cube delay, aod, eod, aoa, eoa;
+    quadriga_lib::get_channels_spherical<double>(tx, rx, T, z3, R, z3, fbs, fbs, gain, len, M, coeff, delay, fc,
+                                                 "absolute", {}, &aod, &eod, &aoa, &eoa);
+    REQUIRE(arma::size(coeff) == arma::size(2, 3, 2));
+    double d_len = 0.0, d_ang = 0.0, d_c = 0.0, d_poly = 0.0;
+    auto wrap = [](double a) { return std::remainder(a, 2.0 * arma::datum::pi); };
+    for (arma::uword s = 0; s < 3; ++s)
+        for (arma::uword u = 0; u < 2; ++u)
+        {
+            const arma::vec Ts = T + tx.element_pos.col(s), Ru = R + rx.element_pos.col(u);
+            const arma::vec Tsm = {Ts(0), Ts(1), -Ts(2)}, Rum = {Ru(0), Ru(1), -Ru(2)};
+            const double L = arma::norm(Ru - Tsm);
+            const arma::vec dd = Rum - Ts, da = Tsm - Ru; // departure towards the Rx image, arrival from the Tx image
+            d_len = std::max(d_len, std::abs(delay(u, s, 0) * c0 - L));
+            d_ang = std::max({d_ang, std::abs(wrap(aod(u, s, 0) - std::atan2(dd(1), dd(0)))),
+                              std::abs(eod(u, s, 0) - std::asin(dd(2) / L)),
+                              std::abs(wrap(aoa(u, s, 0) - std::atan2(da(1), da(0)))),
+                              std::abs(eoa(u, s, 0) - std::asin(da(2) / L))});
+            d_c = std::max(d_c, std::abs(coeff(u, s, 0) - std::polar(1.0, -k0 * L)));
+            const double Lp = arma::norm(B - Ts) + arma::norm(Ru - B); // polyline through the bounce point
+            d_poly = std::max(d_poly, std::abs(delay(u, s, 1) * c0 - Lp));
+        }
+    CHECK(d_len < 1e-9);
+    CHECK(d_ang < 1e-12);
+    CHECK(d_c < 1e-9);
+    CHECK(d_poly < 1e-9);
+
+    // A point at the specular point with a longer path is no ground reflection: the extra length goes into the FBS-LBS
+    // segment of the polyline through the point
+    arma::cube dl2;
+    quadriga_lib::get_channels_spherical<double>(tx, rx, T, z3, R, z3, arma::mat(G), arma::mat(G), arma::vec{1.0},
+                                                 arma::vec{L_gr + 2.0}, arma::mat(M.col(0)), coeff, dl2, fc, "absolute");
+    double d_long = 0.0;
+    for (arma::uword s = 0; s < 3; ++s)
+        for (arma::uword u = 0; u < 2; ++u)
+        {
+            const arma::vec Ts = T + tx.element_pos.col(s), Ru = R + rx.element_pos.col(u);
+            d_long = std::max(d_long, std::abs(dl2(u, s, 0) * c0 - (arma::norm(G - Ts) + arma::norm(Ru - G) + 2.0)));
+        }
+    CHECK(d_long < 1e-9);
+
+    // Tx centre on the ground (z = 0, allowed with ground reflection): the specular point is the Tx centre and the image
+    // path as long as the LOS path; path 0 (LOS, first) takes the direct lines, path 1 (GR) the images of the Tx elements
+    const arma::vec T0 = {0.0, 0.0, 0.0};
+    const double L0 = arma::norm(R - T0);
+    const arma::mat F0 = arma::join_rows(0.5 * (T0 + R), T0);
+    arma::cube dl0;
+    quadriga_lib::get_channels_spherical<double>(tx, rx, T0, z3, R, z3, F0, F0, arma::vec{1.0, 1.0}, arma::vec{L0, L0}, M,
+                                                 coeff, dl0, fc, "absolute");
+    double d_z0 = 0.0;
+    for (arma::uword s = 0; s < 3; ++s)
+        for (arma::uword u = 0; u < 2; ++u)
+        {
+            const arma::vec Ts = T0 + tx.element_pos.col(s), Ru = R + rx.element_pos.col(u);
+            d_z0 = std::max({d_z0, std::abs(dl0(u, s, 0) * c0 - arma::norm(Ru - Ts)),
+                             std::abs(dl0(u, s, 1) * c0 - arma::norm(Ru - arma::vec{Ts(0), Ts(1), -Ts(2)}))});
+        }
+    CHECK(d_z0 < 1e-9);
+}
+
 TEST_CASE("Get Channels Spherical - Tx rotation")
 {
     double pi = 3.141592653589793f;

@@ -139,8 +139,10 @@ Simulation settings:
   - `"wrap"`: wrap-around images, as in the system-level calibration of TR 38.901; without it (`layout_out` without wrap
     vectors), each link uses the real site; the random UTs are still dropped in the cells of the site cluster; no effect
     for InH and InF
-  - `"sns"`: visibility regions at the BS arrays (spatial non-stationarity at the TRP, TR 38.901 clause 7.6.14.1.3; flag
-    `"sns"` of [[init_link_states]]) in the channels and, with `"rsrp"`, in the choice of the serving sector
+  - `"sns"`: visibility regions at the BS arrays (spatial non-stationarity, TR 38.901 clause 7.6.14.1.3, see
+    [[ssf_models]]) in the channels and, with `"rsrp"`, in the choice of the serving sector
+  - `"nearfield"`: curved wavefronts at the BS arrays (near field, TR 38.901 clause 7.6.13, see [[ssf_models]]) in the
+    channels and, with `"rsrp"`, in the choice of the serving sector; TR methods only
   - `"blockage"`: four blockers around each UT (blockage model A, TR 38.901 clause 7.6.4.1, see [[ssf_models]]) in
     the channels and, with `"rsrp"`, in the choice of the serving sector; not in the coupling gain
   - `"selfblock"`: the self-blocking region of each UT (see [[ssf_models]]), as `"blockage"`; its mode follows the
@@ -321,7 +323,7 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
     if (n_ut == 0 && ut_pos_in.view<double>(true).is_empty())
         throw std::invalid_argument("Input 'n_ut' must be at least 1 when 'ut_pos' is empty.");
     const arma::vec times = qd_time_grid(time_grid);
-    flags.check({"site", "all", "los", "nlos", "rays", "rsrp", "nolinkgain", "uplink", "oxygen", "wrap", "sns", "blockage", "selfblock", "grip", "global"});
+    flags.check({"site", "all", "los", "nlos", "rays", "rsrp", "nolinkgain", "uplink", "oxygen", "wrap", "sns", "nearfield", "blockage", "selfblock", "grip", "global"});
     const bool all = flags.has("all"), site_links = flags.has("site"), los = flags.has("los"), nlos = flags.has("nlos");
     if (site_links && all)
         throw std::invalid_argument("Input 'flags' cannot have both 'site' and 'all'.");
@@ -329,6 +331,9 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
         throw std::invalid_argument("Input 'flags' cannot have both 'los' and 'nlos'.");
     const bool nolinkgain = flags.has("nolinkgain"), uplink = flags.has("uplink"), oxygen = flags.has("oxygen"), wrap = flags.has("wrap");
     const bool sns = flags.has("sns"), global = flags.has("global"), grip = flags.has("grip");
+    if (flags.has("nearfield") && method == "quadriga")
+        throw std::invalid_argument("Flag 'nearfield' needs a TR method: method 'quadriga' uses the path model 'drift', which "
+                                    "curves the wavefronts by its own scatterers.");
     if (grip && ((ut.n_elem > 3 && !std::isnan(ut[3])) || (ut.n_elem > 4 && !std::isnan(ut[4]))))
         throw std::invalid_argument("Flag 'grip' sets the bank and tilt of the UTs; 'ut' must not give them.");
     if (!std::isnan(o2i_low) && !(o2i_low >= 0.0 && o2i_low <= 1.0))
@@ -389,7 +394,7 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
             }
     }
     const std::string m = !method.empty() ? method : (center_freq.n_elem > 1 ? "38.901_MF" : "38.901");
-    init_link_states(L, m, qd_flags({{"sns", sns}, {"blockage", flags.has("blockage")}, {"selfblock", flags.has("selfblock")}}), anchor,
+    init_link_states(L, m, qd_flags({{"sns", sns}, {"nearfield", flags.has("nearfield")}, {"blockage", flags.has("blockage")}, {"selfblock", flags.has("selfblock")}}), anchor,
                      std::isnan(o2i_low) ? arma::vec() : arma::vec{o2i_low}, {}, "", -1, config_dirs);
     if (los || nlos)
     {

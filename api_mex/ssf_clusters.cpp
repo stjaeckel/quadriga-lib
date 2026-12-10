@@ -34,8 +34,9 @@ Cluster delays, powers and angles of a set of links
 - **`rx_pos`** — Rx positions in [m]; z >= 0 with ground reflection; `[3, n_link]`
 - **`lsp`** — LSPs (from [[lsp_generate]]); DS, ASD, ASA, ESD, ESA (slices 1, 4 to 7) > 0, KF (slice 2) >= 0;
   `'38.901'`: one frequency, call once per frequency; `[n_link, n_freq, 8]`
-- **`rnd`** — The `'cluster'` set (from [[gbsm_draw]]), columns 1 to N in [0, 1]; `[n_link, 9·N]`, or the `'sns'`
-  set, `[n_link, 13·N + 5]`, of which only the first `9·N` columns are read
+- **`rnd`** — The `'cluster'` set (from [[gbsm_draw]]), `[n_link, 14·N + 5]`. Only its first 9·N columns are used
+  here, so a matrix of just these columns, `[n_link, 9·N]`, is accepted as well; the first N columns (cluster
+  delays) must be in [0, 1]
 - **`method`** — `'38.901'`, `'38.901_MF'`, `'38.901_LB'`, `'38.901_MF_LB'` or `'quadriga'`, see [[ssf_models]]; the
   `_LB` methods give the clusters of `'38.901'` and `'38.901_MF'`; default: `'38.901'`
 - **`rnd_freq`** *(optional)* — One `'clsf'` set per frequency (from [[gbsm_draw]]), stacked as slices: slice `k` is
@@ -74,8 +75,8 @@ Cluster delays, powers and angles of a set of links
   5·N + 1 to 9·N), at their values at the segment start when `ssf_clusters` is called again at moved positions: cluster
   angles from separate evaluations change much faster than for a moving UT (Model properties in [[ssf_models]])
 - **NLOS file names**: files named NLOS but with `KF_mu > -30` run as LOS (see [[ssf_models]])
-- **`NumClusters = 1`**: `rnd` must be empty (or `[n_link, 5]`, the `'sns'` set); `rnd_freq` and `lsp_anchor` are not
-  used
+- **`NumClusters = 1`**: `rnd` must be empty or `[n_link, 5]` (the `'cluster'` set); `rnd_freq` and
+  `lsp_anchor` are not used
 - **Consistent inputs**: `scenpar`, `lsp`, `rnd` and `rnd_freq` must come from the same scenario; only their sizes are
   checked
 

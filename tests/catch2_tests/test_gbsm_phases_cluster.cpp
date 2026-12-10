@@ -10,7 +10,7 @@
 // cases "gbsm_init - cluster: ..." and "gbsm_draw - cluster: ...") and for the input validation of gbsm_draw
 // ("gbsm_draw - input validation", all set types).
 //
-// gbsm_init ("cluster") pins down: the size of the shared cluster set (9·N generators) and of a per-frequency
+// gbsm_init ("cluster") pins down: the size of the shared cluster set (14·N + 5 generators) and of a per-frequency
 // set (N generators) with N = NumClusters - 1, including the empty sets of NumClusters = 1; the seed rule (slice 0
 // equals sos_init with the seed derived by SplitMix64 from the large-scale seed and the set); the mirror
 // relation of slice 1 (blocks AOD <-> AOA and ZOD <-> ZOA of the signs and the offsets, delay and shadowing
@@ -26,7 +26,9 @@
 //  - the seed rule, typed here: splitmix64(x) with the constants 0x9E3779B97F4A7C15, 0xBF58476D1CE4E5B9,
 //    0x94D049BB133111EB; seed_set = splitmix64(splitmix64(seed) ^ tag) >> 1 with tag 1 for the shared set and 2 + k
 //    for the set of frequency k; checked first against fixed values
-//  - the column layout c = b·N + n and the mirror table of the blocks: 0 -> 0, 1 <-> 2, 3 <-> 4, 5 <-> 6, 7 <-> 8
+//  - the column layout c = b·N + n and the mirror table of the blocks: 0 -> 0, 1 <-> 2, 3 <-> 4, 5 <-> 6, 7 <-> 8;
+//    from 9·N the near-field and visibility-region columns, self-mirrored, Uniform except the SNS delta values at
+//    11·N + n and 14·N + 1
 //  - the sum of sinusoids qd_ref_sos, the Uniform map and the floor offsets of qd_test_sos_oracle.hpp, with the
 //    frequencies of sos_preset at the decorrelation distance SC_lambda
 //  - dual mobility: qd_ref_dual, the two-device value of sos_val: self-mirrored columns reciprocal at (R, T); a pair
@@ -92,16 +94,19 @@ namespace
         return (arma::sword)(splitmix64(splitmix64((std::uint64_t)seed) ^ tag) >> 1);
     }
 
-    arma::uword n_gen_of(arma::uword N, bool shared) { return shared ? 9 * N : N; }
+    arma::uword n_gen_of(arma::uword N, bool shared) { return shared ? 14 * N + 5 : N; }
 
     // Mirror column of column c (layout c = b·N + n)
     arma::uword mirror_col(arma::uword c, arma::uword N, bool shared)
     {
-        return shared ? mirror_b[c / N] * N + c % N : c;
+        return (shared && c < 9 * N) ? mirror_b[c / N] * N + c % N : c;
     }
 
-    // True if column c is in the Uniform block (block 0 of the shared set)
-    bool is_uniform(arma::uword c, arma::uword N, bool shared) { return shared && c < N; }
+    // True if column c is Uniform: block 0 of the shared set and its columns from 9·N except the SNS delta values
+    bool is_uniform(arma::uword c, arma::uword N, bool shared)
+    {
+        return shared && (c < N || (c >= 9 * N && !((c >= 11 * N && c < 12 * N) || c == 14 * N + 1)));
+    }
 
     // Phase cube: raw phases in slice 0, typed mirror in slice 1
     arma::cube make_phase(arma::uword n_coeff, arma::uword N, bool shared, arma::sword seed)
@@ -140,7 +145,7 @@ TEST_CASE("gbsm_init - cluster: output size follows the set and the scenario")
             perf = quadriga_lib::gbsm_init(sp, "clsf", {}, 3, 5, presets[p]);
             INFO("preset " << presets[p] << ", NumClusters " << nc);
             CHECK(shared.n_rows == n_coeff[p]);
-            CHECK(shared.n_cols == 9 * N);
+            CHECK(shared.n_cols == 14 * N + 5);
             CHECK(shared.n_slices == 2);
             CHECK(perf.n_rows == n_coeff[p]);
             CHECK(perf.n_cols == N);
@@ -252,7 +257,7 @@ TEST_CASE("gbsm_init - cluster: the same seed gives the same phases, seed -1 new
     CHECK(qd_equal(a, b));
     c = quadriga_lib::gbsm_init(sp, "cluster");
     d = quadriga_lib::gbsm_init(sp, "cluster");
-    REQUIRE(c.n_cols == 108);
+    REQUIRE(c.n_cols == 173);
     CHECK(arma::any(arma::vectorise(c != d)));
     CHECK(arma::any(arma::vectorise(c != a)));
 }
@@ -441,8 +446,8 @@ TEST_CASE("gbsm_draw - cluster: swapping Tx and Rx exchanges the departure and a
 
 TEST_CASE("gbsm_draw - cluster: a column does not depend on the phases of the other columns")
 {
-    const auto sp = scen(4.0, 12.0); // N = 3, 27 columns
-    const arma::uword N = 3, n_gen = 27;
+    const auto sp = scen(4.0, 12.0); // N = 3, 47 columns
+    const arma::uword N = 3, n_gen = 47;
     const arma::mat rx = rx5();
     arma::mat tx = rx5() + 7.0;
     tx.row(2).fill(25.0);
@@ -528,8 +533,8 @@ TEST_CASE("gbsm_draw - cluster: 2D mode does not depend on z, 3D mode does")
         CHECK(qd_equal(a, b));
         a = quadriga_lib::gbsm_draw(sp, "cluster", phase, tx, rx, qdt_flags({{"dual", dual == 1}, {"3d", true}}), -1, {}, "Comb256");
         b = quadriga_lib::gbsm_draw(sp, "cluster", phase, tx_up, rx_up, qdt_flags({{"dual", dual == 1}, {"3d", true}}), -1, {}, "Comb256");
-        REQUIRE(a.n_cols == 27);
-        for (arma::uword c = 0; c < 27; ++c)
+        REQUIRE(a.n_cols == 47);
+        for (arma::uword c = 0; c < 47; ++c)
         {
             INFO("3D, column " << c);
             CHECK(arma::all(a.col(c) != b.col(c)));
@@ -539,13 +544,14 @@ TEST_CASE("gbsm_draw - cluster: 2D mode does not depend on z, 3D mode does")
 
 TEST_CASE("gbsm_draw - cluster: marginal distributions")
 {
-    const auto sp = scen(13.0, 10.0); // N = 12, 108 columns
-    const arma::uword N = 12;
+    const auto sp = scen(13.0, 10.0); // N = 12, 173 columns; the 108 of ssf_clusters here, the others in the test
+    const arma::uword N = 12;         // of the near-field and visibility-region columns
     const arma::cube phase = make_phase(256, N, true, 68);
     const arma::mat rx = qd_grid(100, 100, 50.0, 1.5, 3.7, -2.1), tx = arma::vec{0.0, 0.0, 25.0};
     arma::mat rnd;
     rnd = quadriga_lib::gbsm_draw(sp, "cluster", phase, tx, rx, {}, -1, {}, "Comb256");
-    REQUIRE(rnd.n_cols == 9 * N);
+    REQUIRE(rnd.n_cols == 14 * N + 5);
+    rnd = arma::mat(rnd.cols(0, 9 * N - 1));
 
     // 5 standard errors with n = 10^4: Normal mean 0.05, std 0.05; Uniform mean 0.015 (0.0029), fraction below 0.1
     // 0.015 (0.003); sign fraction 0.025 (0.005)
@@ -624,13 +630,14 @@ TEST_CASE("gbsm_draw - cluster: sizes and empty input")
 
     CHECK_NOTHROW(rnd = quadriga_lib::gbsm_draw(sp, "cluster", phase, tx1, rx0, {}, -1, {}, "Comb256"));
     CHECK(rnd.n_rows == 0);
-    CHECK(rnd.n_cols == 27);
+    CHECK(rnd.n_cols == 47);
     rnd.ones(4, 4);
     CHECK_NOTHROW(rnd = quadriga_lib::gbsm_draw(sp, "cluster", phase, rx0, rx0, "dual", -1, {}, "Comb256"));
     CHECK(rnd.n_rows == 0);
-    CHECK(rnd.n_cols == 27);
+    CHECK(rnd.n_cols == 47);
 
-    // NumClusters = 1: empty sets; the phase cube of gbsm_init ("cluster") and any other empty cube are accepted
+    // NumClusters = 1: the shared set holds the 5 visibility-region columns of LOS, the per-frequency set is empty
+    // (the phase cube of gbsm_init ("clsf") and any other empty cube are accepted)
     const auto sp1 = scen(1.0, 12.0);
     const arma::mat rx = rx5(), tx = rx5() + 5.0;
     arma::cube ph0, ph0f, empty;
@@ -639,13 +646,13 @@ TEST_CASE("gbsm_draw - cluster: sizes and empty input")
     rnd.ones(4, 4);
     rnd = quadriga_lib::gbsm_draw(sp1, "cluster", ph0, tx, rx, {}, -1, {}, "Comb256");
     CHECK(rnd.n_rows == 5);
-    CHECK(rnd.n_cols == 0);
+    CHECK(rnd.n_cols == 5);
     rnd.ones(4, 4);
     rnd = quadriga_lib::gbsm_draw(sp1, "clsf", ph0f, tx, rx, "dual", 0, {}, "Comb256");
     CHECK(rnd.n_rows == 5);
     CHECK(rnd.n_cols == 0);
     rnd.ones(4, 4);
-    rnd = quadriga_lib::gbsm_draw(sp1, "cluster", empty, tx, rx, {}, -1, {}, "Comb256");
+    rnd = quadriga_lib::gbsm_draw(sp1, "clsf", empty, tx, rx, {}, 0, {}, "Comb256");
     CHECK(rnd.n_rows == 5);
     CHECK(rnd.n_cols == 0);
 
@@ -703,12 +710,12 @@ TEST_CASE("gbsm_draw - input validation")
         CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "clsf", shared, tx, rx, {}, 0, {}, "Comb256"), std::invalid_argument,
                              Message("Input 'sos_phase' must have size [256, 3, 2] for preset 'Comb256' and this set."));
         CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "cluster", perf, tx, rx, {}, -1, {}, "Comb256"), std::invalid_argument,
-                             Message("Input 'sos_phase' must have size [256, 27, 2] for preset 'Comb256' and this set."));
+                             Message("Input 'sos_phase' must have size [256, 47, 2] for preset 'Comb256' and this set."));
         CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "cluster", shared, tx, rx, {}, -1, {}, "Exp512"), std::invalid_argument,
-                             Message("Input 'sos_phase' must have size [512, 27, 2] for preset 'Exp512' and this set."));
-        arma::cube bad(256, 27, 1, arma::fill::zeros);
+                             Message("Input 'sos_phase' must have size [512, 47, 2] for preset 'Exp512' and this set."));
+        arma::cube bad(256, 47, 1, arma::fill::zeros);
         CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "cluster", bad, tx, rx, {}, -1, {}, "Comb256"), std::invalid_argument,
-                             Message("Input 'sos_phase' must have size [256, 27, 2] for preset 'Comb256' and this set."));
+                             Message("Input 'sos_phase' must have size [256, 47, 2] for preset 'Comb256' and this set."));
         // NumClusters = 1: a non-empty cube is rejected
         CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(scen(1.0, 12.0), "clsf", perf, tx, rx, {}, 0, {}, "Comb256"), std::invalid_argument,
                              Message("Input 'sos_phase' must have size [256, 0, 2] for preset 'Comb256' and this set."));
@@ -733,11 +740,11 @@ TEST_CASE("gbsm_draw - input validation")
     }
     SECTION("set_type, checked first")
     {
-        for (const char *t : {"LSF", "", "clusters", "rays"})
+        for (const char *t : {"LSF", "", "clusters", "rays", "sns"})
         {
             INFO("set_type " << t);
             CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, t, shared, tx, arma::mat(2, 3), {}, -2, {}, "Comb999"),
-                                 std::invalid_argument, Message("Input 'set_type' must be 'lsf', 'cluster', 'sns', 'clsf' or 'ray'."));
+                                 std::invalid_argument, Message("Input 'set_type' must be 'lsf', 'cluster', 'clsf' or 'ray'."));
         }
     }
     SECTION("center_freq is ignored for lsf and cluster")
@@ -789,22 +796,17 @@ TEST_CASE("gbsm_init, gbsm_draw - cluster: the rotation of the set's seed turns 
     }
 }
 
-// The shared set with the visibility-region columns (flag 'sns', TR 38.901 clause 7.6.14.1.3): 13·N + 5
-// generators; the first 9·N phases and values are those of the set without the flag (a column does not depend on the
-// number of generators); the SNS columns are Uniform except the delta values (Normal), self-mirrored; gbsm_draw takes
-// both sets by their own type
-TEST_CASE("gbsm_init - sns: the set adds 4·N + 5 generators behind the 9·N of cluster")
+// The shared "cluster" set: 14·N + 5 generators, the 9·N of ssf_clusters, then N near-field columns (TR 38.901
+// clause 7.6.13) and 4·N + 5 visibility-region columns (clause 7.6.14.1.3); the added columns are self-mirrored and
+// Uniform except the SNS delta values (Normal); "sns" is no set type
+TEST_CASE("gbsm_init - cluster: 14·N + 5 generators with the near-field and visibility-region columns")
 {
     std::unordered_map<std::string, double> sp = {{"NumClusters", 20.0}, {"SC_lambda", 30.0}};
     const arma::uword N = 19;
-    arma::mat rot0, rot1;
-    const arma::cube p0 = quadriga_lib::gbsm_init(sp, "cluster", {}, -1, 13, "Comb256", {}, {}, &rot0);
-    const arma::cube p1 = quadriga_lib::gbsm_init(sp, "sns", {}, -1, 13, "Comb256", {}, {}, &rot1);
-    REQUIRE(p0.n_cols == 9 * N);
-    REQUIRE(p1.n_cols == 13 * N + 5);
-    CHECK(arma::approx_equal(p1.cols(0, 9 * N - 1), p0, "absdiff", 0.0));
-    CHECK(arma::approx_equal(rot0, rot1, "absdiff", 0.0));
-    CHECK(arma::approx_equal(p1.slice(1).cols(9 * N, 13 * N + 4), p1.slice(0).cols(9 * N, 13 * N + 4), "absdiff", 0.0));
+    arma::mat rot;
+    const arma::cube p = quadriga_lib::gbsm_init(sp, "cluster", {}, -1, 13, "Comb256", {}, {}, &rot);
+    REQUIRE(p.n_cols == 14 * N + 5);
+    CHECK(arma::approx_equal(p.slice(1).cols(9 * N, 14 * N + 4), p.slice(0).cols(9 * N, 14 * N + 4), "absdiff", 0.0));
 
     // Values at 4000 links on a 100 m grid (SC_lambda 30 m: nearly independent)
     const arma::uword n = 4000;
@@ -812,15 +814,13 @@ TEST_CASE("gbsm_init - sns: the set adds 4·N + 5 generators behind the 9·N of 
     for (arma::uword i = 0; i < n; ++i)
         rx(0, i) = 100.0 * (double)(i % 64), rx(1, i) = 100.0 * (double)(i / 64), rx(2, i) = 1.5;
     const arma::mat tx = {0.0, 0.0, 25.0};
-    const arma::mat v0 = quadriga_lib::gbsm_draw(sp, "cluster", p0, tx.t(), rx, {}, -1, rot0, "Comb256");
-    const arma::mat v1 = quadriga_lib::gbsm_draw(sp, "sns", p1, tx.t(), rx, {}, -1, rot1, "Comb256");
-    REQUIRE(arma::size(v1) == arma::size(n, 13 * N + 5));
-    CHECK(arma::approx_equal(v1.cols(0, 9 * N - 1), v0, "absdiff", 0.0));
-    for (arma::uword c = 9 * N; c < 13 * N + 5; ++c)
+    const arma::mat v = quadriga_lib::gbsm_draw(sp, "cluster", p, tx.t(), rx, {}, -1, rot, "Comb256");
+    REQUIRE(arma::size(v) == arma::size(n, 14 * N + 5));
+    for (arma::uword c = 9 * N; c < 14 * N + 5; ++c)
     {
         INFO("column " << c);
-        const bool normal = (c >= 10 * N && c < 11 * N) || c == 13 * N + 1;
-        const arma::vec x = v1.col(c);
+        const bool normal = (c >= 11 * N && c < 12 * N) || c == 14 * N + 1;
+        const arma::vec x = v.col(c);
         if (normal) // mean 0, std 1: 6 / sqrt(n) and 0.1 (bounds for nearly independent values)
         {
             CHECK(std::abs(arma::mean(x)) < 6.0 / std::sqrt((double)n));
@@ -833,11 +833,9 @@ TEST_CASE("gbsm_init - sns: the set adds 4·N + 5 generators behind the 9·N of 
         }
     }
 
-    // N = 0: five columns; the flag on other sets throws
+    // N = 0: five columns; "sns" is no set type
     std::unordered_map<std::string, double> sp1 = {{"NumClusters", 1.0}};
-    CHECK(quadriga_lib::gbsm_init(sp1, "sns", {}, -1, 1).n_cols == 5);
-    CHECK_THROWS_AS(quadriga_lib::gbsm_init(sp, "clsf", {}, -1, 1), std::invalid_argument); // "clsf" needs i_freq >= 0
-    CHECK_THROWS_AS(quadriga_lib::gbsm_init(sp, "lsf", "sns", -1, 1), std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::gbsm_draw(sp, "sns", p1.cols(0, 9 * N), tx.t(), rx, {}, -1, rot1, "Comb256"), std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::gbsm_draw(sp, "cluster", p1, tx.t(), rx, {}, -1, rot1, "Comb256"), std::invalid_argument);
+    CHECK(quadriga_lib::gbsm_init(sp1, "cluster", {}, -1, 1).n_cols == 5);
+    CHECK_THROWS_WITH(quadriga_lib::gbsm_init(sp, "sns", {}, -1, 1),
+                      "Input 'set_type' must be 'lsf', 'cluster', 'clsf' or 'ray'.");
 }

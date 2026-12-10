@@ -71,6 +71,7 @@ Class for the ray data of one link (geometry-based stochastic model)
 | `fbs_pos`, `lbs_pos` | `arma::mat`, `[3, n_ray]` or empty | First- and last-bounce scatterer of each ray in [m]; needed by the path model `"drift"` | [[ssf_scatterers]], [[gbsm_paths2rays]] |
 | `fallback` | `arma::u32_vec`, `[n_ray]` or empty | 1 where [[ssf_scatterers]] found no scatterers at least `d_min` from both ends that fit the delay; the ray then has its scatterers at `d_min` and a longer path than `delay` says | [[ssf_scatterers]] |
 | `vis_region` | `arma::cube`, `[4, n_ray, n_freq]` or empty | Visibility region of each ray at the Tx array, see [[ssf_models]]; per ray and frequency the azimuth of the visible side, the vertical side (±1), width and height as parts of the array | [[ssf_rays]] (flag `"sns"`) |
+| `nf_scale` | `arma::mat`, `[n_ray, n_freq]` or empty | Near-field scale of each ray, see [[ssf_models]]: virtual source at `nf_scale` times the path length from the Tx; LOS and GR 1, NLOS in [0, 1], NaN = plane wave; empty: plane waves | [[ssf_rays]] (flag `"nearfield"`) |
 
 ## Member functions:
 | Member | Returns |
@@ -186,6 +187,14 @@ std::string quadriga_lib::gbsm_rays::is_valid() const
         return "Input 'rays.fallback' must be empty or have n_ray elements.";
     if (arma::any(fallback > 1))
         return "Values of 'rays.fallback' must be 0 or 1.";
+    if (nf_scale.n_elem != 0)
+    {
+        if (nf_scale.n_rows != n || nf_scale.n_cols != nf)
+            return "Input 'rays.nf_scale' must be empty or have size [n_ray, n_freq].";
+        for (const double s : nf_scale)
+            if (!std::isnan(s) && !(s >= 0.0 && s <= 1.0))
+                return "Values of 'rays.nf_scale' must be in [0, 1] or NaN.";
+    }
     if (vis_region.n_elem != 0)
     {
         if (vis_region.n_rows != 4 || vis_region.n_cols != n || vis_region.n_slices != nf)

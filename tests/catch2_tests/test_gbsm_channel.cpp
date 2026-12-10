@@ -31,6 +31,7 @@
 #include <any>
 #include <cmath>
 #include <cstdio>
+#include <functional>
 #include <limits>
 #include <stdexcept>
 #include <string>
@@ -1207,4 +1208,156 @@ TEST_CASE("gbsm_channel - vis_region applies sqrt(alpha) per Tx element before t
     const chan_t c1 = quadriga_lib::gbsm_channel(rx, rx, rv, {"rays", "phase"});
     const chan_t c0 = quadriga_lib::gbsm_channel(rx, rx, r, {"rays", "phase"});
     CHECK(arma::approx_equal(c1.coeff[0], c0.coeff[0], "absdiff", 0.0));
+}
+
+// Near field (TR 38.901 clause 7.6.13) with nf_scale in "phase": LOS and GR per element pair from the exact distances
+// (GR: image of the Tx element), NLOS with a source at d1 = s·L from the Tx centre along the departure direction
+// (eq. 7.6-47) and a plane wave at the Rx; NaN keeps the plane wave of that ray; "drift" throws. Oracle: closed-form
+// geometry, compared as phase ratios between element pairs (no common phase or amplitude involved).
+TEST_CASE("gbsm_channel - nf_scale: near-field phases of TR 38.901 clause 7.6.13")
+{
+    const double fc = 7e9, c0 = 299792458.0, k0 = 2.0 * arma::datum::pi * fc / c0;
+    arr_t tx = quadriga_lib::generate_antenna<double>("omni", 10.0), rx = tx;
+    quadriga_lib::copy_element(tx, 0, {1, 2, 3});
+    tx.element_pos = arma::mat({{0.0, 0.35, 0.3}, {0.0, -0.3, 0.25}, {0.05, 0.2, -0.35}, {-0.05, -0.4, -0.3}}).t();
+    quadriga_lib::copy_element(rx, 0, {1});
+    rx.element_pos = arma::mat({{0.0, 0.0, -0.011}, {0.0, 0.0, 0.011}}).t();
+    const arma::vec T = {0.0, 0.0, 10.0}, R = {40.0, 15.0, 1.5}, Tm = {0.0, 0.0, -10.0}, To = {0.2, 0.1, 0.4};
+    const double d3D = arma::norm(R - T), L_gr = arma::norm(R - Tm);
+    auto az = [](const arma::vec &v) { return std::atan2(v(1), v(0)); };
+    auto el = [](const arma::vec &v) { return std::asin(v(2) / arma::norm(v)); };
+    const arma::vec Rm = {R(0), R(1), -R(2)};
+
+    rays_t r;
+    r.method = "38.901", r.tx_pos = T, r.rx_pos = R, r.center_freq = {fc};
+    r.delay = {0.0, (L_gr - d3D) / c0, 80e-9, 230e-9};
+    r.power = arma::mat({0.5, 0.1, 0.25, 0.15}).t();
+    r.aod = {az(R - T), az(Rm - T), 0.5, -0.3}, r.eod = {el(R - T), el(Rm - T), -0.1, 0.08};
+    r.aoa = {az(T - R), az(Tm - R), 2.0, -2.5}, r.eoa = {el(T - R), el(Tm - R), 0.05, 0.1};
+    r.polmat.zeros(8, 4, 1);
+    for (arma::uword i = 0; i < 4; ++i)
+        r.polmat(0, i, 0) = 1.0, r.polmat(6, i, 0) = -1.0;
+    r.path_type = {0, 1, 2, 2}, r.tap = {0, 3, 6, 9};
+    r.nf_scale = arma::mat({1.0, 1.0, 1.0, 0.3}).t();
+    REQUIRE(r.is_valid() == "");
+
+    // Tx element positions in GCS relative to the array centre
+    arma::cube Rot;
+    quadriga_lib::calc_rotation_matrix<double>(arma::cube(To.memptr(), 3, 1, 1), Rot);
+    const arma::mat Rm3 = arma::reshape(arma::vec(Rot.memptr(), 9), 3, 3), P = Rm3 * tx.element_pos;
+
+    const chan_t c = quadriga_lib::gbsm_channel(tx, rx, r, {"rays", "phase"}, 0, {0.0}, {}, {}, arma::mat(To));
+    REQUIRE(c.coeff[0].n_slices == 4);
+    auto phase_err = [&](arma::uword i, const std::function<double(arma::uword, arma::uword)> &ph)
+    {
+        double d = 0.0;
+        const std::complex<double> c00 = c.coeff[0](0, 0, i);
+        for (arma::uword s = 0; s < 4; ++s)
+            for (arma::uword u = 0; u < 2; ++u)
+            {
+                const std::complex<double> q = c.coeff[0](u, s, i) / c00, e = std::polar(1.0, ph(u, s) - ph(0, 0));
+                d = std::max(d, std::abs(q / std::abs(q) - e));
+            }
+        return d;
+    };
+    // LOS and GR: exact pair distances (GR through the image of the Tx element)
+    auto los = [&](arma::uword u, arma::uword s) { return -k0 * arma::norm(R + rx.element_pos.col(u) - T - P.col(s)); };
+    auto gr = [&](arma::uword u, arma::uword s)
+    {
+        const arma::vec Ts = T + P.col(s);
+        return -k0 * arma::norm(R + rx.element_pos.col(u) - arma::vec{Ts(0), Ts(1), -Ts(2)});
+    };
+    // NLOS: eq. (7.6-47) at the Tx, plane wave at the Rx
+    auto nlos = [&](arma::uword i, double s_trp)
+    {
+        return [&, i, s_trp](arma::uword u, arma::uword s)
+        {
+            const double d1 = s_trp * (d3D + c0 * r.delay(i));
+            const arma::vec rt = {std::cos(r.eod(i)) * std::cos(r.aod(i)), std::cos(r.eod(i)) * std::sin(r.aod(i)), std::sin(r.eod(i))};
+            const arma::vec rr = {std::cos(r.eoa(i)) * std::cos(r.aoa(i)), std::cos(r.eoa(i)) * std::sin(r.aoa(i)), std::sin(r.eoa(i))};
+            return k0 * (d1 - arma::norm(d1 * rt - P.col(s))) + k0 * arma::dot(rr, rx.element_pos.col(u));
+        };
+    };
+    CHECK(phase_err(0, los) < 1e-9);
+    CHECK(phase_err(1, gr) < 1e-9);
+    CHECK(phase_err(2, nlos(2, 1.0)) < 1e-9);
+    CHECK(phase_err(3, nlos(3, 0.3)) < 1e-9);
+
+    // NaN: the ray keeps its plane wave (equal to rays without nf_scale)
+    rays_t rn = r, r0 = r;
+    rn.nf_scale(3, 0) = arma::datum::nan;
+    r0.nf_scale.reset();
+    const chan_t cn = quadriga_lib::gbsm_channel(tx, rx, rn, {"rays", "phase"}, 0, {0.0}, {}, {}, arma::mat(To));
+    const chan_t cp = quadriga_lib::gbsm_channel(tx, rx, r0, {"rays", "phase"}, 0, {0.0}, {}, {}, arma::mat(To));
+    CHECK(arma::abs(cn.coeff[0].slice(3) - cp.coeff[0].slice(3)).max() < 1e-12 * arma::abs(cp.coeff[0].slice(3)).max());
+    CHECK(arma::abs(cn.coeff[0].slice(2) - c.coeff[0].slice(2)).max() < 1e-12 * arma::abs(c.coeff[0].slice(2)).max());
+    rn.nf_scale(0, 0) = arma::datum::nan; // LOS: plane wave as well
+    const chan_t cl = quadriga_lib::gbsm_channel(tx, rx, rn, {"rays", "phase"}, 0, {0.0}, {}, {}, arma::mat(To));
+    CHECK(arma::abs(cl.coeff[0].slice(0) - cp.coeff[0].slice(0)).max() < 1e-12 * arma::abs(cp.coeff[0].slice(0)).max());
+
+    // Element delays ("absolute"): LOS and GR from the pair distances (GR through the image of the Tx element)
+    const chan_t ca = quadriga_lib::gbsm_channel(tx, rx, r, {"rays", "phase", "absolute"}, 0, {0.0}, {}, {}, arma::mat(To));
+    double d_dl = 0.0;
+    for (arma::uword s = 0; s < 4; ++s)
+        for (arma::uword u = 0; u < 2; ++u)
+            d_dl = std::max({d_dl, std::abs(ca.delay[0](u, s, 0) * c0 + los(u, s) / k0), std::abs(ca.delay[0](u, s, 1) * c0 + gr(u, s) / k0)});
+    CHECK(d_dl < 1e-9);
+
+    // Frequency i_freq = 1: the scales of that frequency (ray 3 with 0.6 there), the wave number of 2·fc
+    rays_t r2 = r;
+    r2.center_freq = {fc, 2.0 * fc};
+    r2.power = arma::join_rows(r.power, r.power);
+    r2.polmat = arma::join_slices(r.polmat, r.polmat);
+    r2.nf_scale = arma::join_rows(r.nf_scale, arma::vec{1.0, 1.0, 1.0, 0.6});
+    REQUIRE(r2.is_valid() == "");
+    const chan_t c2 = quadriga_lib::gbsm_channel(tx, rx, r2, {"rays", "phase"}, 1, {0.0}, {}, {}, arma::mat(To));
+    {
+        const double k2 = 2.0 * k0, d1 = 0.6 * (d3D + c0 * r.delay(3));
+        const arma::vec rt = {std::cos(r.eod(3)) * std::cos(r.aod(3)), std::cos(r.eod(3)) * std::sin(r.aod(3)), std::sin(r.eod(3))};
+        const arma::vec rr = {std::cos(r.eoa(3)) * std::cos(r.aoa(3)), std::cos(r.eoa(3)) * std::sin(r.aoa(3)), std::sin(r.eoa(3))};
+        auto ph = [&](arma::uword u, arma::uword s)
+        { return k2 * (d1 - arma::norm(d1 * rt - P.col(s))) + k2 * arma::dot(rr, rx.element_pos.col(u)); };
+        double d = 0.0;
+        for (arma::uword s = 0; s < 4; ++s)
+            for (arma::uword u = 0; u < 2; ++u)
+            {
+                const std::complex<double> q = c2.coeff[0](u, s, 3) / c2.coeff[0](0, 0, 3);
+                d = std::max(d, std::abs(q / std::abs(q) - std::polar(1.0, ph(u, s) - ph(0, 0))));
+            }
+        CHECK(d < 1e-9);
+    }
+
+    // With visibility regions: the amplitudes of the regions, the phases of the near field (LOS and NLOS)
+    rays_t rs = r, rsn = r;
+    rs.nf_scale.reset();
+    for (rays_t *x : {&rs, &rsn})
+    {
+        x->vis_region.ones(4, 4, 1);
+        for (arma::uword i : {(arma::uword)0, (arma::uword)3})
+            x->vis_region(0, i, 0) = r.aod(i) + 0.5 * arma::datum::pi, x->vis_region(1, i, 0) = 1.0,
+            x->vis_region(2, i, 0) = 0.3, x->vis_region(3, i, 0) = 0.5;
+        REQUIRE(x->is_valid() == "");
+    }
+    const chan_t cs = quadriga_lib::gbsm_channel(tx, rx, rs, {"rays", "phase"}, 0, {0.0}, {}, {}, arma::mat(To));
+    const chan_t cb = quadriga_lib::gbsm_channel(tx, rx, rsn, {"rays", "phase"}, 0, {0.0}, {}, {}, arma::mat(To));
+    double d_amp = 0.0, d_ph = 0.0, sns_effect = 0.0;
+    for (arma::uword i : {(arma::uword)0, (arma::uword)3})
+        for (arma::uword s = 0; s < 4; ++s)
+            for (arma::uword u = 0; u < 2; ++u)
+            {
+                // amplitude: the near-field amplitude times the factor of the regions (with / without them, plane wave)
+                const std::complex<double> b = cb.coeff[0](u, s, i), a = cs.coeff[0](u, s, i), n = c.coeff[0](u, s, i);
+                const std::complex<double> p = cp.coeff[0](u, s, i);
+                d_amp = std::max(d_amp, std::abs(std::abs(b) - std::abs(n) * std::abs(a) / std::abs(p)) / std::abs(n));
+                d_ph = std::max(d_ph, std::abs(std::arg(b / n)));
+                sns_effect = std::max(sns_effect, std::abs(std::abs(a) - std::abs(n)) / std::abs(n));
+            }
+    CHECK(d_amp < 1e-12);
+    CHECK(d_ph < 1e-9);
+    CHECK(sns_effect > 0.05); // the regions change the amplitudes
+
+    // "drift" (own curvature from the scatterers) throws
+    rays_t rd = r;
+    quadriga_lib::ssf_scatterers(rd);
+    CHECK_THROWS_AS(quadriga_lib::gbsm_channel(tx, rx, rd, {"rays", "drift"}), std::invalid_argument);
 }

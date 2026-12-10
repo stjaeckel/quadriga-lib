@@ -158,6 +158,19 @@ assertTrue( L.links.sns );
 rl = quadriga_lib.generate_rays( L );
 assertEqual( size( rl{1}(1).vis_region, 1 ), 4 );
 
+%% The layout flag 'nearfield' reaches the rays through the layout struct, nf_scale passes through a rays struct
+L = quadriga_lib.init_link_states( L, '38.901', { 'nearfield' } );
+assertTrue( L.links.nearfield );
+rl = quadriga_lib.generate_rays( L );
+assertEqual( size( rl{1}(1).nf_scale ), [ numel( rl{1}(1).delay ), 1 ] );
+rs = quadriga_lib.ssf_scatterers( rl{1}(1) );
+assertEqual( rs.nf_scale, rl{1}(1).nf_scale );
+r_pw = rl{1}(1);
+r_pw.nf_scale = [];
+c_nf = quadriga_lib.gbsm_channel( panel, rx, rl{1}(1) );                       % nf_scale is read from the struct
+c_pw = quadriga_lib.gbsm_channel( panel, rx, r_pw );
+assertTrue( max( abs( c_nf.coeff(:) - c_pw.coeff(:) ) ) > 1e-3 * max( abs( c_pw.coeff(:) ) ) );
+
 end
 
 % Request 3 outputs so that the output-count guard fires

@@ -247,7 +247,7 @@ class test_cluster(unittest.TestCase):
     def test_basic_call(self):
         rnd, N = self.rnd, self.N
         self.assertIsInstance(rnd, np.ndarray)
-        self.assertEqual(rnd.shape, (5, 9 * N))
+        self.assertEqual(rnd.shape, (5, 14 * N + 5))  # 9 * N cluster columns, N near-field, 4 * N + 5 SNS
         self.assertEqual(rnd.dtype, np.float64)
         self.assertTrue(np.all((rnd[:, :N] > 0) & (rnd[:, :N] < 1)))  # Uniform delay block
         self.assertTrue(np.max(np.abs(rnd[:, N:])) < 6 and np.std(rnd) > 0.1)
@@ -298,6 +298,7 @@ class test_cluster(unittest.TestCase):
         self.assertTrue(np.max(np.abs(rd - self.rnd)) > 1e-3)
         blk = np.array([0, 2, 1, 4, 3, 6, 5, 8, 7])
         swap = (blk[:, None] * self.N + np.arange(self.N)[None, :]).ravel()
+        swap = np.concatenate([swap, np.arange(9 * self.N, rd.shape[1])])  # the columns from 9 * N are self-mirrored
         npt.assert_array_equal(f(self.sp, "cluster", self.phase, self.rx_pos, tx_d, floor_id=None, flags="dual"), rd[:, swap])
         npt.assert_array_equal(f(self.sp, "cluster", self.phase, tx_d, self.rx_pos, floor_id=None), self.rnd)
         rx_z = self.rx_pos.copy()
@@ -315,14 +316,15 @@ class test_cluster(unittest.TestCase):
         f = quadriga_lib.gbsm.draw
         pc = quadriga_lib.gbsm.init(self.sp, "cluster", seed=7, preset="Comb1024")
         rc = f(self.sp, "cluster", pc, self.tx_pos, self.rx_pos, preset="Comb1024")
-        self.assertEqual(rc.shape, (5, 9 * self.N))
+        self.assertEqual(rc.shape, (5, 14 * self.N + 5))
         self.assertTrue(np.max(np.abs(rc - self.rnd)) > 1e-3)
-        sp0 = {"NumClusters": 1, "NumClusters_min": 1}  # N = 0: empty set, any empty phase
-        self.assertEqual(f(sp0, "cluster", np.zeros((0, 0, 0)), self.tx_pos, self.rx_pos).shape, (5, 0))
+        sp0 = {"NumClusters": 1, "NumClusters_min": 1}  # N = 0: the 5 SNS columns of LOS; "clsf" empty, any empty phase
+        self.assertEqual(f(sp0, "cluster", quadriga_lib.gbsm.init(sp0, "cluster", seed=1), self.tx_pos, self.rx_pos).shape, (5, 5))
+        self.assertEqual(f(sp0, "clsf", np.zeros((0, 0, 0)), self.tx_pos, self.rx_pos, i_freq=0).shape, (5, 0))
 
     def test_zero_links(self):
         r0 = quadriga_lib.gbsm.draw(self.sp, "cluster", self.phase, self.tx_pos, np.zeros((3, 0)))
-        self.assertEqual(r0.shape, (0, 9 * self.N))
+        self.assertEqual(r0.shape, (0, 14 * self.N + 5))
 
     def test_memory_layout_and_dtype(self):
         f = quadriga_lib.gbsm.draw
@@ -347,7 +349,7 @@ class test_cluster(unittest.TestCase):
         self.assertIn("Input 'i_freq' must be >= 0 for the set type 'clsf'.", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
             f(self.sp, "cluster", self.phase_f, self.tx_pos, self.rx_pos)
-        self.assertIn("Input 'sos_phase' must have size [256, 108, 2] for preset 'Exp256' and this set.",
+        self.assertIn("Input 'sos_phase' must have size [256, 173, 2] for preset 'Exp256' and this set.",
                       str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
             f(self.sp, "cluster", self.phase, self.tx_pos[:2, :], self.rx_pos)
@@ -379,7 +381,7 @@ class test_set_types(unittest.TestCase):
         npt.assert_array_equal(f(self.sp, "cluster", pc, self.tx_pos, self.rx_pos, center_freq=np.array([3.5e9])), rc)
         with self.assertRaises(ValueError) as ctx:
             f(self.sp, "rays", ph, self.tx_pos, self.rx_pos)
-        self.assertIn("Input 'set_type' must be 'lsf', 'cluster', 'sns', 'clsf' or 'ray'.", str(ctx.exception))
+        self.assertIn("Input 'set_type' must be 'lsf', 'cluster', 'clsf' or 'ray'.", str(ctx.exception))
 
     def test_rotation_cluster_and_ray(self):
         # 3D mode: the rotation of each set turns its frequencies, the same as turning the positions by rotation.T

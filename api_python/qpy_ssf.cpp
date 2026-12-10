@@ -41,8 +41,9 @@ delay, power, aod, eod, aoa, eoa, n_active = quadriga_lib.gbsm.ssf_clusters( sce
 - **`rx_pos`** — Rx positions in m; z >= 0 with ground reflection; `(3, n_link)`
 - **`lsp`** — LSPs (from [[lsp_generate]]); DS, ASD, ASA, ESD, ESA (slices 0, 3 to 6) > 0, KF (slice 1) >= 0;
   `"38.901"`: one frequency, call once per frequency; `(n_link, n_freq, 8)`
-- **`rnd`** — The `"cluster"` set (from [[gbsm.draw]]), columns 0 to N-1 in [0, 1]; `(n_link, 9·N)`, or the `"sns"`
-  set, `(n_link, 13·N + 5)`, of which only the first `9·N` columns are read
+- **`rnd`** — The `"cluster"` set (from [[gbsm.draw]]), `(n_link, 14·N + 5)`. Only its first 9·N columns are used
+  here, so a matrix of just these columns, `(n_link, 9·N)`, is accepted as well; the first N columns (cluster
+  delays) must be in [0, 1]
 - **`method`** — `"38.901"`, `"38.901_MF"`, `"38.901_LB"`, `"38.901_MF_LB"` or `"quadriga"`, see [[ssf_models]]; the
   `_LB` methods give the clusters of `"38.901"` and `"38.901_MF"`; default: `"38.901"`
 - **`rnd_freq`** — One `"clsf"` set per frequency (from [[gbsm.draw]]), stacked as slices: slice `k` is the set with
@@ -80,8 +81,8 @@ delay, power, aod, eod, aoa, eoa, n_active = quadriga_lib.gbsm.ssf_clusters( sce
   when `ssf_clusters` is called again at moved positions: cluster angles from separate evaluations change much faster
   than for a moving UT (Model properties in [[ssf_models]])
 - **NLOS file names**: files named NLOS but with `KF_mu > -30` run as LOS (see [[ssf_models]])
-- **`NumClusters = 1`**: `rnd` must be empty (or `(n_link, 5)`, the `"sns"` set); `rnd_freq` and `lsp_anchor` are not
-  used
+- **`NumClusters = 1`**: `rnd` must be empty or `(n_link, 5)` (the `"cluster"` set); `rnd_freq` and
+  `lsp_anchor` are not used
 - **Consistent inputs**: `scenpar`, `lsp`, `rnd` and `rnd_freq` must come from the same scenario; only their sizes are
   checked
 
@@ -182,7 +183,7 @@ rays = quadriga_lib.gbsm.ssf_rays( scenpar, tx_pos, rx_pos, center_freq, lsp, ls
 
 ## Inputs:
 - **`scenpar`** — Scenario parameters (from [[conf_file_read]]); used: `NumClusters`, `NumSubPaths`, the
-  `PerCluster*` keys, `GR_enabled`, `PolVar_sigma`, the `SNS_*` keys with `"sns"`
+  `PerCluster*` keys, `GR_enabled`, `PolVar_sigma`, the `SNS_*` keys with `"sns"`, the `NF_*` keys with `"nearfield"`
 - **`tx_pos`** — Tx positions in m; `(3,)`, `(3, 1)`, `(1, 3)` or `(3, n_link)`
 - **`rx_pos`** — Rx positions in m; `(3, n_link)`
 - **`center_freq`** — Carrier frequencies in Hz, finite and > 0; `(n_freq,)`
@@ -199,15 +200,18 @@ rays = quadriga_lib.gbsm.ssf_rays( scenpar, tx_pos, rx_pos, center_freq, lsp, ls
   - `"nophase"`: all initial phases 0; without it, random initial phases from the ray set
   - `"polvar"`: TR methods: polarization power variability of TR 38.901 clause 7.6.16 on the NLOS rays, with std
     `PolVar_sigma` (key default 0: no effect)
-  - `"sns"`: draws the visibility regions at the Tx ([[ssf_models]]) into the key `vis_region` ([[gbsm_rays]]);
-    needs `rnd_cluster`; all methods
+  - `"sns"`: visibility regions at the Tx arrays (spatial non-stationarity, TR 38.901 clause 7.6.14.1.3, see
+    [[ssf_models]]); writes the visibility region of each ray to the key `vis_region` ([[gbsm_rays]]); needs
+    `rnd_cluster`
+  - `"nearfield"`: curved wavefronts at the Tx arrays (near field, TR 38.901 clause 7.6.13, see [[ssf_models]]); writes
+    the near-field scale of each ray to the key `nf_scale` ([[gbsm_rays]]); needs `rnd_cluster`
 - **`method`** — Method of [[ssf_clusters]]: `"38.901"`, `"38.901_MF"`, `"38.901_LB"`, `"38.901_MF_LB"` or `"quadriga"`,
   see [[ssf_models]]; default: `"38.901"`
 - **`i_freq`** — TR methods: index into `center_freq`, 0-based; `"quadriga"`: must be 0; default: 0
 - **`gr_eps`** — Complex relative permittivity of the ground, imaginary part <= 0 (from [[lsp_generate]]); required
   if `GR_enabled`, else ignored; `(n_link, n_freq)`; default: None
-- **`rnd_cluster`** — The `"sns"` set (from [[gbsm.draw]]); required by the flag `"sns"`, else ignored;
-  `(n_link, 13·N + 5)`; default: None
+- **`rnd_cluster`** — The `"cluster"` set (from [[gbsm.draw]]); required by the flags `"sns"` and `"nearfield"`, else
+  ignored; `(n_link, 14·N + 5)`; default: None
 
 ## Output:
 - **`rays`** — Ray dicts, one per link, TR methods at frequency `i_freq` only (used by [[ssf_scatterers]],

@@ -112,8 +112,10 @@ Simulation settings:
   - `'wrap'`: wrap-around images, as in the system-level calibration of TR 38.901; without it (`layout` without wrap
     vectors), each link uses the real site; the random UTs are still dropped in the cells of the site cluster; no effect
     for InH and InF
-  - `'sns'`: visibility regions at the BS arrays (spatial non-stationarity at the TRP, TR 38.901 clause 7.6.14.1.3; flag
-    `'sns'` of [[init_link_states]]) in the channels and, with `'rsrp'`, in the choice of the serving sector
+  - `'sns'`: visibility regions at the BS arrays (spatial non-stationarity, TR 38.901 clause 7.6.14.1.3, see
+    [[ssf_models]]) in the channels and, with `'rsrp'`, in the choice of the serving sector
+  - `'nearfield'`: curved wavefronts at the BS arrays (near field, TR 38.901 clause 7.6.13, see [[ssf_models]]) in the
+    channels and, with `'rsrp'`, in the choice of the serving sector; TR methods only
   - `'blockage'`: four blockers around each UT (blockage model A, TR 38.901 clause 7.6.4.1, see [[ssf_models]]) in
     the channels and, with `'rsrp'`, in the choice of the serving sector; not in the coupling gain
   - `'selfblock'`: the self-blocking region of each UT (see [[ssf_models]]), as `'blockage'`; its mode follows the

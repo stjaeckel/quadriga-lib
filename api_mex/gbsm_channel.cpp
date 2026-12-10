@@ -97,13 +97,12 @@ With `N = NumClusters - 1` NLOS clusters and `M = NumSubPaths` rays per cluster,
 | Set type | Columns | Content | Used by |
 | --- | --- | --- | --- |
 | `lsf` | 11 | large-scale parameters, absolute TOA, ground permittivity, environment height | [[lsp_generate]] `rnd`, [[path_loss]] `rnd_he` |
-| `cluster` | `9·N` | delays of the clusters, signs and offsets of their angles | [[ssf_clusters]] `rnd` |
-| `sns` | `13·N + 5` | the columns of `cluster`, then the visibility regions (TR 38.901 clause 7.6.14.1.3) | [[ssf_rays]] `rnd_cluster`, [[ssf_clusters]] `rnd` |
+| `cluster` | `14·N + 5` | delays of the clusters, signs and offsets of their angles; near-field scales (TR 38.901 clause 7.6.13) and visibility regions (clause 7.6.14.1.3) | [[ssf_clusters]] `rnd`, [[ssf_rays]] `rnd_cluster` |
 | `clsf` | `N` | per-cluster shadowing at one frequency | [[ssf_clusters]] `rnd_freq` |
 | `ray` | `14·N·M + N` | coupling, XPR, initial phases and polarization variability of the rays; ray delays | [[ssf_rays]] `rnd_ray` |
 
-Sets per method: the TR methods (`'38.901'`, `'38.901_MF'` and the `_LB` methods) use `lsf`, `cluster` (or `sns`), and
-`clsf` and `ray` once per frequency; `'quadriga'` uses `lsf`, `cluster` (or `sns`) and one `ray` set with `i_freq = 0`.
+Sets per method: the TR methods (`'38.901'`, `'38.901_MF'` and the `_LB` methods) use `lsf`, `cluster`, and `clsf` and
+`ray` once per frequency; `'quadriga'` uses `lsf`, `cluster` and one `ray` set with `i_freq = 0`.
 
 - **Frequency index** `i_freq`: `clsf` has one set per frequency `k` (`i_freq = k`, `k >= 1`); `ray` has one set for all
   frequencies (`i_freq = 0`, method 'quadriga') or one per frequency (TR methods); the other sets do not use it
@@ -130,20 +129,20 @@ in column `b·N + n`:
 | 0 | delay of the cluster | Uniform(0,1) |
 | 1 to 4 | signs of the AOD, AOA, EOD and EOA offsets | Normal(0,1) |
 | 5 to 8 | AOD, AOA, EOD and EOA offsets | Normal(0,1) |
+| 9 | near-field scale $s_\mathrm{TRP}$ of the cluster, by the inverse CDF of its Beta distribution ([[ssf_models]]) | Uniform(0,1) |
 
 `clsf` holds one such block: the shadowing of cluster `n` in column `n`.
 
-**Columns of `sns`**: columns 1 to `9·N` are those of `cluster`; then four values per NLOS cluster `n` and for the LOS
-path, and $\mathrm{Pr}_\mathrm{sns}$, with the symbols of the visibility regions in [[ssf_models]]. These columns are
-self-mirrored (flag `'dual'`, see [[gbsm_draw]]):
+Then the visibility regions: four values per NLOS cluster `n` and for the LOS path, and $\mathrm{Pr}_\mathrm{sns}$, with
+the symbols of [[ssf_models]]. Block 9 and these columns are self-mirrored (flag `'dual'`, see [[gbsm_draw]]):
 
 | Column, NLOS cluster `n` | Column, LOS | Content | Distribution |
 | --- | --- | --- | --- |
-| `9·N + n` | `13·N + 1` | $x_n$; the cluster is affected if $x_n < \mathrm{Pr}_\mathrm{sns}$ | Uniform(0,1) |
-| `10·N + n` | `13·N + 2` | $\delta_n$ | Normal(0,1) |
-| `11·N + n` | `13·N + 3` | the draw of the width part $a/W$ | Uniform(0,1) |
-| `12·N + n` | `13·N + 4` | the corner of the visible rectangle (two equiprobable bits from one value) | Uniform(0,1) |
-| | `13·N + 5` | $\mathrm{Pr}_\mathrm{sns}$ | Uniform(0,1) |
+| `10·N + n` | `14·N + 1` | $x_n$; the cluster is affected if $x_n < \mathrm{Pr}_\mathrm{sns}$ | Uniform(0,1) |
+| `11·N + n` | `14·N + 2` | $\delta_n$ | Normal(0,1) |
+| `12·N + n` | `14·N + 3` | the draw of the width part $a/W$ | Uniform(0,1) |
+| `13·N + n` | `14·N + 4` | the corner of the visible rectangle (two equiprobable bits from one value) | Uniform(0,1) |
+| | `14·N + 5` | $\mathrm{Pr}_\mathrm{sns}$ | Uniform(0,1) |
 
 **Columns of `ray`**: a block is one random quantity with one column per ray `m` (1 to `M`) of NLOS cluster `n` (1 to
 `N`), or one column per cluster (block 13); block `b` is in the column given:
@@ -306,7 +305,8 @@ the Tx array, the visibility region. Elements outside it receive the cluster wea
 
 - Which clusters: each cluster is affected with the probability $\mathrm{Pr}_\mathrm{sns}$, drawn once per link from a
   normal distribution with mean `SNS_mu` and variance `SNS_sigma`², truncated to [0, 1] (eq. (7.6-54)). The LOS path
-  counts as one cluster; the GR path shares its region
+  counts as one cluster; the GR path shares its region. A scenario without `SNS_*` values (`SNS_mu` = 0) affects no
+  cluster
 - Size of the region: the stronger the cluster, the larger the part $V_n$ of the array area that sees it in full,
   $$ V_n = A\, e^{-(P^\mathrm{dB}_\mathrm{max} - P^\mathrm{dB}_n)/R} + B + \delta_n $$
   limited to [0, 1], with $P^\mathrm{dB}_n$ the cluster power in dB ($P^\mathrm{dB}_\mathrm{max}$ of the strongest
@@ -324,6 +324,28 @@ the Tx array, the visibility region. Elements outside it receive the cluster wea
   z-axis; $W$ and $H$ are the spans of [[calc_aperture]]. The visible side is the end that points toward the azimuth
   (with `tx_orientation`), so co-sited sectors share a region but see it from their own orientation. A single element
   sees every ray in full
+
+**Near field** (flag `'nearfield'` of [[ssf_rays]], TR 38.901 clause 7.6.13): near a large array the wavefront is
+curved, while a plane wave gives each element only the phase of its projection on the ray direction.
+
+- LOS and GR rays: [[gbsm_channel]] uses the distance of each element pair (eq. (7.6-50); GR from the image of the Tx
+  element below z = 0) and reads the element patterns at the angles of the pair, as [[get_channels_spherical]] does (the
+  optional eq. (7.6-51))
+- NLOS rays: a virtual source at $d_1 = s\, L$ from the Tx center along the departure direction, with $L$ the path
+  length $d_\mathrm{3D} + c\,\tau$ (including the absolute TOA where the scenario has it); Tx element $\mathbf{p}$
+  (relative to the array center) gets the phase $k\,(d_1 - \lvert d_1 \hat{\mathbf{r}} - \mathbf{p} \rvert)$ in place
+  of $k\, \hat{\mathbf{r}} \cdot \mathbf{p}$ (eq. (7.6-47)). The Rx keeps the plane wave (the optional UT side of the TR
+  is not modeled); element delays and amplitudes stay those of the plane wave
+- Scale $s$ (`nf_scale` of [[gbsm_rays]]): 1 for the `NF_k1` clusters of largest power at each frequency (equal
+  powers: lower index first), else drawn from Beta(`NF_alpha`, `NF_beta`) by the inverse CDF of block 9 of the
+  `cluster` set ([[random_sets]]), once per cluster and the same at all frequencies; LOS and GR 1. A scenario without
+  `NF_*` values (both Beta parameters 0, e.g. RMa and SMa) gives NaN for the NLOS rays: plane waves, while LOS and GR
+  stay exact
+- Validity: the model sets phases only, so sources closer than about twice the array size get no change of amplitude or
+  pattern across the array; [[get_channels_spherical]] with scatterers includes them. Each ray uses its own delay in
+  $L$ (the TR the cluster delay for the weaker clusters; they differ in the `_LB` methods only)
+- Path model `'phase'` only: rays with `nf_scale` raise an error with `'drift'`, which curves the wavefronts by its own
+  scatterers; within a segment the element terms stay those of the ray-data positions
 
 **Ground reflection** (TR 38.901 clause 7.6.8, key `GR_enabled`): a specular reflection on the plane z = 0, in addition
 to the LOS path and the NLOS clusters:
@@ -454,6 +476,7 @@ Ray struct
 | `fbs_pos`, `lbs_pos` | double, `[3, n_ray]` or empty | First- and last-bounce scatterer of each ray in [m]; needed by the path model `'drift'` | [[ssf_scatterers]], [[gbsm_paths2rays]] |
 | `fallback` | uint32, `[n_ray, 1]` or empty | 1 where [[ssf_scatterers]] found no scatterers at least `d_min` from both ends that fit the delay; the ray then has its scatterers at `d_min` and a longer path than `delay` says | [[ssf_scatterers]] |
 | `vis_region` | double, `[4, n_ray, n_freq]` or empty | Visibility region of each ray at the Tx array, see [[ssf_models]]; per ray and frequency the azimuth of the visible side, the vertical side (±1), width and height as parts of the array | [[ssf_rays]] (flag `'sns'`) |
+| `nf_scale` | double, `[n_ray, n_freq]` or empty | Near-field scale of each ray, see [[ssf_models]]: virtual source at `nf_scale` times the path length from the Tx; LOS and GR 1, NLOS in [0, 1], NaN = plane wave; empty: plane waves | [[ssf_rays]] (flag `'nearfield'`) |
 
 - **Inputs and outputs**: on output all fields are present, empty where not set. As input, the fields set by all are
   required and the others may be missing (then empty); integer fields accept any real class. Unknown fields are an
@@ -557,11 +580,13 @@ Channel coefficients of one link at one frequency over one segment
   1 or `n_snap` columns, `link_gain_dB` and `kf_ratio` 1 or `n_snap` entries, `ray_loss_dB` 1 or `n_snap` columns; one
   column or entry applies to all snapshots. A static link with a gain per snapshot repeats its position
 - **Visibility regions** of the rays (`vis_region`) weight the Tx elements, see [[gbsm_rays]]
+- **Near field** (`nf_scale` of the rays, path model `'phase'` only): LOS and GR from the distance of each element pair
+  ([[get_channels_spherical]]), NLOS with a virtual source at the Tx, see [[ssf_models]]
 - **Power**: the path powers are the ray powers with the link gain, the K-factor rescale and `ray_loss_dB`; they are not
   scaled to a total of 1. `chan` has no `initial_position`
 - **Errors**: raises an error for an invalid `tx_array` or `rx_array`, an invalid `rays` struct, `'drift'` without
-  scatterers or with a GR ray at moved ends without permittivity or below z = 0, and a column or entry count other than
-  1 or `n_snap`
+  scatterers, with near-field scales or with a GR ray at moved ends without permittivity or below z = 0, and a column or
+  entry count other than 1 or `n_snap`
 
 ## See also:
 - [[gbsm_rays]] (the input)

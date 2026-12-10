@@ -32,7 +32,7 @@ rnd = quadriga_lib.gbsm_draw( scenpar, set_type, sos_phase, tx_pos, rx_pos, flag
 - **`scenpar`** — Scenario parameters (from [[conf_file_read]]); used: the decorrelation distances of the set (see
   [[random_sets]]), `NumClusters` and `NumSubPaths` (the size of the set) and, for `'ray'`, the `PerClusterDS*` keys,
   `PerClusterAS_A` and `PerClusterAS_D`
-- **`set_type`** — Random set: `'lsf'`, `'cluster'`, `'sns'`, `'clsf'` or `'ray'`; the one used for [[gbsm_init]];
+- **`set_type`** — Random set: `'lsf'`, `'cluster'`, `'clsf'` or `'ray'`; the one used for [[gbsm_init]];
   string
 - **`sos_phase`** — SOS phases (from [[gbsm_init]]), finite; `n_coeff` sinusoids (set by `preset`) for each of the
   `n_gen` columns of the set; `[n_coeff, n_gen, 2]`
@@ -42,7 +42,7 @@ rnd = quadriga_lib.gbsm_draw( scenpar, set_type, sos_phase, tx_pos, rx_pos, flag
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'dual'`: Tx and Rx both move (Notes, **Both ends move**)
   - `'3d'`: 3D mode; without it, 2D mode (TR); `'3D'` is accepted too
-- **`i_freq`** — Frequency index of the set, as for [[gbsm_init]]; not used by `'lsf'`, `'cluster'` and `'sns'`;
+- **`i_freq`** — Frequency index of the set, as for [[gbsm_init]]; not used by `'lsf'` and `'cluster'`;
   default: 0
 - **`sos_rotation`** — Rotation of the frequency set (from [[gbsm_init]], second output), orthogonal within 1e-6;
   empty = no rotation; `[3, 3]`; default: `[]`

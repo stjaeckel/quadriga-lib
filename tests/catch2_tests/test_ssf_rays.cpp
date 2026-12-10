@@ -748,7 +748,7 @@ TEST_CASE("ssf_rays - input validation")
                                                      base.cl.eod, base.cl.aoa, base.cl.eoa, base.rnd, "bogus",
                                                      base.method, base.i_freq,
                                                      base.f.use_eps ? base.f.eps : arma::cx_mat()),
-                              "Input 'flags' has the unknown flag 'bogus'; allowed: 'nophase', 'polvar', 'sns'.");
+                              "Input 'flags' has the unknown flag 'bogus'; allowed: 'nophase', 'polvar', 'sns', 'nearfield'.");
         }
         auto qd = [](rays_in_t &x) { x.method = "quadriga", x.i_freq = 0, x.rnd = x.rnd.slices(0, 0); };
         std::vector<std::pair<mut_t, std::string>> bad = {
@@ -984,9 +984,9 @@ TEST_CASE("ssf_rays - sns: visibility regions of TR 38.901 clause 7.6.14.1.3")
     auto cluster_set = [](arma::uword n, arma::uword N, unsigned seed)
     {
         arma::arma_rng::set_seed(seed);
-        arma::mat x(n, 13 * N + 5, arma::fill::randu);
-        x.cols(10 * N, 11 * N - 1) = arma::randn<arma::mat>(n, N);
-        x.col(13 * N + 1) = arma::randn<arma::vec>(n);
+        arma::mat x(n, 14 * N + 5, arma::fill::randu); // the "cluster" set: SNS columns from 10·N
+        x.cols(11 * N, 12 * N - 1) = arma::randn<arma::mat>(n, N);
+        x.col(14 * N + 1) = arma::randn<arma::vec>(n);
         return x;
     };
     auto cdf = [](double x) { return 0.5 * std::erfc(-x / std::sqrt(2.0)); };
@@ -1029,7 +1029,7 @@ TEST_CASE("ssf_rays - sns: visibility regions of TR 38.901 clause 7.6.14.1.3")
             const quadriga_lib::gbsm_rays &r = rays[l];
             REQUIRE(r.is_valid() == "");
             REQUIRE(arma::size(r.vis_region) == arma::size(4, n_ray, F));
-            const double pr = tn_inv(rc(l, 13 * N + 4), mu, sd);
+            const double pr = tn_inv(rc(l, 14 * N + 4), mu, sd);
             pr_sum += pr;
             for (arma::uword k = 0; k < F; ++k)
             {
@@ -1043,7 +1043,7 @@ TEST_CASE("ssf_rays - sns: visibility regions of TR 38.901 clause 7.6.14.1.3")
                 {
                     const bool los = s == 0, is_gr = G && s == 1;
                     const arma::uword cs = is_gr ? 0 : s, n = los || is_gr ? 0 : s - 1 - G; // the cluster of the slot
-                    auto col = [&](arma::uword j) { return los || is_gr ? 13 * N + j : (9 + j) * N + n; };
+                    auto col = [&](arma::uword j) { return los || is_gr ? 14 * N + j : (10 + j) * N + n; };
                     const double P = Pk(cs);
                     double e[4] = {0.0, 1.0, 1.0, 1.0};
                     if (rc(l, col(0)) < pr)
@@ -1122,7 +1122,155 @@ TEST_CASE("ssf_rays - sns: visibility regions of TR 38.901 clause 7.6.14.1.3")
             CHECK(r.vis_region.empty());
         arma::mat rc = cluster_set(4, in.N, 11);
         CHECK_THROWS_AS(run_sns(in, rc.cols(0, rc.n_cols - 2)), std::invalid_argument);
-        rc(0, 9 * in.N) = 1.5;
+        rc(0, 10 * in.N) = 1.5;
         CHECK_THROWS_AS(run_sns(in, rc), std::invalid_argument);
+    }
+}
+
+// TR 38.901 clause 7.6.13 (near field): 'nearfield' writes nf_scale = 1 for LOS and GR, s = 1 for the NF_k1 clusters
+// of largest coefficient power at each frequency (equal powers: lower index first) and s = F^-1(u_n) of
+// Beta(NF_alpha, NF_beta) for the other clusters, u_n the column 9·N + n of the "cluster" set, shared by all rays of a
+// cluster and by all frequencies; without NF values the NLOS rays get NaN (plane wave). Oracles: closed-form inverse
+// CDFs (Beta(1, 1): u; Beta(2, 1): sqrt(u); Beta(1, 2): 1 - sqrt(1 - u)), and the Beta moments for the v19 values
+// (bounds of 6 standard deviations for independent links)
+TEST_CASE("ssf_rays - nearfield: near-field scale of TR 38.901 clause 7.6.13")
+{
+    auto cluster_set = [](arma::uword n, arma::uword N, unsigned seed)
+    {
+        arma::arma_rng::set_seed(seed);
+        arma::mat x(n, 14 * N + 5, arma::fill::randu);
+        x.cols(11 * N, 12 * N - 1) = arma::randn<arma::mat>(n, N); // SNS delta values
+        x.col(14 * N + 1) = arma::randn<arma::vec>(n);
+        return x;
+    };
+    auto run_nf = [](const rays_in_t &in, const arma::mat &rc)
+    {
+        return quadriga_lib::ssf_rays(in.sp, in.f.tx, in.f.rx, in.fc, in.f.lsp, in.st.mu, in.st.sigma, in.cl.delay,
+                                      in.cl.power, in.cl.aod, in.cl.eod, in.cl.aoa, in.cl.eoa, in.rnd, "nearfield", in.method,
+                                      in.i_freq, in.f.use_eps ? in.f.eps : arma::cx_mat(), rc);
+    };
+    // Checks every ray of every link against the rule; inv: the inverse CDF; returns the s of the non-k1 clusters
+    auto check = [](const rays_in_t &in, const std::vector<quadriga_lib::gbsm_rays> &rays, const arma::mat &rc,
+                    arma::uword k1, const std::function<double(double)> &inv, arma::uword F, bool &k1_not_first)
+    {
+        const arma::uword N = in.N, M = in.M, G = in.G;
+        std::vector<double> s_out;
+        double d_max = 0.0;
+        for (arma::uword l = 0; l < rays.size(); ++l)
+        {
+            const quadriga_lib::gbsm_rays &r = rays[l];
+            REQUIRE(r.is_valid() == "");
+            REQUIRE(arma::size(r.nf_scale) == arma::size(1 + G + N * M, F));
+            for (arma::uword k = 0; k < F; ++k)
+            {
+                const arma::uword kp = F > 1 ? k : in.i_freq; // power slice of the output frequency
+                std::vector<arma::uword> ord(N);
+                for (arma::uword n = 0; n < N; ++n)
+                    ord[n] = n;
+                std::stable_sort(ord.begin(), ord.end(), [&](arma::uword a, arma::uword b)
+                                 { return in.cl.power(l, 1 + G + a, kp) > in.cl.power(l, 1 + G + b, kp); });
+                for (arma::uword s = 0; s < 1 + G; ++s) // NaN counts as a mismatch
+                    d_max = std::max(d_max, std::abs(r.nf_scale(s, k) - 1.0) <= 1e-12 ? 0.0 : 1.0);
+                for (arma::uword j = 0; j < N; ++j)
+                {
+                    const arma::uword n = ord[j];
+                    const double e = j < k1 ? 1.0 : inv(rc(l, 9 * N + n));
+                    if (j < k1 && n >= k1)
+                        k1_not_first = true;
+                    if (j >= k1 && k == 0)
+                        s_out.push_back(e);
+                    for (arma::uword m = 0; m < M; ++m)
+                    {
+                        const double v = r.nf_scale(1 + G + n * M + m, k);
+                        d_max = std::max(d_max, std::isnan(e) ? (std::isnan(v) ? 0.0 : 1.0) : (std::abs(v - e) <= 1e-9 ? 0.0 : 1.0));
+                    }
+                }
+            }
+        }
+        CHECK(d_max < 1e-9);
+        return s_out;
+    };
+
+    // Closed-form inverse CDFs: UMi NLOS ("38.901"), UMa LOS with the ground reflection ("38.901"), and "quadriga"
+    // at two frequencies
+    for (const char *name : {"UMi_NLOS", "UMa_LOS", "UMa_LOS_qd"})
+    {
+        INFO("case " << name);
+        const bool qd = std::string(name) == "UMa_LOS_qd";
+        for (const auto &ab : std::vector<std::pair<double, double>>{{1.0, 1.0}, {2.0, 1.0}, {1.0, 2.0}})
+        {
+            INFO("Beta(" << ab.first << ", " << ab.second << ")");
+            spmap sp = scen(qd ? "UMa_LOS" : name, !qd && std::string(name) == "UMa_LOS");
+            sp["NF_alpha"] = ab.first, sp["NF_beta"] = ab.second;
+            const arma::uword F = qd ? 2 : 1;
+            rays_in_t in = make_rays_in(sp, 300, qd ? "quadriga" : "38.901", 31, F);
+            const arma::mat rc = cluster_set(300, in.N, 5);
+            const auto rays = run_nf(in, rc);
+            const double a = ab.first, b = ab.second;
+            const std::function<double(double)> inv = [a, b](double u)
+            { return a == b ? u : (a > b ? std::sqrt(u) : 1.0 - std::sqrt(1.0 - u)); };
+            bool k1_not_first = false;
+            spmap c = sp;
+            quadriga_lib::scenpar_validate(c);
+            check(in, rays, rc, (arma::uword)c.at("NF_k1"), inv, F, k1_not_first);
+            CHECK(k1_not_first); // the ranking follows the powers, not the cluster index
+        }
+    }
+
+    // v19 values: moments of Beta(NF_alpha, NF_beta) over 2000 independent links
+    for (const char *name : {"UMi_NLOS", "InH_NLOS"})
+    {
+        INFO("case " << name);
+        rays_in_t in = make_rays_in(scen(name), 2000, "38.901", 17);
+        spmap c = in.sp;
+        quadriga_lib::scenpar_validate(c);
+        const double a = c.at("NF_alpha"), b = c.at("NF_beta");
+        const arma::mat rc = cluster_set(2000, in.N, 6);
+        const auto rays = run_nf(in, rc);
+        std::vector<double> s; // the library values of the non-k1 clusters with power > 0
+        for (arma::uword l = 0; l < rays.size(); ++l)
+        {
+            std::vector<arma::uword> ord(in.N);
+            for (arma::uword n = 0; n < in.N; ++n)
+                ord[n] = n;
+            std::stable_sort(ord.begin(), ord.end(), [&](arma::uword x, arma::uword y)
+                             { return in.cl.power(l, 1 + in.G + x, 0) > in.cl.power(l, 1 + in.G + y, 0); });
+            for (arma::uword j = (arma::uword)c.at("NF_k1"); j < in.N; ++j)
+                if (in.cl.power(l, 1 + in.G + ord[j], 0) > 0.0)
+                    s.push_back(rays[l].nf_scale(1 + in.G + ord[j] * in.M, 0));
+        }
+        const arma::vec x(s);
+        const double mean = a / (a + b), var = a * b / ((a + b) * (a + b) * (a + b + 1.0));
+        CHECK(x.min() > 0.0);
+        CHECK(x.max() <= 1.0);
+        CHECK(std::abs(arma::mean(x) - mean) < 6.0 * std::sqrt(var / (double)x.n_elem));
+        CHECK(std::abs(arma::var(x) - var) < 0.05 * var);
+    }
+
+    // Equal powers: the lower cluster index first (k1 = 2 in UMi: clusters 0 and 1 get s = 1)
+    {
+        rays_in_t in = make_rays_in(scen("UMi_NLOS"), 20, "38.901", 13);
+        for (arma::uword n = 0; n < in.N; ++n)
+            in.cl.power.col(1 + in.G + n).fill(1.0 / (double)in.N);
+        const arma::mat rc = cluster_set(20, in.N, 9);
+        for (const auto &r : run_nf(in, rc))
+            for (arma::uword n = 0; n < in.N; ++n)
+                CHECK((r.nf_scale(1 + in.G + n * in.M, 0) == 1.0) == (n < 2));
+    }
+
+    // Without NF values: LOS and GR 1, NLOS NaN; without the flag: empty; rnd_cluster checks
+    {
+        spmap sp = scen("UMa_LOS", true);
+        sp["NF_alpha"] = 0.0, sp["NF_beta"] = 0.0;
+        rays_in_t in = make_rays_in(sp, 20, "38.901", 3);
+        const arma::mat rc = cluster_set(20, in.N, 7);
+        bool unused = false;
+        check(in, run_nf(in, rc), rc, 0, [](double) { return arma::datum::nan; }, 1, unused);
+        for (const auto &r : call(in))
+            CHECK(r.nf_scale.empty());
+        CHECK_THROWS_AS(run_nf(in, rc.cols(0, rc.n_cols - 2)), std::invalid_argument);
+        arma::mat bad = rc;
+        bad(0, 9 * in.N) = 1.5;
+        CHECK_THROWS_AS(run_nf(in, bad), std::invalid_argument);
     }
 }

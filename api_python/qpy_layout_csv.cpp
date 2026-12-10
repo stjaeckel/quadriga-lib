@@ -174,6 +174,7 @@ Layout dict
 | `anchor_freq` | float | Anchor frequency of the multi-frequency model in [Hz], default 2e9 |
 | `polvar` | bool | Polarization power variability, default `False` |
 | `sns` | bool | Visibility regions at the Tx arrays (TR 38.901 clause 7.6.14.1.3), flag `"sns"` of [[init_link_states]], default `False` |
+| `nearfield` | bool | Curved wavefronts at the Tx arrays (near field, TR 38.901 clause 7.6.13), flag `"nearfield"` of [[init_link_states]], default `False` |
 | `bandwidth` | float | Bandwidth in Hz for the rays per cluster of the `_LB` methods, default 0 (only the array size counts) |
 | `n_ray_max` | int | Upper limit of the rays per cluster of the `_LB` methods, default 100 |
 | `blockage` | `(8,)` or empty | Blockers of blockage model A, input `blockage` of [[init_link_states]] (NaN = family value); empty = none |

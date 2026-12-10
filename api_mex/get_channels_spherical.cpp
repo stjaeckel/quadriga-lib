@@ -112,6 +112,10 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation
   interactions as in [[qrt_file_read]], is added to the FBS-LBS segment
 - **LOS path**: the path whose length is closest to the Tx-Rx distance, within 0.1 mm; its element pairs use the
   direct line between the elements instead of the FBS and LBS
+- **Ground reflection**: a path whose FBS and LBS are one point, the specular point on the ground z = 0 between the Tx and
+  Rx phase centers (neither below the ground), and whose length is that of the image path, both within the LOS
+  tolerance; each element pair then uses the image of its Tx element below the ground (length, departure and arrival
+  angles) instead of that point
 - **`'losfirst'`**: slot 1 holds the LOS path, with zero power if there is none; a LOS path among the inputs moves
   to slot 1 and leaves a zero-power path in its own slot (input index + 1); the other paths keep their order; with
   `tx_element_gain`, the LOS slot takes the gains of the LOS path found among the inputs, an empty LOS slot none

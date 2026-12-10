@@ -32,7 +32,7 @@ Draw the SOS phases of one random set of a BS site and scenario
 ## Inputs:
 - **`scenpar`** — Scenario parameters (from [[conf_file_read]]); used: `NumClusters` and `NumSubPaths` (the size of the
   set) and, for the bias removal, the decorrelation distances of the `'lsf'` set
-- **`set_type`** — Random set: `'lsf'`, `'cluster'`, `'sns'`, `'clsf'` or `'ray'`, see [[random_sets]]; string
+- **`set_type`** — Random set: `'lsf'`, `'cluster'`, `'clsf'` or `'ray'`, see [[random_sets]]; string
 - **`flags`** — Options of the bias removal, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'dual'`: Tx and Rx both move, as in [[gbsm_draw]]
@@ -68,9 +68,8 @@ Draw the SOS phases of one random set of a BS site and scenario
   over drops
 - **Reproducibility**: the SOS phases and the rotation are a fixed function of `seed`, `set_type` and `i_freq`, equal on
   all platforms within rounding (bias-removed `'lsf'` phases within about 2e-14 rad; they also depend on whether the
-  rotation is requested); the sets are independent, `'sns'` holds the columns of `'cluster'`; each scenario of a site
-  needs its own seed
-- **`NumClusters = 1`**: all sets but `'lsf'` and `'sns'` (5 columns) are empty
+  rotation is requested); the sets are independent; each scenario of a site needs its own seed
+- **`NumClusters = 1`**: all sets but `'lsf'` and `'cluster'` (5 columns) are empty
 - **TR 38.901 clause 7.4.4 literally**: the default preset `Exp256` and no positions (no bias removal)
 
 ## See also:

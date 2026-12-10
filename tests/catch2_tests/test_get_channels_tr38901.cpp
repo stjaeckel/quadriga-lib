@@ -830,7 +830,7 @@ TEST_CASE("get_channels_tr38901 - input validation")
     CHECK(thr("UMa", 1, g0, {}, {}, "auto", "large_scale", NAN) == "");
     CHECK(thr("UMa", 0, g0, {}, {}, "auto", "large_scale", NAN) == "Input 'n_ut' must be at least 1 when 'ut_pos' is empty.");
     CHECK(qd_layout_throws([&] { quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", {3.5e9}, 1, 1, {}, g0, {}, {}, {}, {}, {}, "", {"wrap", "bogus"}); }) ==
-          "Input 'flags' has the unknown flag 'bogus'; allowed: 'site', 'all', 'los', 'nlos', 'rays', 'rsrp', 'nolinkgain', 'uplink', 'oxygen', 'wrap', 'sns', 'blockage', 'selfblock', 'grip', 'global'.");
+          "Input 'flags' has the unknown flag 'bogus'; allowed: 'site', 'all', 'los', 'nlos', 'rays', 'rsrp', 'nolinkgain', 'uplink', 'oxygen', 'wrap', 'sns', 'nearfield', 'blockage', 'selfblock', 'grip', 'global'.");
     auto pos = [](const arma::mat &P)
     {
         return qd_layout_throws([&] { quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", {3.5e9}, 0, 1, {}, {0.0}, {}, {}, {}, {}, {}, "", "wrap", NAN, {}, P); });
@@ -900,6 +900,36 @@ TEST_CASE("get_channels_tr38901 - sns: visibility regions at the BS arrays")
     for (size_t i = 0; i < s0.size(); ++i)
         e = std::max(e, arma::abs(s0[i].coeff[0] - s1[i].coeff[0]).max() / arma::abs(s0[i].coeff[0]).max());
     CHECK(e < 1e-12);
+}
+
+// nearfield: passed to the link states; with a large panel at the BS the channels change, with single elements not
+// (the LOS and NLOS terms vanish for an element at the array centre)
+TEST_CASE("get_channels_tr38901 - nearfield: curved wavefronts at the BS arrays")
+{
+    const auto panel = quadriga_lib::generate_antenna<double>("3gpp", 10.0, 7.0e9, {}, {24, 32, 1, 1});
+    const auto ut1 = quadriga_lib::generate_antenna<double>("omni", 10.0);
+    quadriga_lib::layout lo;
+    const auto c0 = quadriga_lib::get_channels_tr38901({panel}, {ut1}, "UMi", {7.0e9}, 3, 5, {}, {0});
+    const auto c1 = quadriga_lib::get_channels_tr38901({panel}, {ut1}, "UMi", {7.0e9}, 3, 5, {}, {0}, {}, {}, {}, {}, {}, "", {"wrap", "nearfield"}, NAN, {}, {}, {}, {}, nullptr, &lo);
+    CHECK(lo.links.nearfield);
+    REQUIRE(c0.size() == c1.size());
+    double d = 0.0;
+    for (size_t i = 0; i < c0.size(); ++i)
+    {
+        REQUIRE(c0[i].coeff[0].n_elem == c1[i].coeff[0].n_elem);
+        d = std::max(d, arma::abs(c0[i].coeff[0] - c1[i].coeff[0]).max() / arma::abs(c0[i].coeff[0]).max());
+    }
+    CHECK(d > 1e-3);
+    const auto s0 = quadriga_lib::get_channels_tr38901({ut1}, {ut1}, "UMi", {7.0e9}, 3, 5, {}, {0});
+    const auto s1 = quadriga_lib::get_channels_tr38901({ut1}, {ut1}, "UMi", {7.0e9}, 3, 5, {}, {0}, {}, {}, {}, {}, {}, "", {"wrap", "nearfield"});
+    REQUIRE(s0.size() == s1.size());
+    double e = 0.0;
+    for (size_t i = 0; i < s0.size(); ++i)
+        e = std::max(e, arma::abs(s0[i].coeff[0] - s1[i].coeff[0]).max() / arma::abs(s0[i].coeff[0]).max());
+    CHECK(e < 1e-9);
+    // Method "quadriga" (path model "drift") is refused before any ray is drawn
+    CHECK(qd_layout_throws([&] { quadriga_lib::get_channels_tr38901({ut1}, {ut1}, "UMi", {7.0e9}, 1, 5, {}, {0}, {}, {}, {}, {}, {}, "quadriga", {"nearfield"}); }) ==
+          "Flag 'nearfield' needs a TR method: method 'quadriga' uses the path model 'drift', which curves the wavefronts by its own scatterers.");
 }
 
 TEST_CASE("get_channels_tr38901 - global: n_ut UTs in total instead of per cell")

@@ -20,7 +20,7 @@ N = sp.NumClusters - 1;
 M = sp.NumSubPaths;
 n_ray = 2 + N * M;                                                            % LOS, GR, N clusters of M rays
 fields = { 'method', 'tx_pos', 'rx_pos', 'center_freq', 'delay', 'power', 'aod', 'eod', 'aoa', 'eoa', ...
-    'polmat', 'path_type', 'tap', 'gr_eps', 'fbs_pos', 'lbs_pos', 'fallback', 'vis_region' };
+    'polmat', 'path_type', 'tap', 'gr_eps', 'fbs_pos', 'lbs_pos', 'fallback', 'vis_region', 'nf_scale' };
 
 % 'quadriga': clusters of all frequencies, the shared "ray" set
 [ d, p, aod, eod, aoa, eoa ] = quadriga_lib.ssf_clusters( sp, tx_pos, rx_pos, lsp, rnd, 'quadriga', [], [], [], ...
@@ -122,15 +122,25 @@ rs = quadriga_lib.ssf_rays( sp, single(tx_pos), rx_pos, fc', lsp, mu, sig, d, p,
     [], 'quadriga', [], gr );
 assertEqual( rs(2).delay, rays(2).delay );                                    % single 'tx_pos', row 'center_freq'
 
-%% Visibility regions at the Tx (flag 'sns', TR 38.901 clause 7.6.14.1.3): the 'sns' set
+%% Visibility regions at the Tx (flag 'sns', TR 38.901 clause 7.6.14.1.3): the 'cluster' set
 N = sp.NumClusters - 1;
-phs = quadriga_lib.gbsm_init( sp, 'sns', [], 0, 7 );
-assertEqual( size( phs, 2 ), 13 * N + 5 );
-rcs = quadriga_lib.gbsm_draw( sp, 'sns', phs, tx_pos, rx_pos );
+phs = quadriga_lib.gbsm_init( sp, 'cluster', [], 0, 7 );
+assertEqual( size( phs, 2 ), 14 * N + 5 );
+rcs = quadriga_lib.gbsm_draw( sp, 'cluster', phs, tx_pos, rx_pos );
 rv = quadriga_lib.ssf_rays( sp, tx_pos, rx_pos, fc, lsp, mu, sig, d, p, aod, eod, aoa, eoa, rq, 'sns', 'quadriga', ...
     [], gr, rcs );
 assertEqual( size( rv(1).vis_region ), [ 4, numel( rv(1).delay ), numel( fc ) ] );
 assertTrue( isempty( rays(1).vis_region ) );
+
+%% Near field (flag 'nearfield', TR 38.901 clause 7.6.13): nf_scale [n_ray, n_freq], LOS and GR 1
+spn = sp;
+spn.NF_k1 = 2; spn.NF_alpha = 1.53; spn.NF_beta = 1.42;
+rn = quadriga_lib.ssf_rays( spn, tx_pos, rx_pos, fc, lsp, mu, sig, d, p, aod, eod, aoa, eoa, rq, 'nearfield', 'quadriga', ...
+    [], gr, rcs );
+assertEqual( size( rn(1).nf_scale ), [ numel( rn(1).delay ), numel( fc ) ] );
+assertEqual( rn(1).nf_scale(1, :), ones( 1, numel( fc ) ) );
+assertTrue( all( rn(1).nf_scale(:) >= 0 & rn(1).nf_scale(:) <= 1 ) && any( rn(1).nf_scale(:) < 1 ) );
+assertTrue( isempty( rays(1).nf_scale ) );
 assert_throws( @() quadriga_lib.ssf_rays( sp, tx_pos, rx_pos, fc, lsp, mu, sig, d, p, aod, eod, aoa, eoa, rq, 'sns', ...
     'quadriga', [], gr ), 'Input ''rnd_cluster'' must have size' );
 
@@ -149,7 +159,7 @@ assert_throws( @() quadriga_lib.ssf_rays( args{:}, [], 'foo' ), 'Input ''method'
 assert_throws( @() quadriga_lib.ssf_rays( args{:}, 'polvar', 'quadriga', [], gr ), ...
     'Flag ''polvar'' applies to the TR methods only.' );
 assert_throws( @() quadriga_lib.ssf_rays( args{:}, 'random', 'quadriga', [], gr ), ...
-    'Input ''flags'' has the unknown flag ''random''; allowed: ''nophase'', ''polvar'', ''sns''.' );
+    'Input ''flags'' has the unknown flag ''random''; allowed: ''nophase'', ''polvar'', ''sns'', ''nearfield''.' );
 
 end
 
