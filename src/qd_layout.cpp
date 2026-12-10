@@ -88,120 +88,6 @@ file format is described in [Layout CSV files](formats.html#layout_csv).
 SECTION_DESC!*/
 
 /*!MD
-# layout
-Class for a network layout: Tx and Rx nodes, antennas, frequencies and link states
-
-- Holds the Tx nodes `tx` and the Rx nodes `rx` (each a [[layout_nodes]] table), the antennas they use, the simulation
-  frequencies and the link states of one realization
-- Created by [[generate_layout]] or [[layout_csv_read]], stored by [[layout_csv_write]]; the section introduction
-  describes the model
-
-## Attributes:<br>
-| Attribute | Size | Description |
-| --------- | ---- | ----------- |
-| `std::string name` | string | Name of the layout; not stored in the CSV files |
-| `layout_nodes tx`, `layout_nodes rx` | | Tx nodes (BS, AP) and Rx nodes (UT, STA) |
-| `layout_links links` | | Link states of the current realization, see [[layout_links]] |
-| `arma::sword seed` | scalar | Seed of the layout, -1 = not set |
-| `arma::vec center_freq` | `[n_freq]` | Simulation frequencies (bands) in [Hz], strictly ascending |
-| `std::vector<std::vector<arrayant<double>>> antenna` | `[n_antenna][0, 1 or n_freq]` | Evaluated arrays, one for all bands or one per band; empty = not evaluated |
-| `std::vector<std::string> antenna_cols` | `[n_col]` | Names of the antenna columns of the lines in `antenna_args` |
-| `std::vector<std::vector<std::string>> antenna_args` | `[n_antenna][0, 1 or n_freq]` | Antenna descriptions, one line for all bands or one per band (see Notes) |
-| `arma::mat wrap` | `[2, 1]` or `[2, 2]` | Lattice vectors of the wrap-around in [m], one per column (see Notes); empty = none |
-| `arma::umat pairing` | `[2, n_pair]` | Site index and terminal index of the linked pairs, 0-based; empty = all pairs |
-| `layout_screens screens` | | Blockage screens near the terminals, see [[layout_screens]]; empty = none |
-
-## Member functions:<br>
-| Function | Description |
-| -------- | ----------- |
-| `.n_antenna()` | Number of antennas: length of `antenna_args`, or of `antenna` if there are no descriptions |
-| `.eval_antennas(center_freq)` | Generates the arrays of `antenna` that are not evaluated yet; a frequency list in [Hz] (optional; finite, positive, strictly ascending) replaces `center_freq` and regenerates all (see Notes) |
-| `.is_valid()` | `std::string`: empty if the object is valid, else an error message (see Notes) |
-
-## Notes:
-- **Antenna descriptions**: a line of `antenna_args` holds the cells of the antenna columns `antenna_cols` as in the
-  [Layout CSV files](formats.html#layout-csv-antennas). Nodes with equal lines share one antenna; `i_antenna` of a node
-  is its 1-based index, 0 the generic antenna. No line or an empty line is an array without description (array form of
-  [[set_antenna]]); a line without antenna type is a band that is not set yet
-- **Evaluation** (`eval_antennas`): a line for all bands is generated once per band at its frequency, so that an array
-  spaced in wavelengths keeps its spacing (an array of co-located elements is stored once for all bands, unless it has
-  a `grip`, whose loss depends on the band); a line of a band at the frequency of that band; a `qdant` line is read as
-  stored. Until an antenna is evaluated (its entry of `antenna` holds no arrays, or an array without elements), its
-  nodes use the generic antenna, except `ula` and `3GPP` arrays and antennas with a `grip`, which the channel
-  functions and [[attach_terminals]] reject. Throws for a band without description and for an array spaced in
-  wavelengths or an antenna with a `grip` in a layout without frequencies
-- **New frequencies** (`eval_antennas` with a list): arrays without description are kept; the new list must fit them:
-  the same number of bands and, for a band that holds such an array, the same frequency
-- **Wrap-around**: a cluster of a few rings of sites is finite, so the cells at its edge lack the interferers that
-  surround them in a large network. With `wrap`, the cluster is repeated periodically by the lattice vectors, and each
-  link uses the copy (image) of its site nearest to the first position of the terminal, kept for the whole track, which
-  the channel generation treats as a site of its own (TR 38.901 Table 7.8-1: geographical distance based wrapping;
-  clause 7.5, step 1). Every terminal then has neighbors on all sides, as in the middle of a network. One vector
-  repeats the cluster along one direction, e.g. along a road
-- **Wrap vectors**: two vectors form a reduced basis,
-  $0 \le a_1 \cdot a_2 \le \min(\lvert a_1 \rvert^2, \lvert a_2 \rvert^2) / 2$, so that $\pm a_1$, $\pm a_2$ and
-  $\pm(a_1 - a_2)$ are the shortest lattice vectors
-- **Validity** (`is_valid()`): checks both node tables and `links`, the values that the nodes of one site or terminal
-  share ([Layout CSV files](formats.html#layout-csv-rows)), the antenna lists (a node with a band that is not set is
-  reported), the frequencies, `wrap`, `pairing` and `screens`
-
-## See also:
-- [[layout_nodes]] (the Tx nodes and the Rx nodes)
-- [[layout_links]] (link states)
-- [[layout_screens]] (blockage screens)
-- [[get_link_lsp]] (large-scale parameters of the links)
-- [[layout_csv_read]], [[layout_csv_write]] (load and store a layout)
-- [[set_antenna]] (sets the antennas of nodes)
-MD!*/
-
-/*!MD
-# layout_screens
-Rectangular screens on the map that block rays at the terminals
-
-- People, vehicles and other objects near a terminal block some of its rays. `layout.screens` places them as
-  rectangular screens (TR 38.901 clause 7.6.4.2, blockage model B); recommended sizes are in Table 7.6.4.2-5, e.g.
-  0.3 × 1.7 m for a person or 4.8 × 1.4 m for a vehicle
-- The Notes say which functions apply them, how they move and which rays they act on
-
-## Attributes:<br>
-| Attribute | Size | Description |
-| --------- | ---- | ----------- |
-| `arma::mat pos` | `[3, n_screen]` | Centers at time 0 in [m] |
-| `arma::mat size` | `[2, n_screen]` | Width, height in [m], > 0 |
-| `arma::vec speed` | `[n_screen]` | Speed in [m/s], >= 0; empty = 0 |
-| `arma::vec direction` | `[n_screen]` | Azimuth of travel in [rad]; empty = 0 |
-| `arma::vec range` | `[n_screen]` | Range in [m], > 0 (Notes); empty = Inf |
-
-## Member functions:<br>
-| Function | Description |
-| -------- | ----------- |
-| `.n_screen()` | Number of screens (columns of `pos`) |
-| `.is_valid()` | `std::string`: empty if the object is valid, else an error message |
-
-## Notes:
-- **Applied by**: the channels of the layout ([[get_channels_layout]], [[get_channels_from_rays]]), [[attach_terminals]]
-  with `"rsrp"` and [[export_rays_qrt]], to each ray with [[screen_loss]]; the coupling-gain attachment ignores them
-- **Motion**: each screen moves on a straight horizontal line: from `pos` at time 0 by `speed` · t toward the azimuth
-  `direction`
-- **Time**: a snapshot has the screens at its time: `times`, else the row time of the terminal (from `time`, or from the
-  arc length and `speed`; 0 without); `"rsrp"` takes the time of the first row
-- **Rays**: the screens act at the Rx end of each link (the terminals). LOS rays arrive from the Tx; NLOS and GR rays
-  use their last-bounce scatterer as source where the rays have scatterers (`"drift"`, or rays from [[generate_rays]]
-  with `"scatterers"`), else the plane wave of the TR
-- **Range**: the largest distance from the terminal at which a screen acts. The loss falls slowly with the distance,
-  e.g. 6 dB at 100 m for a vehicle on the ray at 30 GHz; a finite value leaves out distant screens to save time (about
-  45 ns per ray, screen and snapshot), at the cost of their loss
-- **Uplink**: the layout channels are downlink channels; their reverse ([[channel_reverse]]) has the screens at the
-  terminal as well
-- **Storage**: [[layout_csv_write]] writes them to a CSV file of their own
-  ([Layout CSV files](formats.html#layout-csv-screens))
-
-## See also:
-- [[layout]] (holds the screens)
-- [[screen_loss]] (the loss of one link)
-MD!*/
-
-/*!MD
 # layout_nodes
 The Tx nodes or the Rx nodes of a layout, as a table of flat arrays
 
@@ -404,6 +290,53 @@ std::string quadriga_lib::layout_nodes::is_valid() const
 
 // ---- Screens ----
 
+/*!MD
+# layout_screens
+Rectangular screens on the map that block rays at the terminals
+
+- People, vehicles and other objects near a terminal block some of its rays. `layout.screens` places them as
+  rectangular screens (TR 38.901 clause 7.6.4.2, blockage model B); recommended sizes are in Table 7.6.4.2-5, e.g.
+  0.3 × 1.7 m for a person or 4.8 × 1.4 m for a vehicle
+- The Notes say which functions apply them, how they move and which rays they act on
+
+## Attributes:<br>
+| Attribute | Size | Description |
+| --------- | ---- | ----------- |
+| `arma::mat pos` | `[3, n_screen]` | Centers at time 0 in [m] |
+| `arma::mat size` | `[2, n_screen]` | Width, height in [m], > 0 |
+| `arma::vec speed` | `[n_screen]` | Speed in [m/s], >= 0; empty = 0 |
+| `arma::vec direction` | `[n_screen]` | Azimuth of travel in [rad]; empty = 0 |
+| `arma::vec range` | `[n_screen]` | Range in [m], > 0 (Notes); empty = Inf |
+
+## Member functions:<br>
+| Function | Description |
+| -------- | ----------- |
+| `.n_screen()` | Number of screens (columns of `pos`) |
+| `.is_valid()` | `std::string`: empty if the object is valid, else an error message |
+
+## Notes:
+- **Applied by**: the channels of the layout ([[get_channels_layout]], [[get_channels_from_rays]]), [[attach_terminals]]
+  with `"rsrp"` and [[export_rays_qrt]], to each ray with [[screen_loss]]; the coupling-gain attachment ignores them
+- **Motion**: each screen moves on a straight horizontal line: from `pos` at time 0 by `speed` · t toward the azimuth
+  `direction`
+- **Time**: a snapshot has the screens at its time: `times`, else the row time of the terminal (from `time`, or from the
+  arc length and `speed`; 0 without); `"rsrp"` takes the time of the first row
+- **Rays**: the screens act at the Rx end of each link (the terminals). LOS rays arrive from the Tx; NLOS and GR rays
+  use their last-bounce scatterer as source where the rays have scatterers (`"drift"`, or rays from [[generate_rays]]
+  with `"scatterers"`), else the plane wave of the TR
+- **Range**: the largest distance from the terminal at which a screen acts. The loss falls slowly with the distance,
+  e.g. 6 dB at 100 m for a vehicle on the ray at 30 GHz; a finite value leaves out distant screens to save time (about
+  45 ns per ray, screen and snapshot), at the cost of their loss
+- **Uplink**: the layout channels are downlink channels; their reverse ([[channel_reverse]]) has the screens at the
+  terminal as well
+- **Storage**: [[layout_csv_write]] writes them to a CSV file of their own
+  ([Layout CSV files](formats.html#layout-csv-screens))
+
+## See also:
+- [[layout]] (holds the screens)
+- [[screen_loss]] (the loss of one link)
+MD!*/
+
 arma::uword quadriga_lib::layout_screens::n_screen() const { return pos.n_cols; }
 
 std::string quadriga_lib::layout_screens::is_valid() const
@@ -433,6 +366,73 @@ std::string quadriga_lib::layout_screens::is_valid() const
 }
 
 // ---- Layout ----
+
+/*!MD
+# layout
+Class for a network layout: Tx and Rx nodes, antennas, frequencies and link states
+
+- Holds the Tx nodes `tx` and the Rx nodes `rx` (each a [[layout_nodes]] table), the antennas they use, the simulation
+  frequencies and the link states of one realization
+- Created by [[generate_layout]] or [[layout_csv_read]], stored by [[layout_csv_write]]; the section introduction
+  describes the model
+
+## Attributes:<br>
+| Attribute | Size | Description |
+| --------- | ---- | ----------- |
+| `std::string name` | string | Name of the layout; not stored in the CSV files |
+| `layout_nodes tx`, `layout_nodes rx` | | Tx nodes (BS, AP) and Rx nodes (UT, STA) |
+| `layout_links links` | | Link states of the current realization, see [[layout_links]] |
+| `arma::sword seed` | scalar | Seed of the layout, -1 = not set |
+| `arma::vec center_freq` | `[n_freq]` | Simulation frequencies (bands) in [Hz], strictly ascending |
+| `std::vector<std::vector<arrayant<double>>> antenna` | `[n_antenna][0, 1 or n_freq]` | Evaluated arrays, one for all bands or one per band; empty = not evaluated |
+| `std::vector<std::string> antenna_cols` | `[n_col]` | Names of the antenna columns of the lines in `antenna_args` |
+| `std::vector<std::vector<std::string>> antenna_args` | `[n_antenna][0, 1 or n_freq]` | Antenna descriptions, one line for all bands or one per band (see Notes) |
+| `arma::mat wrap` | `[2, 1]` or `[2, 2]` | Lattice vectors of the wrap-around in [m], one per column (see Notes); empty = none |
+| `arma::umat pairing` | `[2, n_pair]` | Site index and terminal index of the linked pairs, 0-based; empty = all pairs |
+| `layout_screens screens` | | Blockage screens near the terminals, see [[layout_screens]]; empty = none |
+
+## Member functions:<br>
+| Function | Description |
+| -------- | ----------- |
+| `.n_antenna()` | Number of antennas: length of `antenna_args`, or of `antenna` if there are no descriptions |
+| `.eval_antennas(center_freq)` | Generates the arrays of `antenna` that are not evaluated yet; a frequency list in [Hz] (optional; finite, positive, strictly ascending) replaces `center_freq` and regenerates all (see Notes) |
+| `.is_valid()` | `std::string`: empty if the object is valid, else an error message (see Notes) |
+
+## Notes:
+- **Antenna descriptions**: a line of `antenna_args` holds the cells of the antenna columns `antenna_cols` as in the
+  [Layout CSV files](formats.html#layout-csv-antennas). Nodes with equal lines share one antenna; `i_antenna` of a node
+  is its 1-based index, 0 the generic antenna. No line or an empty line is an array without description (array form of
+  [[set_antenna]]); a line without antenna type is a band that is not set yet
+- **Evaluation** (`eval_antennas`): a line for all bands is generated once per band at its frequency, so that an array
+  spaced in wavelengths keeps its spacing (an array of co-located elements is stored once for all bands, unless it has
+  a `grip`, whose loss depends on the band); a line of a band at the frequency of that band; a `qdant` line is read as
+  stored. Until an antenna is evaluated (its entry of `antenna` holds no arrays, or an array without elements), its
+  nodes use the generic antenna, except `ula` and `3GPP` arrays and antennas with a `grip`, which the channel
+  functions and [[attach_terminals]] reject. Throws for a band without description and for an array spaced in
+  wavelengths or an antenna with a `grip` in a layout without frequencies
+- **New frequencies** (`eval_antennas` with a list): arrays without description are kept; the new list must fit them:
+  the same number of bands and, for a band that holds such an array, the same frequency
+- **Wrap-around**: a cluster of a few rings of sites is finite, so the cells at its edge lack the interferers that
+  surround them in a large network. With `wrap`, the cluster is repeated periodically by the lattice vectors, and each
+  link uses the copy (image) of its site nearest to the first position of the terminal, kept for the whole track, which
+  the channel generation treats as a site of its own (TR 38.901 Table 7.8-1: geographical distance based wrapping;
+  clause 7.5, step 1). Every terminal then has neighbors on all sides, as in the middle of a network. One vector
+  repeats the cluster along one direction, e.g. along a road
+- **Wrap vectors**: two vectors form a reduced basis,
+  $0 \le a_1 \cdot a_2 \le \min(\lvert a_1 \rvert^2, \lvert a_2 \rvert^2) / 2$, so that $\pm a_1$, $\pm a_2$ and
+  $\pm(a_1 - a_2)$ are the shortest lattice vectors
+- **Validity** (`is_valid()`): checks both node tables and `links`, the values that the nodes of one site or terminal
+  share ([Layout CSV files](formats.html#layout-csv-rows)), the antenna lists (a node with a band that is not set is
+  reported), the frequencies, `wrap`, `pairing` and `screens`
+
+## See also:
+- [[layout_nodes]] (the Tx nodes and the Rx nodes)
+- [[layout_links]] (link states)
+- [[layout_screens]] (blockage screens)
+- [[get_link_lsp]] (large-scale parameters of the links)
+- [[layout_csv_read]], [[layout_csv_write]] (load and store a layout)
+- [[set_antenna]] (sets the antennas of nodes)
+MD!*/
 
 arma::uword quadriga_lib::layout::n_antenna() const
 {

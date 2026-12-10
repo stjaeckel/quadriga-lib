@@ -1057,131 +1057,6 @@ void quadriga_lib::qrt_file_parse(const std::string &fn,
         fileR.close();
 }
 
-/*!MD
-# qrt_file_read
-Read the paths of CIRs from a QRT file
-
-- Reads the paths of a list of CIRs of one origin, with the positions and orientations of both ends: the inputs of
-  [[get_channels_spherical]] (`fbs_pos`, `lbs_pos`, `path_gain`, `path_length`, `polmat`) or
-  [[get_channels_planar]] (the angles)
-- All outputs are optional (`nullptr` skips one) and must be distinct objects. Per-CIR outputs have one entry per
-  requested CIR, positions and orientations one column; the path data is read only when a path output (`fbs_pos` to
-  `interact_type`) is requested
-- The flag `"uplink"` swaps the ends: the origin becomes the receiver (see Notes)
-- Without a `cache`, each call reads the whole file header first. To read a file in parts (e.g. in chunks of CIRs, to
-  bound the memory), pass an open stream and a cache of [[qrt_read_cache_init]] (Example)
-
-## Declaration:
-```
-void quadriga_lib::qrt_file_read(
-    const std::string &fn,
-    const uint_list &i_cir = {},
-    arma::uword i_orig = 0,
-    const flag_list &flags = {},
-    arma::Col<dtype> *center_freq = nullptr,
-    arma::Mat<dtype> *tx_pos = nullptr,
-    arma::Mat<dtype> *tx_orientation = nullptr,
-    arma::Mat<dtype> *rx_pos = nullptr,
-    arma::Mat<dtype> *rx_orientation = nullptr,
-    std::vector<arma::Mat<dtype>> *fbs_pos = nullptr,
-    std::vector<arma::Mat<dtype>> *lbs_pos = nullptr,
-    std::vector<arma::Mat<dtype>> *path_gain = nullptr,
-    std::vector<arma::Col<dtype>> *path_length = nullptr,
-    std::vector<arma::Cube<dtype>> *polmat = nullptr,
-    std::vector<arma::Col<dtype>> *aod = nullptr,
-    std::vector<arma::Col<dtype>> *eod = nullptr,
-    std::vector<arma::Col<dtype>> *aoa = nullptr,
-    std::vector<arma::Col<dtype>> *eoa = nullptr,
-    std::vector<std::vector<arma::Mat<dtype>>> *path_coord = nullptr,
-    std::vector<arma::u32_vec> *n_interact = nullptr,
-    std::vector<arma::fmat> *coord = nullptr,
-    std::vector<std::vector<uint8_t>> *interact_type = nullptr,
-    std::ifstream *file = nullptr,
-    const qrt_read_cache *cache = nullptr);
-```
-
-## Inputs:
-- **`fn`** — File name; not used when `file` is given
-- **`i_cir`** *(optional)* — CIR indices, 0-based, below `n_cir`; empty = all CIRs of the file; `[n_out]`
-- **`i_orig`** *(optional)* — Origin index, 0-based, below `n_orig`
-- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
-  - `"uplink"`: origin = Rx, destination = Tx; without it, origin = Tx, destination = Rx (Notes)
-  - `"raw"`: `polmat` as stored and only the propagation loss in `path_gain`; without it, `polmat` scaled to a
-    largest column power of 1 (uplink: row power), its power moved to `path_gain` (Notes)
-- **`file`** *(optional)* — Open binary stream of the file, left open
-- **`cache`** *(optional)* — Metadata of the file from [[qrt_read_cache_init]]
-
-## Outputs:
-- **`center_freq`** *(optional)* — Frequencies in Hz; `[n_freq]`
-- **`tx_pos`**, **`rx_pos`** *(optional)* — Tx and Rx positions in m; `[3, n_out]`
-- **`tx_orientation`**, **`rx_orientation`** *(optional)* — Tx and Rx orientations (bank, tilt, heading) in rad;
-  `[3, n_out]`
-- **`fbs_pos`**, **`lbs_pos`** *(optional)* — First- and last-bounce scatterer positions in m: the first and the
-  last interaction point, the midpoint of Tx and Rx for a LOS path; `[n_out]` of `[3, n_path]`
-- **`path_gain`** *(optional)* — Path gain, linear (see Notes); `[n_out]` of `[n_path, n_freq]`
-- **`path_length`** *(optional)* — Length of the polyline from the Tx through the interaction points to the Rx in m;
-  `[n_out]` of `[n_path]`
-- **`polmat`** *(optional)* — Polarization transfer matrix, `[n_out]` of `[8, n_path, n_freq]`; version 6: the
-  complex scalar coefficient, `[n_out]` of `[2, n_path, n_freq]`
-- **`aod`**, **`eod`**, **`aoa`**, **`eoa`** *(optional)* — Azimuth and elevation of departure (at the Tx) and
-  arrival (at the Rx) in rad; `[n_out]` of `[n_path]`
-- **`path_coord`** *(optional)* — Points of each path from the Tx through the interaction points to the Rx;
-  `[n_out]` of `[n_path]` of `[3, n_interact + 2]`
-- **`n_interact`** *(optional)* — Number of interaction points of each path, 0 = LOS; `[n_out]` of `[n_path]`
-- **`coord`** *(optional)* — Interaction points of all paths, concatenated in path order; `[n_out]` of
-  `[3, sum(n_interact)]`
-- **`interact_type`** *(optional)* — Interaction type codes ([[ray_state_update]]; GBSM paths: see
-  [QRT file format: stored values](formats.html#qrt-stored-values)), concatenated like `coord`; `[n_out]` of
-  `[sum(n_interact)]`
-
-## Example:
-```
-// Read all CIRs of origin 0 in chunks of 256, so that only one chunk is in memory at a time
-std::ifstream stream("scene.qrt", std::ios::in | std::ios::binary);
-auto cache = quadriga_lib::qrt_read_cache_init("scene.qrt", &stream);
-std::vector<arma::mat> path_gain;
-std::vector<arma::vec> path_length;
-for (arma::uword i0 = 0; i0 < cache.n_cir; i0 += 256)
-{
-    arma::uvec i_cir = arma::regspace<arma::uvec>(i0, std::min(i0 + 256, (arma::uword)cache.n_cir) - 1);
-    quadriga_lib::qrt_file_read<double>("", i_cir, 0, {},
-        nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &path_gain, &path_length,
-        nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
-        &stream, &cache);
-
-    // ... use path_gain[k], path_length[k] of CIR i_cir[k]
-}
-```
-
-## Notes:
-- **Path gain**: the file stores per path the coefficients with the interaction (material) losses; the reader adds the
-  propagation loss of the path length $d$, for EM files (version 5) the free-space loss
-  $\mathrm{PL} = 32.45 + 20 \log_{10}(f / \mathrm{GHz}) + 20 \log_{10}(d / \mathrm{m})$ dB, for scalar files (version 6)
-  the spherical spreading and the air absorption $\alpha(f)$ of ISO 9613-1 at 20 °C, 50 % humidity and 1 atm,
-  $\mathrm{PL} = 20 \log_{10}(d / \mathrm{m}) + \alpha(f) \, d$ dB. With $p$ the larger column power of the stored
-  matrix (version 6: the power of the coefficient):<br><br>
-  | `"raw"` | `polmat` | `path_gain` |
-  | ------- | -------- | ----------- |
-  | Not set | Stored matrix divided by $\sqrt{p}$: largest column power 1 (uplink: row power) | $p \cdot 10^{-\mathrm{PL}/10}$ |
-  | Set | As stored | $10^{-\mathrm{PL}/10}$ |
-
-- **Uplink**: `polmat` is the transpose of the downlink matrix (reciprocal channel, no conjugation) with the same
-  `path_gain`; positions, orientations, angles, `fbs_pos`, `lbs_pos` and `path_coord` swap their ends.
-  `n_interact`, `coord` and `interact_type` keep the stored order from the origin to the destination, and the type
-  codes describe that traversal
-- An origin slot that is not written yet gives zero positions and orientations and no paths
-- **Errors**: an index out of range throws `std::invalid_argument` before any output is changed. A file that cannot be
-  opened, is not a [QRT file](formats.html#qrt), or is truncated or corrupt (counts or offsets beyond
-  the file, path blocks of different CIRs that overlap; path data only when it is read) throws `std::runtime_error`, and
-  outputs may then be partly written. A message about one requested CIR starts with `Snapshot <k>: `, with `k` its
-  position in `i_cir`
-
-## See also:
-- [[qrt_read_cache_init]] (cache for reading a file in parts)
-- [[qrt_file_parse]] (metadata without path data)
-- [[qrt_file_read_raw]] (the stored paths as path objects)
-MD!*/
-
 // Reads one CIR, with the file metadata from the cache; the stream is open and the indices are checked
 // - Positions and orientations are written to 3 consecutive elements each (nullptr = not requested)
 // - Returns the size of the path block in bytes, 0 if no path data was read
@@ -1673,6 +1548,131 @@ void qd_qrt_file_read_impl(const std::string &fn, const arma::uvec &i_cir, arma:
     if (own_stream && fileR.is_open())
         fileR.close();
 }
+
+/*!MD
+# qrt_file_read
+Read the paths of CIRs from a QRT file
+
+- Reads the paths of a list of CIRs of one origin, with the positions and orientations of both ends: the inputs of
+  [[get_channels_spherical]] (`fbs_pos`, `lbs_pos`, `path_gain`, `path_length`, `polmat`) or
+  [[get_channels_planar]] (the angles)
+- All outputs are optional (`nullptr` skips one) and must be distinct objects. Per-CIR outputs have one entry per
+  requested CIR, positions and orientations one column; the path data is read only when a path output (`fbs_pos` to
+  `interact_type`) is requested
+- The flag `"uplink"` swaps the ends: the origin becomes the receiver (see Notes)
+- Without a `cache`, each call reads the whole file header first. To read a file in parts (e.g. in chunks of CIRs, to
+  bound the memory), pass an open stream and a cache of [[qrt_read_cache_init]] (Example)
+
+## Declaration:
+```
+void quadriga_lib::qrt_file_read(
+    const std::string &fn,
+    const uint_list &i_cir = {},
+    arma::uword i_orig = 0,
+    const flag_list &flags = {},
+    arma::Col<dtype> *center_freq = nullptr,
+    arma::Mat<dtype> *tx_pos = nullptr,
+    arma::Mat<dtype> *tx_orientation = nullptr,
+    arma::Mat<dtype> *rx_pos = nullptr,
+    arma::Mat<dtype> *rx_orientation = nullptr,
+    std::vector<arma::Mat<dtype>> *fbs_pos = nullptr,
+    std::vector<arma::Mat<dtype>> *lbs_pos = nullptr,
+    std::vector<arma::Mat<dtype>> *path_gain = nullptr,
+    std::vector<arma::Col<dtype>> *path_length = nullptr,
+    std::vector<arma::Cube<dtype>> *polmat = nullptr,
+    std::vector<arma::Col<dtype>> *aod = nullptr,
+    std::vector<arma::Col<dtype>> *eod = nullptr,
+    std::vector<arma::Col<dtype>> *aoa = nullptr,
+    std::vector<arma::Col<dtype>> *eoa = nullptr,
+    std::vector<std::vector<arma::Mat<dtype>>> *path_coord = nullptr,
+    std::vector<arma::u32_vec> *n_interact = nullptr,
+    std::vector<arma::fmat> *coord = nullptr,
+    std::vector<std::vector<uint8_t>> *interact_type = nullptr,
+    std::ifstream *file = nullptr,
+    const qrt_read_cache *cache = nullptr);
+```
+
+## Inputs:
+- **`fn`** — File name; not used when `file` is given
+- **`i_cir`** *(optional)* — CIR indices, 0-based, below `n_cir`; empty = all CIRs of the file; `[n_out]`
+- **`i_orig`** *(optional)* — Origin index, 0-based, below `n_orig`
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
+  - `"uplink"`: origin = Rx, destination = Tx; without it, origin = Tx, destination = Rx (Notes)
+  - `"raw"`: `polmat` as stored and only the propagation loss in `path_gain`; without it, `polmat` scaled to a
+    largest column power of 1 (uplink: row power), its power moved to `path_gain` (Notes)
+- **`file`** *(optional)* — Open binary stream of the file, left open
+- **`cache`** *(optional)* — Metadata of the file from [[qrt_read_cache_init]]
+
+## Outputs:
+- **`center_freq`** *(optional)* — Frequencies in Hz; `[n_freq]`
+- **`tx_pos`**, **`rx_pos`** *(optional)* — Tx and Rx positions in m; `[3, n_out]`
+- **`tx_orientation`**, **`rx_orientation`** *(optional)* — Tx and Rx orientations (bank, tilt, heading) in rad;
+  `[3, n_out]`
+- **`fbs_pos`**, **`lbs_pos`** *(optional)* — First- and last-bounce scatterer positions in m: the first and the
+  last interaction point, the midpoint of Tx and Rx for a LOS path; `[n_out]` of `[3, n_path]`
+- **`path_gain`** *(optional)* — Path gain, linear (see Notes); `[n_out]` of `[n_path, n_freq]`
+- **`path_length`** *(optional)* — Length of the polyline from the Tx through the interaction points to the Rx in m;
+  `[n_out]` of `[n_path]`
+- **`polmat`** *(optional)* — Polarization transfer matrix, `[n_out]` of `[8, n_path, n_freq]`; version 6: the
+  complex scalar coefficient, `[n_out]` of `[2, n_path, n_freq]`
+- **`aod`**, **`eod`**, **`aoa`**, **`eoa`** *(optional)* — Azimuth and elevation of departure (at the Tx) and
+  arrival (at the Rx) in rad; `[n_out]` of `[n_path]`
+- **`path_coord`** *(optional)* — Points of each path from the Tx through the interaction points to the Rx;
+  `[n_out]` of `[n_path]` of `[3, n_interact + 2]`
+- **`n_interact`** *(optional)* — Number of interaction points of each path, 0 = LOS; `[n_out]` of `[n_path]`
+- **`coord`** *(optional)* — Interaction points of all paths, concatenated in path order; `[n_out]` of
+  `[3, sum(n_interact)]`
+- **`interact_type`** *(optional)* — Interaction type codes ([[ray_state_update]]; GBSM paths: see
+  [QRT file format: stored values](formats.html#qrt-stored-values)), concatenated like `coord`; `[n_out]` of
+  `[sum(n_interact)]`
+
+## Example:
+```
+// Read all CIRs of origin 0 in chunks of 256, so that only one chunk is in memory at a time
+std::ifstream stream("scene.qrt", std::ios::in | std::ios::binary);
+auto cache = quadriga_lib::qrt_read_cache_init("scene.qrt", &stream);
+std::vector<arma::mat> path_gain;
+std::vector<arma::vec> path_length;
+for (arma::uword i0 = 0; i0 < cache.n_cir; i0 += 256)
+{
+    arma::uvec i_cir = arma::regspace<arma::uvec>(i0, std::min(i0 + 256, (arma::uword)cache.n_cir) - 1);
+    quadriga_lib::qrt_file_read<double>("", i_cir, 0, {},
+        nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &path_gain, &path_length,
+        nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+        &stream, &cache);
+
+    // ... use path_gain[k], path_length[k] of CIR i_cir[k]
+}
+```
+
+## Notes:
+- **Path gain**: the file stores per path the coefficients with the interaction (material) losses; the reader adds the
+  propagation loss of the path length $d$, for EM files (version 5) the free-space loss
+  $\mathrm{PL} = 32.45 + 20 \log_{10}(f / \mathrm{GHz}) + 20 \log_{10}(d / \mathrm{m})$ dB, for scalar files (version 6)
+  the spherical spreading and the air absorption $\alpha(f)$ of ISO 9613-1 at 20 °C, 50 % humidity and 1 atm,
+  $\mathrm{PL} = 20 \log_{10}(d / \mathrm{m}) + \alpha(f) \, d$ dB. With $p$ the larger column power of the stored
+  matrix (version 6: the power of the coefficient):<br><br>
+  | `"raw"` | `polmat` | `path_gain` |
+  | ------- | -------- | ----------- |
+  | Not set | Stored matrix divided by $\sqrt{p}$: largest column power 1 (uplink: row power) | $p \cdot 10^{-\mathrm{PL}/10}$ |
+  | Set | As stored | $10^{-\mathrm{PL}/10}$ |
+
+- **Uplink**: `polmat` is the transpose of the downlink matrix (reciprocal channel, no conjugation) with the same
+  `path_gain`; positions, orientations, angles, `fbs_pos`, `lbs_pos` and `path_coord` swap their ends.
+  `n_interact`, `coord` and `interact_type` keep the stored order from the origin to the destination, and the type
+  codes describe that traversal
+- An origin slot that is not written yet gives zero positions and orientations and no paths
+- **Errors**: an index out of range throws `std::invalid_argument` before any output is changed. A file that cannot be
+  opened, is not a [QRT file](formats.html#qrt), or is truncated or corrupt (counts or offsets beyond
+  the file, path blocks of different CIRs that overlap; path data only when it is read) throws `std::runtime_error`, and
+  outputs may then be partly written. A message about one requested CIR starts with `Snapshot <k>: `, with `k` its
+  position in `i_cir`
+
+## See also:
+- [[qrt_read_cache_init]] (cache for reading a file in parts)
+- [[qrt_file_parse]] (metadata without path data)
+- [[qrt_file_read_raw]] (the stored paths as path objects)
+MD!*/
 
 template <typename dtype>
 void quadriga_lib::qrt_file_read(const std::string &fn, const uint_list &i_cir_in, arma::uword i_orig, const flag_list &flags,

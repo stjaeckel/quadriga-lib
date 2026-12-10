@@ -892,6 +892,46 @@ template quadriga_lib::arrayant<double> quadriga_lib::generate_antenna(const std
                                                                        const double_list &device_size, const uint_list &locations, arma::uword grip,
                                                                        const arrayant<double> &pattern, const flag_list &flags);
 
+// One end of an IRS codebook, 'name' is "tx" or "rx": checks its inputs and returns the positions in the local frame of the
+// IRS or, with plane = true, the unit vectors of the directions, [3, n]
+static arma::mat qd_irs_end(const arma::mat &pos, const arma::mat &steer, const double *p_irs, const double *o_irs,
+                            const std::string &name, bool &plane)
+{
+    if (pos.is_empty() == steer.is_empty())
+        throw std::invalid_argument("Exactly one of the inputs '" + name + "_pos' and 'steer_" + name + "' must be given.");
+    plane = pos.is_empty();
+    arma::mat out;
+    if (plane)
+    {
+        if (steer.n_cols > 2)
+            throw std::invalid_argument("Input 'steer_" + name + "' must have 1 or 2 columns.");
+        out.set_size(3, steer.n_rows);
+        for (arma::uword i = 0; i < steer.n_rows; ++i)
+        {
+            const double tilt = steer(i, 0), pan = steer.n_cols == 2 ? steer(i, 1) : 0.0;
+            if (!(std::abs(tilt) <= 90.0 && std::abs(pan) <= 90.0))
+                throw std::invalid_argument("Input 'steer_" + name + "' must have values between -90 and 90 degrees.");
+            qd_steer_direction(tilt, pan, out.colptr(i));
+        }
+        return out;
+    }
+    if (pos.n_rows != 3 && !(pos.n_rows == 1 && pos.n_cols == 3))
+        throw std::invalid_argument("Input '" + name + "_pos' must have 3 rows.");
+    out = pos.n_rows == 3 ? pos : arma::mat(pos.t());
+    double T[9]; // Transposed rotation matrix: global to local
+    qd_rotation_matrix(o_irs, T, 1, true);
+    for (arma::uword i = 0; i < out.n_cols; ++i)
+    {
+        double *p = out.colptr(i);
+        const double x = p[0] - p_irs[0], y = p[1] - p_irs[1], z = p[2] - p_irs[2];
+        for (int j = 0; j < 3; ++j)
+            p[j] = T[j] * x + T[j + 3] * y + T[j + 6] * z;
+    }
+    if (!out.is_finite())
+        throw std::invalid_argument("Input '" + name + "_pos' must be finite.");
+    return out;
+}
+
 /*!MD
 # generate_irs
 Generate a passive reflecting surface (IRS) with a codebook
@@ -976,46 +1016,6 @@ auto irs = quadriga_lib::generate_irs(5.0, 28.0e9, {}, {32, 32}, {}, {}, {40.0, 
 - [[get_channels_irs]] (channels over the IRS)
 - [[generate_antenna]] (Tx and Rx antennas)
 MD!*/
-
-// One end of an IRS codebook, 'name' is "tx" or "rx": checks its inputs and returns the positions in the local frame of the
-// IRS or, with plane = true, the unit vectors of the directions, [3, n]
-static arma::mat qd_irs_end(const arma::mat &pos, const arma::mat &steer, const double *p_irs, const double *o_irs,
-                            const std::string &name, bool &plane)
-{
-    if (pos.is_empty() == steer.is_empty())
-        throw std::invalid_argument("Exactly one of the inputs '" + name + "_pos' and 'steer_" + name + "' must be given.");
-    plane = pos.is_empty();
-    arma::mat out;
-    if (plane)
-    {
-        if (steer.n_cols > 2)
-            throw std::invalid_argument("Input 'steer_" + name + "' must have 1 or 2 columns.");
-        out.set_size(3, steer.n_rows);
-        for (arma::uword i = 0; i < steer.n_rows; ++i)
-        {
-            const double tilt = steer(i, 0), pan = steer.n_cols == 2 ? steer(i, 1) : 0.0;
-            if (!(std::abs(tilt) <= 90.0 && std::abs(pan) <= 90.0))
-                throw std::invalid_argument("Input 'steer_" + name + "' must have values between -90 and 90 degrees.");
-            qd_steer_direction(tilt, pan, out.colptr(i));
-        }
-        return out;
-    }
-    if (pos.n_rows != 3 && !(pos.n_rows == 1 && pos.n_cols == 3))
-        throw std::invalid_argument("Input '" + name + "_pos' must have 3 rows.");
-    out = pos.n_rows == 3 ? pos : arma::mat(pos.t());
-    double T[9]; // Transposed rotation matrix: global to local
-    qd_rotation_matrix(o_irs, T, 1, true);
-    for (arma::uword i = 0; i < out.n_cols; ++i)
-    {
-        double *p = out.colptr(i);
-        const double x = p[0] - p_irs[0], y = p[1] - p_irs[1], z = p[2] - p_irs[2];
-        for (int j = 0; j < 3; ++j)
-            p[j] = T[j] * x + T[j + 3] * y + T[j + 6] * z;
-    }
-    if (!out.is_finite())
-        throw std::invalid_argument("Input '" + name + "_pos' must be finite.");
-    return out;
-}
 
 template <typename dtype>
 quadriga_lib::arrayant<dtype> quadriga_lib::generate_irs(double res, double center_freq, const double_list &element_in,

@@ -17,116 +17,6 @@
 Site-specific simulation tools
 SECTION!*/
 
-/*!MD
-# polmat_update
-Thread a polarization transfer (Jones) matrix along a ray path
-
-- Left-multiplies each per-ray state matrix by a new interaction matrix, vectorized across up to
-  hundreds of millions of rays, then optionally normalizes the touched columns and re-imposes a
-  separately tracked scalar gain — all in a single pass
-- One entry point covers every operation needed while threading a chain: initialization, updating,
-  gain extraction, normalization, and gain application. They are selected independently through
-  `initialize`, `update`, `normalize`, `gain`, and `apply_gain`, so a call can do any combination
-  (see Usage)
-- An optional `ray_ind` lets the update set be a subset of the global state, scattered into
-  `polmat` by column. Without it the mapping is 1:1 and `n_ray == n_rayU`
-- Storage is interleaved complex, column-major, matching the `polmat` output of
-  [[calc_diffraction_gain]]. EM mode carries the full 2x2 Jones matrix; scalar mode carries a
-  single complex pressure coefficient
-
-## Declaration:
-```
-void polmat_update(
-    arma::Mat<dtype> &polmat,
-    const arma::Mat<dtype> &update = arma::Mat<dtype>(),
-    arma::Col<dtype> *gain = nullptr,
-    bool initialize = false,
-    bool normalize = false,
-    bool apply_gain = false,
-    const arma::uvec *ray_ind = nullptr);
-```
-
-## Arguments:
-- **`polmat`** — Polarization transfer matrix, updated in place. EM mode `[8, n_ray]`, scalar mode
-  `[2, n_ray]`. If empty on entry it is sized from `update` and seeded to unity (see Usage). A
-  pre-sized (non-empty) buffer is treated as accumulated state unless `initialize` is set. When
-  `ray_ind` is given, `polmat` must already exist, because the extent of the global set cannot be
-  inferred from a subset.
-- **`update`** — Interaction matrix left-multiplied onto each ray of the update set. Layout must
-  match `polmat` (8 or 2 rows). Shapes: `[8 or 2, n_rayU]` applies one matrix per update; `[8 or 2, 1]`
-  broadcasts one matrix to every update, except with an empty `polmat` and no `ray_ind`, where it is one ray
-  (`n_ray = 1`); empty applies the identity (no multiply).
-- **`gain`** — Dual-purpose, length `n_rayU`; direction set by `apply_gain`. The gain of a ray is a power,
-  the max column power `max(|col 0|², |col 1|²)`, in both directions:
-  - `apply_gain == false` (output): resized to `[n_rayU]` and filled with each ray's gain *before*
-    normalization. With `normalize == false` this measures the gain without modifying the matrix
-    part of `polmat` (gain extraction); with `normalize == true` it reports the gain that was
-    removed. A value of 0 flags a degenerate (zero / non-finite) matrix the caller should prune.
-  - `apply_gain == true` (input): read, not resized; each touched column is multiplied by the square
-    root of the corresponding `gain` value *after* normalization. Must be non-null, length `n_rayU`,
-    finite and `>= 0`.
-- **`initialize`** — If `true`, each touched column is set to unity (identity for EM, `[1,0]` for
-  scalar) before the update. With an `update` this is a copy-through (the column becomes the
-  update, prior contents discarded); without an `update` it is a pure reset. Use this to
-  (re)initialize a pre-sized or reused buffer without reallocating.
-- **`normalize`** — If `true`, each touched column is scaled to unit gain after the update.
-  Untouched columns of `polmat` are left alone.
-- **`apply_gain`** — Flips `gain` from output to input (see above). Applying a gain requires a `gain` vector.
-- **`ray_ind`** — Optional map from update index (`0..n_rayU-1`) to global column of `polmat`.
-  Length `n_rayU`. Default (`nullptr`) is the identity map, which requires `n_ray == n_rayU`; an empty
-  `ray_ind` means zero updates (`n_rayU = 0`), which is why it stays a pointer. Values must be
-  `< n_ray`. Duplicate values are allowed: the updates of a column are then applied one after the other
-  in update-index order (each with the full initialize -> update -> normalize -> apply_gain sequence),
-  so the result is the same as a single-threaded run for any thread count. With duplicates the call
-  runs single-threaded; unique indices keep the parallel loop.
-
-## Usage:
-The flags are composable in one call; the per-column order is always
-initialize -> update -> normalize -> apply_gain. Argument order is
-`(polmat, update, gain, initialize, normalize, apply_gain, ray_ind)`.
-```
-// Rows (EM): ReVV ImVV ReHV ImHV ReVH ImVH ReHH ImHH, labels <out><in>
-arma::Mat<dtype> polmat;
-
-// (1) Initialization
-polmat_update(polmat, U0);                          // empty polmat: sized from U0, seeded, polmat := U0
-polmat_update(polmat, {}, nullptr, true);           // pre-sized polmat: reset every column to unity
-polmat_update(polmat, U0, nullptr, true);           // pre-sized polmat: copy-through, polmat := U0
-
-// (2) Updating (accumulate onto existing state)
-polmat_update(polmat, U);                           // polmat := U * polmat
-
-// scatter: polmat[:,idx[k]] := Usub[:,k] * polmat[:,idx[k]]
-polmat_update(polmat, Usub, nullptr, false, false, false, &idx);
-
-// (3) Gain extraction (measure, leave the matrix part untouched)
-arma::Col<dtype> g;
-polmat_update(polmat, {}, &g);                      // g[k] = gain( polmat[:,k] )
-polmat_update(polmat, U, &g);                       // apply U, then measure into g (no normalize)
-
-// (4) Normalizing (scale each column to unit gain; optionally update first)
-polmat_update(polmat, {}, nullptr, false, true);    // polmat[:,k] /= sqrt( gain( polmat[:,k] ) )
-polmat_update(polmat, U, nullptr, false, true);     // update, then normalize, one pass
-
-// (5) Normalizing + gain application: 'g' is read (apply_gain); a 'g' from (3) restores the original
-polmat_update(polmat, {}, &g, false, true, true);   // polmat[:,k] *= sqrt( g[k] / gain( polmat[:,k] ) )
-polmat_update(polmat, U, &g, false, true, true, &idx); // full chain step: scatter+update+normalize+apply
-```
-
-## Storage layout (column-major, interleaved complex):
-- **EM mode**, 8 values per ray: `[ReVV ImVV ReHV ImHV ReVH ImVH ReHH ImHH]`, so column 0 of the
-  2x2 is `[VV; HV]` (response to a V input) and column 1 is `[VH; HH]` (response to an H input).
-  The labels are `<out><in>`: the first letter is the output (receive) polarization, the second the input
-  (transmit) polarization, so rows 0-1 = (V out, V in), rows 2-3 = (H out, V in), rows 4-5 = (V out, H in),
-  rows 6-7 = (H out, H in). This is the row order of `polmat` in [[get_channels_spherical]] (rows = RX, columns = TX).
-- **Scalar mode**, 2 values per ray: `[Re Im]`.
-- The update is `M_out = M_update * M_state` (new interaction left-multiplies), consistent with
-  `E_out = polmat * E_in` for column vectors and Armadillo/MATLAB column-major storage.
-
-## See also:
-- [[calc_diffraction_gain]] (produces `polmat` in this exact layout)
-MD!*/
-
 // Ray count from which the update loop runs in parallel; below it no thread team is started
 #ifndef QD_XPR_OMP_MIN
 #define QD_XPR_OMP_MIN 2048
@@ -241,6 +131,116 @@ static bool has_duplicate_index(const arma::uword *idx, arma::uword n, arma::uwo
     return std::adjacent_find(s.begin(), s.end()) != s.end();
 }
 #endif
+
+/*!MD
+# polmat_update
+Thread a polarization transfer (Jones) matrix along a ray path
+
+- Left-multiplies each per-ray state matrix by a new interaction matrix, vectorized across up to
+  hundreds of millions of rays, then optionally normalizes the touched columns and re-imposes a
+  separately tracked scalar gain — all in a single pass
+- One entry point covers every operation needed while threading a chain: initialization, updating,
+  gain extraction, normalization, and gain application. They are selected independently through
+  `initialize`, `update`, `normalize`, `gain`, and `apply_gain`, so a call can do any combination
+  (see Usage)
+- An optional `ray_ind` lets the update set be a subset of the global state, scattered into
+  `polmat` by column. Without it the mapping is 1:1 and `n_ray == n_rayU`
+- Storage is interleaved complex, column-major, matching the `polmat` output of
+  [[calc_diffraction_gain]]. EM mode carries the full 2x2 Jones matrix; scalar mode carries a
+  single complex pressure coefficient
+
+## Declaration:
+```
+void polmat_update(
+    arma::Mat<dtype> &polmat,
+    const arma::Mat<dtype> &update = arma::Mat<dtype>(),
+    arma::Col<dtype> *gain = nullptr,
+    bool initialize = false,
+    bool normalize = false,
+    bool apply_gain = false,
+    const arma::uvec *ray_ind = nullptr);
+```
+
+## Arguments:
+- **`polmat`** — Polarization transfer matrix, updated in place. EM mode `[8, n_ray]`, scalar mode
+  `[2, n_ray]`. If empty on entry it is sized from `update` and seeded to unity (see Usage). A
+  pre-sized (non-empty) buffer is treated as accumulated state unless `initialize` is set. When
+  `ray_ind` is given, `polmat` must already exist, because the extent of the global set cannot be
+  inferred from a subset.
+- **`update`** — Interaction matrix left-multiplied onto each ray of the update set. Layout must
+  match `polmat` (8 or 2 rows). Shapes: `[8 or 2, n_rayU]` applies one matrix per update; `[8 or 2, 1]`
+  broadcasts one matrix to every update, except with an empty `polmat` and no `ray_ind`, where it is one ray
+  (`n_ray = 1`); empty applies the identity (no multiply).
+- **`gain`** — Dual-purpose, length `n_rayU`; direction set by `apply_gain`. The gain of a ray is a power,
+  the max column power `max(|col 0|², |col 1|²)`, in both directions:
+  - `apply_gain == false` (output): resized to `[n_rayU]` and filled with each ray's gain *before*
+    normalization. With `normalize == false` this measures the gain without modifying the matrix
+    part of `polmat` (gain extraction); with `normalize == true` it reports the gain that was
+    removed. A value of 0 flags a degenerate (zero / non-finite) matrix the caller should prune.
+  - `apply_gain == true` (input): read, not resized; each touched column is multiplied by the square
+    root of the corresponding `gain` value *after* normalization. Must be non-null, length `n_rayU`,
+    finite and `>= 0`.
+- **`initialize`** — If `true`, each touched column is set to unity (identity for EM, `[1,0]` for
+  scalar) before the update. With an `update` this is a copy-through (the column becomes the
+  update, prior contents discarded); without an `update` it is a pure reset. Use this to
+  (re)initialize a pre-sized or reused buffer without reallocating.
+- **`normalize`** — If `true`, each touched column is scaled to unit gain after the update.
+  Untouched columns of `polmat` are left alone.
+- **`apply_gain`** — Flips `gain` from output to input (see above). Applying a gain requires a `gain` vector.
+- **`ray_ind`** — Optional map from update index (`0..n_rayU-1`) to global column of `polmat`.
+  Length `n_rayU`. Default (`nullptr`) is the identity map, which requires `n_ray == n_rayU`; an empty
+  `ray_ind` means zero updates (`n_rayU = 0`), which is why it stays a pointer. Values must be
+  `< n_ray`. Duplicate values are allowed: the updates of a column are then applied one after the other
+  in update-index order (each with the full initialize -> update -> normalize -> apply_gain sequence),
+  so the result is the same as a single-threaded run for any thread count. With duplicates the call
+  runs single-threaded; unique indices keep the parallel loop.
+
+## Usage:
+The flags are composable in one call; the per-column order is always
+initialize -> update -> normalize -> apply_gain. Argument order is
+`(polmat, update, gain, initialize, normalize, apply_gain, ray_ind)`.
+```
+// Rows (EM): ReVV ImVV ReHV ImHV ReVH ImVH ReHH ImHH, labels <out><in>
+arma::Mat<dtype> polmat;
+
+// (1) Initialization
+polmat_update(polmat, U0);                          // empty polmat: sized from U0, seeded, polmat := U0
+polmat_update(polmat, {}, nullptr, true);           // pre-sized polmat: reset every column to unity
+polmat_update(polmat, U0, nullptr, true);           // pre-sized polmat: copy-through, polmat := U0
+
+// (2) Updating (accumulate onto existing state)
+polmat_update(polmat, U);                           // polmat := U * polmat
+
+// scatter: polmat[:,idx[k]] := Usub[:,k] * polmat[:,idx[k]]
+polmat_update(polmat, Usub, nullptr, false, false, false, &idx);
+
+// (3) Gain extraction (measure, leave the matrix part untouched)
+arma::Col<dtype> g;
+polmat_update(polmat, {}, &g);                      // g[k] = gain( polmat[:,k] )
+polmat_update(polmat, U, &g);                       // apply U, then measure into g (no normalize)
+
+// (4) Normalizing (scale each column to unit gain; optionally update first)
+polmat_update(polmat, {}, nullptr, false, true);    // polmat[:,k] /= sqrt( gain( polmat[:,k] ) )
+polmat_update(polmat, U, nullptr, false, true);     // update, then normalize, one pass
+
+// (5) Normalizing + gain application: 'g' is read (apply_gain); a 'g' from (3) restores the original
+polmat_update(polmat, {}, &g, false, true, true);   // polmat[:,k] *= sqrt( g[k] / gain( polmat[:,k] ) )
+polmat_update(polmat, U, &g, false, true, true, &idx); // full chain step: scatter+update+normalize+apply
+```
+
+## Storage layout (column-major, interleaved complex):
+- **EM mode**, 8 values per ray: `[ReVV ImVV ReHV ImHV ReVH ImVH ReHH ImHH]`, so column 0 of the
+  2x2 is `[VV; HV]` (response to a V input) and column 1 is `[VH; HH]` (response to an H input).
+  The labels are `<out><in>`: the first letter is the output (receive) polarization, the second the input
+  (transmit) polarization, so rows 0-1 = (V out, V in), rows 2-3 = (H out, V in), rows 4-5 = (V out, H in),
+  rows 6-7 = (H out, H in). This is the row order of `polmat` in [[get_channels_spherical]] (rows = RX, columns = TX).
+- **Scalar mode**, 2 values per ray: `[Re Im]`.
+- The update is `M_out = M_update * M_state` (new interaction left-multiplies), consistent with
+  `E_out = polmat * E_in` for column vectors and Armadillo/MATLAB column-major storage.
+
+## See also:
+- [[calc_diffraction_gain]] (produces `polmat` in this exact layout)
+MD!*/
 
 template <typename dtype>
 void quadriga_lib::polmat_update(arma::Mat<dtype> &polmat,

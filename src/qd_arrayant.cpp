@@ -246,37 +246,6 @@ static_assert(std::atomic<const void *>::is_always_lock_free,
 template class quadriga_lib::arrayant<float>;
 template class quadriga_lib::arrayant<double>;
 
-/*!MD
-# is_valid
-Validate a vector of arrayant objects for multi-frequency consistency
-
-- Checks that the entries can be used together as one multi-frequency array and stops at the first error
-- Each entry gets the full check of its `is_valid` member, which marks a passing entry as validated. It is then compared
-  with the first entry: size and values of the angle grids, number of elements, element positions, size of the port
-  weights
-- All entries must use the same form for `element_pos` and `port_weights`: all empty or all given;
-  a mix of empty members and explicit zeros or identity is rejected
-- Pattern data, `center_freq` and port weight values are not compared, since they vary with frequency
-
-## Declaration:
-```
-std::string quadriga_lib::is_valid(
-        const std::vector<quadriga_lib::arrayant<dtype>> &arrayant_vec);
-```
-
-## Input:
-- **`arrayant_vec`** — Vector of arrayant objects to validate; an empty vector is reported as invalid
-
-## Returns:
-- Empty string if valid; otherwise a message that names the failing entry and property, such as
-  `"Entry 3: Azimuth grid values do not match the first entry."`
-
-## See also:
-- [[arrayant]] (its `is_valid()` member checks a single object)
-- [[set_element_pos]] (keeps the positions of all entries equal)
-- [[generate_speaker]] (typical source of multi-frequency arrayant vectors)
-MD!*/
-
 // Checks of is_valid; per entry the public check (marks), the read-only full check or the read-only
 // quick check
 enum class qd_vec_check { mark, full, quick };
@@ -374,6 +343,37 @@ static std::string qd_arrayant_vec_validate(const std::vector<quadriga_lib::arra
 
     return std::string("");
 }
+
+/*!MD
+# is_valid
+Validate a vector of arrayant objects for multi-frequency consistency
+
+- Checks that the entries can be used together as one multi-frequency array and stops at the first error
+- Each entry gets the full check of its `is_valid` member, which marks a passing entry as validated. It is then compared
+  with the first entry: size and values of the angle grids, number of elements, element positions, size of the port
+  weights
+- All entries must use the same form for `element_pos` and `port_weights`: all empty or all given;
+  a mix of empty members and explicit zeros or identity is rejected
+- Pattern data, `center_freq` and port weight values are not compared, since they vary with frequency
+
+## Declaration:
+```
+std::string quadriga_lib::is_valid(
+        const std::vector<quadriga_lib::arrayant<dtype>> &arrayant_vec);
+```
+
+## Input:
+- **`arrayant_vec`** — Vector of arrayant objects to validate; an empty vector is reported as invalid
+
+## Returns:
+- Empty string if valid; otherwise a message that names the failing entry and property, such as
+  `"Entry 3: Azimuth grid values do not match the first entry."`
+
+## See also:
+- [[arrayant]] (its `is_valid()` member checks a single object)
+- [[set_element_pos]] (keeps the positions of all entries equal)
+- [[generate_speaker]] (typical source of multi-frequency arrayant vectors)
+MD!*/
 
 template <typename dtype>
 std::string quadriga_lib::is_valid(const std::vector<quadriga_lib::arrayant<dtype>> &arrayant_vec)

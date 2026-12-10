@@ -18,6 +18,51 @@
 Site-specific simulation tools
 SECTION!*/
 
+#define INLINE_TYPES 2 // Length of the inline type codes
+
+// Offset of the interaction history block in the data buffer, in floats
+constexpr static size_t history_offset(size_t segments, size_t frequencies, bool scalar)
+{
+    return scalar ? segments * 3 + (frequencies < 5 ? 0 : (frequencies - 4) * 2)
+                  : segments * 3 + (frequencies < 2 ? 0 : (frequencies - 1) * 8);
+}
+
+// Size of the data buffer in floats for the given number of segments and frequencies
+constexpr static size_t data_size(size_t segments, size_t frequencies, bool scalar)
+{
+    size_t history_length = segments <= INLINE_TYPES ? 0 : (segments - INLINE_TYPES + 3) / 4;
+    return history_offset(segments, frequencies, scalar) + history_length;
+}
+
+// Gain (linear power) from the Jones matrix values; freq (Hz) > 0 applies the path loss
+// Scalar mode passes the pressure coefficient as [ReVV, ImVV] and zeros for the rest
+static inline float gain_from_coeff(float ReVV, float ImVV, float ReHV, float ImHV,
+                                    float ReVH, float ImVH, float ReHH, float ImHH,
+                                    bool scalar, float path_length, float freq)
+{
+    float A = ReVV * ReVV + ImVV * ImVV + ReHV * ReHV + ImHV * ImHV; // |col 0|^2
+    float B = ReVH * ReVH + ImVH * ImVH + ReHH * ReHH + ImHH * ImHH; // |col 1|^2
+    float P = A > B ? A : B;
+
+    // Degenerate: NaN in either column, or both columns underflowed. A + B is NaN if either
+    // part is NaN, and < min only when the true max is also below min.
+    if (!(A + B >= std::numeric_limits<float>::min()))
+        return 0.0f;
+
+    // Path loss (linear power): EM = (lambda / (4 pi d))^2, lambda = c / f; scalar = 1 / d^2
+    if (freq > 0.0f && path_length > 0.0f)
+    {
+        if (scalar)
+            P /= path_length * path_length;
+        else
+        {
+            float k = (float)qd_speed_of_light / (12.566370614f * freq * path_length);
+            P *= k * k;
+        }
+    }
+    return P;
+}
+
 /*!MD
 # path
 Class for one propagation path: interaction points, transfer coefficients and interaction types
@@ -121,51 +166,6 @@ float extend(path &target, float x, float y, float z, uint8_t type = 0) const;
   origin is not stored (`calc_length` with the origin or `set_length` sets it)
 - Returns the new stored length; a path with 255 points throws `std::runtime_error`
 MD!*/
-
-#define INLINE_TYPES 2 // Length of the inline type codes
-
-// Offset of the interaction history block in the data buffer, in floats
-constexpr static size_t history_offset(size_t segments, size_t frequencies, bool scalar)
-{
-    return scalar ? segments * 3 + (frequencies < 5 ? 0 : (frequencies - 4) * 2)
-                  : segments * 3 + (frequencies < 2 ? 0 : (frequencies - 1) * 8);
-}
-
-// Size of the data buffer in floats for the given number of segments and frequencies
-constexpr static size_t data_size(size_t segments, size_t frequencies, bool scalar)
-{
-    size_t history_length = segments <= INLINE_TYPES ? 0 : (segments - INLINE_TYPES + 3) / 4;
-    return history_offset(segments, frequencies, scalar) + history_length;
-}
-
-// Gain (linear power) from the Jones matrix values; freq (Hz) > 0 applies the path loss
-// Scalar mode passes the pressure coefficient as [ReVV, ImVV] and zeros for the rest
-static inline float gain_from_coeff(float ReVV, float ImVV, float ReHV, float ImHV,
-                                    float ReVH, float ImVH, float ReHH, float ImHH,
-                                    bool scalar, float path_length, float freq)
-{
-    float A = ReVV * ReVV + ImVV * ImVV + ReHV * ReHV + ImHV * ImHV; // |col 0|^2
-    float B = ReVH * ReVH + ImVH * ImVH + ReHH * ReHH + ImHH * ImHH; // |col 1|^2
-    float P = A > B ? A : B;
-
-    // Degenerate: NaN in either column, or both columns underflowed. A + B is NaN if either
-    // part is NaN, and < min only when the true max is also below min.
-    if (!(A + B >= std::numeric_limits<float>::min()))
-        return 0.0f;
-
-    // Path loss (linear power): EM = (lambda / (4 pi d))^2, lambda = c / f; scalar = 1 / d^2
-    if (freq > 0.0f && path_length > 0.0f)
-    {
-        if (scalar)
-            P /= path_length * path_length;
-        else
-        {
-            float k = (float)qd_speed_of_light / (12.566370614f * freq * path_length);
-            P *= k * k;
-        }
-    }
-    return P;
-}
 
 quadriga_lib::path::path(path &&other) noexcept
     : nFRQ(other.nFRQ), nSEG(other.nSEG), len_acc(other.len_acc), data(other.data),

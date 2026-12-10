@@ -753,59 +753,6 @@ static void qHDF_emit_channel_data(h5::output &out, h5::header &hdr, const quadr
         links.push_back({snap_names[i], snap_addr[i]});
 }
 
-/*!MD
-# hdf5_write_channel
-Write channel objects to one or several slots of an HDF5 channel file
-
-- Stores `chan` in slot `(ix, iy, iz, iw)`; the vector form stores `chan_vec[i]` in the slot of column `i` of `slots`
-- A missing file is created with the layout that just holds the slots, `(ix + 1) × (iy + 1) × (iz + 1) × (iw + 1)`
-  (vector form: the largest index + 1 per dimension); [[hdf5_create_file]] sets another layout
-- A slot that holds data is replaced completely: its old channel and all its unstructured datasets, also those added
-  with [[hdf5_write_dset]], are removed
-
-## Declarations:
-```
-int quadriga_lib::hdf5_write_channel(
-    const std::string &fn,
-    const quadriga_lib::channel<dtype> &chan,
-    unsigned ix = 0,
-    unsigned iy = 0,
-    unsigned iz = 0,
-    unsigned iw = 0);
-
-arma::s32_vec quadriga_lib::hdf5_write_channel(
-    const std::string &fn,
-    const std::vector<quadriga_lib::channel<dtype>> &chan_vec,
-    const arma::u32_mat &slots);
-```
-
-## Inputs:
-- **`fn`** — File name
-- **`chan`** — Channel to write; valid (`.is_valid()` of [[channel]]), at most 4294967295 snapshots; the names in
-  `par_names` unique, names and types as in [[hdf5_write_dset]]
-- **`ix`**, **`iy`**, **`iz`**, **`iw`** *(optional)* — Slot index, 0-based; inside the layout of an existing file
-- **`chan_vec`** — Channels to write (vector form), each as `chan`; `[n_slot]`
-- **`slots`** — Slot indices `(ix, iy, iz, iw)` (vector form), 0-based, one column per channel, each slot once,
-  inside the layout of an existing file; `[4, n_slot]`
-
-## Returns:
-- `0` if the slot was empty, `1` if its data was replaced; vector form: one value per slot, `[n_slot]`
-
-## Notes:
-- Vector form: all inputs are checked before anything is written, so a failing check leaves the file unchanged
-- A channel without data (`chan.empty()` and no `par_names`) replaces the data of an occupied slot (it then reads as an
-  empty channel, and [[hdf5_read_layout]] reports it as written); it leaves an empty slot as it is and does not create a
-  missing file
-- The space of replaced data is not reused, so the file does not shrink; copying the channels into a new file reclaims
-  it
-- Files are not locked: one writer per file at a time, also for [[hdf5_write_dset]] and [[hdf5_reshape_layout]].
-  Reading is safe while no one writes; different files can be read and written from parallel threads
-
-## See also:
-- [[hdf5_read_channel]] (reads the channels back)
-- [[hdf5_create_file]] (creates a file with a given layout)
-MD!*/
-
 // Check a channel before anything is written: validity, snapshot count, names and types of the unstructured data;
 // returns the dataset names with the prefix
 template <typename dtype>
@@ -883,6 +830,59 @@ static int qHDF_write_slot(const std::string &fn, const quadriga_lib::channel<dt
     h.f.close();
     return old != 0 ? 1 : 0;
 }
+
+/*!MD
+# hdf5_write_channel
+Write channel objects to one or several slots of an HDF5 channel file
+
+- Stores `chan` in slot `(ix, iy, iz, iw)`; the vector form stores `chan_vec[i]` in the slot of column `i` of `slots`
+- A missing file is created with the layout that just holds the slots, `(ix + 1) × (iy + 1) × (iz + 1) × (iw + 1)`
+  (vector form: the largest index + 1 per dimension); [[hdf5_create_file]] sets another layout
+- A slot that holds data is replaced completely: its old channel and all its unstructured datasets, also those added
+  with [[hdf5_write_dset]], are removed
+
+## Declarations:
+```
+int quadriga_lib::hdf5_write_channel(
+    const std::string &fn,
+    const quadriga_lib::channel<dtype> &chan,
+    unsigned ix = 0,
+    unsigned iy = 0,
+    unsigned iz = 0,
+    unsigned iw = 0);
+
+arma::s32_vec quadriga_lib::hdf5_write_channel(
+    const std::string &fn,
+    const std::vector<quadriga_lib::channel<dtype>> &chan_vec,
+    const arma::u32_mat &slots);
+```
+
+## Inputs:
+- **`fn`** — File name
+- **`chan`** — Channel to write; valid (`.is_valid()` of [[channel]]), at most 4294967295 snapshots; the names in
+  `par_names` unique, names and types as in [[hdf5_write_dset]]
+- **`ix`**, **`iy`**, **`iz`**, **`iw`** *(optional)* — Slot index, 0-based; inside the layout of an existing file
+- **`chan_vec`** — Channels to write (vector form), each as `chan`; `[n_slot]`
+- **`slots`** — Slot indices `(ix, iy, iz, iw)` (vector form), 0-based, one column per channel, each slot once,
+  inside the layout of an existing file; `[4, n_slot]`
+
+## Returns:
+- `0` if the slot was empty, `1` if its data was replaced; vector form: one value per slot, `[n_slot]`
+
+## Notes:
+- Vector form: all inputs are checked before anything is written, so a failing check leaves the file unchanged
+- A channel without data (`chan.empty()` and no `par_names`) replaces the data of an occupied slot (it then reads as an
+  empty channel, and [[hdf5_read_layout]] reports it as written); it leaves an empty slot as it is and does not create a
+  missing file
+- The space of replaced data is not reused, so the file does not shrink; copying the channels into a new file reclaims
+  it
+- Files are not locked: one writer per file at a time, also for [[hdf5_write_dset]] and [[hdf5_reshape_layout]].
+  Reading is safe while no one writes; different files can be read and written from parallel threads
+
+## See also:
+- [[hdf5_read_channel]] (reads the channels back)
+- [[hdf5_create_file]] (creates a file with a given layout)
+MD!*/
 
 template <typename dtype>
 int quadriga_lib::hdf5_write_channel(const std::string &fn, const quadriga_lib::channel<dtype> &chan,
@@ -965,60 +965,6 @@ template arma::s32_vec quadriga_lib::hdf5_write_channel(const std::string &fn, c
 
 template arma::s32_vec quadriga_lib::hdf5_write_channel(const std::string &fn, const std::vector<quadriga_lib::channel<double>> &chan_vec,
                                                         const arma::u32_mat &slots);
-
-/*!MD
-# hdf5_read_channel
-Read channel objects from one or several slots of an HDF5 channel file
-
-- Returns the channel of slot `(ix, iy, iz, iw)` in `dtype`; an empty slot or a slot outside the layout gives an
-  empty channel (`n_snap() == 0`)
-- The vector form reads the slots in the columns of `slots` with one opening of the file and returns one channel per
-  column
-- `i_snap` reads only the given snapshots (see Notes)
-
-## Declarations:
-```
-quadriga_lib::channel<dtype> quadriga_lib::hdf5_read_channel(
-    const std::string &fn,
-    unsigned ix = 0,
-    unsigned iy = 0,
-    unsigned iz = 0,
-    unsigned iw = 0,
-    const uint_list &i_snap = {});
-
-std::vector<quadriga_lib::channel<dtype>> quadriga_lib::hdf5_read_channel(
-    const std::string &fn,
-    const arma::u32_mat &slots,
-    const uint_list &i_snap = {});
-```
-
-## Inputs:
-- **`fn`** — File name of an existing channel file
-- **`ix`**, **`iy`**, **`iz`**, **`iw`** *(optional)* — Slot index, 0-based
-- **`slots`** — Slot indices `(ix, iy, iz, iw)` (vector form), 0-based, one column per slot; `[4, n_slot]`
-- **`i_snap`** *(optional)* — Snapshot indices, 0-based, any order, repeats allowed, below `n_snap` of every slot
-  that has snapshots; empty = all; `[n_out]`
-
-## Returns:
-- The channel; vector form: one channel per column of `slots`, `[n_slot]`
-
-## Notes:
-- **Snapshot selection**: only the selected snapshots are read. Members with one entry per snapshot are sliced, also
-  positions, orientations and `center_freq` stored per snapshot; values stored once and the unstructured data are
-  kept. A slot without snapshots (only unstructured data) ignores `i_snap`
-- **Round trip** with [[hdf5_write_channel]]: every member with one entry per snapshot comes back with one entry per
-  snapshot, also for snapshots without paths; a channel written without `center_freq` comes back with an empty one;
-  empty orientations come back as `[3, 1]` zeros
-- **Unstructured data**: the datasets of the slot with the prefix `par_`, in the order they were written and in their
-  stored type ([[hdf5_read_dset]] lists the types); datasets of another prefix are not read
-- **Errors**: a missing file, a file that is not a channel file of the
-  [supported format](formats.html#hdf5-compatibility), or a malformed file (e.g. a dataset whose size does not match
-  the attributes of the channel, or a missing dataset) throws `std::runtime_error`
-
-## See also:
-- [[hdf5_read_layout]] (finds the occupied slots)
-- [[hdf5_write_channel]] (writes channels)
-MD!*/
 
 // Read the channel group at 'ref' (not 0) of an open file; 'i_snap' selects snapshots (empty: all). Each
 // selected snapshot group is read once; repeated or unsorted indices are arranged afterwards.
@@ -1328,6 +1274,60 @@ static quadriga_lib::channel<dtype> qHDF_read_slot(qHDF_file &h, uint64_t ref, c
     arrange(c.n_interact), arrange(c.interact_coord);
     return c;
 }
+
+/*!MD
+# hdf5_read_channel
+Read channel objects from one or several slots of an HDF5 channel file
+
+- Returns the channel of slot `(ix, iy, iz, iw)` in `dtype`; an empty slot or a slot outside the layout gives an
+  empty channel (`n_snap() == 0`)
+- The vector form reads the slots in the columns of `slots` with one opening of the file and returns one channel per
+  column
+- `i_snap` reads only the given snapshots (see Notes)
+
+## Declarations:
+```
+quadriga_lib::channel<dtype> quadriga_lib::hdf5_read_channel(
+    const std::string &fn,
+    unsigned ix = 0,
+    unsigned iy = 0,
+    unsigned iz = 0,
+    unsigned iw = 0,
+    const uint_list &i_snap = {});
+
+std::vector<quadriga_lib::channel<dtype>> quadriga_lib::hdf5_read_channel(
+    const std::string &fn,
+    const arma::u32_mat &slots,
+    const uint_list &i_snap = {});
+```
+
+## Inputs:
+- **`fn`** — File name of an existing channel file
+- **`ix`**, **`iy`**, **`iz`**, **`iw`** *(optional)* — Slot index, 0-based
+- **`slots`** — Slot indices `(ix, iy, iz, iw)` (vector form), 0-based, one column per slot; `[4, n_slot]`
+- **`i_snap`** *(optional)* — Snapshot indices, 0-based, any order, repeats allowed, below `n_snap` of every slot
+  that has snapshots; empty = all; `[n_out]`
+
+## Returns:
+- The channel; vector form: one channel per column of `slots`, `[n_slot]`
+
+## Notes:
+- **Snapshot selection**: only the selected snapshots are read. Members with one entry per snapshot are sliced, also
+  positions, orientations and `center_freq` stored per snapshot; values stored once and the unstructured data are
+  kept. A slot without snapshots (only unstructured data) ignores `i_snap`
+- **Round trip** with [[hdf5_write_channel]]: every member with one entry per snapshot comes back with one entry per
+  snapshot, also for snapshots without paths; a channel written without `center_freq` comes back with an empty one;
+  empty orientations come back as `[3, 1]` zeros
+- **Unstructured data**: the datasets of the slot with the prefix `par_`, in the order they were written and in their
+  stored type ([[hdf5_read_dset]] lists the types); datasets of another prefix are not read
+- **Errors**: a missing file, a file that is not a channel file of the
+  [supported format](formats.html#hdf5-compatibility), or a malformed file (e.g. a dataset whose size does not match
+  the attributes of the channel, or a missing dataset) throws `std::runtime_error`
+
+## See also:
+- [[hdf5_read_layout]] (finds the occupied slots)
+- [[hdf5_write_channel]] (writes channels)
+MD!*/
 
 template <typename dtype>
 quadriga_lib::channel<dtype> quadriga_lib::hdf5_read_channel(const std::string &fn, unsigned ix, unsigned iy, unsigned iz, unsigned iw,
