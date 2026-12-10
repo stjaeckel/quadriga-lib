@@ -135,8 +135,7 @@ Simulation settings:
     power of the channels by more than 10 dB, e.g. for a UT that faces away from the BS, since the channels collect the
     power of all path directions
   - with `'rsrp'`: the RSRP for a transmit power of 1: the antenna gains weighted over the rays, with their
-    small-scale fading
-  - for the first BS port, averaged over the UT ports
+    small-scale fading for the first BS port, averaged over the UT ports
   - the serving sector of a UT is the column with the highest value; the SIR and SINR follow from the row of the UT
     ([[attach_terminals]], Notes)
 - **`layout`** — The simulated layout: BS and UT positions, link states, pairing; see [[layout]]

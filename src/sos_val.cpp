@@ -50,7 +50,7 @@ static void qd_sos_split_pos(const arma::Mat<dtype> &pos, std::vector<double> &s
     px = col[0], py = col[1], pz = col[2];
 }
 
-// Weights a·cos(phase) and a·sin(phase) with a = sqrt(2/n_coeff)
+// Weights a·cos(phase) and a·sin(phase) with a = sqrt(2/n_sin)
 template <typename dtype>
 static void qd_sos_weights(const arma::Mat<dtype> &phase, std::vector<double> &wc, std::vector<double> &ws)
 {
@@ -117,10 +117,10 @@ realization). The decorrelation distance is the distance
 at which the correlation has fallen to `exp(-1)`, about 0.37. Typical uses are shadow fading maps and the
 spatially consistent parameters of the 3GPP TR 38.901 channel model.<br><br>
 
-The values are a sum of sinusoids, `s(x) = sqrt(2/N) · sum_n cos( 2·pi · f_n·x + phi_n )`. The frequencies
+The values are a sum of sinusoids, `s(x) = sqrt(2/N) · sum_n cos( 2·pi · f_n·x + phi_n )`. The spatial frequencies
 `f_n` set how the correlation falls with the distance, i.e. the autocorrelation function (ACF). The random
 phases `phi_n` select one realization of the random field. The generator needs no map and no grid:
-positions can be anywhere, in 1, 2 or 3 dimensions, and the same frequencies and phases always give the
+positions can be anywhere, in 1, 2 or 3 dimensions, and the same spatial frequencies and phases always give the
 same field.<br><br>
 
 **Quick start**<br>
@@ -150,24 +150,21 @@ quadriga_lib::sos_randi<double>(dist_decorr, pos, 6, dice, {}, {}, "Comb256", 42
 The last argument is the seed. With the same seed, decorrelation distances and preset, a later call returns the same
 field, also at other positions. Without a seed every call gives a new field.<br><br>
 
-A seed selects a set of phases and a rotation, not a field. Calls with the same seed but another decorrelation
-distance or another preset return related fields: they are equal at the coordinate origin and correlated around it.
-Quantities that must be independent of each other, such as shadow fading and delay spread, therefore need
-different seeds, or one call with one entry of `dist_decorr` per quantity: the generators of one call are
-independent.<br><br>
-**Keeping a generator**<br>
-A generator is the frequencies from [[sos_preset]], turned by the rotation from [[sos_init]], and the phases from
-[[sos_init]].
-[[sos_val]] evaluates them. Each column of the phase matrix is one independent generator. Evaluating many
-generators in one call is much cheaper than one call per generator, because the sines and cosines of the
-positions are shared: 20 generators take less than twice as long as one.
+A seed selects a set of phases and a rotation, not a field. Calls with the same seed but another decorrelation distance
+or another preset return related fields: they are equal at the coordinate origin and correlated around it. Quantities
+that must be independent of each other, such as shadow fading and delay spread, therefore need different seeds, or one
+call with one entry of `dist_decorr` per quantity: the generators of one call are independent.<br><br> **Keeping a
+generator**<br> A generator is the spatial frequencies from [[sos_preset]], turned by the rotation from [[sos_init]],
+and the phases from [[sos_init]]. [[sos_val]] evaluates them. Each column of the phase matrix is one independent
+generator. Evaluating many generators in one call is much cheaper than one call per generator, because the sines and
+cosines of the positions are shared: 20 generators take less than twice as long as one.
 
 ```
-// Frequencies of a predefined generator for a decorrelation distance of 10 m
+// Spatial frequencies of a predefined generator for a decorrelation distance of 10 m
 arma::vec acf, dist;
 arma::mat spatial_freq = quadriga_lib::sos_preset<double>("Comb256", &acf, &dist, 10.0);
 
-// Phases of 20 generators, each column one independent random field, and the rotation of the frequencies
+// Phases of 20 generators, each column one independent random field, and the rotation of the spatial frequencies
 arma::mat rotation;
 arma::mat sos_phase = quadriga_lib::sos_init<double>(spatial_freq.n_rows, 20, 42, &sos_rotation);
 spatial_freq = spatial_freq * sos_rotation.t();
@@ -197,8 +194,8 @@ quadriga_lib::sos_map<double>(spatial_freq, sos_phase, x, grid, y);
   38 dB for `Exp128` to `Exp1024` and 31, 35, 39 and 42 dB for `Comb128` to `Comb1024`. `"Comb256"` is a
   good default; take a larger table if the shape of the ACF matters, a smaller one if speed does.
 - **Far apart:** the errors above cover the fitted range, up to 5 decorrelation distances. Beyond it, the ACF of
-  one realization does not fall to zero but keeps a residual of rms `1/sqrt(2·n_coeff)`, 0.044 for 256 sinusoids.
-  With fixed frequencies it is the same in every realization. The rotation of [[sos_init]], new for each seed,
+  one realization does not fall to zero but keeps a residual of rms `1/sqrt(2·n_sin)`, 0.044 for 256 sinusoids.
+  With fixed spatial frequencies it is the same in every realization. The rotation of [[sos_init]], new for each seed,
   turns it into a random residual that averages out over realizations; [[sos_randn]], [[sos_rand]],
   [[sos_randi]] and the layout functions use it, [[gbsm_init]] returns it on request.
 - **Both ends mobile:** if a value belongs to a link between two moving devices, pass both positions.
@@ -230,7 +227,7 @@ quadriga_lib::sos_val<double>(spatial_freq, sos_phase, pos_tx, val_link, pos_rx)
   and one more array of that size for two devices; for `float` one array in double precision is added.
 
 **Own autocorrelation functions**<br>
-[[sos_generate]] finds the frequencies for any ACF that is given as a table over the distance, and
+[[sos_generate]] finds the spatial frequencies for any ACF that is given as a table over the distance, and
 [[sos_calc_mse]] reports how well the result fits. The table should reach to about 5 decorrelation
 distances.
 
@@ -248,7 +245,7 @@ double mse = quadriga_lib::sos_calc_mse(freq_own, acf_own, dist_own);
 ```
 
 The result is used like a preset: draw phases with [[sos_init]] and evaluate with [[sos_val]]. To
-change the decorrelation distance afterwards, divide the frequencies and multiply the distances by the
+change the decorrelation distance afterwards, divide the spatial frequencies and multiply the distances by the
 same factor.<br><br>
 
 **Reference**<br>
@@ -263,36 +260,36 @@ SECTION_DESC!*/
 # sos_val
 Spatially correlated random values at given positions
 
-- Sum-of-sinusoids generator: at position `x` a generator with `n_coeff` sinusoids produces
-  `s(x) = sqrt(2/n_coeff) · sum_n cos( 2·pi · f_n·x + phi_n )`, with the frequencies `f_n` (rows of `spatial_freq`)
-  and the phases `phi_n` (one column of `sos_phase`)
+- Sum-of-sinusoids generator: at position `x` a generator with `n_sin` sinusoids produces `s(x) = sqrt(2/n_sin) · sum_n
+  cos( 2·pi · f_n·x + phi_n )`, with the spatial frequencies `f_n` (rows of `spatial_freq`) and the phases `phi_n` (one
+  column of `sos_phase`)
 - For uniformly random phases, `s` has zero mean, unit variance and the autocorrelation function (ACF)
-  `(1/n_coeff) · sum_n cos( 2·pi · f_n·dx )`, which approximates the target ACF the frequencies were
+  `(1/n_sin) · sum_n cos( 2·pi · f_n·dx )`, which approximates the target ACF the spatial frequencies were
   fitted to; with many sinusoids the values are approximately Normal distributed
-- All generators of one call share the frequencies; each column of `sos_phase` is one generator. The sines and
+- All generators of one call share the spatial frequencies; each column of `sos_phase` is one generator. The sines and
   cosines of the positions are computed once and reused for all generators
 - Positions may have fewer columns than `spatial_freq`; missing coordinates are 0
 - One device (`pos_b` omitted): `val = s(pos)`
 - Two devices (`pos_b` given): one generator over the positions of both,
-  `s(x, y) = sqrt(2/n_coeff) · sum_n cos( 2·pi · (f_n·x + b·f_p(n)·y) + phi_n )`, with `b = spatial_freq_scale_b` and
-  `p` a fixed pseudo-random permutation of the sinusoids that depends only on `n_coeff` and pairs no sinusoid with
+  `s(x, y) = sqrt(2/n_sin) · sum_n cos( 2·pi · (f_n·x + b·f_p(n)·y) + phi_n )`, with `b = spatial_freq_scale_b` and
+  `p` a fixed pseudo-random permutation of the sinusoids that depends only on `n_sin` and pairs no sinusoid with
   itself. The correlation of two links approximates the product of the ACFs of the two moves; while one device
   stays at its position, it is the ACF of one device (with the flag `"reciprocal"` for devices more than about one
   decorrelation distance apart)
 - The flag `"reciprocal"` (requires `b = 1`): `val = ( s(pos, pos_b) + s(pos_b, pos) ) / sqrt( 2 + 2·c )` with
-  `c = (1/n_coeff) · sum_n cos( 2·pi · (f_n - f_p(n))·(pos - pos_b) )`. The value does not change when the two
+  `c = (1/n_sin) · sum_n cos( 2·pi · (f_n - f_p(n))·(pos - pos_b) )`. The value does not change when the two
   devices swap their positions; for devices closer than about one decorrelation distance the correlation of two
   links contains the term this symmetry requires
 - Without `"reciprocal"`: `val = s(pos, pos_b)`. With `pos` and `pos_b` exchanged, the same phases give a second
   field with the same statistics, for example the arrival value of a link whose departure value is `val`
-- For large moves of both devices the correlation keeps a residual with rms `1/sqrt(2·n_coeff)`
+- For large moves of both devices the correlation keeps a residual with rms `1/sqrt(2·n_sin)`
 - With `"reciprocal"`, a position where `c = -1` (possible only for tables with few sinusoids) gives NaN
 - The flag `"uniform"` maps the values to `0.5 · erfc( -val / sqrt(2) )`, which is uniform between 0 and 1
   as far as `val` is Normal distributed. The limits 0 and 1 are included: a value far out in the tail is
   rounded to them, for `dtype = float` every value above about 5.42 gives 1
 - Kernels: GENERIC computes in double precision. AVX2 reduces the argument `f_n·x` to one period in
   double precision, evaluates sine and cosine in single precision and accumulates in double precision;
-  its values differ from GENERIC by less than `4e-7 · sqrt( 2·n_coeff )`, typically by less than 1e-6; with two
+  its values differ from GENERIC by less than `4e-7 · sqrt( 2·n_sin )`, typically by less than 1e-6; with two
   devices and `"reciprocal"` the difference is scaled by `2 / sqrt( 2 + 2·c )`, at most about 1.7 for the presets;
   with 2 sinusoids the difference can exceed this scaled bound, measured up to about 20 times
 - Accuracy far from the origin: the argument `f_n·x` is known to about 1e-16 of its size. The bound
@@ -320,8 +317,8 @@ void quadriga_lib::sos_val(
 ```
 
 ## Inputs:
-- **`spatial_freq`** — Spatial frequencies in [1/m]; `n_dim` = 1, 2 or 3; `[n_coeff, n_dim]`
-- **`sos_phase`** — Phases in [rad]; one column per generator; `[n_coeff, n_gen]`
+- **`spatial_freq`** — Spatial frequencies in [1/m]; `n_dim` = 1, 2 or 3; `[n_sin, n_dim]`
+- **`sos_phase`** — Phases in [rad]; one column per generator; `[n_sin, n_gen]`
 - **`pos`** — Positions of the first device in [m]; one row per position; the number of columns sets the
   number of dimensions: `[n_pos, 1]` = `{x}`, `[n_pos, 2]` = `{x, y}` or `[n_pos, 3]` = `{x, y, z}`;
   coordinates that are not given are 0; not more columns than `spatial_freq`
@@ -341,7 +338,7 @@ void quadriga_lib::sos_val(
 - **`val`** — Values; one row per position, one column per generator; `[n_pos, n_gen]`
 
 ## See also:
-- [[sos_preset]] (frequencies and ACF of the predefined models)
+- [[sos_preset]] (spatial frequencies and ACF of the predefined models)
 - [[sos_init]] (random phases)
 - [[sos_map]] (evaluation on a grid)
 - [[sos_randn]] (generator set-up and evaluation in one call)
@@ -392,7 +389,7 @@ void quadriga_lib::sos_val(const arma::Mat<dtype> &spatial_freq,
 
     const int kernel = qd_kernel_auto_avx2(use_kernel); // 1 = GENERIC, 2 = AVX2
 
-    const arma::uword n_pos = pos.n_rows, n_gen = phase.n_cols, n_elem = n_pos * n_gen, n_coeff = spatial_freq.n_rows;
+    const arma::uword n_pos = pos.n_rows, n_gen = phase.n_cols, n_elem = n_pos * n_gen, n_sin = spatial_freq.n_rows;
     const bool is_double = std::is_same<dtype, double>::value;
 
     // First device
@@ -424,7 +421,7 @@ void quadriga_lib::sos_val(const arma::Mat<dtype> &spatial_freq,
         std::vector<double> pos_b_store, gx, gy, gz;
         const double *qx = nullptr, *qy = nullptr, *qz = nullptr;
         qd_sos_split_pos(pos_b, pos_b_store, qx, qy, qz);
-        const std::vector<arma::uword> perm = qd_sos_permutation(n_coeff);
+        const std::vector<arma::uword> perm = qd_sos_permutation(n_sin);
         qd_sos_split_freq(spatial_freq, (double)spatial_freq_scale_b, gx, gy, gz, &perm);
 
         qd_sos_second sec;
@@ -444,8 +441,8 @@ void quadriga_lib::sos_val(const arma::Mat<dtype> &spatial_freq,
             // Normalization per position, 1 / sqrt( 2 + 2·c ): c is one more generator of the same kernel with the
             // frequencies f_n - f_p(n), weights 1/N and the displacement d = pos - pos_b. c is even in d; the sign of d
             // is fixed (first non-zero coordinate positive), so that swapping the devices gives the same c bit for bit
-            std::vector<double> dfx(n_coeff), dfy(n_coeff), dfz(n_coeff), w1(n_coeff, 1.0 / (double)n_coeff), w0(n_coeff, 0.0);
-            for (arma::uword n = 0; n < n_coeff; ++n)
+            std::vector<double> dfx(n_sin), dfy(n_sin), dfz(n_sin), w1(n_sin, 1.0 / (double)n_sin), w0(n_sin, 0.0);
+            for (arma::uword n = 0; n < n_sin; ++n)
                 dfx[n] = fx[n] - gx[n], dfy[n] = fy[n] - gy[n], dfz[n] = fz[n] - gz[n];
             std::vector<double> dx(n_pos), dy(n_pos), dz(n_pos), w_vec(n_pos);
             {

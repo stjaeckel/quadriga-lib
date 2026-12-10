@@ -17,16 +17,16 @@
 // with its kernel): 1 / sqrt( 2 + 2·c ), c = (1/N) · sum_n cos( 2·pi·df_n·d ), df_n = f_n - f_p(n), d = (dx, dy, dz) =
 // first minus second position; exactly even in d; NaN where 2 + 2·c <= 1e-6 (c = -1, tables with few sinusoids), as
 // in sos_val
-static inline double qd_sos_pair_weight(const double *dfx, const double *dfy, const double *dfz, size_t n_coeff,
+static inline double qd_sos_pair_weight(const double *dfx, const double *dfy, const double *dfz, size_t n_sin,
                                         double dx, double dy, double dz)
 {
     double c = 0.0;
-    for (size_t n = 0; n < n_coeff; ++n)
+    for (size_t n = 0; n < n_sin; ++n)
     {
         const double t = std::remainder(dfx[n] * dx + dfy[n] * dy + dfz[n] * dz, 1.0);
         c += std::cos(6.283185307179586 * std::abs(t));
     }
-    const double v = 2.0 + 2.0 * c / (double)n_coeff;
+    const double v = 2.0 + 2.0 * c / (double)n_sin;
     return (v > 1.0e-6) ? 1.0 / std::sqrt(v) : std::numeric_limits<double>::quiet_NaN();
 }
 
@@ -46,7 +46,7 @@ Remove the sample mean of sum-of-sinusoids generators over a set of positions
 - This function adds one offset to all phases of a generator such that the mean of the Normal distributed
   values of [[sos_val]] over the given positions becomes zero
 - Closed form, no iteration: with `z_n = mean over the positions of exp( j·2·pi · f_n·x )` and
-  `Z = sum_n z_n · exp( j·phi_n )`, the mean is `sqrt(2/n_coeff) · Re( exp( j·offset ) · Z )`, which
+  `Z = sum_n z_n · exp( j·phi_n )`, the mean is `sqrt(2/n_sin) · Re( exp( j·offset ) · Z )`, which
   vanishes for `offset = pi/2 - arg(Z)` and for that value minus pi; the one with the smaller magnitude is
   applied, so the offset lies between -pi/2 and pi/2
 - One offset per generator; with two devices (`pos_b` given) it zeroes the mean of the two-device value of
@@ -60,11 +60,11 @@ Remove the sample mean of sum-of-sinusoids generators over a set of positions
 - Rule of thumb, measured for 200 positions in a square with the edge `L` and the decorrelation distance
   `d` (`Comb256`): the variance drops by 74 % for `L = d`, 44 % for `L = 2·d`, 14 % for `L = 5·d`, 5 % for
   `L = 10·d`, 2.5 % for `L = 20·d` and less than 1 % from `L = 50·d` on
-- The zero mean holds for exactly these positions and frequencies. It is lost when the phases are used
-  with other frequencies (another decorrelation distance) or positions
+- The zero mean holds for exactly these positions and spatial frequencies. It is lost when the phases are used
+  with other spatial frequencies (another decorrelation distance) or positions
 - The mean of the Uniform output of [[sos_val]] is not exactly 0.5 afterwards
 - Phases are returned in the interval from -pi (included) to pi (excluded). A generator whose `abs(Z)` is
-  below `1e-14 · n_coeff` already has a zero mean for every offset and is left unchanged, also if its
+  below `1e-14 · n_sin` already has a zero mean for every offset and is left unchanged, also if its
   phases lie outside that interval
 - The sums over the positions are computed in parallel over the sinusoids; the result does not depend
   on the number of threads
@@ -83,8 +83,8 @@ void quadriga_lib::sos_remove_bias(
 ```
 
 ## Inputs:
-- **`spatial_freq`** — Spatial frequencies in [1/m]; `n_dim` = 1, 2 or 3; `[n_coeff, n_dim]`
-- **`sos_phase`** — Phases in [rad]; one column per generator; updated in-place; `[n_coeff, n_gen]`
+- **`spatial_freq`** — Spatial frequencies in [1/m]; `n_dim` = 1, 2 or 3; `[n_sin, n_dim]`
+- **`sos_phase`** — Phases in [rad]; one column per generator; updated in-place; `[n_sin, n_gen]`
 - **`pos`** — Positions of the first device in [m]; one row per position; the number of columns sets the
   number of dimensions: `[n_pos, 1]` = `{x}`, `[n_pos, 2]` = `{x, y}` or `[n_pos, 3]` = `{x, y, z}`;
   coordinates that are not given are 0; not more columns than `spatial_freq`
@@ -152,8 +152,8 @@ void quadriga_lib::sos_remove_bias(const arma::Mat<dtype> &spatial_freq,
     qd_check_alias(mean_before, "mean_before", &spatial_freq, &phase, &pos, &pos_b);
     qd_check_alias_outputs(offset, "offset", mean_before, "mean_before");
 
-    const arma::uword n_gen = phase.n_cols, n_coeff = spatial_freq.n_rows, n_pos = pos.n_rows;
-    const double two_pi = 6.283185307179586, pi = 3.141592653589793, amp = std::sqrt(2.0 / (double)n_coeff);
+    const arma::uword n_gen = phase.n_cols, n_sin = spatial_freq.n_rows, n_pos = pos.n_rows;
+    const double two_pi = 6.283185307179586, pi = 3.141592653589793, amp = std::sqrt(2.0 / (double)n_sin);
 
     // Positions as [n_pos, 3] in double, missing columns 0
     auto pos3 = [&](const arma::Mat<dtype> &p)
@@ -173,16 +173,16 @@ void quadriga_lib::sos_remove_bias(const arma::Mat<dtype> &spatial_freq,
     std::vector<double> w(n_pos, 1.0 / (double)n_pos);
     if (two_devices)
     {
-        perm = qd_sos_permutation(n_coeff);
+        perm = qd_sos_permutation(n_sin);
         qd_sos_split_freq(spatial_freq, (double)spatial_freq_scale_b, gx, gy, gz, &perm);
         if (reciprocal)
         {
-            std::vector<double> dfx(n_coeff), dfy(n_coeff), dfz(n_coeff);
-            for (arma::uword n = 0; n < n_coeff; ++n)
+            std::vector<double> dfx(n_sin), dfy(n_sin), dfz(n_sin);
+            for (arma::uword n = 0; n < n_sin; ++n)
                 dfx[n] = fx[n] - gx[n], dfy[n] = fy[n] - gy[n], dfz[n] = fz[n] - gz[n];
             for (arma::uword i = 0; i < n_pos; ++i)
             {
-                w[i] = qd_sos_pair_weight(dfx.data(), dfy.data(), dfz.data(), n_coeff, A.at(i, 0) - B.at(i, 0),
+                w[i] = qd_sos_pair_weight(dfx.data(), dfy.data(), dfz.data(), n_sin, A.at(i, 0) - B.at(i, 0),
                                           A.at(i, 1) - B.at(i, 1), A.at(i, 2) - B.at(i, 2)) / (double)n_pos;
                 if (std::isnan(w[i]))
                     throw std::invalid_argument("Inputs 'pos' and 'pos_b' give a singular normalization (c = -1) with the flag 'reciprocal'; use more sinusoids.");
@@ -192,13 +192,13 @@ void quadriga_lib::sos_remove_bias(const arma::Mat<dtype> &spatial_freq,
 
     // z_n = sum over the positions of w · exp( j·2·pi·t_n ), t_n = f_n·a (+ g_n·b, + the exchanged term for reciprocal)
     // Parallel over the sinusoids: each z_n is summed by one thread in the order of the positions
-    std::vector<double> zr(n_coeff, 0.0), zi(n_coeff, 0.0);
-    const long long n_coeff_ll = (long long)n_coeff;
+    std::vector<double> zr(n_sin, 0.0), zi(n_sin, 0.0);
+    const long long n_sin_ll = (long long)n_sin;
     const bool recip = two_devices && reciprocal;
-#pragma omp parallel for if (n_coeff * n_pos > 4096)
-    for (long long i_coeff = 0; i_coeff < n_coeff_ll; ++i_coeff)
+#pragma omp parallel for if (n_sin * n_pos > 4096)
+    for (long long i_sin = 0; i_sin < n_sin_ll; ++i_sin)
     {
-        const arma::uword n = (arma::uword)i_coeff;
+        const arma::uword n = (arma::uword)i_sin;
         double re = 0.0, im = 0.0;
         for (arma::uword i = 0; i < n_pos; ++i)
         {
@@ -221,13 +221,13 @@ void quadriga_lib::sos_remove_bias(const arma::Mat<dtype> &spatial_freq,
     // Offset for each generator from (zr, zi), applied to the phases
     arma::vec off(n_gen), mean(n_gen);
     const long long n_gen_ll = (long long)n_gen;
-#pragma omp parallel for if (n_coeff * n_gen > 4096)
+#pragma omp parallel for if (n_sin * n_gen > 4096)
     for (long long i_gen = 0; i_gen < n_gen_ll; ++i_gen)
     {
         const arma::uword g = (arma::uword)i_gen;
         dtype *p = phase.colptr(g);
         double Zr = 0.0, Zi = 0.0;
-        for (arma::uword n = 0; n < n_coeff; ++n)
+        for (arma::uword n = 0; n < n_sin; ++n)
         {
             double c = std::cos((double)p[n]), s = std::sin((double)p[n]);
             Zr += zr[n] * c - zi[n] * s, Zi += zr[n] * s + zi[n] * c;
@@ -235,11 +235,11 @@ void quadriga_lib::sos_remove_bias(const arma::Mat<dtype> &spatial_freq,
         mean.at(g) = amp * Zr;
 
         double delta = 0.0;
-        if (std::sqrt(Zr * Zr + Zi * Zi) >= 1.0e-14 * (double)n_coeff)
+        if (std::sqrt(Zr * Zr + Zi * Zi) >= 1.0e-14 * (double)n_sin)
         {
             // Zero of Re( exp( j·delta ) · Z ) with the smaller magnitude
             delta = std::remainder(0.5 * pi - std::atan2(Zi, Zr), pi);
-            for (arma::uword n = 0; n < n_coeff; ++n)
+            for (arma::uword n = 0; n < n_sin; ++n)
             {
                 dtype v = (dtype)std::remainder((double)p[n] + delta, two_pi);
                 p[n] = (v >= (dtype)pi) ? -(dtype)pi : v;

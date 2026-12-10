@@ -22,7 +22,7 @@ Remove the sample mean of sum-of-sinusoids generators over a set of positions
 - This function adds one offset to all phases of a generator such that the mean of the Normal
   distributed values of [[sos_val]] over the given positions becomes zero
 - Closed form, no iteration: with `z_n = mean over the positions of exp( j·2·pi · f_n·x )` and
-  `Z = sum_n z_n · exp( j·phi_n )`, the mean is `sqrt(2/n_coeff) · Re( exp( j·offset ) · Z )`,
+  `Z = sum_n z_n · exp( j·phi_n )`, the mean is `sqrt(2/n_sin) · Re( exp( j·offset ) · Z )`,
   which vanishes for `offset = pi/2 - arg(Z)` and for that value minus pi; the one with the
   smaller magnitude is applied, so the offset lies between -pi/2 and pi/2
 - One offset per generator; with two devices (`pos_b` given) it zeroes the mean of the two-device value
@@ -34,13 +34,13 @@ Remove the sample mean of sum-of-sinusoids generators over a set of positions
   positions the loss is at least `v`. It is small only if the positions spread over many
   decorrelation distances. For positions within about one decorrelation distance most of the
   variance is removed
-- The zero mean holds for exactly these positions and frequencies. It is lost when the phases are
-  used with other frequencies (another decorrelation distance) or positions
+- The zero mean holds for exactly these positions and spatial frequencies. It is lost when the phases are
+  used with other spatial frequencies (another decorrelation distance) or positions
 - Rule of thumb, measured for 200 positions in a square with the edge `L` and the decorrelation
   distance `d` (`Comb256`): the variance drops by 74 % for `L = d`, 44 % for `L = 2·d`, 14 % for
   `L = 5·d`, 5 % for `L = 10·d`, 2.5 % for `L = 20·d` and less than 1 % from `L = 50·d` on
 - Phases are returned in the interval from -pi (included) to pi (excluded). A generator whose
-  `abs(Z)` is below `1e-14 · n_coeff` already has a zero mean for every offset and is returned
+  `abs(Z)` is below `1e-14 · n_sin` already has a zero mean for every offset and is returned
   unchanged, also if its phases lie outside that interval
 - The C++ in/out argument `sos_phase` is split into `sos_phase_in` and `sos_phase_out`, so that the input stays
   unchanged; C++ messages name it `sos_phase`
@@ -52,8 +52,8 @@ Remove the sample mean of sum-of-sinusoids generators over a set of positions
 ```
 
 ## Inputs:
-- **`spatial_freq`** — Spatial frequencies; `n_dim` = 1, 2 or 3; `[n_coeff, n_dim]`
-- **`sos_phase_in`** — Phases; one column per generator; `[n_coeff, n_gen]`
+- **`spatial_freq`** — Spatial frequencies; `n_dim` = 1, 2 or 3; `[n_sin, n_dim]`
+- **`sos_phase_in`** — Phases; one column per generator; `[n_sin, n_gen]`
 - **`pos`** — Positions of the first device; one row per position; the number of columns sets the
   number of dimensions: `[n_pos, 1]` = `{x}`, `[n_pos, 2]` = `{x, y}` or `[n_pos, 3]` = `{x, y, z}`;
   coordinates that are not given are 0; not more columns than `spatial_freq`
@@ -67,7 +67,7 @@ Remove the sample mean of sum-of-sinusoids generators over a set of positions
   - `'reciprocal'`: two devices: the reciprocal mode of [[sos_val]]
 
 ## Outputs:
-- **`sos_phase_out`** — Corrected phases; `[n_coeff, n_gen]`
+- **`sos_phase_out`** — Corrected phases; `[n_sin, n_gen]`
 - **`offset`** — Offsets added to the phases; `[n_gen, 1]`
 - **`mean_before`** — Sample mean of the values of [[sos_val]] for the given arguments before the
   correction; `[n_gen, 1]`

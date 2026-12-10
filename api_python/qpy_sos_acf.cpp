@@ -61,7 +61,7 @@ py::tuple sos_acf_2d(const py::array_t<double> &acf,
 ACF produced by a set of sinusoids
 
 - Autocorrelation function (ACF) of the values of [[sos.val]] over uniformly random phases:
-  `R(dx) = (1/n_coeff) · sum_n cos( 2·pi · f_n·dx )`
+  `R(dx) = (1/n_sin) · sum_n cos( 2·pi · f_n·dx )`
 - Evaluated on the grid axis of [[sos.acf_2d]]: from `-2·Dmax` to `2·Dmax` with the spacing of
   `dist`, `n_grid = 4·n_acf - 3`
 - The output is always 3-dimensional
@@ -79,7 +79,7 @@ acf_approx, dist_2d = quadriga_lib.sos.acf_approx( spatial_freq, dist )
 ```
 
 ## Inputs:
-- **`spatial_freq`** — Spatial frequencies; `n_dim` = 1, 2 or 3; `(n_coeff, n_dim)`
+- **`spatial_freq`** — Spatial frequencies; `n_dim` = 1, 2 or 3; `(n_sin, n_dim)`
 - **`dist`** — Sample points of the ACF; must start at 0, be equally spaced and finite; at least
   2 elements; `(n_acf,)`
 
@@ -142,8 +142,8 @@ acf_est, dist_est, acf_est_dual = quadriga_lib.sos.acf_estimate( spatial_freq, s
 ```
 
 ## Inputs:
-- **`spatial_freq`** — Spatial frequencies; `(n_coeff, 3)`
-- **`sos_phase`** — Phases of the generator; `(n_coeff,)` or `(n_coeff, 1)`
+- **`spatial_freq`** — Spatial frequencies; `(n_sin, 3)`
+- **`sos_phase`** — Phases of the generator; `(n_sin,)` or `(n_sin, 1)`
 - **`bins`** — Bin centers; must be >= 0, increase strictly and be finite; at least 2
   elements; `(n_bin,)`
 - **`n_pos`** — Number of random positions per device; `int`; must be > 1

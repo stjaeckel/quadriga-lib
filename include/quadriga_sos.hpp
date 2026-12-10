@@ -29,7 +29,7 @@ namespace quadriga_lib
 
     // Spatial frequencies and ACF of a predefined sum-of-sinusoids generator
     // - Presets: Exp, Gauss or Comb followed by the number of sinusoids 128, 256, 512 or 1024, e.g. "Comb256"
-    // - Returns the spatial frequencies in [1/m], [n_coeff, 3]
+    // - Returns the spatial frequencies in [1/m], [n_sin, 3]
     template <typename dtype = double>
     arma::Mat<dtype> sos_preset(
         const std::string &name,          // Name of the preset, e.g. "Comb256"
@@ -40,13 +40,13 @@ namespace quadriga_lib
     // Draw random phases and a random rotation for a set of sum-of-sinusoids generators
     // - Uniform in [-pi, pi); for the same seed, column g does not depend on n_gen
     // - Rotation: uniform over all rotations, own stream (the phases do not depend on it); use spatial_freq * rotation.t()
-    // - Returns the phases in [rad], [n_coeff, n_gen]
+    // - Returns the phases in [rad], [n_sin, n_gen]
     template <typename dtype = double>
     arma::Mat<dtype> sos_init(
-        arma::uword n_coeff,                   // Number of sinusoids, must be > 0
+        arma::uword n_sin,                   // Number of sinusoids, must be > 0
         arma::uword n_gen,                     // Number of generators, must be > 0
         arma::sword seed = -1,                 // Seed, -1 = system random device
-        arma::Mat<dtype> *sos_rotation = nullptr); // Optional output: random rotation of the frequency set, [3, 3]
+        arma::Mat<dtype> *sos_rotation = nullptr); // Optional output: random rotation of the spatial frequencies, [3, 3]
 
     // Target ACF at given distances
     // - Linear interpolation of the ACF table; distances beyond the last sample point return the last value
@@ -62,8 +62,8 @@ namespace quadriga_lib
     //   reciprocal (value unchanged when the devices swap) or not
     template <typename dtype>
     void sos_val(
-        const arma::Mat<dtype> &spatial_freq,                 // Spatial frequencies in [1/m], [n_coeff, n_dim]
-        const arma::Mat<dtype> &sos_phase,                    // SOS phases in [rad], [n_coeff, n_gen]
+        const arma::Mat<dtype> &spatial_freq,                 // Spatial frequencies in [1/m], [n_sin, n_dim]
+        const arma::Mat<dtype> &sos_phase,                    // SOS phases in [rad], [n_sin, n_gen]
         const arma::Mat<dtype> &pos,                          // Positions of the first device in [m], [n_pos, 1], [n_pos, 2] or [n_pos, 3]
         arma::Mat<dtype> &val,                                // Output: Values, [n_pos, n_gen]
         const arma::Mat<dtype> &pos_b = arma::Mat<dtype>(),   // Optional: Positions of the second device in [m], [n_pos, 1], [n_pos, 2] or [n_pos, 3]
@@ -75,8 +75,8 @@ namespace quadriga_lib
     // - One device; output in meshgrid order: map[g](iy, ix, iz) belongs to position {x(ix), y(iy), z(iz)}
     template <typename dtype>
     void sos_map(
-        const arma::Mat<dtype> &spatial_freq,           // Spatial frequencies in [1/m], [n_coeff, n_dim]
-        const arma::Mat<dtype> &sos_phase,              // SOS phases in [rad], [n_coeff, n_gen]
+        const arma::Mat<dtype> &spatial_freq,           // Spatial frequencies in [1/m], [n_sin, n_dim]
+        const arma::Mat<dtype> &sos_phase,              // SOS phases in [rad], [n_sin, n_gen]
         const double_list &x,                           // Grid points on the x-axis in [m], [nx]
         std::vector<arma::Cube<dtype>> &map,            // Output: Values, vector (n_gen) of cubes [ny, nx, nz]
         const double_list &y = {},                      // Optional: Grid points on the y-axis in [m], [ny], default: ny = 1
@@ -122,8 +122,8 @@ namespace quadriga_lib
     // - Closed form, one offset per generator; same device modes as sos_val
     template <typename dtype>
     void sos_remove_bias(
-        const arma::Mat<dtype> &spatial_freq,               // Spatial frequencies in [1/m], [n_coeff, n_dim]
-        arma::Mat<dtype> &sos_phase,                        // SOS phases in [rad], updated in-place, [n_coeff, n_gen]
+        const arma::Mat<dtype> &spatial_freq,               // Spatial frequencies in [1/m], [n_sin, n_dim]
+        arma::Mat<dtype> &sos_phase,                        // SOS phases in [rad], updated in-place, [n_sin, n_gen]
         const arma::Mat<dtype> &pos,                        // Positions of the first device in [m], [n_pos, 1], [n_pos, 2] or [n_pos, 3]
         const arma::Mat<dtype> &pos_b = arma::Mat<dtype>(), // Optional: Positions of the second device in [m], [n_pos, 1], [n_pos, 2] or [n_pos, 3]
         double spatial_freq_scale_b = 1.0,                  // Spatial-frequency scale of the second device, d_first / d_second, must be > 0
@@ -145,7 +145,7 @@ namespace quadriga_lib
     // - Returns the approximated ACF, see above
     template <typename dtype>
     arma::Cube<dtype> sos_acf_approx(
-        const arma::Mat<dtype> &spatial_freq, // Spatial frequencies in [1/m], [n_coeff, n_dim]
+        const arma::Mat<dtype> &spatial_freq, // Spatial frequencies in [1/m], [n_sin, n_dim]
         const arma::Col<dtype> &dist,         // Sample points of the ACF in [m], [n_acf]
         arma::Col<dtype> *dist_2d = nullptr); // Optional output: Grid axis in [m], [n_grid]
 
@@ -154,7 +154,7 @@ namespace quadriga_lib
     // - Return value: error along the test directions on the sample points 'dist'
     template <typename dtype>
     dtype sos_calc_mse(
-        const arma::Mat<dtype> &spatial_freq, // Spatial frequencies in [1/m], [n_coeff, n_dim]
+        const arma::Mat<dtype> &spatial_freq, // Spatial frequencies in [1/m], [n_sin, n_dim]
         const arma::Col<dtype> &acf,          // Target ACF, [n_acf]
         const arma::Col<dtype> &dist,         // Sample points of the ACF in [m], equally spaced, [n_acf]
         dtype *mse_core_dB = nullptr,         // Optional output: Error within the core radius in [dB]
@@ -168,8 +168,8 @@ namespace quadriga_lib
     // - Returns the estimated ACF, [n_bin]
     template <typename dtype>
     arma::Col<dtype> sos_acf_estimate(
-        const arma::Mat<dtype> &spatial_freq,              // Spatial frequencies in [1/m], [n_coeff, 3]
-        const arma::Col<dtype> &sos_phase,                 // SOS phases of the generator in [rad], [n_coeff]
+        const arma::Mat<dtype> &spatial_freq,              // Spatial frequencies in [1/m], [n_sin, 3]
+        const arma::Col<dtype> &sos_phase,                 // SOS phases of the generator in [rad], [n_sin]
         const arma::Col<dtype> &bins,                      // Bin centers in [m], >= 0, increasing, finite, [n_bin]
         arma::uword n_pos,                                 // Number of random positions per device, must be > 1
         arma::Col<dtype> *dist_est = nullptr,              // Optional output: Mean distance of the pairs in each bin in [m], [n_bin]
@@ -178,12 +178,12 @@ namespace quadriga_lib
 
     // Find the spatial frequencies of a sum-of-sinusoids generator for a given ACF
     // - Iterative fit, one sinusoid at a time; computation in double precision for both instantiations
-    // - Returns the spatial frequencies in [1/m], [n_coeff, n_dim]
+    // - Returns the spatial frequencies in [1/m], [n_sin, n_dim]
     template <typename dtype>
     arma::Mat<dtype> sos_generate(
         const arma::Col<dtype> &acf,          // Target ACF, [n_acf]
         const arma::Col<dtype> &dist,         // Sample points of the ACF in [m], [n_acf]
-        arma::uword n_coeff,                  // Number of sinusoids, must be > 0
+        arma::uword n_sin,                  // Number of sinusoids, must be > 0
         arma::Col<dtype> *ase = nullptr,      // Optional output: Mean squared error after each pass, linear, [n_pass]
         arma::Mat<dtype> *test_dir = nullptr, // Optional output: Test directions in [rad], as in sos_calc_mse
         arma::uword n_dim = 3,                // Number of dimensions, 1, 2 or 3
@@ -192,7 +192,7 @@ namespace quadriga_lib
         double spatial_freq_max = NAN,        // Upper limit of abs(f) in [1/m], NaN or <= 0 = 15 / max(dist)
         double tail_weight = 0.1,             // Weight of the ACF beyond max(dist) in the cost, only for n_dim = 1, 0 = off
         arma::sword seed = -1,                // Seed, -1 = system random device
-        const flag_list &flags = {"regular", "random"}); // Options "regular" (regular directions; without: random), "random" (random start frequencies; without: built up sinusoid by sinusoid)
+        const flag_list &flags = {"regular", "random"}); // Options "regular" (regular directions; without: random), "random" (random start spatial frequencies; without: built up sinusoid by sinusoid)
 }
 
 #endif

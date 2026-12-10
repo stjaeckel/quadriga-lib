@@ -370,9 +370,9 @@ void quadriga_lib::quantize_delays(const std::vector<arma::Cube<std::complex<dty
     for (arma::uword s = 0; s < n_snap; ++s)
     {
         const std::complex<dtype> *c = coeff.at(s).memptr();
-        arma::uword n_coeff_s = n_ant * n_path_vec[s];
+        arma::uword n_sin_s = n_ant * n_path_vec[s];
         arma::uword base = offset[s];
-        for (arma::uword i = 0; i < n_coeff_s; ++i)
+        for (arma::uword i = 0; i < n_sin_s; ++i)
             Pn[base + i] = (double)std::norm(c[i]);
     }
 
@@ -386,10 +386,10 @@ void quadriga_lib::quantize_delays(const std::vector<arma::Cube<std::complex<dty
         for (arma::uword s = 0; s < n_snap; ++s)
         {
             const std::complex<dtype> *c = coeff.at(s).memptr();
-            arma::uword n_coeff_s = n_ant * n_path_vec[s];
+            arma::uword n_sin_s = n_ant * n_path_vec[s];
             arma::uword base = offset[s];
 
-            for (arma::uword i = 0; i < n_coeff_s; ++i)
+            for (arma::uword i = 0; i < n_sin_s; ++i)
             {
                 arma::uword gi = base + i;
                 dtype fr = frac_val[gi];

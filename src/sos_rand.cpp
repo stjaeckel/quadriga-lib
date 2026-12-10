@@ -52,15 +52,15 @@ static void qd_sos_rand_impl(const quadriga_lib::double_list &dist_decorr_in, co
         throw std::invalid_argument("Input 'seed' must be >= -1.");
     qd_check_alias(&val, "val", &pos, &pos_b); // The lists are copies, an output cannot overwrite them
     int preset_type = -1;
-    arma::uword preset_n_coeff = 0;
-    if (!qd_sos_preset_lookup(preset, preset_type, preset_n_coeff))
+    arma::uword preset_n_sin = 0;
+    if (!qd_sos_preset_lookup(preset, preset_type, preset_n_sin))
         throw std::invalid_argument("Input 'preset' is not a known preset.");
 
     const arma::uword n_gen = dist_decorr.n_elem, n_pos = pos.n_rows;
 
     // Preset for 10 m, rotated by the rotation of the seed, and the phases
     arma::mat rotation;
-    const arma::mat phase = quadriga_lib::sos_init<double>(preset_n_coeff, n_gen, seed, &rotation);
+    const arma::mat phase = quadriga_lib::sos_init<double>(preset_n_sin, n_gen, seed, &rotation);
     const arma::mat freq10 = quadriga_lib::sos_preset<double>(preset, nullptr, nullptr, 10.0) * rotation.t();
 
     const arma::mat pos_d = arma::conv_to<arma::mat>::from(pos);
@@ -150,11 +150,11 @@ Spatially correlated Normal distributed random numbers
 - Convenience function: sets up one sum-of-sinusoids generator per entry of `dist_decorr` from a preset, draws its
   phases and evaluates it at the given positions; see [[sos_val]] for the model
 - The generators are independent of each other and may have different decorrelation distances
-- Phases: generator `g` uses column `g` of `sos_init( n_coeff, n_gen, seed, &sos_rotation )`, with or without a second
+- Phases: generator `g` uses column `g` of `sos_init( n_sin, n_gen, seed, &sos_rotation )`, with or without a second
   device; the phases of a generator therefore do not depend on the number of generators
-- Frequencies: the preset rotated by `sos_rotation`, one rotation per seed for all generators of the call. The presets
-  are isotropic, so the direction-averaged ACF does not change; beyond the fitted range, one realization keeps a
-  residual of rms `1/sqrt(2·n_coeff)`, which averages out over seeds
+- Spatial frequencies: the preset rotated by `sos_rotation`, one rotation per seed for all generators of the call. The
+  presets are isotropic, so the direction-averaged ACF does not change; beyond the fitted range, one realization keeps a
+  residual of rms `1/sqrt(2·n_sin)`, which averages out over seeds
 - A decorrelation distance of 0 is replaced by 0.1 m
 - One device (`pos_b` omitted): values of the generator at `pos`
 - Two devices (`pos_b` given): the two-device generator of [[sos_val]]; with the same decorrelation distance
@@ -197,7 +197,7 @@ void quadriga_lib::sos_randn(
   column per generator; `[n_pos, n_gen]`
 
 ## See also:
-- [[sos_val]] (evaluation with given frequencies and phases)
+- [[sos_val]] (evaluation with given spatial frequencies and phases)
 - [[sos_preset]], [[sos_init]] (the two steps this function combines)
 - [[sos_rand]], [[sos_randi]] (Uniform and integer values)
 MD!*/
@@ -221,11 +221,11 @@ Spatially correlated Uniform distributed random numbers
 - Convenience function: sets up one sum-of-sinusoids generator per entry of `dist_decorr` from a preset, draws its
   phases and evaluates it at the given positions; see [[sos_val]] for the model
 - The generators are independent of each other and may have different decorrelation distances
-- Phases: generator `g` uses column `g` of `sos_init( n_coeff, n_gen, seed, &sos_rotation )`, with or without a second
+- Phases: generator `g` uses column `g` of `sos_init( n_sin, n_gen, seed, &sos_rotation )`, with or without a second
   device; the phases of a generator therefore do not depend on the number of generators
-- Frequencies: the preset rotated by `sos_rotation`, one rotation per seed for all generators of the call. The presets
-  are isotropic, so the direction-averaged ACF does not change; beyond the fitted range, one realization keeps a
-  residual of rms `1/sqrt(2·n_coeff)`, which averages out over seeds
+- Spatial frequencies: the preset rotated by `sos_rotation`, one rotation per seed for all generators of the call. The
+  presets are isotropic, so the direction-averaged ACF does not change; beyond the fitted range, one realization keeps a
+  residual of rms `1/sqrt(2·n_sin)`, which averages out over seeds
 - A decorrelation distance of 0 is replaced by 0.1 m
 - One device (`pos_b` omitted): values of the generator at `pos`
 - Two devices (`pos_b` given): the two-device generator of [[sos_val]]; with the same decorrelation distance
@@ -269,7 +269,7 @@ void quadriga_lib::sos_rand(
   `[n_pos, n_gen]`
 
 ## See also:
-- [[sos_val]] (evaluation with given frequencies and phases)
+- [[sos_val]] (evaluation with given spatial frequencies and phases)
 - [[sos_preset]], [[sos_init]] (the two steps this function combines)
 - [[sos_randn]], [[sos_randi]] (Normal and integer values)
 MD!*/
@@ -293,11 +293,11 @@ Spatially correlated integer random numbers
 - Convenience function: sets up one sum-of-sinusoids generator per entry of `dist_decorr` from a preset, draws its
   phases and evaluates it at the given positions; see [[sos_val]] for the model
 - The generators are independent of each other and may have different decorrelation distances
-- Phases: generator `g` uses column `g` of `sos_init( n_coeff, n_gen, seed, &sos_rotation )`, with or without a second
+- Phases: generator `g` uses column `g` of `sos_init( n_sin, n_gen, seed, &sos_rotation )`, with or without a second
   device; the phases of a generator therefore do not depend on the number of generators
-- Frequencies: the preset rotated by `sos_rotation`, one rotation per seed for all generators of the call. The presets
-  are isotropic, so the direction-averaged ACF does not change; beyond the fitted range, one realization keeps a
-  residual of rms `1/sqrt(2·n_coeff)`, which averages out over seeds
+- Spatial frequencies: the preset rotated by `sos_rotation`, one rotation per seed for all generators of the call. The
+  presets are isotropic, so the direction-averaged ACF does not change; beyond the fitted range, one realization keeps a
+  residual of rms `1/sqrt(2·n_sin)`, which averages out over seeds
 - A decorrelation distance of 0 is replaced by 0.1 m
 - One device (`pos_b` omitted): values of the generator at `pos`
 - Two devices (`pos_b` given): the two-device generator of [[sos_val]]; with the same decorrelation distance
@@ -344,7 +344,7 @@ void quadriga_lib::sos_randi(
   column per generator; `[n_pos, n_gen]`
 
 ## See also:
-- [[sos_val]] (evaluation with given frequencies and phases)
+- [[sos_val]] (evaluation with given spatial frequencies and phases)
 - [[sos_preset]], [[sos_init]] (the two steps this function combines)
 - [[sos_randn]], [[sos_rand]] (Normal and Uniform values)
 MD!*/

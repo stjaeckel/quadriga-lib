@@ -15,7 +15,7 @@ SECTION!*/
 Approximation error of the ACF of a set of sinusoids
 
 - Compares the autocorrelation function (ACF) produced by the sinusoids,
-  `R(dx) = (1/n_coeff) · sum_n cos( 2·pi · f_n·dx )`, with the target ACF
+  `R(dx) = (1/n_sin) · sum_n cos( 2·pi · f_n·dx )`, with the target ACF
 - All errors are returned as `-10·log10( mean squared error )`; larger is better
 - `mse_dB`: error along the test directions on the sample points `dist`. `n_dim = 1`: one direction;
   `n_dim = 2`: `n_dir` directions equally spaced on the half circle, azimuth `pi · i / n_dir`;
@@ -30,8 +30,8 @@ Approximation error of the ACF of a set of sinusoids
 - For `n_dim = 1`, `mse_core_dB` is evaluated on the sample points `dist`, `mse_all_dB` on the axis from
   `-2·Dmax` to `2·Dmax`, and `mse_dB` equals `mse_core_dB`
 - `acf_tail`: approximated ACF, averaged over the test directions, at 2, 4, 10 and 20 times `Dmax`.
-  The target is 0 there; sinusoids with a frequency near zero show up as a plateau of height
-  `n_low / n_coeff`, which adds a constant offset to all values of a large area
+  The target is 0 there; sinusoids with a spatial frequency near zero show up as a plateau of height
+  `n_low / n_sin`, which adds a constant offset to all values of a large area
 - `mse_core_dB` and `mse_all_dB` need the 2-D grids and are only computed when requested
 - A perfect fit has a mean squared error of 0 and is returned as `Inf`; this happens for a target
   that the sinusoids reproduce exactly at all sample points
@@ -44,7 +44,7 @@ Approximation error of the ACF of a set of sinusoids
 ```
 
 ## Inputs:
-- **`spatial_freq`** — Spatial frequencies; `n_dim` = 1, 2 or 3; `[n_coeff, n_dim]`
+- **`spatial_freq`** — Spatial frequencies; `n_dim` = 1, 2 or 3; `[n_sin, n_dim]`
 - **`acf`** — Target ACF; at least 2 elements; `[n_acf]`
 - **`dist`** — Sample points of the ACF; must start at 0, be equally spaced and finite; `[n_acf]`
 - **`n_dir`** — Number of test directions; must be > 0; ignored for `n_dim = 1`; default: 10
@@ -58,7 +58,7 @@ Approximation error of the ACF of a set of sinusoids
   `n_dim = 3`; `[n_dir, 1]` with the azimuth for `n_dim = 2`; empty for `n_dim = 1`
 
 ## See also:
-- [[sos_generate]] (finds the frequencies; minimizes the error returned here, in 1-D plus a tail term)
+- [[sos_generate]] (finds the spatial frequencies; minimizes the error returned here, in 1-D plus a tail term)
 - [[sos_acf_approx]], [[sos_acf_2d]] (the two grids that are compared)
 MD!*/
 

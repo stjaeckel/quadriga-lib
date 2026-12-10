@@ -30,10 +30,10 @@ namespace
     const double pi = 3.141592653589793;
 
     // Oracle: phase = 2·pi · ( u - 0.5 ), u = ( output >> 11 ) / 2^53, filled column by column
-    arma::mat ref_phases(arma::uword n_coeff, arma::uword n_gen, unsigned long long seed)
+    arma::mat ref_phases(arma::uword n_sin, arma::uword n_gen, unsigned long long seed)
     {
         std::mt19937_64 rng(seed);
-        arma::mat p(n_coeff, n_gen);
+        arma::mat p(n_sin, n_gen);
         for (arma::uword i = 0; i < p.n_elem; ++i)
             p(i) = 2.0 * pi * ((double)(rng() >> 11) / 9007199254740992.0 - 0.5);
         return p;
@@ -152,7 +152,7 @@ TEST_CASE("sos_init - float values are the rounded double values and stay below 
 
 TEST_CASE("sos_init - rotation: an orthogonal matrix of its own stream, uniform over all rotations")
 {
-    // One seed: orthogonal, det +1, reproducible, independent of n_coeff and n_gen; the phases do not depend on the
+    // One seed: orthogonal, det +1, reproducible, independent of n_sin and n_gen; the phases do not depend on the
     // request; float is the rounded double
     arma::mat R, R2, R3;
     const arma::mat P = quadriga_lib::sos_init<double>(7, 3, 42, &R);
@@ -198,7 +198,7 @@ TEST_CASE("sos_init - input validation")
         CHECK(phase.n_elem == 1);
         CHECK_NOTHROW(phase = quadriga_lib::sos_init(4, 2));
     }
-    SECTION("n_coeff")
+    SECTION("n_sin")
     {
         CHECK_THROWS_AS(phase = quadriga_lib::sos_init(0, 1, 0), std::invalid_argument);
     }

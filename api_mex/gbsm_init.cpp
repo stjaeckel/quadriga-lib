@@ -42,7 +42,7 @@ Draw the SOS phases of one random set of a BS site and scenario
   default: 0
 - **`seed`** — Seed of the site and scenario, the same for all sets; integer from -1 to 2^63-1; -1 = system random
   device, new SOS phases on each call; default: -1
-- **`preset`** — Sum-of-sinusoids preset, see [[sos_preset]]; sets the number of sinusoids per generator, `n_coeff`
+- **`preset`** — Sum-of-sinusoids preset, see [[sos_preset]]; sets the number of sinusoids per generator, `n_sin`
   (e.g. 256 for `'Exp256'`); default: `'Exp256'` (TR 38.901 clause 7.4.4); `'Comb256'`, smooth at distance 0, suits
   `'quadriga'` and tracks (the layout functions use it for `'quadriga'`)
 - **`tx_pos`**, **`rx_pos`** *(optional)* — Link positions in [m] for the bias removal of the `'lsf'` set, as in
@@ -51,20 +51,20 @@ Draw the SOS phases of one random set of a BS site and scenario
 
 ## Outputs:
 - **`sos_phase`** — SOS phases in [rad] (used by [[gbsm_draw]]), in [-pi, pi), row = sinusoid, column = generator; slice
-  1 = Rx side, slice 2 = Tx side; `[n_coeff, n_gen, 2]`
-- **`sos_rotation`** *(optional)* — Random rotation of the frequency set (used by [[gbsm_draw]]); not requested: no
-  rotation; `[3, 3]`
+  1 = Rx side, slice 2 = Tx side; `[n_sin, n_gen, 2]`
+- **`sos_rotation`** *(optional)* — Random rotation of the spatial frequencies (used by [[gbsm_draw]]); not requested:
+  no rotation; `[3, 3]`
 
 ## Notes:
 - **Bias removal**: [[sos_remove_bias]] sets the sample mean of columns 1 to 9 of the `'lsf'` set over the links (in 2D
   mode all on floor 0) to 0, so the mean LSPs of a drop do not vary from drop to drop; with `'dual'`, columns 5 (ASA)
   and 7 (ESA), the ASD and ESD fields with Tx and Rx exchanged, are not corrected
-- **Rotation** (second output requested): the random rotation of the frequency set that [[sos_init]] draws for the seed
-  of the set, one for all generators of the set; without it, far-apart links keep a correlation residual of rms
-  `1/sqrt(2·n_coeff)` that is the same in every drop (see [[sos_init]]). The bias removal uses the rotated frequencies,
-  so pass the same `sos_rotation` to [[gbsm_draw]]
+- **Rotation** (second output requested): the random rotation of the spatial frequencies that [[sos_init]] draws for the
+  seed of the set, one for all generators of the set; without it, far-apart links keep a correlation residual of rms
+  `1/sqrt(2·n_sin)` that is the same in every drop (see [[sos_init]]). The bias removal uses the rotated frequencies, so
+  pass the same `sos_rotation` to [[gbsm_draw]]
 - **Sample correlation**: within one drop, the columns of a set keep a sample cross-correlation of rms about
-  `1/sqrt(2·n_coeff)` (0.04 for 256 sinusoids, also with the rotation), so the inter-LSP correlations of one drop of
+  `1/sqrt(2·n_sin)` (0.04 for 256 sinusoids, also with the rotation), so the inter-LSP correlations of one drop of
   3000 links differ from those of the conf file by about 0.04 rms, single pairs by up to about 0.15; this averages out
   over drops
 - **Reproducibility**: the SOS phases and the rotation are a fixed function of `seed`, `set_type` and `i_freq`, equal on

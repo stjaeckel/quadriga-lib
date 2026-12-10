@@ -38,7 +38,7 @@
 //  - statistics: Normal(0,1), Uniform(0,1), the ACF table of sos_preset; for Uniform columns the Pearson
 //    correlation (6/pi)·asin(rho/2) of two Uniform values whose Normal values have the correlation rho
 // Tolerances of gbsm_draw ("cluster") values: the sinusoids are evaluated with the AVX2 kernel where available
-// (deviation below 4e-7·sqrt(2·n_coeff) = 9e-6 for 256 sinusoids): Normal columns 2e-5, Uniform columns 1e-5.
+// (deviation below 4e-7·sqrt(2·n_sin) = 9e-6 for 256 sinusoids): Normal columns 2e-5, Uniform columns 1e-5.
 // Conventions: positions are columns {x, y, z} in meters; the scenarios set the decorrelation distances of the
 // large-scale set to values different from SC_lambda, so that a use of the wrong distance changes the result; the
 // phase cubes of the gbsm_draw ("cluster") cases are raw phases of sos_init with the typed mirror in slice 1.
@@ -109,12 +109,12 @@ namespace
     }
 
     // Phase cube: raw phases in slice 0, typed mirror in slice 1
-    arma::cube make_phase(arma::uword n_coeff, arma::uword N, bool shared, arma::sword seed)
+    arma::cube make_phase(arma::uword n_sin, arma::uword N, bool shared, arma::sword seed)
     {
         const arma::uword n_gen = n_gen_of(N, shared);
         arma::mat P0;
-        P0 = quadriga_lib::sos_init<double>(n_coeff, n_gen, seed);
-        arma::cube phase(n_coeff, n_gen, 2);
+        P0 = quadriga_lib::sos_init<double>(n_sin, n_gen, seed);
+        arma::cube phase(n_sin, n_gen, 2);
         phase.slice(0) = P0;
         for (arma::uword c = 0; c < n_gen; ++c)
             phase.slice(1).col(c) = P0.col(mirror_col(c, N, shared));
@@ -134,7 +134,7 @@ TEST_CASE("gbsm_init - cluster: output size follows the set and the scenario")
 {
     const double num_clusters[4] = {1.0, 2.0, 13.0, 26.0};
     const char *presets[2] = {"Comb256", "Exp512"};
-    const arma::uword n_coeff[2] = {256, 512};
+    const arma::uword n_sin[2] = {256, 512};
     for (int p = 0; p < 2; ++p)
         for (double nc : num_clusters)
         {
@@ -144,10 +144,10 @@ TEST_CASE("gbsm_init - cluster: output size follows the set and the scenario")
             shared = quadriga_lib::gbsm_init(sp, "cluster", {}, -1, 5, presets[p]);
             perf = quadriga_lib::gbsm_init(sp, "clsf", {}, 3, 5, presets[p]);
             INFO("preset " << presets[p] << ", NumClusters " << nc);
-            CHECK(shared.n_rows == n_coeff[p]);
+            CHECK(shared.n_rows == n_sin[p]);
             CHECK(shared.n_cols == 14 * N + 5);
             CHECK(shared.n_slices == 2);
-            CHECK(perf.n_rows == n_coeff[p]);
+            CHECK(perf.n_rows == n_sin[p]);
             CHECK(perf.n_cols == N);
             CHECK(perf.n_slices == 2);
         }

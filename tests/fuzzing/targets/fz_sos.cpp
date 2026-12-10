@@ -174,7 +174,7 @@ static void run(fz::input &in)
         // A search grid of at most a few hundred points: spatial_freq_max - spatial_freq_min below 30 / max(dist)
         arma::Mat<T> f_out, dir;
         arma::Col<T> ase;
-        const arma::uword n_coeff = in.size(8), n_dim = in.size(4), n_dir = in.size(4);
+        const arma::uword n_sin = in.size(8), n_dim = in.size(4), n_dir = in.size(4);
         const bool uniform_smp = in.ConsumeBool(), random_init = in.ConsumeBool();
         const T d_max = dist.n_elem ? std::abs(dist.max()) : T(1);
         const T unit = (d_max > T(0) && std::isfinite(d_max)) ? T(1) / d_max : T(1);
@@ -185,7 +185,7 @@ static void run(fz::input &in)
             f_min = in.value<T>(), f_max = f_min;
         const T tail_weight = in.ConsumeBool() ? in.value<T>() : T(0.1);
         const uint8_t outs = in.ConsumeIntegral<uint8_t>();
-        fz::clean([&] { f_out = quadriga_lib::sos_generate(acf, dist, n_coeff, outs & 1 ? (outs & 4 ? &acf : &ase) : nullptr,
+        fz::clean([&] { f_out = quadriga_lib::sos_generate(acf, dist, n_sin, outs & 1 ? (outs & 4 ? &acf : &ase) : nullptr,
                                                            outs & 2 ? &dir : nullptr, n_dim, n_dir, f_min, f_max,
                                                            tail_weight, seed(in), qdt_flags({{"regular", uniform_smp}, {"random", random_init}})); });
         break;

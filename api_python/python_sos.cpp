@@ -25,7 +25,7 @@ void quadriga_lib_sos(py::module_ &m)
           qd_python_doc("sos.preset"));
 
     m.def("init", &sos_init,
-          py::arg("n_coeff"),
+          py::arg("n_sin"),
           py::arg("n_gen"),
           py::kw_only(),
           py::arg("seed") = -1,
@@ -131,7 +131,7 @@ void quadriga_lib_sos(py::module_ &m)
     m.def("generate", &sos_generate,
           py::arg("acf").none(false),
           py::arg("dist").none(false),
-          py::arg("n_coeff"),
+          py::arg("n_sin"),
           py::arg("n_dim") = 3,
           py::kw_only(),
           py::arg("n_dir") = 10,

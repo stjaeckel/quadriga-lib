@@ -92,7 +92,7 @@ namespace
         return acc / (double)m.n_cols;
     }
 
-    double tol_avx2(arma::uword n_coeff) { return 4e-7 * std::sqrt(2.0 * (double)n_coeff); }
+    double tol_avx2(arma::uword n_sin) { return 4e-7 * std::sqrt(2.0 * (double)n_sin); }
 
     bool has_avx2() { return quadriga_lib::quadriga_lib_has_AVX2(); }
 }
@@ -233,11 +233,11 @@ TEST_CASE("sos_val - the AVX2 kernel agrees with GENERIC at any distance from th
 
     // Frequencies up to 3 / m correspond to a decorrelation distance of about 1 m. At an offset of 1e6 m
     // the argument reaches 2e7 rad. The error of the AVX2 kernel must stay at the level it has at the origin.
-    const arma::uword n_coeff = 300;
-    arma::mat spatial_freq = rnd(n_coeff, 3, -3.0, 3.0, 9), phase = rnd(n_coeff, 4, -pi, pi, 10);
+    const arma::uword n_sin = 300;
+    arma::mat spatial_freq = rnd(n_sin, 3, -3.0, 3.0, 9), phase = rnd(n_sin, 4, -pi, pi, 10);
     arma::vec offset = {0.0, 1e2, 1e3, 1e4, 1e5, 1e6};
 
-    QD_DIAG("\n# diag: sos_val AVX2 against GENERIC, N = %llu, tolerance %.2e\n", (unsigned long long)n_coeff, tol_avx2(n_coeff));
+    QD_DIAG("\n# diag: sos_val AVX2 against GENERIC, N = %llu, tolerance %.2e\n", (unsigned long long)n_sin, tol_avx2(n_sin));
     QD_DIAG("offset_m,max_abs_diff,rms_diff\n");
     for (arma::uword i = 0; i < offset.n_elem; ++i)
     {
@@ -252,7 +252,7 @@ TEST_CASE("sos_val - the AVX2 kernel agrees with GENERIC at any distance from th
         rms = std::sqrt(rms);
         QD_DIAG("%.0e,%.3e,%.3e\n", offset(i), mx, rms);
         INFO("offset " << offset(i));
-        CHECK(mx < tol_avx2(n_coeff));
+        CHECK(mx < tol_avx2(n_sin));
         CHECK(arma::abs(a).max() > 0.5);
 
         // GENERIC itself against the brute-force oracle at this offset; the oracle loses accuracy with the
@@ -298,8 +298,8 @@ TEST_CASE("sos_val - over random phases the values have zero mean, unit variance
 {
     // 20000 generators at 3 positions. Expectations are exact for any frequency table:
     // mean 0, variance 1, covariance (1/N) · sum_n cos( 2·pi · f_n·dx ).
-    const arma::uword n_coeff = 64, n_gen = 20000;
-    arma::mat spatial_freq = rnd(n_coeff, 3, -0.1, 0.1, 15), phase = rnd(n_coeff, n_gen, -pi, pi, 16);
+    const arma::uword n_sin = 64, n_gen = 20000;
+    arma::mat spatial_freq = rnd(n_sin, 3, -0.1, 0.1, 15), phase = rnd(n_sin, n_gen, -pi, pi, 16);
     arma::mat pos = {{10.0, 20.0, 1.5}, {12.0, 21.0, 1.5}, {40.0, -15.0, 3.0}};
 
     arma::mat val;
@@ -323,12 +323,12 @@ TEST_CASE("sos_val - over random phases the values have zero mean, unit variance
     for (arma::uword q = 1; q < 3; ++q)
     {
         double cov = mean_prod(val, 0, q), ref = 0.0;
-        for (arma::uword n = 0; n < n_coeff; ++n)
+        for (arma::uword n = 0; n < n_sin; ++n)
         {
             double fd = 0.0;
             for (arma::uword c = 0; c < 3; ++c)
                 fd += spatial_freq(n, c) * (pos(q, c) - pos(0, c));
-            ref += std::cos(2.0 * pi * fd) / (double)n_coeff;
+            ref += std::cos(2.0 * pi * fd) / (double)n_sin;
         }
         QD_DIAG("0-%llu,%.5f,%.5f,%.5f\n", (unsigned long long)q, cov, ref, cov - ref);
         INFO("pair 0-" << q);
@@ -437,8 +437,8 @@ TEST_CASE("sos_val - reciprocal two devices keep unit variance for small and lar
 {
     // The variance of s(a, b) + s(b, a) over the phases is 2 + 2·c with c the correlation of the two terms, which the
     // function computes from the frequencies, so the normalised value must have unit variance for every displacement
-    const arma::uword n_coeff = 64, n_gen = 20000;
-    arma::mat spatial_freq = rnd(n_coeff, 3, -0.05, 0.05, 21), phase = rnd(n_coeff, n_gen, -pi, pi, 22);
+    const arma::uword n_sin = 64, n_gen = 20000;
+    arma::mat spatial_freq = rnd(n_sin, 3, -0.05, 0.05, 21), phase = rnd(n_sin, n_gen, -pi, pi, 22);
 
     arma::vec dx = {0.0, 0.5, 3.0, 10.0, 25.0, 40.0};
     arma::mat pa(dx.n_elem, 3), pb;
@@ -465,8 +465,8 @@ TEST_CASE("sos_val - reciprocal two devices keep unit variance for small and lar
 
 TEST_CASE("sos_val - the Uniform output is the Normal output mapped through the Normal CDF")
 {
-    const arma::uword n_coeff = 64, n_gen = 20000;
-    arma::mat spatial_freq = rnd(n_coeff, 3, -0.1, 0.1, 28), phase = rnd(n_coeff, n_gen, -pi, pi, 29);
+    const arma::uword n_sin = 64, n_gen = 20000;
+    arma::mat spatial_freq = rnd(n_sin, 3, -0.1, 0.1, 28), phase = rnd(n_sin, n_gen, -pi, pi, 29);
     arma::mat pos = {{7.0, -4.0, 1.5}};
 
     arma::mat nrm, uni;
@@ -844,10 +844,10 @@ TEST_CASE("sos_val - the AVX2 kernel stays within its bound up to 1e9 periods fr
     // differently (fused multiply-add in AVX2), so each of the N terms differs by up to about 1e-6 rad.
     // With random signs the sum differs by about sqrt(2) · 5e-7; the bound of the kernel still holds.
     // Further out it does not: the documentation limits the statement to about 1e9 periods.
-    const arma::uword n_coeff = 256;
-    arma::mat spatial_freq = rnd(n_coeff, 3, -0.1, 0.1, 53), phase = rnd(n_coeff, 4, -pi, pi, 54);
+    const arma::uword n_sin = 256;
+    arma::mat spatial_freq = rnd(n_sin, 3, -0.1, 0.1, 53), phase = rnd(n_sin, 4, -pi, pi, 54);
 
-    QD_DIAG("\n# diag: sos_val AVX2 against GENERIC far from the origin, N = %llu, bound %.2e\n", (unsigned long long)n_coeff, tol_avx2(n_coeff));
+    QD_DIAG("\n# diag: sos_val AVX2 against GENERIC far from the origin, N = %llu, bound %.2e\n", (unsigned long long)n_sin, tol_avx2(n_sin));
     QD_DIAG("offset_m,periods,max_abs_diff\n");
     for (double offset : {1e8, 1e9, 1e10})
     {
@@ -858,7 +858,7 @@ TEST_CASE("sos_val - the AVX2 kernel stays within its bound up to 1e9 periods fr
         double mx = arma::abs(a - b).max();
         QD_DIAG("%.0e,%.0e,%.3e\n", offset, 0.1 * offset, mx);
         INFO("offset " << offset);
-        CHECK(mx < tol_avx2(n_coeff));
+        CHECK(mx < tol_avx2(n_sin));
         CHECK(arma::abs(a).max() > 0.5);
         CHECK(a.is_finite());
     }

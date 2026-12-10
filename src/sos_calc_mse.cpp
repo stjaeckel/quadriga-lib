@@ -19,7 +19,7 @@ SECTION!*/
 Approximation error of the ACF of a set of sinusoids
 
 - Compares the autocorrelation function (ACF) produced by the sinusoids,
-  `R(dx) = (1/n_coeff) · sum_n cos( 2·pi · f_n·dx )`, with the target ACF
+  `R(dx) = (1/n_sin) · sum_n cos( 2·pi · f_n·dx )`, with the target ACF
 - All errors are returned as `-10·log10( mean squared error )`; larger is better
 - Return value: error along the test directions on the sample points `dist`. `n_dim = 1`: one direction;
   `n_dim = 2`: `n_dir` directions equally spaced on the half circle, azimuth `pi · i / n_dir`;
@@ -33,11 +33,11 @@ Approximation error of the ACF of a set of sinusoids
 - For `n_dim = 1`, `mse_core_dB` is evaluated on the sample points `dist`, `mse_all_dB` on the axis from
   `-2·Dmax` to `2·Dmax`, and the return value equals `mse_core_dB`
 - `acf_tail`: approximated ACF, averaged over the test directions, at 2, 4, 10 and 20 times `Dmax`. The
-  target is 0 there; sinusoids with a frequency near zero show up as a plateau of height
-  `n_low / n_coeff`, which adds a constant offset to all values of a large area
+  target is 0 there; sinusoids with a spatial frequency near zero show up as a plateau of height
+  `n_low / n_sin`, which adds a constant offset to all values of a large area
 - `mse_core_dB` and `mse_all_dB` need the 2-D grids and are only computed when requested
 - A perfect fit has a mean squared error of 0 and is returned as +Inf dB; this happens for a target that
-  the sinusoids reproduce exactly at all sample points, e.g. sinusoids at zero frequency and a target of 1
+  the sinusoids reproduce exactly at all sample points, e.g. sinusoids at zero spatial frequency and a target of 1
 - The test directions are summed in parallel; the errors along them (the return value, and `mse_core_dB` for
   `n_dim = 1`) may differ in the last digits with the number of threads
 - Equally spaced has the meaning given in [[sos_acf_2d]]
@@ -56,7 +56,7 @@ dtype quadriga_lib::sos_calc_mse(
 ```
 
 ## Inputs:
-- **`spatial_freq`** — Spatial frequencies in [1/m]; `n_dim` = 1, 2 or 3; `[n_coeff, n_dim]`
+- **`spatial_freq`** — Spatial frequencies in [1/m]; `n_dim` = 1, 2 or 3; `[n_sin, n_dim]`
 - **`acf`** — Target ACF; at least 2 elements; `[n_acf]`
 - **`dist`** — Sample points of the ACF in [m]; must start at 0, be equally spaced and finite; `[n_acf]`
 - **`n_dir`** *(optional)* — Number of test directions; must be > 0; ignored for `n_dim = 1`
@@ -72,7 +72,7 @@ dtype quadriga_lib::sos_calc_mse(
 - Error along the test directions in [dB]
 
 ## See also:
-- [[sos_generate]] (finds the frequencies; minimizes the error returned here, in 1-D plus a tail term)
+- [[sos_generate]] (finds the spatial frequencies; minimizes the error returned here, in 1-D plus a tail term)
 - [[sos_acf_approx]], [[sos_acf_2d]] (the two grids that are compared)
 MD!*/
 
@@ -102,16 +102,16 @@ dtype quadriga_lib::sos_calc_mse(const arma::Mat<dtype> &spatial_freq,
 
     const arma::uword n_dim = spatial_freq.n_cols, n_test = (n_dim == 1) ? 1 : n_dir;
 
-    const arma::uword n_coeff = spatial_freq.n_rows, n_acf = acf.n_elem;
+    const arma::uword n_sin = spatial_freq.n_rows, n_acf = acf.n_elem;
     const double two_pi = 6.283185307179586, d_max = (double)dist.at(n_acf - 1);
 
     // Test directions and the frequency of each sinusoid along each of them
     std::vector<double> ux(n_test), uy(n_test), uz(n_test), az(n_test), el(n_test);
     qd_sos_directions(n_test, n_dim, ux.data(), uy.data(), uz.data(), az.data(), el.data());
 
-    arma::mat ft(n_coeff, n_test);
+    arma::mat ft(n_sin, n_test);
     for (arma::uword t = 0; t < n_test; ++t)
-        for (arma::uword n = 0; n < n_coeff; ++n)
+        for (arma::uword n = 0; n < n_sin; ++n)
         {
             double f = (double)spatial_freq.at(n, 0) * ux[t];
             if (n_dim > 1)
@@ -126,9 +126,9 @@ dtype quadriga_lib::sos_calc_mse(const arma::Mat<dtype> &spatial_freq,
     {
         const double *f = ft.colptr(t);
         double acc = 0.0;
-        for (arma::uword n = 0; n < n_coeff; ++n)
+        for (arma::uword n = 0; n < n_sin; ++n)
             acc += std::cos(two_pi * f[n] * d);
-        return acc / (double)n_coeff;
+        return acc / (double)n_sin;
     };
 
     // Squared errors of all test directions; the order of the parallel sum depends on the number of threads

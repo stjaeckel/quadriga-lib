@@ -293,7 +293,7 @@ class test_set_types(unittest.TestCase):
         self.assertIn("Inputs 'tx_pos' and 'rx_pos' are used for set type 'lsf' only.", str(ctx.exception))
 
     def test_ray(self):
-        # (n_coeff, 14·N·M + N, 2) for every set index; -1 = shared set
+        # (n_sin, 14·N·M + N, 2) for every set index; -1 = shared set
         f = quadriga_lib.gbsm.init
         sr = {"NumClusters": 4, "NumClusters_min": 1, "NumSubPaths": 5}  # N = 3, M = 5
         pr = f(sr, "ray", seed=7)

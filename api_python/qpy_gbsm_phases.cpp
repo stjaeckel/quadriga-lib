@@ -32,8 +32,8 @@ rnd = quadriga_lib.gbsm.draw( scenpar, set_type, sos_phase, tx_pos, rx_pos, *, f
   [[random_sets]]), `NumClusters` and `NumSubPaths` (the size of the set) and, for `"ray"`, the `PerClusterDS*` keys,
   `PerClusterAS_A` and `PerClusterAS_D`
 - **`set_type`** — Random set: `"lsf"`, `"cluster"`, `"clsf"` or `"ray"`; the one used for [[gbsm.init]]; str
-- **`sos_phase`** — SOS phases (from [[gbsm.init]]), finite; `n_coeff` sinusoids (set by `preset`) for each of the
-  `n_gen` columns of the set; `(n_coeff, n_gen, 2)`
+- **`sos_phase`** — SOS phases (from [[gbsm.init]]), finite; `n_sin` sinusoids (set by `preset`) for each of the
+  `n_gen` columns of the set; `(n_sin, n_gen, 2)`
 - **`tx_pos`** — Tx positions in m; used only with `"dual"`, else it may be `None` or empty; `(3,)`, `(3, 1)`, `(1, 3)`
   or `(3, n_link)`
 - **`rx_pos`** — Rx positions in m; empty = no links; `(3, n_link)`
@@ -43,8 +43,8 @@ rnd = quadriga_lib.gbsm.draw( scenpar, set_type, sos_phase, tx_pos, rx_pos, *, f
   - `"3d"`: 3D mode; without it, 2D mode (TR); `"3D"` is accepted too
 - **`i_freq`** — Carrier-frequency index of the set, as for [[gbsm.init]]; not used by `"lsf"` and `"cluster"`;
   default: -1
-- **`sos_rotation`** — Rotation of the frequency set (from [[gbsm.init]] with `rotate = True`), orthogonal within 1e-6;
-  `None` or empty = no rotation; `(3, 3)`; default: None
+- **`sos_rotation`** — Rotation of the spatial frequencies (from [[gbsm.init]] with `rotate = True`), orthogonal within
+  1e-6; `None` or empty = no rotation; `(3, 3)`; default: None
 - **`preset`** — Preset of [[gbsm.init]]; default: `"Exp256"`
 - **`floor_id`** — Floor number of the UT per link, ground floor 0 (a label; `n_fl - 1` for the UT heights of TR 38.901
   Table 7.2-1, 0 for outdoor UTs); int or float array; `None` or empty = floor 0; 2D mode only; `(n_link,)`; default:
@@ -64,13 +64,14 @@ rnd = quadriga_lib.gbsm.draw( scenpar, set_type, sos_phase, tx_pos, rx_pos, *, f
   `i_freq = -1` when `PerClusterAS_D` and `PerClusterAS_A` differ. Every column keeps its distribution
 - **Floors in 2D mode**: links with equal `floor_id` share one field, fields of different floors are uncorrelated at
   equal horizontal positions (TR 38.901 Table 7.5-6 note 3 and clause 7.6.3.3): exactly for IDs in the same group of
-  `n_coeff` consecutive IDs (0 to `n_coeff - 1`, ...), otherwise up to a random residual of standard deviation
-  `1/sqrt(2·n_coeff)`. With `"dual"`, both devices of a link are on the link's floor
+  `n_sin` consecutive IDs (0 to `n_sin - 1`, ...), otherwise up to a random residual of standard deviation
+  `1/sqrt(2·n_sin)`. With `"dual"`, both devices of a link are on the link's floor
 - **3D mode**: the height separates the floors, so UTs on different floors are correlated by the ACF of their height
   difference. The per-link statistics are the same in both modes
-- **Precision**: the values are within `4e-7 · sqrt(2·n_coeff)` of a double-precision evaluation (`n_coeff` sinusoids
+- **Precision**: the values are within `4e-7 · sqrt(2·n_sin)` of a double-precision evaluation (`n_sin` sinusoids
   per generator); the self-mirrored columns with `"dual"` within about 1.7 times that
-- **Empty sets**: an empty set (`NumClusters = 1`) gives `(n_link, 0)` and accepts any empty `sos_phase`
+- **Empty sets**: with `NumClusters = 1`, the sets `"clsf"` and `"ray"` are empty, give `(n_link, 0)` and accept any empty
+  `sos_phase`; `"cluster"` keeps the 5 columns of the LOS visibility region
 - **Mismatches not detected**: the SOS phases of another set or preset of the same size are not detected
 
 ## See also:
@@ -141,29 +142,30 @@ sos_phase, sos_rotation = quadriga_lib.gbsm.init( scenpar, set_type, *, flags, i
   sets; default: -1
 - **`seed`** — Seed of the site and scenario, the same for all sets; int from -1 to 2^63-1; -1 = system random device,
   new SOS phases on each call; default: -1
-- **`preset`** — Sum-of-sinusoids preset, see [[sos.preset]]; sets the number of sinusoids per generator, `n_coeff`
+- **`preset`** — Sum-of-sinusoids preset, see [[sos.preset]]; sets the number of sinusoids per generator, `n_sin`
   (e.g. 256 for `"Exp256"`); default: `"Exp256"` (TR 38.901 clause 7.4.4); `"Comb256"`, smooth at distance 0, suits
   `"quadriga"` and tracks (the layout functions use it for `"quadriga"`)
 - **`tx_pos`**, **`rx_pos`** — Link positions in m for the bias removal of the `"lsf"` set, as in [[gbsm.draw]];
   `rx_pos` with at least 3 links turns the bias removal on, `tx_pos` is needed with `"dual"`; other sets: `ValueError`;
   `None`: no bias removal; `(3,)`, `(3, 1)`, `(1, 3)` or `(3, n_link)` (Tx), `(3, n_link)` (Rx); default: None
-- **`rotate`** — `True`: rotate the frequency set and return the rotation; default: False
+- **`rotate`** — `True`: rotate the spatial frequencies and return the rotation; default: False
 
 ## Outputs:
 - **`sos_phase`** — SOS phases in rad (used by [[gbsm.draw]]), in [-pi, pi), row = sinusoid, column = generator;
-  slice 0 = Rx side, slice 1 = Tx side; `(n_coeff, n_gen, 2)`
-- **`sos_rotation`** — Random rotation of the frequency set (used by [[gbsm.draw]]); `rotate = True` only; `(3, 3)`
+  slice 0 = Rx side, slice 1 = Tx side; `(n_sin, n_gen, 2)`
+- **`sos_rotation`** — Random rotation of the spatial frequencies (used by [[gbsm.draw]]); `rotate = True` only; `(3,
+  3)`
 
 ## Notes:
 - **Bias removal**: [[sos.remove_bias]] sets the sample mean of columns 0 to 8 of the `"lsf"` set over the links (in 2D
   mode all on floor 0) to 0, so the mean LSPs of a drop do not vary from drop to drop; with `"dual"`, columns 4 (ASA)
   and 6 (ESA), the ASD and ESD fields with Tx and Rx exchanged, are not corrected
-- **Rotation** (`rotate = True`): the random rotation of the frequency set that [[sos.init]] draws for the seed of the
-  set, one for all generators of the set; without it, far-apart links keep a correlation residual of rms
-  `1/sqrt(2·n_coeff)` that is the same in every drop (see [[sos.init]]). `False`: no rotation. The bias removal uses the
+- **Rotation** (`rotate = True`): the random rotation of the spatial frequencies that [[sos.init]] draws for the seed of
+  the set, one for all generators of the set; without it, far-apart links keep a correlation residual of rms
+  `1/sqrt(2·n_sin)` that is the same in every drop (see [[sos.init]]). `False`: no rotation. The bias removal uses the
   rotated frequencies, so pass the same `sos_rotation` to [[gbsm.draw]]
 - **Sample correlation**: within one drop, the columns of a set keep a sample cross-correlation of rms about
-  `1/sqrt(2·n_coeff)` (0.04 for 256 sinusoids, also with the rotation), so the inter-LSP correlations of one drop of
+  `1/sqrt(2·n_sin)` (0.04 for 256 sinusoids, also with the rotation), so the inter-LSP correlations of one drop of
   3000 links differ from those of the conf file by about 0.04 rms, single pairs by up to about 0.15; this averages out
   over drops
 - **Reproducibility**: the SOS phases and the rotation are a fixed function of `seed`, `set_type` and `i_freq`, equal on

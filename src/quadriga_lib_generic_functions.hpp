@@ -117,14 +117,14 @@ void qd_DFT_GENERIC(const dtype *__restrict CF,     // Channel coefficients, int
 // With a second device (gx != nullptr): t = (f(n)·p(p)) + (g(n)·q(p)), both parts computed alike, so that exchanging
 // (f, p) with (g, q) gives the same value bit for bit
 // The argument t is reduced to one period before the trigonometric functions are evaluated
-void qd_SOS_GENERIC(const double *fx, const double *fy, const double *fz, // Frequencies in [1/m], length n_coeff
-                    const double *wc, const double *ws,                   // Weights a·cos(phase), a·sin(phase), Size [n_coeff, n_gen]
-                    const size_t n_coeff,                                 // Number of sinusoids
+void qd_SOS_GENERIC(const double *fx, const double *fy, const double *fz, // Frequencies in [1/m], length n_sin
+                    const double *wc, const double *ws,                   // Weights a·cos(phase), a·sin(phase), Size [n_sin, n_gen]
+                    const size_t n_sin,                                 // Number of sinusoids
                     const size_t n_gen,                                   // Number of generators
                     const double *px, const double *py, const double *pz, // Positions in [m], length n_pos
                     const size_t n_pos,                                   // Number of positions
                     double *val,                                          // Output: Values, Size [n_pos, n_gen], uninitialized
-                    const double *gx = nullptr, const double *gy = nullptr, const double *gz = nullptr,  // Second device: frequencies, length n_coeff
+                    const double *gx = nullptr, const double *gy = nullptr, const double *gz = nullptr,  // Second device: frequencies, length n_sin
                     const double *qx = nullptr, const double *qy = nullptr, const double *qz = nullptr); // Second device: positions, length n_pos
 
 // Interpolation of antenna array patterns (interpolate_pattern), scalar kernel in the precision of dtype

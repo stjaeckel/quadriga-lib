@@ -64,7 +64,7 @@ ph = quadriga_lib.gbsm_init( scenpar, 'lsf', '3d', 0, 7, [], [], rx_pos );
 assertTrue( max(abs(ph(:) - pb(:))) > 1e-6 );
 assertEqual( quadriga_lib.gbsm_init( scenpar, 'lsf', [], 0, 7, [], [], rx_pos ), pb );
 
-% preset: sets n_coeff
+% preset: sets n_sin
 pc = quadriga_lib.gbsm_init( scenpar, 'lsf', [], 0, 7, 'Comb1024' );
 assertEqual( size(pc), [1024, 11, 2] );
 assertEqual( pc(:, :, 1), quadriga_lib.sos_init( 1024, 11, 7 ) );
@@ -209,7 +209,7 @@ assert_throws( @() quadriga_lib.gbsm_init( sp, 'LSF', [], 0, 7 ), ...
 assert_throws( @() quadriga_lib.gbsm_init( sp, 'cluster', [], 0, 7, [], [], [ 0, 0, 1.5 ] ), ...
     'Inputs ''tx_pos'' and ''rx_pos'' are used for set type ''lsf'' only.' );                        % C++
 
-%% Set type 'ray': [n_coeff, 14·N·M + N, 2] for every set index
+%% Set type 'ray': [n_sin, 14·N·M + N, 2] for every set index
 sr = struct( 'NumClusters', 4, 'NumClusters_min', 1, 'NumSubPaths', 5 );           % N = 3, M = 5
 pr = quadriga_lib.gbsm_init( sr, 'ray', [], 0, 7 );
 assertEqual( size(pr), [256, 213, 2] );

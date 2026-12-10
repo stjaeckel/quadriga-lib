@@ -26,7 +26,7 @@ class test_case(unittest.TestCase):
     def test_basic_call(self):
         phase = quadriga_lib.sos.init(7, 3, seed=42)
         self.assertIsInstance(phase, np.ndarray)
-        self.assertEqual(phase.shape, (7, 3))  # (n_coeff, n_gen)
+        self.assertEqual(phase.shape, (7, 3))  # (n_sin, n_gen)
         self.assertEqual(phase.dtype, np.float64)
         self.assertTrue(np.all(phase >= -np.pi) and np.all(phase < np.pi))
         self.assertGreater(np.max(np.abs(phase)), 1.0)
@@ -34,7 +34,7 @@ class test_case(unittest.TestCase):
 
     def test_keyword_arguments(self):
         ref = quadriga_lib.sos.init(7, 3, seed=42)
-        phase = quadriga_lib.sos.init(n_coeff=7, n_gen=3, seed=42)
+        phase = quadriga_lib.sos.init(n_sin=7, n_gen=3, seed=42)
         npt.assert_array_equal(phase, ref)
 
     def test_seed_and_fill_order(self):
@@ -44,7 +44,7 @@ class test_case(unittest.TestCase):
         npt.assert_array_equal(quadriga_lib.sos.init(7, 3, seed=42), ref)
         npt.assert_array_equal(quadriga_lib.sos.init(7, 5, seed=42)[:, :3], ref)
 
-        # n_coeff and n_gen are not swapped
+        # n_sin and n_gen are not swapped
         phase = quadriga_lib.sos.init(3, 7, seed=42)
         self.assertEqual(phase.shape, (3, 7))
         npt.assert_array_equal(phase.flatten(order="F"), ref.flatten(order="F"))
@@ -92,7 +92,7 @@ class test_case(unittest.TestCase):
         # Thrown by C++: std::invalid_argument -> ValueError
         with self.assertRaises(ValueError) as ctx:
             quadriga_lib.sos.init(0, 1)
-        self.assertIn("n_coeff", str(ctx.exception))
+        self.assertIn("n_sin", str(ctx.exception))
 
         with self.assertRaises(ValueError) as ctx:
             quadriga_lib.sos.init(7, 0)
@@ -116,9 +116,9 @@ class test_case(unittest.TestCase):
 
     def test_output_size_overflow(self):
         # The byte size of the output exceeds the address range; rejected before numpy sees the strides
-        for n_coeff, n_gen in ((2**63 - 1, 1), (2**62, 4), (2**33, 2**33)):
+        for n_sin, n_gen in ((2**63 - 1, 1), (2**62, 4), (2**33, 2**33)):
             with self.assertRaises(ValueError) as ctx:
-                quadriga_lib.sos.init(n_coeff, n_gen)
+                quadriga_lib.sos.init(n_sin, n_gen)
             self.assertIn("too large", str(ctx.exception))
 
 

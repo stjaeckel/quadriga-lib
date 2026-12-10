@@ -33,8 +33,8 @@
 //    frequencies scaled by lambda_o / lambda_m, at (R, T) for g = o and at (T, R) for the partner, phases of the owner
 //  - statistics: Normal(0,1), Uniform(0,1), the ACF table of sos_preset
 // Tolerances of gbsm_draw ("lsf") values: gbsm_draw ("lsf") evaluates the sinusoids with the AVX2 kernel where
-// available (sine and cosine in single precision, accumulation in double, deviation below 4e-7·sqrt(2·n_coeff) = 9e-6
-// for 256 sinusoids). Normal columns 2e-5 for 256 sinusoids, scaled with sqrt(n_coeff/256) for other presets, Uniform
+// available (sine and cosine in single precision, accumulation in double, deviation below 4e-7·sqrt(2·n_sin) = 9e-6
+// for 256 sinusoids). Normal columns 2e-5 for 256 sinusoids, scaled with sqrt(n_sin/256) for other presets, Uniform
 // columns 1e-5 (the slope of the Uniform map is at most 0.4). The bias removal is closed-form: 1e-12.
 // Conventions: positions are columns {x, y, z} in meters; most cases use distinct decorrelation distances (DS 11, KF 12,
 // SF 13, ASD 14, ASA 15, ESD 16, ESA 17, XPR 18, absTOA 19, SC 20 m; generator 10 uses SF_lambda) so that a mix-up of
@@ -100,19 +100,19 @@ namespace
         return p.t();
     }
 
-    // Raw phases of the documented contract: sos_init(n_coeff, 11, seed)
-    arma::mat raw_phases(arma::uword n_coeff, arma::sword seed)
+    // Raw phases of the documented contract: sos_init(n_sin, 11, seed)
+    arma::mat raw_phases(arma::uword n_sin, arma::sword seed)
     {
         arma::mat P;
-        P = quadriga_lib::sos_init<double>(n_coeff, 11, seed);
+        P = quadriga_lib::sos_init<double>(n_sin, 11, seed);
         return P;
     }
 
     // Phase cube: raw phases in slice 0, mirror in slice 1
-    arma::cube make_phase(arma::uword n_coeff, arma::sword seed)
+    arma::cube make_phase(arma::uword n_sin, arma::sword seed)
     {
-        const arma::mat P0 = raw_phases(n_coeff, seed);
-        arma::cube phase(n_coeff, 11, 2);
+        const arma::mat P0 = raw_phases(n_sin, seed);
+        arma::cube phase(n_sin, 11, 2);
         phase.slice(0) = P0;
         for (arma::uword g = 0; g < 11; ++g)
             phase.slice(1).col(g) = P0.col(mirror_g[g]);
@@ -149,13 +149,13 @@ TEST_CASE("gbsm_init - lsf: output size follows the preset")
 {
     const auto sp = scen_distinct();
     const char *presets[3] = {"Comb256", "Exp128", "Gauss1024"};
-    const arma::uword n_coeff[3] = {256, 128, 1024};
+    const arma::uword n_sin[3] = {256, 128, 1024};
     for (int i = 0; i < 3; ++i)
     {
         INFO("preset " << presets[i]);
         arma::cube phase;
         phase = quadriga_lib::gbsm_init(sp, "lsf", {}, -1, 3, presets[i]);
-        CHECK(phase.n_rows == n_coeff[i]);
+        CHECK(phase.n_rows == n_sin[i]);
         CHECK(phase.n_cols == 11);
         CHECK(phase.n_slices == 2);
     }
@@ -531,11 +531,11 @@ TEST_CASE("gbsm_draw - lsf: other presets")
     const auto sp = scen_distinct();
     const arma::mat rx = rx7(), tx = arma::vec{10.0, 20.0, 25.0};
     const char *presets[2] = {"Exp128", "Gauss1024"};
-    const arma::uword n_coeff[2] = {128, 1024};
-    const double tol[2] = {1.5e-5, 4e-5}; // 2e-5 · sqrt(n_coeff / 256), AVX2 kernel tolerance
+    const arma::uword n_sin[2] = {128, 1024};
+    const double tol[2] = {1.5e-5, 4e-5}; // 2e-5 · sqrt(n_sin / 256), AVX2 kernel tolerance
     for (int i = 0; i < 2; ++i)
     {
-        const arma::cube phase = make_phase(n_coeff[i], 23);
+        const arma::cube phase = make_phase(n_sin[i], 23);
         arma::mat rnd;
         rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, {}, -1, {}, presets[i]);
         REQUIRE(rnd.n_rows == 7);
@@ -1042,7 +1042,7 @@ TEST_CASE("gbsm_init, gbsm_draw - lsf: rotation of the frequency set")
 
     // The rotation turns the frequencies: f_rot · x = f · (rotation' · x), so in 3D mode a draw with the rotation equals a
     // draw without it at the positions turned by rotation'; single and dual mobility. Tolerance: the kernel deviation
-    // (4e-7·sqrt(2·n_coeff) per value, twice for two evaluations)
+    // (4e-7·sqrt(2·n_sin) per value, twice for two evaluations)
     const arma::mat rx = rx7(), tx = rx7() + 5.0;
     for (int dual = 0; dual < 2; ++dual)
     {

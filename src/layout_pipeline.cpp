@@ -1071,7 +1071,7 @@ namespace
             std::vector<arma::uword> links;
             qd_spmap sp;       // Conf with the overrides of the site
             arma::cube lsf;    // SOS phases of the "lsf" set; empty until needed
-            arma::mat lsf_rot; // Rotation of the frequency set of the "lsf" set
+            arma::mat lsf_rot; // Rotation of the spatial frequencies of the "lsf" set
             arma::mat tx;      // Virtual position of the site at the start of the segments of the group, [3, 1]
         };
         std::vector<grp> groups;

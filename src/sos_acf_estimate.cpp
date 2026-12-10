@@ -29,7 +29,7 @@ SECTION!*/
 Monte-Carlo estimate of the ACF of one generator
 
 - Estimates the autocorrelation function (ACF) of one realization of a generator from its values at random
-  positions, without using the frequencies other than through [[sos_val]]
+  positions, without using the spatial frequencies other than through [[sos_val]]
 - Draws `2·n_pos` positions, uniformly in a cube with half edge `0.4·max(bins)` around the origin, evaluates
   the generator there, and for each distance bin computes the mean of the product of the two values of all
   position pairs whose distance falls into the bin. This uses the zero mean and unit variance of the generator,
@@ -65,8 +65,8 @@ arma::Col<dtype> quadriga_lib::sos_acf_estimate(
 ```
 
 ## Inputs:
-- **`spatial_freq`** — Spatial frequencies in [1/m]; `[n_coeff, 3]`
-- **`sos_phase`** — Phases of the generator in [rad]; `[n_coeff]`
+- **`spatial_freq`** — Spatial frequencies in [1/m]; `[n_sin, 3]`
+- **`sos_phase`** — Phases of the generator in [rad]; `[n_sin]`
 - **`bins`** — Bin centers in [m]; must be >= 0, increase strictly and be finite; at least 2 elements;
   `[n_bin]`
 - **`n_pos`** — Number of random positions per device; must be > 1

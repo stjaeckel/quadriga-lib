@@ -39,7 +39,7 @@ class test_case(unittest.TestCase):
         self.assertEqual(len(out), 3)
         spatial_freq, ase, test_dir = out
 
-        self.assertEqual(spatial_freq.shape, (2, 1))  # (n_coeff, n_dim)
+        self.assertEqual(spatial_freq.shape, (2, 1))  # (n_sin, n_dim)
         self.assertEqual(spatial_freq.dtype, np.float64)
         npt.assert_allclose(np.sort(np.abs(spatial_freq[:, 0])), [0.04, 0.13], atol=1e-5, rtol=0)  # limited by the search step
 
@@ -54,7 +54,7 @@ class test_case(unittest.TestCase):
     def test_keyword_arguments(self):
         ref = quadriga_lib.sos.generate(self.expo, self.dist_e, 12, 2, n_dir=7, spatial_freq_min=0.03,
                                         spatial_freq_max=0.2, seed=5, flags=[])
-        out = quadriga_lib.sos.generate(acf=self.expo, dist=self.dist_e, n_coeff=12, n_dim=2, n_dir=7,
+        out = quadriga_lib.sos.generate(acf=self.expo, dist=self.dist_e, n_sin=12, n_dim=2, n_dir=7,
                                         spatial_freq_min=0.03, spatial_freq_max=0.2, seed=5, flags=[])
         for a, b in zip(out, ref):
             npt.assert_array_equal(a, b)
@@ -147,7 +147,7 @@ class test_case(unittest.TestCase):
         # Thrown by C++: std::invalid_argument -> ValueError
         with self.assertRaises(ValueError) as ctx:
             quadriga_lib.sos.generate(self.acf, self.dist, 0)
-        self.assertIn("n_coeff", str(ctx.exception))
+        self.assertIn("n_sin", str(ctx.exception))
 
         with self.assertRaises(ValueError) as ctx:
             quadriga_lib.sos.generate(self.acf, self.dist, 2, 4)

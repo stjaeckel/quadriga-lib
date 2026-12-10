@@ -15,7 +15,7 @@ SECTION!*/
 ACF produced by a set of sinusoids
 
 - Autocorrelation function (ACF) of the values of [[sos_val]] over uniformly random phases:
-  `R(dx) = (1/n_coeff) · sum_n cos( 2·pi · f_n·dx )`
+  `R(dx) = (1/n_sin) · sum_n cos( 2·pi · f_n·dx )`
 - Evaluated on the grid axis of [[sos_acf_2d]]: from `-2·Dmax` to `2·Dmax` with the spacing of
   `dist`, `n_grid = 4·n_acf - 3`
 - `n_dim = 1`: along the axis; `[n_grid, 1]`
@@ -32,7 +32,7 @@ ACF produced by a set of sinusoids
 ```
 
 ## Inputs:
-- **`spatial_freq`** — Spatial frequencies; `n_dim` = 1, 2 or 3; `[n_coeff, n_dim]`
+- **`spatial_freq`** — Spatial frequencies; `n_dim` = 1, 2 or 3; `[n_sin, n_dim]`
 - **`dist`** — Sample points of the ACF; must start at 0, be equally spaced and finite; at least
   2 elements; `[n_acf]`
 

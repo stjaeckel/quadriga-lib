@@ -44,8 +44,8 @@ void quadriga_lib::sos_map(
 ```
 
 ## Inputs:
-- **`spatial_freq`** — Spatial frequencies in [1/m]; `n_dim` = 1, 2 or 3; `[n_coeff, n_dim]`
-- **`sos_phase`** — Phases in [rad]; one column per generator; `[n_coeff, n_gen]`
+- **`spatial_freq`** — Spatial frequencies in [1/m]; `n_dim` = 1, 2 or 3; `[n_sin, n_dim]`
+- **`sos_phase`** — Phases in [rad]; one column per generator; `[n_sin, n_gen]`
 - **`x`** — Grid points on the x-axis in [m]; `[nx]`
 - **`y`** *(optional)* — Grid points on the y-axis in [m]; requires `n_dim >= 2`; omitted = one sample at 0,
   `ny = 1`; `[ny]`

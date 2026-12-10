@@ -60,15 +60,15 @@ assert_throws( @() quadriga_lib.sos_init(), 'Wrong number of input arguments.' )
 assert_throws( @() quadriga_lib.sos_init( 7 ), 'Wrong number of input arguments.' );   % n_gen is mandatory
 assert_throws( @() quadriga_lib.sos_init( 7, 3, 42, 1 ), 'Wrong number of input arguments.' );
 assert_throws( @() out3( 7, 3, 42 ), 'Wrong number of output arguments.' );
-assert_throws( @() quadriga_lib.sos_init( 0, 3, 42 ), 'n_coeff' );       % thrown by C++
+assert_throws( @() quadriga_lib.sos_init( 0, 3, 42 ), 'n_sin' );       % thrown by C++
 assert_throws( @() quadriga_lib.sos_init( 7, 0, 42 ), 'n_gen' );         % thrown by C++
 assert_throws( @() quadriga_lib.sos_init( 7, 3, -2 ), 'seed' );
 
 % Counts and the seed are validated by the wrapper before the conversion to an integer type
 msg_seed = 'Input ''seed'' must be -1 or a non-negative integer.';
-assert_cpp_error( @() quadriga_lib.sos_init( -1, 1 ), 'Input ''n_coeff'' must be an integer >= 1.' );
-assert_cpp_error( @() quadriga_lib.sos_init( NaN, 1 ), 'Input ''n_coeff'' must be an integer >= 1.' );
-assert_cpp_error( @() quadriga_lib.sos_init( [], 1 ), 'Input ''n_coeff'' must be an integer >= 1.' );
+assert_cpp_error( @() quadriga_lib.sos_init( -1, 1 ), 'Input ''n_sin'' must be an integer >= 1.' );
+assert_cpp_error( @() quadriga_lib.sos_init( NaN, 1 ), 'Input ''n_sin'' must be an integer >= 1.' );
+assert_cpp_error( @() quadriga_lib.sos_init( [], 1 ), 'Input ''n_sin'' must be an integer >= 1.' );
 assert_cpp_error( @() quadriga_lib.sos_init( 7, -1 ), 'Input ''n_gen'' must be an integer >= 1.' );
 assert_cpp_error( @() quadriga_lib.sos_init( 7, Inf ), 'Input ''n_gen'' must be an integer >= 1.' );
 assert_cpp_error( @() quadriga_lib.sos_init( 7, 3, NaN ), msg_seed );
@@ -78,7 +78,7 @@ assert_cpp_error( @() quadriga_lib.sos_init( 7, 3, -2 ), msg_seed );
 assert_cpp_error( @() quadriga_lib.sos_init( 7, 3, int64(-2) ), msg_seed );
 
 %% Non-integer scalars are rejected
-assert_cpp_error( @() quadriga_lib.sos_init( 7.9, 3, 42 ), 'Input ''n_coeff'' must be an integer >= 1.' );
+assert_cpp_error( @() quadriga_lib.sos_init( 7.9, 3, 42 ), 'Input ''n_sin'' must be an integer >= 1.' );
 assert_cpp_error( @() quadriga_lib.sos_init( 7, 3.9, 42 ), 'Input ''n_gen'' must be an integer >= 1.' );
 assert_cpp_error( @() quadriga_lib.sos_init( 7, 3, 42.9 ), msg_seed );
 assert_cpp_error( @() quadriga_lib.sos_init( 7, 3, -1.5 ), msg_seed );

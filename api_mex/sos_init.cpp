@@ -20,32 +20,33 @@ Draw random phases and a random rotation for a set of sum-of-sinusoids generator
   where `u` is the upper 53 bits of one generator output divided by 2^53. A seed >= 0 gives the same phases on all
   platforms; MATLAB's own random stream is not used
 - The matrix is filled column by column from one stream: for the same seed, column `g` does not depend on `n_gen`
-- `sos_rotation` (second output): a random rotation, uniformly distributed over all rotations, for the frequency table
-  of the generators (`spatial_freq * sos_rotation.'` for [[sos_val]]); drawn from a stream of its own, so the phases do
-  not depend on it. With fixed frequencies the ACF of one realization keeps a residual of rms `1/sqrt(2·n_coeff)` beyond
-  the fitted range, the same in every realization; with a new rotation per realization it averages out
-- A seed stands for a set of phases and a rotation. Generators that use them with different frequencies (another
+- `sos_rotation` (second output): a random rotation, uniformly distributed over all rotations, for the spatial-frequency
+  table of the generators (`spatial_freq * sos_rotation.'` for [[sos_val]]); drawn from a stream of its own, so the
+  phases do not depend on it. With fixed spatial frequencies the ACF of one realization keeps a residual of rms
+  `1/sqrt(2·n_sin)` beyond the fitted range, the same in every realization; with a new rotation per realization it
+  averages out
+- A seed stands for a set of phases and a rotation. Generators that use them with different spatial frequencies (another
   decorrelation distance or preset) produce related fields, which are equal at the coordinate origin and correlated
   around it; draw independent quantities as columns of one call or with different seeds
 
 ## Usage:
 ```
-[ sos_phase, sos_rotation ] = quadriga_lib.sos_init( n_coeff, n_gen, seed );
+[ sos_phase, sos_rotation ] = quadriga_lib.sos_init( n_sin, n_gen, seed );
 ```
 
 ## Inputs:
-- **`n_coeff`** — Number of sinusoids; must be > 0
+- **`n_sin`** — Number of sinusoids; must be > 0
 - **`n_gen`** — Number of generators; must be > 0
 - **`seed`** — Seed of the random streams; integer from -1 to 2^63-1; -1 seeds from the system random device and gives
   different values on each call; default: -1
 
 ## Outputs:
-- **`sos_phase`** — Phases; `[n_coeff, n_gen]`
-- **`sos_rotation`** — Rotation matrix of the frequency set; `[3, 3]`
+- **`sos_phase`** — Phases; `[n_sin, n_gen]`
+- **`sos_rotation`** — Rotation matrix of the spatial frequencies; `[3, 3]`
 
 ## See also:
 - [[sos_val]] (evaluates the generators)
-- [[sos_preset]] (frequencies that belong to the phases)
+- [[sos_preset]] (spatial frequencies that belong to the phases)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
@@ -55,12 +56,12 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     if (nlhs > 2)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
 
-    const arma::uword n_coeff = qd_mex_get_count(prhs[0], "n_coeff", 0.0);
+    const arma::uword n_sin = qd_mex_get_count(prhs[0], "n_sin", 0.0);
     const arma::uword n_gen = qd_mex_get_count(prhs[1], "n_gen", 0.0);
     const arma::sword seed = (nrhs < 3) ? -1 : qd_mex_get_seed(prhs[2]);
 
     arma::mat phase, rotation;
-    CALL_QD(phase = quadriga_lib::sos_init<double>(n_coeff, n_gen, seed, nlhs > 1 ? &rotation : nullptr));
+    CALL_QD(phase = quadriga_lib::sos_init<double>(n_sin, n_gen, seed, nlhs > 1 ? &rotation : nullptr));
     plhs[0] = qd_mex_copy2matlab(&phase);
     if (nlhs > 1)
         plhs[1] = qd_mex_copy2matlab(&rotation);

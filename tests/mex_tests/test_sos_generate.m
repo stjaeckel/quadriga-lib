@@ -14,7 +14,7 @@ expo = exp( -(0:1:40) / 10 );
 
 %% Basic call, all inputs and outputs, 1-D
 [ spatial_freq, ase, test_dir ] = quadriga_lib.sos_generate( acf, dist, 2, 1, 10, 0, 0, 0, 3 );   % tail_weight = 0: periodic target
-assertEqual( size(spatial_freq), [2, 1] );                                             % [n_coeff, n_dim]
+assertEqual( size(spatial_freq), [2, 1] );                                             % [n_sin, n_dim]
 assertTrue( isa(spatial_freq, 'double') && isa(ase, 'double') );
 assertElementsAlmostEqual( sort(abs(spatial_freq)), [0.04; 0.13], 'absolute', 1e-5 );
 assertTrue( size(ase, 2) == 1 && size(ase, 1) >= 1 );
@@ -72,14 +72,14 @@ assertEqual( f11, spatial_freq );
 assert_throws( @() quadriga_lib.sos_generate( acf, dist ), 'Wrong number of input arguments.' );
 assert_throws( @() quadriga_lib.sos_generate( acf, dist, 2, 1, 10, 0, 0, 0.1, 3, [], 1 ), 'Wrong number of input arguments.' );
 assert_throws( @() out4( acf, dist, 2, 1 ), 'Wrong number of output arguments.' );
-assert_throws( @() quadriga_lib.sos_generate( acf, dist, 0 ), 'n_coeff' );                   % thrown by C++
+assert_throws( @() quadriga_lib.sos_generate( acf, dist, 0 ), 'n_sin' );                   % thrown by C++
 assert_throws( @() quadriga_lib.sos_generate( acf, dist, 2, 4 ), 'n_dim' );                  % thrown by C++
 assert_throws( @() quadriga_lib.sos_generate( acf, dist(1:5), 2 ), 'dist' );                 % thrown by C++
 assert_throws( @() quadriga_lib.sos_generate( acf, dist, 2, 1, 10, 0, 0, -1, 3 ), 'tail_weight' );   % thrown by C++
 
 % Counts and the seed are validated by the wrapper before the conversion to an integer type
-assert_cpp_error( @() quadriga_lib.sos_generate( acf, dist, -1, 1 ), 'Input ''n_coeff'' must be an integer >= 1.' );
-assert_cpp_error( @() quadriga_lib.sos_generate( acf, dist, NaN, 1 ), 'Input ''n_coeff'' must be an integer >= 1.' );
+assert_cpp_error( @() quadriga_lib.sos_generate( acf, dist, -1, 1 ), 'Input ''n_sin'' must be an integer >= 1.' );
+assert_cpp_error( @() quadriga_lib.sos_generate( acf, dist, NaN, 1 ), 'Input ''n_sin'' must be an integer >= 1.' );
 assert_cpp_error( @() quadriga_lib.sos_generate( acf, dist, 2, -1 ), 'Input ''n_dim'' must be an integer >= 1.' );
 assert_cpp_error( @() quadriga_lib.sos_generate( acf, dist, 2, 0 ), 'Input ''n_dim'' must be an integer >= 1.' );
 assert_cpp_error( @() quadriga_lib.sos_generate( acf, dist, 2, 1, -1 ), 'Input ''n_dir'' must be an integer >= 1.' );
@@ -88,7 +88,7 @@ assert_throws( @() quadriga_lib.sos_generate( acf, dist, 2, 1, 10, 0, 0, 0.1, Na
 assert_throws( @() quadriga_lib.sos_generate( acf, dist, 2, 1, 10, 0, 1e6 ), 'spatial_freq_max' );   % thrown by C++
 
 %% Non-integer counts and seeds are rejected, integer-valued doubles are accepted
-assert_cpp_error( @() quadriga_lib.sos_generate( acf, dist, 2.9, 1 ), 'Input ''n_coeff'' must be an integer >= 1.' );
+assert_cpp_error( @() quadriga_lib.sos_generate( acf, dist, 2.9, 1 ), 'Input ''n_sin'' must be an integer >= 1.' );
 assert_cpp_error( @() quadriga_lib.sos_generate( acf, dist, 2, 1.9 ), 'Input ''n_dim'' must be an integer >= 1.' );
 assert_cpp_error( @() quadriga_lib.sos_generate( acf, dist, 2, 1, 10.9 ), 'Input ''n_dir'' must be an integer >= 1.' );
 assert_cpp_error( @() quadriga_lib.sos_generate( acf, dist, 2, 1, 10, 0, 0, 0.1, 3.9 ), ...

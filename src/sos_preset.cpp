@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-// Frequency tables of the presets for a decorrelation distance of 10 m: one signed frequency in [1/m] per
+// Spatial-frequency tables of the presets for a decorrelation distance of 10 m: one signed frequency in [1/m] per
 // sinusoid along its direction; sinusoid n points in direction n of the regular lattice of qd_sos_directions.
 // Generated with sos_generate, see the documentation of sos_preset for the settings and seeds.
 
@@ -1487,10 +1487,10 @@ SECTION!*/
 # sos_preset
 Spatial frequencies and ACF of a predefined sum-of-sinusoids generator
 
-- Returns a precomputed frequency table for [[sos_val]] together with the autocorrelation function (ACF)
+- Returns a precomputed spatial-frequency table for [[sos_val]] together with the autocorrelation function (ACF)
   it was fitted to
 - Presets: `Exp128`, `Exp256`, `Exp512`, `Exp1024`, `Gauss128`, `Gauss256`, `Gauss512`, `Gauss1024`,
-  `Comb128`, `Comb256`, `Comb512`, `Comb1024`. The number is the number of sinusoids, `n_coeff`. The name is
+  `Comb128`, `Comb256`, `Comb512`, `Comb1024`. The number is the number of sinusoids, `n_sin`. The name is
   matched exactly, including upper and lower case
 - ACF types, with the distance `D` and the decorrelation distance `d`: `Exp`: `R = exp( -D/d )`;
   `Gauss`: `R = exp( -(D/d)^2 )`; `Comb`: `Gauss` for `D <= d`, `Exp` beyond. All three have `R(d) = exp(-1)`
@@ -1499,16 +1499,16 @@ Spatial frequencies and ACF of a predefined sum-of-sinusoids generator
   other tables within 2.5 % of `d`
 - The ACF is returned as a table with 200 samples from 0 to `4.975·d` in steps of `0.025·d`
 - The tables are stored for `d = 10 m`. For another decorrelation distance the distances are multiplied by
-  `d/10` and the frequencies by `10/d`
+  `d/10` and the spatial frequencies by `10/d`
 - All tables are 3-dimensional and can be used with positions of 1, 2 or 3 columns
 - How the tables were made: [[sos_generate]] with the 200-sample ACF for 10 m, `n_dim = 3`,
   `n_dir = 300`, the flags `{"regular", "random"}`, `spatial_freq_min = 0.005`, `spatial_freq_max = 15 / 49.75`,
   and the seeds 39, 3, 2, 5 (Exp), 13, 32, 6, 21 (Gauss), 13, 25, 37, 47 (Comb) for 128, 256, 512 and 1024
   sinusoids. Sinusoid `n` points in direction `n` of the spiral lattice described in [[sos_calc_mse]]
-- The lower frequency limit means that no sinusoid has a wavelength above 20 decorrelation distances. The
+- The lower spatial frequency limit means that no sinusoid has a wavelength above 20 decorrelation distances. The
   direction-averaged ACF of the tables therefore stays near zero beyond the fitted range (magnitude below 0.015 at
   10, 20, 50 and 100 decorrelation distances; the ACF of one realization keeps a residual, see [[sos_val]]), and the
-  mean of the generator over a large area is not offset by sinusoids of nearly zero frequency
+  mean of the generator over a large area is not offset by sinusoids of nearly zero spatial frequency
 
 ## Declaration:
 ```
@@ -1528,12 +1528,12 @@ arma::Mat<dtype> quadriga_lib::sos_preset(
 - **`dist`** *(optional)* — Sample points of the ACF in [m]; `[200]`
 
 ## Returns:
-- Spatial frequencies `spatial_freq` in [1/m]; `[n_coeff, 3]`
+- Spatial frequencies `spatial_freq` in [1/m]; `[n_sin, 3]`
 
 ## See also:
 - [[sos_init]] (random phases for the generator)
 - [[sos_val]] (evaluation)
-- [[sos_generate]] (frequencies for other ACFs)
+- [[sos_generate]] (spatial frequencies for other ACFs)
 MD!*/
 
 template <typename dtype>
@@ -1545,8 +1545,8 @@ arma::Mat<dtype> quadriga_lib::sos_preset(const std::string &name,
     const dtype dist_decorr = dtype(dist_decorr_in);
     // ACF type: 0 = Exp, 1 = Gauss, 2 = Comb
     int type = -1;
-    arma::uword n_coeff = 0;
-    if (!qd_sos_preset_lookup(name, type, n_coeff))
+    arma::uword n_sin = 0;
+    if (!qd_sos_preset_lookup(name, type, n_sin))
         throw std::invalid_argument("Input 'name' is not a known preset.");
     if (!(dist_decorr > (dtype)0.0) || !std::isfinite((double)dist_decorr))
         throw std::invalid_argument("Input 'dist_decorr' must be finite and > 0.");
@@ -1557,16 +1557,16 @@ arma::Mat<dtype> quadriga_lib::sos_preset(const std::string &name,
         {qd_sos_table_Exp128, qd_sos_table_Exp256, qd_sos_table_Exp512, qd_sos_table_Exp1024},
         {qd_sos_table_Gauss128, qd_sos_table_Gauss256, qd_sos_table_Gauss512, qd_sos_table_Gauss1024},
         {qd_sos_table_Comb128, qd_sos_table_Comb256, qd_sos_table_Comb512, qd_sos_table_Comb1024}};
-    const double *table = tables[type][n_coeff == 128 ? 0 : (n_coeff == 256 ? 1 : (n_coeff == 512 ? 2 : 3))];
+    const double *table = tables[type][n_sin == 128 ? 0 : (n_sin == 256 ? 1 : (n_sin == 512 ? 2 : 3))];
 
     // The tables are stored for 10 m
     const double scale = (double)dist_decorr / 10.0;
 
-    std::vector<double> ux(n_coeff), uy(n_coeff), uz(n_coeff);
-    qd_sos_directions(n_coeff, 3, ux.data(), uy.data(), uz.data());
+    std::vector<double> ux(n_sin), uy(n_sin), uz(n_sin);
+    qd_sos_directions(n_sin, 3, ux.data(), uy.data(), uz.data());
 
-    arma::Mat<dtype> spatial_freq(n_coeff, 3, arma::fill::none);
-    for (arma::uword n = 0; n < n_coeff; ++n)
+    arma::Mat<dtype> spatial_freq(n_sin, 3, arma::fill::none);
+    for (arma::uword n = 0; n < n_sin; ++n)
     {
         double f = table[n] / scale;
         spatial_freq.at(n, 0) = (dtype)(f * ux[n]), spatial_freq.at(n, 1) = (dtype)(f * uy[n]), spatial_freq.at(n, 2) = (dtype)(f * uz[n]);

@@ -447,7 +447,7 @@ TEST_CASE("sos_randn, sos_rand - nearby positions get similar values in separate
 
 TEST_CASE("sos_randn, sos_rand, sos_randi - with two devices the value of a generator does not depend on the number of generators")
 {
-    // Generator g uses column g of sos_init( n_coeff, n_gen, seed ) with or without a second device, so
+    // Generator g uses column g of sos_init( n_sin, n_gen, seed ) with or without a second device, so
     // its phases are the same whatever follows it in the call
     arma::vec dd4 = {5.0, 20.0, 12.0, 7.0}, db4 = {9.0, 8.0, 12.0, 30.0}; // Generator 2 has equal distances: reciprocal
     arma::mat pa = rnd(40, 3, -60.0, 60.0, 40), pb = rnd(40, 3, -60.0, 60.0, 41);

@@ -53,7 +53,7 @@ namespace
     {
         const char *name;
         int type;              // 0 = Exp, 1 = Gauss, 2 = Comb
-        arma::uword n_coeff;   // Sinusoids in the preset
+        arma::uword n_sin;   // Sinusoids in the preset
         arma::uword n_ref;     // Sinusoids in the reference table of qd_sos
         double ref_dir, ref_core, ref_all; // Reference table: sos_calc_mse with 100 directions, in dB
         arma::sword seed;      // Seed of the documented generation
@@ -82,7 +82,7 @@ TEST_CASE("sos_preset - all presets return the documented sizes and the ACF form
         arma::vec acf, dist;
         spatial_freq = quadriga_lib::sos_preset(p.name, &acf, &dist);
         INFO(p.name);
-        REQUIRE(spatial_freq.n_rows == p.n_coeff);
+        REQUIRE(spatial_freq.n_rows == p.n_sin);
         REQUIRE(spatial_freq.n_cols == 3);
         REQUIRE(acf.n_elem == 200);
         REQUIRE(dist.n_elem == 200);
@@ -131,21 +131,21 @@ TEST_CASE("sos_preset - the tables reach the fit of the reference tables and hav
         arma::mat spatial_freq;
         arma::vec acf, dist, tail;
         spatial_freq = quadriga_lib::sos_preset(p.name, &acf, &dist);
-        REQUIRE(spatial_freq.n_rows == p.n_coeff);
+        REQUIRE(spatial_freq.n_rows == p.n_sin);
 
         double core = 0.0, all = 0.0;
         double mse = quadriga_lib::sos_calc_mse(spatial_freq, acf, dist, &core, &all, &tail, (arma::mat *)nullptr, 100);
         REQUIRE(tail.n_elem == 4);
 
         double f_lo = 1e9, f_hi = 0.0;
-        for (arma::uword n = 0; n < p.n_coeff; ++n)
+        for (arma::uword n = 0; n < p.n_sin; ++n)
         {
             double f = 10.0 * std::sqrt(spatial_freq(n, 0) * spatial_freq(n, 0) + spatial_freq(n, 1) * spatial_freq(n, 1) + spatial_freq(n, 2) * spatial_freq(n, 2));
             f_lo = std::min(f_lo, f), f_hi = std::max(f_hi, f);
         }
 
         // Allowance for the smaller number of sinusoids, 0.69 dB for 128 against 150 and 256 against 300
-        double allowance = p.n_coeff < p.n_ref ? 10.0 * std::log10((double)p.n_ref / (double)p.n_coeff) : 0.0;
+        double allowance = p.n_sin < p.n_ref ? 10.0 * std::log10((double)p.n_ref / (double)p.n_sin) : 0.0;
         QD_DIAG("%s,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.4f,%.4f,%.4f,%.4f,%.4f,%.3f\n", p.name, mse, p.ref_dir, core, p.ref_core,
                 all, p.ref_all, allowance, tail(0), tail(1), tail(2), tail(3), f_lo, f_hi);
 
@@ -226,14 +226,14 @@ TEST_CASE("sos_preset - the documented generation gives tables of the same quali
         arma::mat spatial_freq, regen;
         arma::vec acf, dist;
         spatial_freq = quadriga_lib::sos_preset(p.name, &acf, &dist);
-        REQUIRE(spatial_freq.n_rows == p.n_coeff);
-        regen = quadriga_lib::sos_generate(acf, dist, p.n_coeff, (arma::vec *)nullptr, (arma::mat *)nullptr, 3, 300, 0.005, 15.0 / 49.75, 0.1, p.seed);
-        REQUIRE(regen.n_rows == p.n_coeff);
+        REQUIRE(spatial_freq.n_rows == p.n_sin);
+        regen = quadriga_lib::sos_generate(acf, dist, p.n_sin, (arma::vec *)nullptr, (arma::mat *)nullptr, 3, 300, 0.005, 15.0 / 49.75, 0.1, p.seed);
+        REQUIRE(regen.n_rows == p.n_sin);
 
         double mse_ship = quadriga_lib::sos_calc_mse(spatial_freq, acf, dist, (double *)nullptr, (double *)nullptr, (arma::vec *)nullptr, (arma::mat *)nullptr, 100);
         double mse_regen = quadriga_lib::sos_calc_mse(regen, acf, dist, (double *)nullptr, (double *)nullptr, (arma::vec *)nullptr, (arma::mat *)nullptr, 100);
         double mx = arma::abs(regen - spatial_freq).max(), max_cross = 0.0;
-        for (arma::uword n = 0; n < p.n_coeff; ++n)
+        for (arma::uword n = 0; n < p.n_sin; ++n)
         {
             // Same direction per sinusoid: the cross product of the two rows vanishes
             double cx = spatial_freq(n, 1) * regen(n, 2) - spatial_freq(n, 2) * regen(n, 1), cy = spatial_freq(n, 2) * regen(n, 0) - spatial_freq(n, 0) * regen(n, 2);
@@ -336,12 +336,12 @@ TEST_CASE("sos_preset - the stored tables have the recorded checksums")
     {
         arma::mat spatial_freq;
         spatial_freq = quadriga_lib::sos_preset(c.name);
-        const arma::uword n_coeff = spatial_freq.n_rows;
+        const arma::uword n_sin = spatial_freq.n_rows;
         double sum = 0.0, sum_sq = 0.0, sum_abs = 0.0;
-        for (arma::uword n = 0; n < n_coeff; ++n)
+        for (arma::uword n = 0; n < n_sin; ++n)
         {
-            // Direction n of the spiral lattice: sin(elevation) = (n + 0.5) / n_coeff, azimuth = n · pi · (3 - sqrt(5))
-            double el = std::asin(((double)n + 0.5) / (double)n_coeff), az = (double)n * pi * (3.0 - std::sqrt(5.0));
+            // Direction n of the spiral lattice: sin(elevation) = (n + 0.5) / n_sin, azimuth = n · pi · (3 - sqrt(5))
+            double el = std::asin(((double)n + 0.5) / (double)n_sin), az = (double)n * pi * (3.0 - std::sqrt(5.0));
             double v = spatial_freq(n, 0) * std::cos(az) * std::cos(el) + spatial_freq(n, 1) * std::sin(az) * std::cos(el) + spatial_freq(n, 2) * std::sin(el);
             sum += v, sum_sq += v * v, sum_abs += std::abs(v);
         }

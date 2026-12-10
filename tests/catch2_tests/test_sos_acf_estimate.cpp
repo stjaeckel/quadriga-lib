@@ -150,12 +150,12 @@ TEST_CASE("sos_acf_estimate - the estimate follows the ACF of the sinusoids")
 {
     // Frequencies from an isotropic Normal distribution (Box-Muller on the fixture generator),
     // sigma = 0.03 / m: R(d) = exp( -2·pi^2·sigma^2·d^2 ), which is 0.41 at 7 m and 0.03 at 14 m.
-    const arma::uword n_coeff = 400;
+    const arma::uword n_sin = 400;
     const double sigma = 0.03;
-    arma::mat u1 = rnd(n_coeff, 3, 1e-12, 1.0, 3), u2 = rnd(n_coeff, 3, 0.0, 1.0, 4), spatial_freq(n_coeff, 3);
+    arma::mat u1 = rnd(n_sin, 3, 1e-12, 1.0, 3), u2 = rnd(n_sin, 3, 0.0, 1.0, 4), spatial_freq(n_sin, 3);
     for (arma::uword i = 0; i < spatial_freq.n_elem; ++i)
         spatial_freq(i) = sigma * std::sqrt(-2.0 * std::log(u1(i))) * std::cos(2.0 * pi * u2(i));
-    arma::vec phase = rnd(n_coeff, 1, -pi, pi, 5), bins = arma::regspace(2.0, 4.0, 62.0);
+    arma::vec phase = rnd(n_sin, 1, -pi, pi, 5), bins = arma::regspace(2.0, 4.0, 62.0);
 
     arma::vec est, dest;
     est = quadriga_lib::sos_acf_estimate(spatial_freq, phase, bins, 600, &dest, (arma::vec *)nullptr, 1);

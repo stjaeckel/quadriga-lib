@@ -14,7 +14,7 @@
 // Generic C++ implementation of the sum-of-sinusoids evaluation
 void qd_SOS_GENERIC(const double *fx, const double *fy, const double *fz,
                     const double *wc, const double *ws,
-                    const size_t n_coeff,
+                    const size_t n_sin,
                     const size_t n_gen,
                     const double *px, const double *py, const double *pz,
                     const size_t n_pos,
@@ -33,14 +33,14 @@ void qd_SOS_GENERIC(const double *fx, const double *fy, const double *fz,
 #else
     const int n_threads = 1;
 #endif
-    std::vector<double> buffer(2 * n_coeff * (size_t)n_threads);
+    std::vector<double> buffer(2 * n_sin * (size_t)n_threads);
 
-#pragma omp parallel num_threads(n_threads) if (n_pos * n_coeff * n_gen >= 512)
+#pragma omp parallel num_threads(n_threads) if (n_pos * n_sin * n_gen >= 512)
     {
 #ifdef _OPENMP
-        double *c = &buffer[2 * n_coeff * (size_t)omp_get_thread_num()], *s = c + n_coeff;
+        double *c = &buffer[2 * n_sin * (size_t)omp_get_thread_num()], *s = c + n_sin;
 #else
-        double *c = buffer.data(), *s = c + n_coeff;
+        double *c = buffer.data(), *s = c + n_sin;
 #endif
 
 #pragma omp for
@@ -52,7 +52,7 @@ void qd_SOS_GENERIC(const double *fx, const double *fy, const double *fz,
             if (two) // Second device: t = (f·x) + (g·y), the two parts computed alike, so that swapping them gives the same sum
             {
                 const double xb = qx[ip], yb = qy[ip], zb = qz[ip];
-                for (size_t n = 0; n < n_coeff; ++n)
+                for (size_t n = 0; n < n_sin; ++n)
                 {
                     const double ta = fx[n] * x + fy[n] * y + fz[n] * z, tb = gx[n] * xb + gy[n] * yb + gz[n] * zb;
                     double t = ta + tb;
@@ -61,7 +61,7 @@ void qd_SOS_GENERIC(const double *fx, const double *fy, const double *fz,
                 }
             }
             else
-                for (size_t n = 0; n < n_coeff; ++n)
+                for (size_t n = 0; n < n_sin; ++n)
                 {
                     double t = fx[n] * x + fy[n] * y + fz[n] * z; // Phase in cycles
                     t -= std::floor(t + 0.5);                     // Reduced to [-0.5, 0.5)
@@ -72,10 +72,10 @@ void qd_SOS_GENERIC(const double *fx, const double *fy, const double *fz,
             size_t g = 0;
             for (; g + 4 <= n_gen; g += 4)
             {
-                const double *c0 = &wc[g * n_coeff], *c1 = c0 + n_coeff, *c2 = c1 + n_coeff, *c3 = c2 + n_coeff;
-                const double *s0 = &ws[g * n_coeff], *s1 = s0 + n_coeff, *s2 = s1 + n_coeff, *s3 = s2 + n_coeff;
+                const double *c0 = &wc[g * n_sin], *c1 = c0 + n_sin, *c2 = c1 + n_sin, *c3 = c2 + n_sin;
+                const double *s0 = &ws[g * n_sin], *s1 = s0 + n_sin, *s2 = s1 + n_sin, *s3 = s2 + n_sin;
                 double a0 = 0.0, a1 = 0.0, a2 = 0.0, a3 = 0.0;
-                for (size_t n = 0; n < n_coeff; ++n)
+                for (size_t n = 0; n < n_sin; ++n)
                 {
                     const double cn = c[n], sn = s[n];
                     a0 += cn * c0[n] - sn * s0[n], a1 += cn * c1[n] - sn * s1[n];
@@ -86,9 +86,9 @@ void qd_SOS_GENERIC(const double *fx, const double *fy, const double *fz,
             }
             for (; g < n_gen; ++g)
             {
-                const double *pc = &wc[g * n_coeff], *ps = &ws[g * n_coeff];
+                const double *pc = &wc[g * n_sin], *ps = &ws[g * n_sin];
                 double acc = 0.0;
-                for (size_t n = 0; n < n_coeff; ++n)
+                for (size_t n = 0; n < n_sin; ++n)
                     acc += c[n] * pc[n] - s[n] * ps[n];
                 val[g * n_pos + ip] = acc;
             }

@@ -44,8 +44,8 @@ Monte-Carlo estimate of the ACF of one generator
 ```
 
 ## Inputs:
-- **`spatial_freq`** — Spatial frequencies; `[n_coeff, 3]`
-- **`sos_phase`** — Phases of the generator; `[n_coeff]`
+- **`spatial_freq`** — Spatial frequencies; `[n_sin, 3]`
+- **`sos_phase`** — Phases of the generator; `[n_sin]`
 - **`bins`** — Bin centers; must be >= 0, increase strictly and be finite; at least 2
   elements; `[n_bin]`
 - **`n_pos`** — Number of random positions per device; must be > 1

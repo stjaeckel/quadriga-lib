@@ -34,8 +34,8 @@ rnd = quadriga_lib.gbsm_draw( scenpar, set_type, sos_phase, tx_pos, rx_pos, flag
   `PerClusterAS_A` and `PerClusterAS_D`
 - **`set_type`** — Random set: `'lsf'`, `'cluster'`, `'clsf'` or `'ray'`; the one used for [[gbsm_init]];
   string
-- **`sos_phase`** — SOS phases (from [[gbsm_init]]), finite; `n_coeff` sinusoids (set by `preset`) for each of the
-  `n_gen` columns of the set; `[n_coeff, n_gen, 2]`
+- **`sos_phase`** — SOS phases (from [[gbsm_init]]), finite; `n_sin` sinusoids (set by `preset`) for each of the
+  `n_gen` columns of the set; `[n_sin, n_gen, 2]`
 - **`tx_pos`** — Tx positions in [m]; used only with `'dual'`, else it may be `[]`; `[3, 1]`, `[1, 3]` or `[3, n_link]`
 - **`rx_pos`** — Rx positions in [m]; empty = no links; `[3, n_link]`
 - **`flags`** — Options, a char array or a cell array of char arrays
@@ -44,7 +44,7 @@ rnd = quadriga_lib.gbsm_draw( scenpar, set_type, sos_phase, tx_pos, rx_pos, flag
   - `'3d'`: 3D mode; without it, 2D mode (TR); `'3D'` is accepted too
 - **`i_freq`** — Carrier-frequency index of the set, as for [[gbsm_init]]; not used by `'lsf'` and `'cluster'`;
   default: 0
-- **`sos_rotation`** — Rotation of the frequency set (from [[gbsm_init]], second output), orthogonal within 1e-6;
+- **`sos_rotation`** — Rotation of the spatial frequencies (from [[gbsm_init]], second output), orthogonal within 1e-6;
   empty = no rotation; `[3, 3]`; default: `[]`
 - **`preset`** — Preset of [[gbsm_init]]; default: `'Exp256'`
 - **`floor_id`** — Floor number of the UT per link, ground floor 0 (a label, not shifted; `n_fl - 1` for the UT heights
@@ -64,13 +64,14 @@ rnd = quadriga_lib.gbsm_draw( scenpar, set_type, sos_phase, tx_pos, rx_pos, flag
   `i_freq = 0` when `PerClusterAS_D` and `PerClusterAS_A` differ. Every column keeps its distribution
 - **Floors in 2D mode**: links with equal `floor_id` share one field, fields of different floors are uncorrelated at
   equal horizontal positions (TR 38.901 Table 7.5-6 note 3 and clause 7.6.3.3): exactly for IDs in the same group of
-  `n_coeff` consecutive IDs (0 to `n_coeff - 1`, ...), otherwise up to a random residual of standard deviation
-  `1/sqrt(2·n_coeff)`. With `'dual'`, both devices of a link are on the link's floor
+  `n_sin` consecutive IDs (0 to `n_sin - 1`, ...), otherwise up to a random residual of standard deviation
+  `1/sqrt(2·n_sin)`. With `'dual'`, both devices of a link are on the link's floor
 - **3D mode**: the height separates the floors, so UTs on different floors are correlated by the ACF of their height
   difference. The per-link statistics are the same in both modes
-- **Precision**: the values are within `4e-7 · sqrt(2·n_coeff)` of a double-precision evaluation (`n_coeff` sinusoids
+- **Precision**: the values are within `4e-7 · sqrt(2·n_sin)` of a double-precision evaluation (`n_sin` sinusoids
   per generator); the self-mirrored columns with `'dual'` within about 1.7 times that
-- **Empty sets**: an empty set (`NumClusters = 1`) gives `[n_link, 0]` and accepts any empty `sos_phase`
+- **Empty sets**: with `NumClusters = 1`, the sets `'clsf'` and `'ray'` are empty, give `[n_link, 0]` and accept any empty
+  `sos_phase`; `'cluster'` keeps the 5 columns of the LOS visibility region
 - **Mismatches not detected**: the SOS phases of another set or preset of the same size are not detected
 
 ## See also:

@@ -299,11 +299,11 @@ TEST_CASE("sos_remove_bias - the variance after the correction is that of a fiel
     // 4000 phase sets, 30 positions inside 20 m with a decorrelation distance of about 10 m. Documented:
     // variance at position x after the correction = 1 - c(x)^2 / v, with R the ACF of the sinusoids,
     // c(x) = mean_p R( x - x_p ) and v = mean_pq R( x_p - x_q ). Here that removes almost half the variance.
-    const arma::uword n_coeff = 256, n_gen = 4000, n_pos = 30;
+    const arma::uword n_sin = 256, n_gen = 4000, n_pos = 30;
     arma::mat spatial_freq;
     spatial_freq = quadriga_lib::sos_preset("Comb256");
-    REQUIRE(spatial_freq.n_rows == n_coeff);
-    arma::mat phase = rnd(n_coeff, n_gen, -pi, pi, 17), pos = positions(n_pos, 20.0, 18), val0, val1;
+    REQUIRE(spatial_freq.n_rows == n_sin);
+    arma::mat phase = rnd(n_sin, n_gen, -pi, pi, 17), pos = positions(n_pos, 20.0, 18), val0, val1;
 
     quadriga_lib::sos_val(spatial_freq, phase, pos, val0, {}, 1.0, "reciprocal", 1);
     quadriga_lib::sos_remove_bias(spatial_freq, phase, pos);
@@ -317,9 +317,9 @@ TEST_CASE("sos_remove_bias - the variance after the correction is that of a fiel
         for (arma::uword q = 0; q < n_pos; ++q)
         {
             double r = 0.0;
-            for (arma::uword n = 0; n < n_coeff; ++n)
+            for (arma::uword n = 0; n < n_sin; ++n)
                 r += std::cos(2.0 * pi * (spatial_freq(n, 0) * (pos(p, 0) - pos(q, 0)) + spatial_freq(n, 1) * (pos(p, 1) - pos(q, 1)) + spatial_freq(n, 2) * (pos(p, 2) - pos(q, 2))));
-            R(p, q) = r / (double)n_coeff;
+            R(p, q) = r / (double)n_sin;
         }
     double v = arma::accu(R) / (double)(n_pos * n_pos), pred = 0.0, var0 = 0.0, var1 = 0.0, worst_mean = 0.0;
     for (arma::uword p = 0; p < n_pos; ++p)
@@ -545,7 +545,7 @@ TEST_CASE("sos_remove_bias - a generator whose mean is zero for every offset is 
 {
     // One sinusoid with a wavelength of 4 m, positions at 0 and 2 m: the two values are s and -s for every
     // phase, z = ( 1 + exp( j·pi ) ) / 2 is zero up to the rounding of pi, and abs(Z) = 6e-17 is below the
-    // threshold of 1e-14 · n_coeff. The phases, also one outside [-pi, pi), must come back bit-identical.
+    // threshold of 1e-14 · n_sin. The phases, also one outside [-pi, pi), must come back bit-identical.
     arma::mat spatial_freq = {{0.25, 0.0, 0.0}}, pos = {{0.0, 0.0, 0.0}, {2.0, 0.0, 0.0}};
     arma::mat phase = {{5.0, -0.3, 0.0}}, given = phase, offset(1, 1), before;
     offset.fill(9.0);

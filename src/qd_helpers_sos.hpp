@@ -51,9 +51,9 @@ static inline void qd_sos_split_freq(const arma::Mat<dtype> &spatial_freq, doubl
                               std::vector<double> &fx, std::vector<double> &fy, std::vector<double> &fz,
                               const std::vector<arma::uword> *perm = nullptr)
 {
-    arma::uword n_coeff = spatial_freq.n_rows;
-    fx.assign(n_coeff, 0.0), fy.assign(n_coeff, 0.0), fz.assign(n_coeff, 0.0);
-    for (arma::uword n = 0; n < n_coeff; ++n)
+    arma::uword n_sin = spatial_freq.n_rows;
+    fx.assign(n_sin, 0.0), fy.assign(n_sin, 0.0), fz.assign(n_sin, 0.0);
+    for (arma::uword n = 0; n < n_sin; ++n)
     {
         const arma::uword r = perm ? (*perm)[n] : n;
         fx[n] = scale * (double)spatial_freq.at(r, 0);
@@ -65,20 +65,20 @@ static inline void qd_sos_split_freq(const arma::Mat<dtype> &spatial_freq, doubl
 }
 
 // Fixed permutation p of the sinusoids for two devices of sos_val, sos_remove_bias and gbsm_draw: the second device uses
-// frequency p(n) in sinusoid n; one cycle through all sinusoids (no fixed point for n_coeff >= 2), a function of n_coeff
+// frequency p(n) in sinusoid n; one cycle through all sinusoids (no fixed point for n_sin >= 2), a function of n_sin
 // only (defined in qd_helpers_sos.cpp)
 // Used by:
 // - sos_remove_bias.cpp (sos_remove_bias)
 // - sos_val.cpp (sos_val)
-std::vector<arma::uword> qd_sos_permutation(arma::uword n_coeff);
+std::vector<arma::uword> qd_sos_permutation(arma::uword n_sin);
 
 // Type and number of sinusoids of a preset of sos_preset (defined in qd_helpers_sos.cpp)
 // type: 0 = Exp, 1 = Gauss, 2 = Comb; returns false for a name that is not a preset
 // Used by:
-// - gbsm_phases.cpp (qd_gbsm_n_coeff)
+// - gbsm_phases.cpp (qd_gbsm_n_sin)
 // - sos_preset.cpp (sos_preset)
 // - sos_rand.cpp (qd_sos_rand_impl)
-bool qd_sos_preset_lookup(const std::string &name, int &type, arma::uword &n_coeff);
+bool qd_sos_preset_lookup(const std::string &name, int &type, arma::uword &n_sin);
 
 // Check that the sample points of an ACF table are equally spaced
 // Tolerance: 1e-4 of the step, but not less than 4 spacings of dtype at the last sample point, which is

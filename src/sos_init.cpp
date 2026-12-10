@@ -22,62 +22,62 @@ Draw random phases and a random rotation for a set of sum-of-sinusoids generator
   `seed`; each value is `2·pi · ( u - 0.5 )`, where `u` is the upper 53 bits of one generator output divided by 2^53; no
   distribution class of the standard library is used, so a seed >= 0 gives the same phases on all platforms
 - The matrix is filled column by column from one stream: for the same seed, column `g` does not depend on `n_gen`
-- `sos_rotation`: a random rotation, uniformly distributed over all rotations, for the frequency table of the generators
-  (`spatial_freq * sos_rotation.t()` for [[sos_val]]); drawn from a stream of its own, so the phases do not depend on
-  it. With fixed frequencies the ACF of one realization keeps a residual of rms `1/sqrt(2·n_coeff)` beyond the fitted
-  range, the same in every realization; with a new rotation per realization it averages out
+- `sos_rotation`: a random rotation, uniformly distributed over all rotations, for the spatial-frequency table of the
+  generators (`spatial_freq * sos_rotation.t()` for [[sos_val]]); drawn from a stream of its own, so the phases do not
+  depend on it. With fixed spatial frequencies the ACF of one realization keeps a residual of rms `1/sqrt(2·n_sin)`
+  beyond the fitted range, the same in every realization; with a new rotation per realization it averages out
 - For `dtype = float` the values are rounded from double; a phase that rounds to pi is returned as -pi
-- A seed stands for a set of phases and a rotation. Generators that use them with different frequencies (another
+- A seed stands for a set of phases and a rotation. Generators that use them with different spatial frequencies (another
   decorrelation distance or preset) produce related fields, which are equal at the coordinate origin and correlated
   around it; draw independent quantities as columns of one call or with different seeds
 
 ## Declaration:
 ```
 arma::Mat<dtype> quadriga_lib::sos_init(
-    arma::uword n_coeff,
+    arma::uword n_sin,
     arma::uword n_gen,
     arma::sword seed = -1,
     arma::Mat<dtype> *sos_rotation = nullptr);
 ```
 
 ## Inputs:
-- **`n_coeff`** — Number of sinusoids; must be > 0
+- **`n_sin`** — Number of sinusoids; must be > 0
 - **`n_gen`** — Number of generators; must be > 0
 - **`seed`** *(optional)* — Seed of the random streams; must be >= -1; `-1` seeds from the system random device and
   gives different values on each call
 
 ## Output:
-- **`sos_rotation`** *(optional)* — Rotation matrix of the frequency set; `[3, 3]`
+- **`sos_rotation`** *(optional)* — Rotation matrix of the spatial frequencies; `[3, 3]`
 
 ## Returns:
-- Phases `sos_phase` in [rad]; `[n_coeff, n_gen]`
+- Phases `sos_phase` in [rad]; `[n_sin, n_gen]`
 
 ## See also:
 - [[sos_val]] (evaluates the generators)
-- [[sos_preset]] (frequencies that belong to the phases)
+- [[sos_preset]] (spatial frequencies that belong to the phases)
 MD!*/
 
 template <typename dtype>
-arma::Mat<dtype> quadriga_lib::sos_init(arma::uword n_coeff,
+arma::Mat<dtype> quadriga_lib::sos_init(arma::uword n_sin,
                                         arma::uword n_gen,
                                         arma::sword seed,
                                         arma::Mat<dtype> *rotation)
 {
-    if (n_coeff == 0)
-        throw std::invalid_argument("Input 'n_coeff' cannot be 0.");
+    if (n_sin == 0)
+        throw std::invalid_argument("Input 'n_sin' cannot be 0.");
     if (n_gen == 0)
         throw std::invalid_argument("Input 'n_gen' cannot be 0.");
     if (seed < -1)
         throw std::invalid_argument("Input 'seed' must be >= -1.");
 
-    arma::Mat<dtype> phase(n_coeff, n_gen, arma::fill::none);
+    arma::Mat<dtype> phase(n_sin, n_gen, arma::fill::none);
 
     const double two_pi = 6.283185307179586;
     const dtype pi = (dtype)3.141592653589793;
 
     std::mt19937_64 rng = qd_rng(seed);
     dtype *p = phase.memptr();
-    for (arma::uword i = 0; i < n_coeff * n_gen; ++i)
+    for (arma::uword i = 0; i < n_sin * n_gen; ++i)
     {
         dtype v = (dtype)(two_pi * (qd_rng_uniform(rng) - 0.5));
         p[i] = (v >= pi) ? -pi : v; // A double just below pi can round up to pi in single precision
@@ -101,5 +101,5 @@ arma::Mat<dtype> quadriga_lib::sos_init(arma::uword n_coeff,
     return phase;
 }
 
-template arma::Mat<float> quadriga_lib::sos_init(arma::uword n_coeff, arma::uword n_gen, arma::sword seed, arma::Mat<float> *rotation);
-template arma::Mat<double> quadriga_lib::sos_init(arma::uword n_coeff, arma::uword n_gen, arma::sword seed, arma::Mat<double> *rotation);
+template arma::Mat<float> quadriga_lib::sos_init(arma::uword n_sin, arma::uword n_gen, arma::sword seed, arma::Mat<float> *rotation);
+template arma::Mat<double> quadriga_lib::sos_init(arma::uword n_sin, arma::uword n_gen, arma::sword seed, arma::Mat<double> *rotation);

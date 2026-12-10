@@ -78,13 +78,13 @@ namespace quadriga_lib
     // ---- Random sets ----
 
     // Draw the SOS phases of one random set of a BS site and scenario: the random phases of the sinusoids of its n_gen
-    // generators, and on request the random rotation of its frequency set (pass both on to gbsm_draw)
+    // generators, and on request the random rotation of its spatial frequencies (pass both on to gbsm_draw)
     // - Set types: "lsf" large-scale values, "cluster" cluster values (also near-field scales and visibility regions),
     //   "clsf" per-cluster shadowing of one frequency, "ray" ray values; generators and columns: see the random sets
     // - The SOS phases and the rotation are a fixed function of seed, set_type and i_freq (within rounding); the sets are
     //   independent; bias-removed "lsf" phases also depend on whether the rotation is requested
     // - "lsf": bias removal over the positions in 'rx_pos' (and 'tx_pos' for dual mobility) when given and n_link > 2
-    // - Returns the SOS phases in [rad], [n_coeff, n_gen, 2]; slice 0 = Rx side, slice 1 = Tx side
+    // - Returns the SOS phases in [rad], [n_sin, n_gen, 2]; slice 0 = Rx side, slice 1 = Tx side
     arma::cube gbsm_init(
         const std::unordered_map<std::string, double> &scenpar, // Scenario parameters (decorrelation distances; NumClusters; NumSubPaths for "ray")
         const std::string &set_type,                            // "lsf", "cluster", "clsf" or "ray"
@@ -94,7 +94,7 @@ namespace quadriga_lib
         const std::string &preset = "Exp256",                   // SOS preset, see sos_preset
         const double_mat &tx_pos = {},                          // Optional: Tx positions for the bias removal, [3, 1], [1, 3] or [3, n_link]; "lsf" only
         const double_mat &rx_pos = {},                          // Optional: Rx positions for the bias removal (2D: one floor), [3, n_link]; "lsf" only; given = bias removal
-        arma::mat *sos_rotation = nullptr);                     // Optional output: random rotation of the frequency set, [3, 3]; nullptr = no rotation
+        arma::mat *sos_rotation = nullptr);                     // Optional output: random rotation of the spatial frequencies, [3, 3]; nullptr = no rotation
 
     // Evaluate a random set at the links: spatially correlated random values
     // - Columns, distributions and decorrelation distances of each set type: see the random sets
@@ -104,7 +104,7 @@ namespace quadriga_lib
     arma::mat gbsm_draw(
         const std::unordered_map<std::string, double> &scenpar, // Scenario parameters (decorrelation distances, NumClusters, NumSubPaths, PerCluster* for "ray")
         const std::string &set_type,                            // Set type of gbsm_init
-        const arma::cube &sos_phase,                            // SOS phases from gbsm_init, [n_coeff, n_gen, 2]
+        const arma::cube &sos_phase,                            // SOS phases from gbsm_init, [n_sin, n_gen, 2]
         const double_mat &tx_pos,                               // Tx positions in [m], [3, 1], [1, 3] or [3, n_link]; may be empty without "dual"
         const double_mat &rx_pos,                               // Rx positions in [m], [3, n_link]
         const flag_list &flags = {},                            // Options "dual" (Tx and Rx both move), "3d" (3D correlation; without: 2D in the x-y plane, TR)

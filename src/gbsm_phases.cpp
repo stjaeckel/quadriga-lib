@@ -23,10 +23,10 @@
 // 2D / 3D, dual mobility and bias removal work the same for every set type. The column layouts are documented in
 // the set table of the gbsm_draw doc block below.
 //
-// Phase cube of a set, [n_coeff, n_gen, 2]: slice 0 = Rx side, slice 1 = Tx side, slice1.col(g) = slice0.col(m(g)):
+// Phase cube of a set, [n_sin, n_gen, 2]: slice 0 = Rx side, slice 1 = Tx side, slice1.col(g) = slice0.col(m(g)):
 // at the Tx position, generator g evaluates the field of its mirror generator m(g).
 //
-// Units: positions in [m], rows {x, y, z}; frequencies of the sum-of-sinusoids tables in [1/m]; decorrelation
+// Units: positions in [m], rows {x, y, z}; spatial frequencies of the sum-of-sinusoids tables in [1/m]; decorrelation
 // distances in [m], 0 used as 0.1 m (as in sos_randn).
 //
 // Seeds: the "lsf" set uses the seed directly; the "cluster" and "ray" sets use SplitMix64 of the seed and a set tag
@@ -42,11 +42,11 @@ namespace
 {
     // Number of sinusoids of a preset of sos_preset; 0 for a name that is not a preset, so that the caller throws its
     // own message in its order of checks
-    arma::uword qd_gbsm_n_coeff(const std::string &preset)
+    arma::uword qd_gbsm_n_sin(const std::string &preset)
     {
         int type = 0;
-        arma::uword n_coeff = 0;
-        return qd_sos_preset_lookup(preset, type, n_coeff) ? n_coeff : 0;
+        arma::uword n_sin = 0;
+        return qd_sos_preset_lookup(preset, type, n_sin) ? n_sin : 0;
     }
 
     // Number of generators n_gen of a random set of a completed scenpar: "lsf" 11; "cluster" 14·N + 5 for set_id -1 and N
@@ -194,9 +194,9 @@ namespace
         return gen;
     }
 
-    // Frequency tables, one per distinct decorrelation distance of 'gen' (in order of first appearance):
+    // Spatial-frequency tables, one per distinct decorrelation distance of 'gen' (in order of first appearance):
     // freq[t] = sos_preset(preset, lambda_t); tab[g] = table index of generator g
-    // - 'preset' must be a known preset (checked by the caller with qd_gbsm_n_coeff)
+    // - 'preset' must be a known preset (checked by the caller with qd_gbsm_n_sin)
     // - Distances are grouped by exact equality: equal input values give identical tables
     // - 'rotation' [3, 3] turns every table (freq * rotation.t()); empty = the preset as it is
     void qd_gbsm_freq(const std::string &preset, const std::vector<qd_gbsm_gen> &gen, const arma::mat &rotation,
@@ -270,8 +270,8 @@ namespace
     }
 
     // Normalized values of a phase set at a set of links
-    // - gen, freq, tab: generator table (qd_gbsm_gen_lsf, _cluster or _ray) and frequency tables (qd_gbsm_freq)
-    // - phase [n_coeff, n_gen, 2]: slice 0 Rx side, slice 1 Tx side (mirror of slice 0)
+    // - gen, freq, tab: generator table (qd_gbsm_gen_lsf, _cluster or _ray) and spatial-frequency tables (qd_gbsm_freq)
+    // - phase [n_sin, n_gen, 2]: slice 0 Rx side, slice 1 Tx side (mirror of slice 0)
     // - R, T [n_link, 3], n_link >= 1: positions from qd_gbsm_positions (T unused without dual mobility)
     // - floor_id: [n_link] or empty (all on floor 0)
     // - val [n_link, n_gen]: column g Normal(0,1), or Uniform(0,1) (map 0.5·erfc(-x/sqrt(2))) if gen[g].uniform
@@ -286,7 +286,7 @@ namespace
                       const arma::mat &R, const arma::mat &T, const arma::u32_vec &floor_id,
                       bool dual, arma::mat &val)
     {
-        const arma::uword n_link = R.n_rows, n_gen = (arma::uword)gen.size(), n_coeff = phase.n_rows;
+        const arma::uword n_link = R.n_rows, n_gen = (arma::uword)gen.size(), n_sin = phase.n_rows;
 
         val.set_size(n_link, n_gen);
 
@@ -321,8 +321,8 @@ namespace
                 floors[floor_id.at(l)].push_back(l);
         const bool one_group = floors.size() == 1; // all links in their order, no copies of the positions
 
-        // Phase offsets of floor q, [n_coeff]: 2·pi·(q mod N)·n/N + psi_(q div N)(n)
-        // - N = n_coeff; psi_0 = 0; psi_b(n) = 2·pi·u_n for b >= 1, with u_n the n-th value of qd_rng_uniform of the
+        // Phase offsets of floor q, [n_sin]: 2·pi·(q mod N)·n/N + psi_(q div N)(n)
+        // - N = n_sin; psi_0 = 0; psi_b(n) = 2·pi·u_n for b >= 1, with u_n the n-th value of qd_rng_uniform of the
         //   stream qd_rng(b)
         // - Two floors in the same block of N IDs have the cross-correlation (1/N)·sum_n cos(Delta_q(n) - Delta_q'(n))
         //   = 0 at zero horizontal lag; floors in different blocks a random one with standard deviation 1/sqrt(2N)
@@ -334,17 +334,17 @@ namespace
         //   sinusoids), the same level as for random offsets; mirror relations and swap reciprocity hold per floor
         // - Dual mobility: the offsets are added on both sides, so a Tx device on another floor than its Rx (a D2D
         //   link between two floors) is evaluated on the floor of the Rx
-        auto floor_offset = [n_coeff](arma::uword q)
+        auto floor_offset = [n_sin](arma::uword q)
         {
             const double two_pi = 6.283185307179586;
-            const arma::uword k = q % n_coeff, blk = q / n_coeff;
-            arma::vec offset(n_coeff);
-            for (arma::uword n = 0; n < n_coeff; ++n) // k·n is reduced modulo N, which keeps the argument below 2·pi
-                offset.at(n) = two_pi * (double)((k * n) % n_coeff) / (double)n_coeff;
+            const arma::uword k = q % n_sin, blk = q / n_sin;
+            arma::vec offset(n_sin);
+            for (arma::uword n = 0; n < n_sin; ++n) // k·n is reduced modulo N, which keeps the argument below 2·pi
+                offset.at(n) = two_pi * (double)((k * n) % n_sin) / (double)n_sin;
             if (blk > 0)
             {
                 std::mt19937_64 rng = qd_rng((arma::sword)blk);
-                for (arma::uword n = 0; n < n_coeff; ++n)
+                for (arma::uword n = 0; n < n_sin; ++n)
                     offset.at(n) += two_pi * qd_rng_uniform(rng);
             }
             return offset;
@@ -377,7 +377,7 @@ namespace
                 const qd_gbsm_dual &md = mode[group_first[k]];
                 const quadriga_lib::flag_list md_flags = md.reciprocal ? quadriga_lib::flag_list("reciprocal") : quadriga_lib::flag_list();
 
-                arma::mat ph(n_coeff, cols.size());
+                arma::mat ph(n_sin, cols.size());
                 for (arma::uword i = 0; i < (arma::uword)cols.size(); ++i)
                 {
                     ph.col(i) = phase.slice(md.swapped ? 1 : 0).col(cols[i]);
@@ -415,7 +415,7 @@ namespace
     }
 
     // Bias removal of the generators with gen[g].bias (Normal fields), in place
-    // - P0 [n_coeff, n_gen]: Rx-side phases; R, T [n_pos, 3], n_pos > 2: the links where the fields are evaluated
+    // - P0 [n_sin, n_gen]: Rx-side phases; R, T [n_pos, 3], n_pos > 2: the links where the fields are evaluated
     // - Single mobility: each field over R. Dual mobility: each owner (qd_gbsm_dual_of) over the links with its
     //   two-device mode, so that its link mean is zero; its partner, the same field with Tx and Rx exchanged, is not
     //   corrected
@@ -506,30 +506,30 @@ arma::cube quadriga_lib::gbsm_init(
 - **`seed`** *(optional)* — Seed of the site and scenario, >= -1, the same for all sets; -1 = system random device, new
   SOS phases on each call
 - **`preset`** *(optional)* — Sum-of-sinusoids preset, see [[sos_preset]]; sets the number of sinusoids per generator,
-  `n_coeff` (e.g. 256 for `"Exp256"`); default: `"Exp256"` (TR 38.901 clause 7.4.4); `"Comb256"`, smooth at
+  `n_sin` (e.g. 256 for `"Exp256"`); default: `"Exp256"` (TR 38.901 clause 7.4.4); `"Comb256"`, smooth at
   distance 0, suits `"quadriga"` and tracks (the layout functions use it for `"quadriga"`)
 - **`tx_pos`**, **`rx_pos`** *(optional)* — Link positions in [m] for the bias removal of the `"lsf"` set, as in
   [[gbsm_draw]]; `rx_pos` with at least 3 links turns the bias removal on, `tx_pos` is needed with `"dual"`; other sets
   throw; omitted: no bias removal; `[3, 1]`, `[1, 3]` or `[3, n_link]` (Tx), `[3, n_link]` (Rx)
 
 ## Output:
-- **`sos_rotation`** *(optional)* — Random rotation of the frequency set (used by [[gbsm_draw]]); not requested: no
-  rotation; `[3, 3]`
+- **`sos_rotation`** *(optional)* — Random rotation of the spatial frequencies (used by [[gbsm_draw]]); not requested:
+  no rotation; `[3, 3]`
 
 ## Returns:
 - SOS phases `sos_phase` in [rad] (used by [[gbsm_draw]]), in [-pi, pi), row = sinusoid, column = generator; slice 0 =
-  Rx side, slice 1 = Tx side; `[n_coeff, n_gen, 2]`
+  Rx side, slice 1 = Tx side; `[n_sin, n_gen, 2]`
 
 ## Notes:
 - **Bias removal**: [[sos_remove_bias]] sets the sample mean of columns 0 to 8 of the `"lsf"` set over the links (in 2D
   mode all on floor 0) to 0, so the mean LSPs of a drop do not vary from drop to drop; with `"dual"`, columns 4 (ASA)
   and 6 (ESA), the ASD and ESD fields with Tx and Rx exchanged, are not corrected
-- **Rotation** (`sos_rotation` requested): the random rotation of the frequency set that [[sos_init]] draws for the seed
-  of the set, one for all generators of the set; without it, far-apart links keep a correlation residual of rms
-  `1/sqrt(2·n_coeff)` that is the same in every drop (see [[sos_init]]). The bias removal uses the rotated frequencies,
-  so pass the same `sos_rotation` to [[gbsm_draw]]
+- **Rotation** (`sos_rotation` requested): the random rotation of the spatial frequencies that [[sos_init]] draws for
+  the seed of the set, one for all generators of the set; without it, far-apart links keep a correlation residual of rms
+  `1/sqrt(2·n_sin)` that is the same in every drop (see [[sos_init]]). The bias removal uses the rotated frequencies, so
+  pass the same `sos_rotation` to [[gbsm_draw]]
 - **Sample correlation**: within one drop, the columns of a set keep a sample cross-correlation of rms about
-  `1/sqrt(2·n_coeff)` (0.04 for 256 sinusoids, also with the rotation), so the inter-LSP correlations of one drop of
+  `1/sqrt(2·n_sin)` (0.04 for 256 sinusoids, also with the rotation), so the inter-LSP correlations of one drop of
   3000 links differ from those of the conf file by about 0.04 rms, single pairs by up to about 0.15; this averages out
   over drops
 - **Reproducibility**: the SOS phases and the rotation are a fixed function of `seed`, `set_type` and `i_freq`, equal on
@@ -565,8 +565,8 @@ arma::cube quadriga_lib::gbsm_init(const std::unordered_map<std::string, double>
     if (seed < -1)
         throw std::invalid_argument("Input 'seed' must be >= -1.");
 
-    const arma::uword n_coeff = qd_gbsm_n_coeff(preset);
-    if (n_coeff == 0)
+    const arma::uword n_sin = qd_gbsm_n_sin(preset);
+    if (n_sin == 0)
         throw std::invalid_argument("Input 'preset' is not a known preset.");
 
     std::unordered_map<std::string, double> sp = scenpar;
@@ -593,13 +593,13 @@ arma::cube quadriga_lib::gbsm_init(const std::unordered_map<std::string, double>
     const std::vector<qd_gbsm_gen> gen = lsf ? qd_gbsm_gen_lsf(sp)
                                              : (ray ? qd_gbsm_gen_ray(sp, 0.1, 0.1) : qd_gbsm_gen_cluster(sp, set_id));
     const arma::uword n_gen = qd_gbsm_n_gen(sp, set_type, set_id);
-    arma::cube phase(n_coeff, n_gen, 2, arma::fill::none);
+    arma::cube phase(n_sin, n_gen, 2, arma::fill::none);
     // Seed of a "cluster" or "ray" set (qd_derive_seed): tag set_id + 2 (set_id >= -1), "cluster" 1 shared, 2 + k
     // frequency k; "ray" the same plus 2^63 + 2^32
     auto derive_seed = [ray](arma::sword seed, arma::sword set_id)
     { return qd_derive_seed(seed, (ray ? (1ULL << 63) + (1ULL << 32) : 0ULL) + (unsigned long long)(set_id + 2)); };
 
-    // Raw phases of the Rx side and, when requested, the rotation of the frequency set (sos_init of the set's seed)
+    // Raw phases of the Rx side and, when requested, the rotation of the spatial frequencies (sos_init of the set's seed)
     const arma::sword set_seed = lsf ? seed : derive_seed(seed, set_id);
     if (n_gen == 0) // N = 0: empty "cluster" or "ray" set, sos_init rejects zero generators
     {
@@ -608,7 +608,7 @@ arma::cube quadriga_lib::gbsm_init(const std::unordered_map<std::string, double>
         return phase;
     }
     arma::mat rot;
-    arma::mat P0 = quadriga_lib::sos_init<double>(n_coeff, n_gen, set_seed, rotation != nullptr ? &rot : nullptr);
+    arma::mat P0 = quadriga_lib::sos_init<double>(n_sin, n_gen, set_seed, rotation != nullptr ? &rot : nullptr);
 
     // "lsf" bias removal over the links where the fields are evaluated, before the mirroring
     // - Each Normal field is corrected once, with its own frequencies; the Tx side is then copied from the corrected
@@ -675,15 +675,15 @@ arma::mat quadriga_lib::gbsm_draw(
   [[random_sets]]), `NumClusters` and `NumSubPaths` (the size of the set) and, for `"ray"`, the `PerClusterDS*` keys,
   `PerClusterAS_A` and `PerClusterAS_D`
 - **`set_type`** — Random set: `"lsf"`, `"cluster"`, `"clsf"` or `"ray"`; the one used for [[gbsm_init]]
-- **`sos_phase`** — SOS phases (from [[gbsm_init]]), finite; `n_coeff` sinusoids (set by `preset`) for each of the
-  `n_gen` columns of the set; `[n_coeff, n_gen, 2]`
+- **`sos_phase`** — SOS phases (from [[gbsm_init]]), finite; `n_sin` sinusoids (set by `preset`) for each of the
+  `n_gen` columns of the set; `[n_sin, n_gen, 2]`
 - **`tx_pos`** — Tx positions in [m]; used only with `"dual"`, else it may be empty; `[3, 1]`, `[1, 3]` or `[3, n_link]`
 - **`rx_pos`** — Rx positions in [m]; empty = no links; `[3, n_link]`
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"dual"`: Tx and Rx both move (Notes, **Both ends move**)
   - `"3d"`: 3D mode; without it, 2D mode (TR); `"3D"` is accepted too
 - **`i_freq`** *(optional)* — Carrier-frequency index of the set, as for [[gbsm_init]]; not used by `"lsf"` and `"cluster"`
-- **`sos_rotation`** *(optional)* — Rotation of the frequency set (from [[gbsm_init]]), orthogonal within 1e-6;
+- **`sos_rotation`** *(optional)* — Rotation of the spatial frequencies (from [[gbsm_init]]), orthogonal within 1e-6;
   omitted = no rotation; `[3, 3]`
 - **`preset`** *(optional)* — Preset of [[gbsm_init]]; default: `"Exp256"`
 - **`floor_id`** *(optional)* — Floor number of the UT per link, ground floor 0 (`n_fl - 1` for the UT heights of TR
@@ -703,13 +703,14 @@ arma::mat quadriga_lib::gbsm_draw(
   `i_freq = -1` when `PerClusterAS_D` and `PerClusterAS_A` differ. Every column keeps its distribution
 - **Floors in 2D mode**: links with equal `floor_id` share one field, fields of different floors are uncorrelated at
   equal horizontal positions (TR 38.901 Table 7.5-6 note 3 and clause 7.6.3.3): exactly for IDs in the same group of
-  `n_coeff` consecutive IDs (0 to `n_coeff - 1`, ...), otherwise up to a random residual of standard deviation
-  `1/sqrt(2·n_coeff)`. With `"dual"`, both devices of a link are on the link's floor
+  `n_sin` consecutive IDs (0 to `n_sin - 1`, ...), otherwise up to a random residual of standard deviation
+  `1/sqrt(2·n_sin)`. With `"dual"`, both devices of a link are on the link's floor
 - **3D mode**: the height separates the floors, so UTs on different floors are correlated by the ACF of their height
   difference. The per-link statistics are the same in both modes
-- **Precision**: the values are within `4e-7 · sqrt(2·n_coeff)` of a double-precision evaluation (`n_coeff` sinusoids
+- **Precision**: the values are within `4e-7 · sqrt(2·n_sin)` of a double-precision evaluation (`n_sin` sinusoids
   per generator); the self-mirrored columns with `"dual"` within about 1.7 times that
-- **Empty sets**: an empty set (`NumClusters = 1`) gives `[n_link, 0]` and accepts any empty `sos_phase`
+- **Empty sets**: with `NumClusters = 1`, the sets `"clsf"` and `"ray"` are empty, give `[n_link, 0]` and accept any empty
+  `sos_phase`; `"cluster"` keeps the 5 columns of the LOS visibility region
 - **Mismatches not detected**: the SOS phases of another set or preset of the same size are not detected
 
 ## See also:
@@ -755,17 +756,17 @@ arma::mat quadriga_lib::gbsm_draw(const std::unordered_map<std::string, double> 
     const arma::mat tx = tx_given ? qd_gbsm_cols(tx_view) : rx;
     qd_gbsm_check_links(&tx, &rx);
     const arma::uword n_link = rx.n_cols;
-    const arma::uword n_coeff = qd_gbsm_n_coeff(preset);
-    if (n_coeff == 0)
+    const arma::uword n_sin = qd_gbsm_n_sin(preset);
+    if (n_sin == 0)
         throw std::invalid_argument("Input 'preset' is not a known preset.");
 
     std::unordered_map<std::string, double> sp = scenpar;
     quadriga_lib::scenpar_validate(sp);
     const arma::uword n_gen = qd_gbsm_n_gen(sp, set_type, set_id);
 
-    // An empty set accepts any empty cube (MATLAB passes zeros(n_coeff, 0, 2) as 0x0x0)
-    if (n_gen == 0 ? phase.n_elem != 0 : (phase.n_rows != n_coeff || phase.n_cols != n_gen || phase.n_slices != 2))
-        throw std::invalid_argument("Input 'sos_phase' must have size [" + std::to_string(n_coeff) + ", " + std::to_string(n_gen) +
+    // An empty set accepts any empty cube (MATLAB passes zeros(n_sin, 0, 2) as 0x0x0)
+    if (n_gen == 0 ? phase.n_elem != 0 : (phase.n_rows != n_sin || phase.n_cols != n_gen || phase.n_slices != 2))
+        throw std::invalid_argument("Input 'sos_phase' must have size [" + std::to_string(n_sin) + ", " + std::to_string(n_gen) +
                                     ", 2] for preset '" + preset + (lsf ? "'." : "' and this set."));
     if (!phase.is_finite())
         throw std::invalid_argument("Input 'sos_phase' must be finite.");

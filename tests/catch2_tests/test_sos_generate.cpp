@@ -368,7 +368,7 @@ TEST_CASE("sos_generate - input validation")
         CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_generate(acf, inf_dist, 4), std::invalid_argument);
         CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_generate(nan_acf, dist, 4), std::invalid_argument);
     }
-    SECTION("n_coeff")
+    SECTION("n_sin")
     {
         CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_generate(acf, dist, 0), std::invalid_argument);
     }
@@ -495,17 +495,17 @@ TEST_CASE("sos_generate - the iteration stops by the documented rules")
     arma::vec dist = arma::regspace(0.0, 1.0, 40.0), acf = arma::exp(-dist / 10.0);
 
     arma::uword n_limit = 0, n_gain = 0, n_nothing = 0;
-    QD_DIAG("\n# diag: sos_generate termination\nn_dim,random_init,n_coeff,passes,last_gain_rel,ended_by\n");
+    QD_DIAG("\n# diag: sos_generate termination\nn_dim,random_init,n_sin,passes,last_gain_rel,ended_by\n");
     for (arma::uword n_dim = 1; n_dim <= 3; ++n_dim)
         for (bool random_init : {true, false})
-            for (arma::uword n_coeff : {4, 24})
+            for (arma::uword n_sin : {4, 24})
             {
                 arma::mat spatial_freq;
                 arma::vec ase;
-                spatial_freq = quadriga_lib::sos_generate(acf, dist, n_coeff, &ase, (arma::mat *)nullptr, n_dim, 7, 0.0, 0.0, 0.0, 3, qdt_flags({{"regular", true}, {"random", random_init}}));
+                spatial_freq = quadriga_lib::sos_generate(acf, dist, n_sin, &ase, (arma::mat *)nullptr, n_dim, 7, 0.0, 0.0, 0.0, 3, qdt_flags({{"regular", true}, {"random", random_init}}));
                 const arma::uword n = ase.n_elem;
                 REQUIRE(n >= 1);
-                INFO("n_dim " << n_dim << ", random_init " << random_init << ", n_coeff " << n_coeff << ", passes " << n);
+                INFO("n_dim " << n_dim << ", random_init " << random_init << ", n_sin " << n_sin << ", passes " << n);
                 CHECK(n <= 1000);
                 for (arma::uword i = 1; i + 1 < n; ++i)
                     CHECK(ase(i - 1) - ase(i) >= 1.0e-6 * ase(i - 1));
@@ -514,7 +514,7 @@ TEST_CASE("sos_generate - the iteration stops by the documented rules")
                     CHECK(last_gain < 1.0e-6);
                 const char *ended = (n == 1000) ? "limit" : (last_gain > 0.0 ? "gain below 1e-6" : "nothing changed");
                 n_limit += (n == 1000) ? 1 : 0, n_gain += (n < 1000 && last_gain > 0.0) ? 1 : 0, n_nothing += (n < 1000 && last_gain == 0.0) ? 1 : 0;
-                QD_DIAG("%llu,%d,%llu,%llu,%.3e,%s\n", (unsigned long long)n_dim, (int)random_init, (unsigned long long)n_coeff, (unsigned long long)n, last_gain, ended);
+                QD_DIAG("%llu,%d,%llu,%llu,%.3e,%s\n", (unsigned long long)n_dim, (int)random_init, (unsigned long long)n_sin, (unsigned long long)n, last_gain, ended);
             }
     // On the platform this was written on the 12 runs end 2 times at the limit, 2 times by the gain rule and
     // 8 times without a change. Which rule ends a run can differ between math libraries, so only the
