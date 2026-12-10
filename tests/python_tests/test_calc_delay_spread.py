@@ -18,6 +18,14 @@ if package_path not in sys.path:
 import quadriga_lib
 
 
+def _pad(x, n):
+    """Stacked form of a list of per-snapshot arrays: zero-padded on the path axis, snapshots on a new last axis"""
+    out = np.zeros(x[0].shape[:-1] + (n, len(x)))
+    for s, v in enumerate(x):
+        out[..., :v.shape[-1], s] = v
+    return out
+
+
 class TestCalcDelaySpread(unittest.TestCase):
 
     def test_basic_single_cir(self):
@@ -140,6 +148,22 @@ class TestCalcDelaySpread(unittest.TestCase):
         ds, _ = quadriga_lib.channel.calc_delay_spread(delays, powers, threshold_dB=np.inf)
         self.assertGreater(ds[0], 0.0)
 
+
+    def test_stacked_input(self):
+        # (n_path, n_snap) arrays of a stacked channel, zero-padded paths, give the values of the list form
+        rng = np.random.default_rng(11)
+        delays = [rng.uniform(0, 1e-6, n) for n in (3, 6, 2)]
+        powers = [rng.uniform(0.1, 1, n) for n in (3, 6, 2)]
+        ref = quadriga_lib.channel.calc_delay_spread(delays, powers)
+        out = quadriga_lib.channel.calc_delay_spread(_pad(delays, 6), _pad(powers, 6))
+        npt.assert_allclose(out[0], ref[0], rtol=1e-12, atol=0)
+        npt.assert_allclose(out[1], ref[1], rtol=1e-12, atol=0)
+        out = quadriga_lib.channel.calc_delay_spread(delays[1], powers[1])  # a 1D array is one snapshot
+        npt.assert_allclose(out[0], ref[0][1:2], rtol=1e-12, atol=0)
+        out = quadriga_lib.channel.calc_delay_spread(tuple(delays), tuple(powers))  # a tuple is a list
+        npt.assert_allclose(out[0], ref[0], rtol=1e-12, atol=0)
+        with self.assertRaisesRegex(ValueError, "Input 'delays' must have at most 2 dimensions, got 3"):
+            quadriga_lib.channel.calc_delay_spread(np.ones((2, 3, 4)), np.ones((2, 3, 4)))
 
 if __name__ == '__main__':
     unittest.main()

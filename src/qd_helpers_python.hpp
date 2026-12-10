@@ -1029,6 +1029,52 @@ static inline std::vector<arma::Cube<dtype>> qd_python_list2vector_Cube(const py
     return output;
 }
 
+// Input of several frames, as a list (or tuple) with one array per frame, or as one array of at most 'max_ndim'
+// dimensions with the frames on the last axis (inverse of qd_python_stack2numpy, e.g. the stacked channel layout);
+// an array with one dimension less is one frame. Returns the array, or None for a list or tuple.
+static inline py::object qd_python_stacked_array(const py::handle &obj, int max_ndim, const std::string &var_name)
+{
+    if (py::isinstance<py::list>(obj) || py::isinstance<py::tuple>(obj))
+        return py::none();
+    py::array array = py::array::ensure(obj);
+    if (!array)
+        throw std::invalid_argument("Input '" + var_name + "' must be a list of arrays or an array.");
+    if (array.ndim() > max_ndim)
+        throw std::invalid_argument("Input '" + var_name + "' must have at most " + std::to_string(max_ndim) +
+                                    " dimensions, got " + std::to_string(array.ndim()) + ".");
+    return std::move(array);
+}
+
+template <typename dtype>
+static inline std::vector<arma::Col<dtype>> qd_python_unstack2vector_Col(const py::handle &obj,
+                                                                         const std::string &var_name)
+{
+    const py::object array = qd_python_stacked_array(obj, 2, var_name);
+    if (array.is_none())
+        return qd_python_list2vector_Col<dtype>(py::list(py::reinterpret_borrow<py::object>(obj)));
+    return qd_python_numpy2arma_vecCol<dtype>(array, var_name);
+}
+
+template <typename dtype>
+static inline std::vector<arma::Mat<dtype>> qd_python_unstack2vector_Mat(const py::handle &obj,
+                                                                         const std::string &var_name)
+{
+    const py::object array = qd_python_stacked_array(obj, 3, var_name);
+    if (array.is_none())
+        return qd_python_list2vector_Mat<dtype>(py::list(py::reinterpret_borrow<py::object>(obj)));
+    return qd_python_numpy2arma_vecMat<dtype>(array);
+}
+
+template <typename dtype>
+static inline std::vector<arma::Cube<dtype>> qd_python_unstack2vector_Cube(const py::handle &obj,
+                                                                           const std::string &var_name)
+{
+    const py::object array = qd_python_stacked_array(obj, 4, var_name);
+    if (array.is_none())
+        return qd_python_list2vector_Cube<dtype>(py::list(py::reinterpret_borrow<py::object>(obj)));
+    return qd_python_numpy2arma_vecCube<dtype>(array);
+}
+
 static inline std::vector<std::string> qd_python_list2vector_Strings(const py::handle &input)
 {
     std::vector<std::string> output;

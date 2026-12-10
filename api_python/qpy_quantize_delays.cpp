@@ -33,10 +33,12 @@ coeff_q, delay_q = quadriga_lib.channel.quantize_delays( coeff, delay, *, tap_sp
 ```
 
 ## Inputs:
-- **`coeff`** — Complex coefficients; list of `n_snap` arrays `(n_rx, n_tx, n_path_s)`, at least one; `n_path_s` may
-  differ between the snapshots, `n_rx` and `n_tx` (>= 1) not
+- **`coeff`** — Complex coefficients; list of `n_snap` arrays `(n_rx, n_tx, n_path_s)`, at least one, or the stacked
+  layout `(n_rx, n_tx, n_path, n_snap)` of a [[channel]]; `n_path_s` may differ between the snapshots, `n_rx` and
+  `n_tx` (>= 1) not
 - **`delay`** — Delays in s; list of `n_snap` arrays `(n_rx, n_tx, n_path_s)` or `(1, 1, n_path_s)`, one of the two
-  forms for all snapshots; finite, above `-tap_spacing / 2` and below `2^31` · `tap_spacing`
+  forms for all snapshots, or `(n_rx, n_tx, n_path, n_snap)` or `(1, 1, n_path, n_snap)`; finite, above
+  `-tap_spacing / 2` and below `2^31` · `tap_spacing`
 - **`tap_spacing`** — Tap spacing in s, > 0 and finite; 5 ns is a sampling rate of 200 MHz; default: 5e-9
 - **`max_taps`** — Largest number of taps of a grid; 0 = unlimited; default: 48
 - **`power_exponent`** — Interpolation exponent $\alpha$, > 0; default: 1.0
@@ -84,15 +86,9 @@ py::tuple quantize_delays(const py::handle &coeff,
 {
     const bool stack_b = qd_python_flag(stack, false, "stack");
 
-    // Convert the complex coefficient list (length = n_snap)
-    if (!py::isinstance<py::list>(coeff))
-        throw std::invalid_argument("Input 'coeff' must be a list.");
-    auto coeff_a = qd_python_list2vector_Cube<std::complex<double>>(py::cast<py::list>(coeff));
-
-    // Convert delay list (ragged path counts allowed)
-    if (!py::isinstance<py::list>(delay))
-        throw std::invalid_argument("Input 'delay' must be a list.");
-    auto delay_a = qd_python_list2vector_Cube<double>(py::cast<py::list>(delay));
+    // Lists (ragged path counts allowed) or stacked arrays with the snapshots on the last axis
+    const auto coeff_a = qd_python_unstack2vector_Cube<std::complex<double>>(coeff, "coeff");
+    const auto delay_a = qd_python_unstack2vector_Cube<double>(delay, "delay");
 
     std::vector<arma::Cube<std::complex<double>>> coeff_q;
     std::vector<arma::Cube<double>> delay_q;

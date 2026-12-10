@@ -17,11 +17,9 @@ Frequency response of a MIMO channel at the given subcarriers
 
 - The frequency response of one snapshot at the subcarriers $k$: $H_k = \sum_l a_l \, e^{-j 2\pi f_k \tau_l}$ with the
   offset $f_k$ = `bandwidth` · `pilot_grid(k)` from the carrier
-- One snapshot is a 3D array; several snapshots are cell arrays with one array per snapshot (`coeff` and `delay`
-  of the same length), computed in parallel; the number of paths may differ between them
-- A channel ([[channel]]) holds the snapshots on the 4th dimension, zero-padded;
-  `num2cell(ch.coeff, [1 2 3])`, and the same for `delay`, gives the cell arrays (the zero-padded paths do not change
-  the result)
+- One snapshot is a 3D array; several snapshots are 4D arrays with the snapshots on the 4th dimension, as in a
+  channel ([[channel]]; zero-padded paths do not change the result), or cell arrays with one array per snapshot
+  (`coeff` and `delay` of the same length), where the number of paths may differ; snapshots are computed in parallel
 - For a multi-frequency channel and absolute carrier frequencies, use [[freq_response_mf]]
 - Precision: the phase is reduced to one period in double precision; sin / cos, coefficients and sums are single
   precision
@@ -32,9 +30,9 @@ hmat = quadriga_lib.freq_response( coeff, delay, pilot_grid, bandwidth, i_snap, 
 ```
 
 ## Inputs:
-- **`coeff`** — Complex coefficients; `[n_rx, n_tx, n_path]`, or a cell array of length `n_snap` with one such array
-  per snapshot
-- **`delay`** — Delays in s; `[n_rx, n_tx, n_path]` or `[1, 1, n_path]`, or a cell array as `coeff`
+- **`coeff`** — Complex coefficients; `[n_rx, n_tx, n_path, n_snap]`, or a cell array of length `n_snap` with one
+  `[n_rx, n_tx, n_path]` array per snapshot
+- **`delay`** — Delays in s; `[n_rx, n_tx, n_path, n_snap]` or `[1, 1, n_path, n_snap]`, or a cell array as `coeff`
 - **`pilot_grid`** — Subcarrier positions relative to the bandwidth, finite: 0 = carrier, 1 = carrier + `bandwidth`;
   `[n_carrier, 1]`
 - **`bandwidth`** — Bandwidth in Hz, finite and >= 0
@@ -60,8 +58,8 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     if (nlhs > 1)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
 
-    // One snapshot as a 3D array or a batch as cell arrays; coefficients of class double (complex) and delays of class
-    // double are not copied
+    // A batch as cell arrays, one snapshot as a 3D array, or the stacked layout as 4D arrays; in cell arrays,
+    // coefficients of class double (complex) and delays of class double are not copied
     std::vector<arma::cx_cube> coeff;
     std::vector<arma::cube> delay;
     auto get_coeff = [&](const mxArray *a, const char *name)
@@ -77,6 +75,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         qd_mex_check_input(a, name, 3);
         return qd_mex_get_Cube<double>(a, false, name);
     };
+
     if (mxIsCell(prhs[0]) || mxIsCell(prhs[1]))
     {
         const char *error = "Inputs 'coeff' and 'delay' must both be cell arrays.";
@@ -86,10 +85,21 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
             get_coeff(mxGetCell(prhs[0], (mwIndex)i), "coeff");
         delay = qd_mex_read_cell<arma::cube>(prhs[1], "delay", error, get_delay);
     }
-    else
+    else // One snapshot (3D) or the stacked layout of a channel (4D, snapshots on the 4th dimension)
     {
-        get_coeff(prhs[0], "coeff");
-        delay.push_back(get_delay(prhs[1], "delay"));
+        qd_mex_get_complex_CubeVec<double>(prhs[0], "coeff", coeff);
+        delay = qd_mex_matlab2vector_Cube<double>(prhs[1], 3, "delay");
+        auto no_paths = [](const mxArray *a, auto &out) // No paths: one empty cube per snapshot
+        {
+            const mwSize *d = mxGetDimensions(a);
+            const mwSize nd = mxGetNumberOfDimensions(a);
+            if (out.empty())
+            {
+                using cube = typename std::decay_t<decltype(out)>::value_type;
+                out.resize(nd > 3 ? d[3] : 1, cube(d[0], d[1], nd > 2 ? d[2] : 1));
+            }
+        };
+        no_paths(prhs[0], coeff), no_paths(prhs[1], delay);
     }
 
     const auto pilot_grid = qd_mex_get_Col<double>(prhs[2], false, "pilot_grid");

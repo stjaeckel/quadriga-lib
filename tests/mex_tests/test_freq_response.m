@@ -101,8 +101,24 @@ assertEqual( size(h_v), [4 3 21 2] );
 assertEqual( h_v(:,:,:,1), hmat );
 assertEqual( h_v(:,:,:,2), h_1 );
 
+%% Stacked layout: snapshots on the 4th dimension, zero-padded paths, as in a channel struct
+cf_s = zeros(4, 3, 2, 2); cf_s(:,:,:,1) = coeff; cf_s(:,:,1,2) = coeff(:,:,1);
+dl_s = zeros(1, 1, 2, 2); dl_s(:,:,:,1) = delay; dl_s(1,1,1,2) = delay(2);
+h_v = quadriga_lib.freq_response( { coeff, coeff(:,:,1) }, { delay, delay(2) }, pilots, fc );
+assertElementsAlmostEqual( quadriga_lib.freq_response( cf_s, dl_s, pilots, fc ), h_v, 'absolute', 1e-12 );
+assertElementsAlmostEqual( quadriga_lib.freq_response( single(cf_s), single(dl_s), pilots, fc ), h_v, 'absolute', 1e-5 );
+assertElementsAlmostEqual( quadriga_lib.freq_response( real(cf_s), dl_s, pilots, fc ), ...
+    quadriga_lib.freq_response( complex(real(cf_s)), dl_s, pilots, fc ), 'absolute', 1e-12 );
+
+% No paths: zeros, also in the stacked layout
+assertEqual( quadriga_lib.freq_response( zeros(4, 3, 0), zeros(1, 1, 0), pilots, fc ), zeros(4, 3, 21) );
+assertEqual( quadriga_lib.freq_response( zeros(4, 3, 0, 2), zeros(1, 1, 0, 2), pilots, fc ), zeros(4, 3, 21, 2) );
+assertElementsAlmostEqual( quadriga_lib.freq_response( cf_s, dl_s, pilots, fc, [2 1 2] ), h_v(:,:,:,[2 1 2]), 'absolute', 1e-12 );
+assertElementsAlmostEqual( quadriga_lib.freq_response( cf_s, repmat(dl_s, 4, 3), pilots, fc ), h_v, 'absolute', 1e-12 );
+
 %% Errors
-assert_throws( @() quadriga_lib.freq_response( cat(4, coeff, coeff), delay, pilots, fc ), 'more than 3 dimensions' );
+assert_throws( @() quadriga_lib.freq_response( cat(4, coeff, coeff), delay, pilots, fc ), 'same number of snapshots' );
+assert_throws( @() quadriga_lib.freq_response( cat(5, coeff, coeff), delay, pilots, fc ), 'more than 4 dimensions' );
 assert_throws( @() quadriga_lib.freq_response( cf, delay, pilots, fc ), 'must both be cell arrays' );
 assert_throws( @() quadriga_lib.freq_response( coeff, dl, pilots, fc ), 'must both be cell arrays' );
 if ~exist('OCTAVE_VERSION', 'builtin') % Octave has no complex integers

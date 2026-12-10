@@ -94,13 +94,60 @@ class test_case(unittest.TestCase):
             with self.assertRaises(TypeError):
                 channel.freq_response(**kw)
 
-    def test_error_delay_not_list(self):
-        with self.assertRaisesRegex(ValueError, "Input 'delay' must be a list"):
-            channel.freq_response([np.zeros((1, 1, 1), dtype=complex)], np.zeros((1, 1, 1)), PG, 1e6)
+    # ---- Stacked layout ----
 
-    def test_error_coeff_not_list(self):
+    def test_stacked_tr38901(self):
+        # A moving terminal generated with stack=True gives the response of the same channel with stack=False
+        iso = quadriga_lib.arrayant.generate_antenna("iso")
+        kw = dict(n_ut=0, seed=1, grid=0, indoor=0, ut_pos=np.array([[50.0], [0.0], [1.5]]), time_grid=[0.1, 0.01])
+        cs = quadriga_lib.channel.tr38901(iso, iso, "UMa", 3.5e9, stack=True, **kw)[0][0]
+        cl = quadriga_lib.channel.tr38901(iso, iso, "UMa", 3.5e9, **kw)[0][0]
+        self.assertEqual(cs["coeff"].ndim, 4)
+        pg = np.linspace(-0.5, 0.5, 64)
+        ref = channel.freq_response(cl["coeff"], cl["delay"], pg, 20e6)
+        npt.assert_allclose(channel.freq_response(cs["coeff"], cs["delay"], pg, 20e6), ref, rtol=0, atol=1e-6 * np.abs(ref).max())
+
+    def test_stacked_padded_and_i_snap(self):
+        # Ragged paths zero-padded on the last axis; shared delays (1, 1, n_path, n_snap); i_snap along the last axis
+        rng = np.random.default_rng(3)
+        n_p = (3, 5, 2)
+        cl = [rng.standard_normal((2, 3, n)) + 1j * rng.standard_normal((2, 3, n)) for n in n_p]
+        dl = [rng.uniform(0, 300e-9, (1, 1, n)) for n in n_p]
+        cs = np.zeros((2, 3, 5, 3), dtype=complex)
+        ds = np.zeros((1, 1, 5, 3))
+        for s in range(3):
+            cs[:, :, :n_p[s], s], ds[:, :, :n_p[s], s] = cl[s], dl[s]
+        pg = np.linspace(0, 1, 16)
+        for i_snap in (None, [2, 0, 2]):
+            ref = channel.freq_response(cl, dl, pg, 50e6, i_snap=i_snap)
+            npt.assert_allclose(channel.freq_response(cs, ds, pg, 50e6, i_snap=i_snap), ref, rtol=0, atol=1e-5)
+            npt.assert_allclose(channel.freq_response(cs, list(np.moveaxis(ds, -1, 0)), pg, 50e6, i_snap=i_snap), ref, rtol=0,
+                                atol=1e-5)  # mixed forms
+        # Tuples are lists; a sliced, non-contiguous view and complex64 work as well
+        ref = channel.freq_response(cl, dl, pg, 50e6)
+        npt.assert_allclose(channel.freq_response(tuple(cl), tuple(dl), pg, 50e6), ref, rtol=0, atol=1e-5)
+        cs2 = np.repeat(cs, 2, axis=3)[..., ::2]
+        npt.assert_allclose(channel.freq_response(cs2.astype(np.complex64), ds, pg, 50e6), ref, rtol=0, atol=1e-4)
+        # A 3D array is one snapshot
+        ref = channel.freq_response(cl, dl, pg, 50e6, i_snap=[1])
+        npt.assert_allclose(channel.freq_response(cl[1], dl[1], pg, 50e6), ref, rtol=0, atol=1e-5)
+
+    def test_error_stacked_snapshot_mismatch(self):
+        with self.assertRaisesRegex(ValueError, "Inputs 'coeff' and 'delay' must have the same length"):
+            channel.freq_response(np.zeros((1, 1, 2, 3), dtype=complex), np.zeros((1, 1, 2, 2)), PG, 1e6)
+        with self.assertRaisesRegex(ValueError, "Inputs 'coeff' and 'delay' must have the same length"):
+            channel.freq_response(np.zeros((1, 1, 2, 3), dtype=complex), [np.zeros((1, 1, 2))], PG, 1e6)
+
+    def test_error_stacked_ndim(self):
+        with self.assertRaisesRegex(ValueError, "Input 'coeff' must hold 3D arrays, got 2D"):
+            channel.freq_response(np.zeros((1, 2), dtype=complex), np.zeros((1, 2)), PG, 1e6)
+        with self.assertRaisesRegex(ValueError, "Input 'coeff' must have at most 4 dimensions, got 5"):
+            channel.freq_response(np.zeros((1, 1, 2, 3, 1), dtype=complex), np.zeros((1, 1, 2, 3)), PG, 1e6)
+
+    def test_error_mf_not_list(self):
+        # freq_response_mf has no stacked layout: its per-snapshot item is already 4D
         with self.assertRaisesRegex(ValueError, "Input 'coeff' must be a list"):
-            channel.freq_response(np.zeros((1, 1, 1), dtype=complex), [np.zeros((1, 1, 1))], PG, 1e6)
+            channel.freq_response_mf(np.zeros((1, 1, 1, 1), dtype=complex), [np.zeros((1, 1, 1))], [1e9], [1e9])
 
     def test_error_delay_length_mismatch(self):
         c = [np.zeros((1, 1, 1), dtype=complex)] * 2

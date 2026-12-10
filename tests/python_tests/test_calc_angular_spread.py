@@ -18,6 +18,14 @@ if package_path not in sys.path:
 import quadriga_lib
 
 
+def _pad(x, n):
+    """Stacked form of a list of per-snapshot arrays: zero-padded on the path axis, snapshots on a new last axis"""
+    out = np.zeros(x[0].shape[:-1] + (n, len(x)))
+    for s, v in enumerate(x):
+        out[..., :v.shape[-1], s] = v
+    return out
+
+
 class test_case(unittest.TestCase):
 
     def test_single_path_zero_spread(self):
@@ -222,6 +230,20 @@ class test_case(unittest.TestCase):
                 quadriga_lib.channel.calc_angular_spread(az, el, pw, definition=definition)
             self.assertIn("'definition'", str(ctx.exception))
 
+
+    def test_stacked_input(self):
+        # (n_path, n_snap) arrays of a stacked channel, zero-padded paths, give the spreads of the list form
+        rng = np.random.default_rng(13)
+        n_p = (2, 5, 3)
+        az = [rng.uniform(-np.pi, np.pi, n) for n in n_p]
+        el = [rng.uniform(-1, 1, n) for n in n_p]
+        pw = [rng.uniform(0.1, 1, n) for n in n_p]
+        for flags in (None, ["rotate", "bank"]):
+            ref = quadriga_lib.channel.calc_angular_spread(az, el, pw, flags=flags)
+            out = quadriga_lib.channel.calc_angular_spread(_pad(az, 5), _pad(el, 5), _pad(pw, 5), flags=flags)
+            for k in range(3):
+                npt.assert_allclose(out[k], ref[k], rtol=0, atol=1e-10)
+            self.assertEqual(len(out[3]), 3)  # rotated angles: list of n_snap arrays (n_path,)
 
 class test_defaults(unittest.TestCase):
 

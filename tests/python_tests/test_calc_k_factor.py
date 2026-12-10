@@ -18,6 +18,14 @@ if package_path not in sys.path:
 import quadriga_lib
 
 
+def _pad(x, n):
+    """Stacked form of a list of per-snapshot arrays: zero-padded on the path axis, snapshots on a new last axis"""
+    out = np.zeros(x[0].shape[:-1] + (n, len(x)))
+    for s, v in enumerate(x):
+        out[..., :v.shape[-1], s] = v
+    return out
+
+
 class test_case(unittest.TestCase):
 
     def test_basic_functionality(self):
@@ -184,6 +192,19 @@ class test_case(unittest.TestCase):
             quadriga_lib.channel.calc_k_factor(powers, path_length, tx_pos, rx_pos, flags=["strongest", "first"])
         with self.assertRaisesRegex(ValueError, "unknown flag 'los'"):
             quadriga_lib.channel.calc_k_factor(powers, path_length, tx_pos, rx_pos, flags="los")
+
+    def test_stacked_input(self):
+        """(n_path, n_snap) arrays of a stacked channel, zero-padded paths, give the values of the list form"""
+        tx_pos = np.array([[0.0], [0.0], [10.0]])
+        rx_pos = np.array([[30.0, 40.0], [0.0, 0.0], [1.5, 1.5]])
+        d = np.linalg.norm(rx_pos - tx_pos, axis=0)
+        powers = [np.array([1.0, 0.3, 0.2]), np.array([0.5, 0.4, 0.1, 0.1, 0.05])]
+        path_length = [np.array([d[0], d[0] + 20, d[0] + 35]), np.array([d[1], d[1] + 5, d[1] + 9, d[1] + 40, d[1] + 60])]
+        for flags in (None, "strongest"):
+            ref = quadriga_lib.channel.calc_k_factor(powers, path_length, tx_pos, rx_pos, flags=flags)
+            out = quadriga_lib.channel.calc_k_factor(_pad(powers, 5), _pad(path_length, 5), tx_pos, rx_pos, flags=flags)
+            npt.assert_allclose(out[0], ref[0], rtol=1e-12, atol=0)
+            npt.assert_allclose(out[1], ref[1], rtol=1e-12, atol=0)
 
 if __name__ == '__main__':
     unittest.main()

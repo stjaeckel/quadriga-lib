@@ -18,6 +18,14 @@ if package_path not in sys.path:
 import quadriga_lib
 
 
+def _pad(x, n):
+    """Stacked form of a list of per-snapshot arrays: zero-padded on the path axis, snapshots on a new last axis"""
+    out = np.zeros(x[0].shape[:-1] + (n, len(x)))
+    for s, v in enumerate(x):
+        out[..., :v.shape[-1], s] = v
+    return out
+
+
 class test_case(unittest.TestCase):
 
     def test_basic_nlos_xpr(self):
@@ -219,6 +227,22 @@ class test_case(unittest.TestCase):
         npt.assert_allclose(xpr[0, 0], 5.0, rtol=1e-12)
         xpr, _ = quadriga_lib.channel.calc_xpr(pw, [M], pl, tx, rx, flags="first")
         self.assertTrue(np.isinf(xpr[0, 0]))
+
+    def test_stacked_input(self):
+        """Stacked arrays, (n_path, n_snap) and polmat (8, n_path, n_snap), zero-padded paths, give the list form"""
+        rng = np.random.default_rng(12)
+        tx = np.array([[0.0], [0.0], [0.0]])
+        rx = np.array([[10.0, 12.0], [0.0, 0.0], [0.0, 0.0]])
+        n_p = (2, 4)
+        pw = [rng.uniform(0.1, 1, n) for n in n_p]
+        M = [rng.standard_normal((8, n)) for n in n_p]
+        pl = [np.r_[10.0, rng.uniform(12, 30, n_p[0] - 1)], np.r_[12.0, rng.uniform(14, 30, n_p[1] - 1)]]
+        ref = quadriga_lib.channel.calc_xpr(pw, M, pl, tx, rx)
+        out = quadriga_lib.channel.calc_xpr(_pad(pw, 4), _pad(M, 4), _pad(pl, 4), tx, rx)
+        npt.assert_allclose(out[0], ref[0], rtol=1e-12, atol=0)
+        npt.assert_allclose(out[1], ref[1], rtol=1e-12, atol=0)
+        with self.assertRaisesRegex(ValueError, "Input 'polmat' must have at most 3 dimensions, got 4"):
+            quadriga_lib.channel.calc_xpr(_pad(pw, 4), _pad(M, 4)[..., None], _pad(pl, 4), tx, rx)
 
 if __name__ == '__main__':
     unittest.main()

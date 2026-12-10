@@ -36,6 +36,41 @@ static inline qd_python_item<dtype> qd_python_get_item(const py::handle &obj)
     return item;
 }
 
+// The snapshots of 'coeff' or 'delay': list (or tuple) items, or the frames of one array with the snapshots on the
+// last axis (stacked layout; 3D is one snapshot). Reading them needs the GIL.
+namespace
+{
+    template <typename dtype>
+    struct qd_python_snapshots
+    {
+        py::list list;
+        qd_python_item<dtype> stacked; // Whole array, if not a list
+        bool is_list = true;
+        size_t n = 0;
+
+        qd_python_snapshots(const py::handle &obj, bool allow_stack, const std::string &name)
+        {
+            is_list = py::isinstance<py::list>(obj) || py::isinstance<py::tuple>(obj);
+            if (is_list)
+                list = py::list(py::reinterpret_borrow<py::object>(obj)), n = list.size();
+            else if (!allow_stack)
+                throw std::invalid_argument("Input '" + name + "' must be a list.");
+            else
+                stacked = qd_python_get_item<dtype>(qd_python_stacked_array(obj, 4, name)), n = stacked.n_frames;
+        }
+
+        qd_python_item<dtype> operator[](size_t j) const
+        {
+            if (is_list)
+                return qd_python_get_item<dtype>(list[j]);
+            qd_python_item<dtype> item = stacked;
+            item.data += j * stacked.stride_frames;
+            item.n_frames = 1, item.ndim = std::min(item.ndim, 3);
+            return item;
+        }
+    };
+}
+
 /*!SECTION
 Channel data and processing
 SECTION!*/
@@ -46,7 +81,8 @@ Frequency response of a MIMO channel at the given subcarriers
 
 - The frequency response of one snapshot at the subcarriers $k$: $H_k = \sum_l a_l \, e^{-j 2\pi f_k \tau_l}$ with the
   offset $f_k$ = `bandwidth` · `pilot_grid[k]` from the carrier
-- The snapshots are list items, computed in parallel; the number of paths may differ between them
+- The snapshots are list items, or the last axis of the stacked layout of a [[channel]] (zero-padded paths do not
+  change the result); they are computed in parallel, the number of paths may differ between list items
 - For a multi-frequency channel and absolute carrier frequencies, use [[freq_response_mf]]
 - Precision: the phase is reduced to one period in double precision; sin / cos, coefficients and sums are single
   precision
@@ -57,8 +93,9 @@ hmat = quadriga_lib.channel.freq_response( coeff, delay, pilot_grid, bandwidth, 
 ```
 
 ## Inputs:
-- **`coeff`** — Complex coefficients; list of `n_snap` arrays `(n_rx, n_tx, n_path)`
-- **`delay`** — Delays in s; list of `n_snap` arrays `(n_rx, n_tx, n_path)` or `(1, 1, n_path)`
+- **`coeff`** — Complex coefficients; list of `n_snap` arrays `(n_rx, n_tx, n_path)`, or `(n_rx, n_tx, n_path, n_snap)`
+- **`delay`** — Delays in s; list of `n_snap` arrays `(n_rx, n_tx, n_path)` or `(1, 1, n_path)`, or
+  `(n_rx, n_tx, n_path, n_snap)` or `(1, 1, n_path, n_snap)`
 - **`pilot_grid`** — Subcarrier positions relative to the bandwidth, finite: 0 = carrier, 1 = carrier + `bandwidth`;
   `(n_carrier,)`; `np.linspace(0, 1, n)` gives `n` evenly spaced carriers
 - **`bandwidth`** — Bandwidth in Hz, finite and >= 0
@@ -77,25 +114,24 @@ hmat = quadriga_lib.channel.freq_response( coeff, delay, pilot_grid, bandwidth, 
 - [[quantize_delays]] (delays on a tap grid, for time-domain processing)
 MD!*/
 
-// Reads the snapshot lists 'coeff' and 'delay' of both baseband wrappers. Only the selected snapshots are read and
-// converted, the others stay empty and are not read by C++. 'n_freq' = 0: 3D coefficient items (one cube each);
-// else 4D items with n_freq frames, or 3D items for n_freq = 1. Of a 4D delay item only frame 0 is used (C++ reads
-// only delay[0]). The checks here are those the 4D output needs; C++ checks the rest, also an empty list. Parallel
-// from 2 MiB of input (measured: 1.5 MiB is copied faster on one thread, 2 MiB 2.7x and 4 MiB 6x faster on 32 threads).
+// Reads the snapshots 'coeff' and 'delay' of both baseband wrappers (stacked arrays for freq_response only). Only
+// the selected snapshots are read and converted, the others stay empty and are not read by C++. 'n_freq' = 0: 3D
+// coefficient items (one cube each); else 4D items with n_freq frames, or 3D items for n_freq = 1. Of a 4D delay item
+// only frame 0 is used (C++ reads only delay[0]). The checks here are those the 4D output needs; C++ checks the rest,
+// also an empty list. Parallel from 2 MiB of input (measured: 1.5 MiB is copied faster on one thread, 2 MiB 2.7x
+// and 4 MiB 6x faster on 32 threads).
 static void qd_python_baseband_read(const py::handle &coeff, const py::handle &delay, const py::handle &i_snap,
                                     size_t n_freq, arma::uvec &snap,
                                     std::vector<std::vector<arma::Cube<std::complex<double>>>> &c,
                                     std::vector<std::vector<arma::Cube<double>>> &dl,
                                     arma::uword &n_rx, arma::uword &n_tx)
 {
-    if (!py::isinstance<py::list>(coeff))
-        throw std::invalid_argument("Input 'coeff' must be a list.");
-    if (!py::isinstance<py::list>(delay))
-        throw std::invalid_argument("Input 'delay' must be a list.");
-    const py::list coeff_list = py::reinterpret_borrow<py::list>(coeff), delay_list = py::reinterpret_borrow<py::list>(delay);
+    // Stacked arrays only for single-frequency coefficients: a multi-frequency item is already 4D
+    const qd_python_snapshots<std::complex<double>> coeff_s(coeff, n_freq == 0, "coeff");
+    const qd_python_snapshots<double> delay_s(delay, n_freq == 0, "delay");
 
-    const size_t n_snap_total = coeff_list.size();
-    if (delay_list.size() != n_snap_total)
+    const size_t n_snap_total = coeff_s.n;
+    if (delay_s.n != n_snap_total)
         throw std::invalid_argument("Inputs 'coeff' and 'delay' must have the same length.");
 
     snap = qd_snapshot_list(qd_python_numpy2arma_Col<arma::uword>(i_snap, true, false, "i_snap"), n_snap_total);
@@ -106,7 +142,7 @@ static void qd_python_baseband_read(const py::handle &coeff, const py::handle &d
     std::vector<qd_python_item<std::complex<double>>> c_item(n_src);
     std::vector<qd_python_item<double>> dl_item(n_src);
     for (size_t k = 0; k < n_src; ++k)
-        c_item[k] = qd_python_get_item<std::complex<double>>(coeff_list[src[k]]), dl_item[k] = qd_python_get_item<double>(delay_list[src[k]]);
+        c_item[k] = coeff_s[src[k]], dl_item[k] = delay_s[src[k]];
 
     const int ndim = (n_freq == 0) ? 3 : 4;
     const size_t n_frame = (n_freq == 0) ? 1 : n_freq;

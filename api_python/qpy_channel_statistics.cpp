@@ -40,7 +40,8 @@ azimuth_spread, elevation_spread, orientation, phi, theta = quadriga_lib.channel
 
 ## Inputs:
 - **`az`** — Path azimuths in rad: list of arrays, one per snapshot, each with one value per path; at least one snapshot
-  and one path per snapshot; the number of paths may differ between the snapshots
+  and one path per snapshot; the number of paths may differ between the snapshots; or `(n_path, n_snap)`, the stacked
+  layout of a [[channel]]
 - **`el`** — Path elevations in rad; like `az`
 - **`powers`** — Path powers, linear, with a positive sum per snapshot; like `az`
 - **`definition`** — Definition of the two spreads: `"rms"`, `"25.996"` or `"38.901"`; default: `"rms"` (also for `""`)
@@ -56,7 +57,7 @@ azimuth_spread, elevation_spread, orientation, phi, theta = quadriga_lib.channel
 - **`orientation`** — Euler angles (bank, tilt, heading) in rad of an antenna pointing at the mean
   direction (a positive tilt points down), zero without `"rotate"`; `(3, n_snap)`
 - **`phi`** — Path azimuths in rad in the frame of that antenna (as [[interpolate_pattern]]
-  returns them), the input `az` without `"rotate"`; list of arrays, one per snapshot, like `az`
+  returns them), the input `az` without `"rotate"`; list of arrays, one per snapshot
 - **`theta`** — Path elevations in rad in that frame, the input `el` without `"rotate"`; like `phi`
 
 ## See also:
@@ -64,18 +65,18 @@ azimuth_spread, elevation_spread, orientation, phi, theta = quadriga_lib.channel
 - [[interpolate_pattern]] (antenna response in the rotated frame)
 MD!*/
 
-py::tuple calc_angular_spread(py::list az,
-                              py::list el,
-                              py::list powers,
+py::tuple calc_angular_spread(const py::handle &az,
+                              const py::handle &el,
+                              const py::handle &powers,
                               const std::string &definition,
                               py::handle flags,
                               double quantize_deg)
 {
     const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
 
-    std::vector<arma::vec> az_a = qd_python_list2vector_Col<double>(az);
-    std::vector<arma::vec> el_a = qd_python_list2vector_Col<double>(el);
-    std::vector<arma::vec> powers_a = qd_python_list2vector_Col<double>(powers);
+    std::vector<arma::vec> az_a = qd_python_unstack2vector_Col<double>(az, "az");
+    std::vector<arma::vec> el_a = qd_python_unstack2vector_Col<double>(el, "el");
+    std::vector<arma::vec> powers_a = qd_python_unstack2vector_Col<double>(powers, "powers");
 
     arma::vec elevation_spread;
     arma::mat orientation;
@@ -128,10 +129,11 @@ xpr, pg = quadriga_lib.channel.calc_xpr( powers, polmat, path_length, tx_pos, rx
 ```
 
 ## Inputs:
-- **`powers`** — Path powers $p_l$, linear; list of `n_snap` arrays `(n_path,)`; `n_path` may differ between the
-  snapshots
-- **`polmat`** — Polarization transfer matrices, magnitudes below about 1e18; list of `n_snap` arrays `(8, n_path)`
-- **`path_length`** — Path lengths in [m]; list of `n_snap` arrays `(n_path,)`
+- **`powers`** — Path powers $p_l$, linear; list of `n_snap` arrays `(n_path,)`, or `(n_path, n_snap)`, the stacked
+  layout of a [[channel]]; `n_path` may differ between list items
+- **`polmat`** — Polarization transfer matrices, magnitudes below about 1e18; list of `n_snap` arrays `(8, n_path)`,
+  or `(8, n_path, n_snap)`
+- **`path_length`** — Path lengths in [m]; like `powers`
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in [m]; `(3, n_snap)`, `(3,)` or `(1, 3)`
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
   `None` = none
@@ -166,9 +168,9 @@ xpr, pg = quadriga_lib.channel.calc_xpr( powers, polmat, path_length, tx_pos, rx
 - [[channel.spherical]] (polarization transfer matrices of the paths)
 MD!*/
 
-py::tuple calc_xpr(py::list powers,
-                   py::list polmat,
-                   py::list path_length,
+py::tuple calc_xpr(const py::handle &powers,
+                   const py::handle &polmat,
+                   const py::handle &path_length,
                    const py::array_t<double> &tx_pos,
                    const py::array_t<double> &rx_pos,
                    py::handle flags,
@@ -176,9 +178,9 @@ py::tuple calc_xpr(py::list powers,
 {
     const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
 
-    std::vector<arma::vec> powers_a = qd_python_list2vector_Col<double>(powers);
-    std::vector<arma::mat> polmat_a = qd_python_list2vector_Mat<double>(polmat);
-    std::vector<arma::vec> path_length_a = qd_python_list2vector_Col<double>(path_length);
+    std::vector<arma::vec> powers_a = qd_python_unstack2vector_Col<double>(powers, "powers");
+    std::vector<arma::mat> polmat_a = qd_python_unstack2vector_Mat<double>(polmat, "polmat");
+    std::vector<arma::vec> path_length_a = qd_python_unstack2vector_Col<double>(path_length, "path_length");
     arma::mat tx_pos_a = qd_python_numpy2arma_Mat<double>(tx_pos, true);
     arma::mat rx_pos_a = qd_python_numpy2arma_Mat<double>(rx_pos, true);
 
@@ -212,8 +214,8 @@ ds, mean_delay = quadriga_lib.channel.calc_delay_spread( delays, powers, *, thre
 
 ## Inputs:
 - **`delays`** — Path delays in s; list of `n_snap` arrays `(n_path,)`, at least one snapshot and one path per
-  snapshot; `n_path` may differ between the snapshots
-- **`powers`** — Path powers, linear; list of `n_snap` arrays `(n_path,)`
+  snapshot, or `(n_path, n_snap)`, the stacked layout of a [[channel]]; `n_path` may differ between list items
+- **`powers`** — Path powers, linear; like `delays`
 - **`threshold_dB`** — Power range in dB below the strongest path that is kept, > 0; Inf: all paths; default: 100.0
 - **`granularity`** — Spacing of the delay grid in s, finite and >= 0; 0 = no grid; with a grid, all
   delays must be finite and their span must be below $2^{53}$ grid steps; default: 0.0
@@ -227,13 +229,13 @@ ds, mean_delay = quadriga_lib.channel.calc_delay_spread( delays, powers, *, thre
 - [[calc_angular_spread]] (angular spreads)
 MD!*/
 
-py::tuple calc_delay_spread(py::list delays,
-                            py::list powers,
+py::tuple calc_delay_spread(const py::handle &delays,
+                            const py::handle &powers,
                             double threshold_dB,
                             double granularity)
 {
-    std::vector<arma::vec> delays_a = qd_python_list2vector_Col<double>(delays);
-    std::vector<arma::vec> powers_a = qd_python_list2vector_Col<double>(powers);
+    std::vector<arma::vec> delays_a = qd_python_unstack2vector_Col<double>(delays, "delays");
+    std::vector<arma::vec> powers_a = qd_python_unstack2vector_Col<double>(powers, "powers");
 
     arma::vec mean_delay;
     const arma::vec ds = quadriga_lib::calc_delay_spread<double>(delays_a, powers_a, threshold_dB, granularity, &mean_delay);
@@ -261,9 +263,9 @@ kf, pg = quadriga_lib.channel.calc_k_factor( powers, path_length, tx_pos, rx_pos
 ```
 
 ## Inputs:
-- **`powers`** — Path powers, linear; list of `n_snap` arrays `(n_path,)`, at least one snapshot; `n_path` may differ
-  between the snapshots
-- **`path_length`** — Path lengths in [m]; list of `n_snap` arrays `(n_path,)`
+- **`powers`** — Path powers, linear; list of `n_snap` arrays `(n_path,)`, at least one snapshot, or
+  `(n_path, n_snap)`, the stacked layout of a [[channel]]; `n_path` may differ between list items
+- **`path_length`** — Path lengths in [m]; like `powers`
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in [m]; `(3, n_snap)`, `(3,)` or `(1, 3)`
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)), at most
   one; default: `None` = none
@@ -280,8 +282,8 @@ kf, pg = quadriga_lib.channel.calc_k_factor( powers, path_length, tx_pos, rx_pos
 - [[calc_delay_spread]] (delay spread of the same paths)
 MD!*/
 
-py::tuple calc_k_factor(py::list powers,
-                        py::list path_length,
+py::tuple calc_k_factor(const py::handle &powers,
+                        const py::handle &path_length,
                         const py::array_t<double> &tx_pos,
                         const py::array_t<double> &rx_pos,
                         py::handle flags,
@@ -289,8 +291,8 @@ py::tuple calc_k_factor(py::list powers,
 {
     const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
 
-    std::vector<arma::vec> powers_a = qd_python_list2vector_Col<double>(powers);
-    std::vector<arma::vec> path_length_a = qd_python_list2vector_Col<double>(path_length);
+    std::vector<arma::vec> powers_a = qd_python_unstack2vector_Col<double>(powers, "powers");
+    std::vector<arma::vec> path_length_a = qd_python_unstack2vector_Col<double>(path_length, "path_length");
     arma::mat tx_pos_a = qd_python_numpy2arma_Mat<double>(tx_pos, true);
     arma::mat rx_pos_a = qd_python_numpy2arma_Mat<double>(rx_pos, true);
 

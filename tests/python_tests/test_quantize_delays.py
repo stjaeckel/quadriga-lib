@@ -482,8 +482,29 @@ class test_quantize_delays(unittest.TestCase):
             quadriga_lib.channel.quantize_delays(None, dl)
         with self.assertRaises(TypeError):  # split coeff_re / coeff_im inputs are not accepted
             quadriga_lib.channel.quantize_delays(coeff_re=[np.ones((1, 1, 2))], coeff_im=[np.zeros((1, 1, 2))], delay=dl)
-        with self.assertRaises(ValueError):  # not a list
-            quadriga_lib.channel.quantize_delays(coeff[0], dl)
+        with self.assertRaisesRegex(ValueError, "must have the same length"):  # 4D: last axes differ
+            quadriga_lib.channel.quantize_delays(np.ones((1, 1, 2, 3)) + 0j, np.zeros((1, 1, 2, 2)))
+
+    def test_stacked_input(self):
+        """The stacked layout (snapshots on the last axis, zero-padded paths) gives the taps of the list form."""
+        rng = np.random.default_rng(5)
+        n_p = (3, 5)
+        cl = [rng.standard_normal((2, 2, n)) + 1j * rng.standard_normal((2, 2, n)) for n in n_p]
+        dl = [np.sort(rng.uniform(0, 200e-9, (1, 1, n)), axis=2) * np.ones((2, 2, 1)) for n in n_p]
+        cs = np.zeros((2, 2, 5, 2), dtype=complex)
+        ds = np.zeros((2, 2, 5, 2))
+        for s in range(2):
+            cs[:, :, :n_p[s], s], ds[:, :, :n_p[s], s] = cl[s], dl[s]
+        for fix_taps in (0, 1, 2, 3):
+            ref = quadriga_lib.channel.quantize_delays(cl, dl, fix_taps=fix_taps, stack=True)
+            out = quadriga_lib.channel.quantize_delays(cs, ds, fix_taps=fix_taps, stack=True)
+            self.assertEqual(out[0].shape, ref[0].shape)
+            npt.assert_allclose(out[0], ref[0], rtol=0, atol=1e-12)
+            npt.assert_allclose(out[1], ref[1], rtol=0, atol=1e-20)
+        # A 3D array is one snapshot
+        out = quadriga_lib.channel.quantize_delays(cl[1], dl[1])
+        ref = quadriga_lib.channel.quantize_delays([cl[1]], [dl[1]])
+        npt.assert_allclose(out[0][0], ref[0][0], rtol=0, atol=1e-12)
 
     def test_small_negative_delay_clamped(self):
         """A delay that is negative by rounding noise returns; its power goes to tap 0."""
