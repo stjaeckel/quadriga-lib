@@ -1090,40 +1090,8 @@ Simulation settings:
 - **`method`** — Channel model method, see [[ssf_rays]]: `"38.901"`, `"38.901_MF"`, `"38.901_LB"`,
   `"38.901_MF_LB"` (large bandwidths and arrays, TR 38.901 clause 7.6.2.2) or `"quadriga"`; `""` = `"38.901"` for one
   frequency, `"38.901_MF"` for several; default: `""`
-- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
-  default: none
-  - `"site"`: the channels to all sectors of the serving site of each UT; without `"site"` and `"all"`, only to the
-    serving sector (Returns)
-  - `"all"`: the channels to all BS sectors, e.g. for interference studies; not with `"site"`
-  - `"los"`: all links in LOS, also those of the UTs in buildings and to the other sectors, so it can change the serving
-    sector; without `"los"` and `"nlos"`, each link is LOS or NLOS as drawn from the LOS probability of the scenario
-  - `"nlos"`: all links in NLOS; not with `"los"`, and not for `"InF_HH"`, which is always LOS
-  - `"rays"`: every ray as a path, with angles and path gains; without it, the rays of a cluster combined into taps
-  - `"rsrp"`: the serving sector by the RSRP of the rays (Notes); without it, by the coupling gain
-  - `"nolinkgain"`: no path loss, building loss and shadow fading in the channels, so the power is that of the antennas
-    and the small-scale fading; `gain_dB` and the serving sector always include them
-  - `"uplink"`: the uplink, with the UT as Tx (Notes)
-  - `"oxygen"`: oxygen absorption of each path over its length, TR 38.901 clause 7.6.1 (see [[ssf_models]]); in
-    `gain_dB` and the serving sector (first frequency) and in the channels (each frequency); applied on top of the link
-    gain, so also with `"nolinkgain"`
-  - `"wrap"`: wrap-around images, as in the system-level calibration of TR 38.901; without it (`layout` without wrap
-    vectors), each link uses the real site; the random UTs are still dropped in the cells of the site cluster; no effect
-    for InH and InF
-  - `"sns"`: visibility regions at the BS arrays (spatial non-stationarity, TR 38.901 clause 7.6.14.1.3, see
-    [[ssf_models]]) in the channels and, with `"rsrp"`, in the choice of the serving sector
-  - `"nearfield"`: curved wavefronts at the BS arrays (near field, TR 38.901 clause 7.6.13, see [[ssf_models]]) in the
-    channels and, with `"rsrp"`, in the choice of the serving sector; TR methods only
-  - `"blockage"`: four blockers around each UT (blockage model A, TR 38.901 clause 7.6.4.1, see [[ssf_models]]) in
-    the channels and, with `"rsrp"`, in the choice of the serving sector; not in the coupling gain
-  - `"selfblock"`: the self-blocking region of each UT (see [[ssf_models]]), as `"blockage"`; its mode follows the
-    grip of the UT array: with `"grip"` the drawn grip, else the grip the `ut_array` was generated with (none:
-    landscape)
-  - `"grip"`: a grip per UT (TR 38.901 clause 7.6.14.2: none 10 %, one hand 52 %, dual hand 26 %, head and one hand
-    12 %), with the grip loss of [[generate_antenna]] at each frequency and the tilt and bank of the grip as in
-    [[set_grip]]. All UTs use `ut_array`, which must come from `generate_antenna("3GPP-UT")` without a grip; another
-    array raises an error. The flag sets tilt and bank, so entries `bank` and `tilt` of `ut` raise an error
-  - `"global"`: `n_ut` UTs in total, uniform over all cells, as in [[generate_layout]]; without it, `n_ut` UTs in each
-    cell
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)), see
+  **Flags** under Notes; default: none
 - **`o2i_low`** — Share of the buildings with the low-loss model of the building penetration loss, 0 to 1;
   nan = the TR 38.901 value (50 % in UMa and UMi); no effect in RMa and SMa (one building model); not for InH, InF;
   default: nan
@@ -1162,9 +1130,12 @@ Simulation settings:
     `"uplink"` swaps the first two)
 - **`gain_dB`** — Received power over transmitted power in dB, of each UT from each BS sector;
   `(n_ut_total, n_bs_node)`
-  - without `"rsrp"`: the coupling gain: path loss, shadow fading, building loss and the antenna gains,
-    without small-scale fading
-  - with `"rsrp"`: the RSRP for a transmit power of 1, i.e. the same with the small-scale fading of the rays
+  - without `"rsrp"`: the coupling gain of TR 38.901 Table 7.8-1: path loss, shadow fading, building loss and the
+    antenna gains along the LOS direction, without small-scale fading. With directional antennas it can differ from the
+    power of the channels by more than 10 dB, e.g. for a UT that faces away from the BS, since the channels collect the
+    power of all path directions
+  - with `"rsrp"`: the RSRP for a transmit power of 1: the antenna gains weighted over the rays, with their
+    small-scale fading
   - for the first BS port, averaged over the UT ports
   - the serving sector of a UT is the column with the highest value; the SIR and SINR follow from the row of the UT
     ([[attach_terminals]], Notes)
@@ -1208,6 +1179,26 @@ chan, gain_dB, layout, chan_ind = qd.channel.tr38901( bs, hh, "UMi", 7e9, n_ut=1
 ```
 
 ## Notes:
+- **Flags** (input `flags`), grouped by purpose; the TR 38.901 features are described in [[ssf_models]]:
+
+  | Group | Flag | Effect | TR clause |
+  | --- | --- | --- | --- |
+  | Returned channels | site | Returns the channels to all sectors of the serving site of each UT, not only to the serving sector. |  |
+  |  | all | Returns the channels to all BS sectors, e.g. for interference studies; not together with `"site"`. |  |
+  |  | rays | Returns every ray as a path with its angles and path gain, instead of taps that sum the rays of a cluster. |  |
+  |  | uplink | Returns the uplink, with the UT as Tx (Notes). |  |
+  | Drop and link states | global | Drops `n_ut` UTs in total, uniformly over all cells, instead of `n_ut` in each cell. |  |
+  |  | wrap | Uses the wrap-around images of the sites, as the TR 38.901 calibration does; without it, each link uses the real site. No effect for InH and InF. |  |
+  |  | los | Sets all links to LOS, also those of UTs in buildings and to other sectors, which can change the serving sector. Without `"los"` and `"nlos"`, the LOS probability of the scenario decides. |  |
+  |  | nlos | Sets all links to NLOS; not together with `"los"`, and not for `"InF_HH"`, which is always LOS. |  |
+  | Serving sector | rsrp | Chooses the serving sector by the RSRP of the rays instead of the coupling gain (Notes). |  |
+  | Gain | nolinkgain | Leaves path loss, building loss and shadow fading out of the channel coefficients; `gain_dB` and the choice of the serving sector still use them. |  |
+  | TR 38.901 features | oxygen | Attenuates each path by oxygen absorption over its length: in the channels at each frequency, in `gain_dB` and the serving sector at the first one; also with `"nolinkgain"`. | 7.6.1 |
+  |  | blockage | Adds four blockers around each UT (blockage model A) to the channels and, with `"rsrp"`, to the choice of the serving sector. | 7.6.4.1 |
+  |  | selfblock | Adds the self-blocking region of each UT, like `"blockage"`; its mode follows the grip of the UT (with `"grip"` the drawn one, else that of `ut_array`; no grip: landscape). | 7.6.4.1 |
+  |  | nearfield | Curves the wavefronts at the BS arrays (near field) in the channels and, with `"rsrp"`, in the choice of the serving sector; TR methods only. | 7.6.13 |
+  |  | sns | Adds visibility regions at the BS arrays (spatial non-stationarity) to the channels and, with `"rsrp"`, to the choice of the serving sector. | 7.6.14.1.3 |
+  |  | grip | Draws a grip per UT (none 10 %, one hand 52 %, dual hand 26 %, head and one hand 12 %) and applies its loss and orientation as [[set_grip]] does; `ut_array` must be a `"3GPP-UT"` array of [[generate_antenna]] without a grip, and `ut` must not set bank and tilt. | 7.6.14.2 |
 - **Scenario defaults** (TR 38.901 Tables 7.2-1 to 7.2-5 and 7.8-7); the UTs are at 1.5 m (InH 1 m, InF_HH 3 m),
   in buildings on their floor:
 

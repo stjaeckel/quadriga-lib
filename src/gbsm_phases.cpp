@@ -500,8 +500,9 @@ arma::cube quadriga_lib::gbsm_init(
   none
   - `"dual"`: Tx and Rx both move, as in [[gbsm_draw]]
   - `"3d"`: 3D mode, as in [[gbsm_draw]]; without it, 2D mode (TR); `"3D"` is accepted too
-- **`i_freq`** *(optional)* — Frequency index, 0-based: for `"clsf"` the frequency `k`, >= 0; for `"ray"` -1 = one set
-  for all frequencies (`"quadriga"`), `k` = the set of frequency `k` (TR methods); not used by the other sets
+- **`i_freq`** *(optional)* — Index into the carrier frequencies, 0-based: for `"clsf"` the set of that frequency, >= 0;
+  for `"ray"` -1 = one set for all frequencies (`"quadriga"`), else the set of that frequency (TR methods); not used by
+  the other sets
 - **`seed`** *(optional)* — Seed of the site and scenario, >= -1, the same for all sets; -1 = system random device, new
   SOS phases on each call
 - **`preset`** *(optional)* — Sum-of-sinusoids preset, see [[sos_preset]]; sets the number of sinusoids per generator,
@@ -681,7 +682,7 @@ arma::mat quadriga_lib::gbsm_draw(
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"dual"`: Tx and Rx both move (Notes, **Both ends move**)
   - `"3d"`: 3D mode; without it, 2D mode (TR); `"3D"` is accepted too
-- **`i_freq`** *(optional)* — Frequency index of the set, as for [[gbsm_init]]; not used by `"lsf"` and `"cluster"`
+- **`i_freq`** *(optional)* — Carrier-frequency index of the set, as for [[gbsm_init]]; not used by `"lsf"` and `"cluster"`
 - **`sos_rotation`** *(optional)* — Rotation of the frequency set (from [[gbsm_init]]), orthogonal within 1e-6;
   omitted = no rotation; `[3, 3]`
 - **`preset`** *(optional)* — Preset of [[gbsm_init]]; default: `"Exp256"`

@@ -105,8 +105,7 @@ Probability that a link has line of sight between BS and UT
 
 - Computes the probability that each link has line of sight (LOS) between BS and UT from the BS and UT heights and the
   2D distance, by the model named in `model`
-- The function does not draw the LOS state; [[lsf_models]] describes the spatially consistent draw with the
-  decorrelation distance `LOS_state_lambda`
+- The function does not draw the LOS state: see [[lsf_models]] and, for its decorrelation distance, [[ssf_models]]
 - With `rnd_g` and `center_freq`, it also gives the soft LOS state of TR 38.901 eq. (7.6-18), a value in [0, 1] that
   blends the LOS and NLOS channels of a link near the LOS boundary
 

@@ -58,8 +58,7 @@ O2I building or car penetration loss of a set of UTs
   last model with a weight > 0; a model with weight 0 is never chosen
 - **Indoor distance**: the minimum of columns 2 and 3 of `rnd` times `d2d_in_max` (`low`, `high`, `low_A`, clause
   7.4.3.1), column 2 times `d2d_in_max` (`36.873`), 0 for the car models
-- **Spatial consistency**: draw the columns of `rnd` at the correlation distances of TR 38.901 clause 7.6.3.3: 50 m for
-  column 1, 25 m for columns 2 and 3, 10 m for column 4
+- **Spatial consistency**: the decorrelation distances of the columns of `rnd` are in [[ssf_models]] (Spatial consistency)
 - **TR applicability** (Table 7.4.3-2): RMa `low` only, InF `high` only, UMa and UMi `low` and `high`, SMa `low`, `high`
   and `low_A`. SMa has 90 % residential and 10 % commercial buildings (Table 7.2-5) with different maximum indoor
   distances: call `o2i_loss` once per building type

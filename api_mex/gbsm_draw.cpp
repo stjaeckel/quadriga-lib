@@ -42,7 +42,7 @@ rnd = quadriga_lib.gbsm_draw( scenpar, set_type, sos_phase, tx_pos, rx_pos, flag
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'dual'`: Tx and Rx both move (Notes, **Both ends move**)
   - `'3d'`: 3D mode; without it, 2D mode (TR); `'3D'` is accepted too
-- **`i_freq`** — Frequency index of the set, as for [[gbsm_init]]; not used by `'lsf'` and `'cluster'`;
+- **`i_freq`** — Carrier-frequency index of the set, as for [[gbsm_init]]; not used by `'lsf'` and `'cluster'`;
   default: 0
 - **`sos_rotation`** — Rotation of the frequency set (from [[gbsm_init]], second output), orthogonal within 1e-6;
   empty = no rotation; `[3, 3]`; default: `[]`

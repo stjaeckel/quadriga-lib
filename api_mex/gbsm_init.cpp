@@ -37,8 +37,9 @@ Draw the SOS phases of one random set of a BS site and scenario
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'dual'`: Tx and Rx both move, as in [[gbsm_draw]]
   - `'3d'`: 3D mode, as in [[gbsm_draw]]; without it, 2D mode (TR); `'3D'` is accepted too
-- **`i_freq`** — Frequency index, 1-based: for `'clsf'` the frequency `k`, >= 1; for `'ray'` 0 = one set for all
-  frequencies (`'quadriga'`), `k` = the set of frequency `k` (TR methods); not used by the other sets; default: 0
+- **`i_freq`** — Index into the carrier frequencies, 1-based: for `'clsf'` the set of that frequency, >= 1; for `'ray'` 0 =
+  one set for all frequencies (`'quadriga'`), else the set of that frequency (TR methods); not used by the other sets;
+  default: 0
 - **`seed`** — Seed of the site and scenario, the same for all sets; integer from -1 to 2^63-1; -1 = system random
   device, new SOS phases on each call; default: -1
 - **`preset`** — Sum-of-sinusoids preset, see [[sos_preset]]; sets the number of sinusoids per generator, `n_coeff`

@@ -41,7 +41,7 @@ rnd = quadriga_lib.gbsm.draw( scenpar, set_type, sos_phase, tx_pos, rx_pos, *, f
   `None` = none
   - `"dual"`: Tx and Rx both move (Notes, **Both ends move**)
   - `"3d"`: 3D mode; without it, 2D mode (TR); `"3D"` is accepted too
-- **`i_freq`** — Frequency index of the set, as for [[gbsm.init]]; not used by `"lsf"` and `"cluster"`;
+- **`i_freq`** — Carrier-frequency index of the set, as for [[gbsm.init]]; not used by `"lsf"` and `"cluster"`;
   default: -1
 - **`sos_rotation`** — Rotation of the frequency set (from [[gbsm.init]] with `rotate = True`), orthogonal within 1e-6;
   `None` or empty = no rotation; `(3, 3)`; default: None
@@ -136,8 +136,9 @@ sos_phase, sos_rotation = quadriga_lib.gbsm.init( scenpar, set_type, *, flags, i
   ([usage notes](python_api.html#sec-general-usage-notes)); default: `None` = none
   - `"dual"`: Tx and Rx both move, as in [[gbsm.draw]]
   - `"3d"`: 3D mode, as in [[gbsm.draw]]; without it, 2D mode (TR); `"3D"` is accepted too
-- **`i_freq`** — Frequency index, 0-based: for `"clsf"` the frequency `k`, >= 0; for `"ray"` -1 = one set for all
-  frequencies (`"quadriga"`), `k` = the set of frequency `k` (TR methods); not used by the other sets; default: -1
+- **`i_freq`** — Index into the carrier frequencies, 0-based: for `"clsf"` the set of that frequency, >= 0; for `"ray"`
+  -1 = one set for all frequencies (`"quadriga"`), else the set of that frequency (TR methods); not used by the other
+  sets; default: -1
 - **`seed`** — Seed of the site and scenario, the same for all sets; int from -1 to 2^63-1; -1 = system random device,
   new SOS phases on each call; default: -1
 - **`preset`** — Sum-of-sinusoids preset, see [[sos.preset]]; sets the number of sinusoids per generator, `n_coeff`
