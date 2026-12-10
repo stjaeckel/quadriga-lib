@@ -5,7 +5,7 @@
 // Stochastic channel chain on small fuzzed inputs: conf_file_read of a shipped 3GPP conf file (cached), fuzzed changes
 // of scenario keys, scenpar_validate, gbsm_init / gbsm_draw for the "lsf", "cluster" and "ray" sets, path_loss,
 // lsp_generate, los_probability, o2i_loss, ssf_clusters, ssf_rays, ssf_scatterers, ssf_paths, gbsm_channel
-// and screen_loss with fuzzed positions, frequencies, counts and options. In a valid mode (3 inputs of 4) all sizes
+// screen_loss and blocker_loss with fuzzed positions, frequencies, counts and options. In a valid mode (3 inputs of 4) all sizes
 // match and names, values and frequencies are valid; otherwise sizes, names and values are mangled.
 
 #include "fuzz_target.hpp"
@@ -450,5 +450,25 @@ void fuzz_one(const uint8_t *data, size_t size)
         arma::vec f2 = freqs(in, in.size(3));
         arma::mat t1 = positions(in, 1, 25.0), r1 = positions(in, 1, 1.5);
         fz::clean([&] { quadriga_lib::screen_loss(f2, t1, r1, aoa_s, eoa_s, sp_pos, sp_size, ptype, lbs); });
+
+        // Blocker loss (model A): regions [5, n] with spans up to and beyond 60 degrees, optional self region and
+        // source distances
+        const arma::uword n_blk = in.size(4);
+        arma::mat blk(near(in, 5), n_blk);
+        for (arma::uword b = 0; b < blk.n_cols; ++b)
+            for (arma::uword k = 0; k < blk.n_rows; ++k)
+                blk(k, b) = (g_ok || in.ConsumeBool()) ? (k < 2 ? coord(in, 3.0) : k < 4 ? in.ConsumeFloatingPointInRange<double>(0.01, 1.2) : in.ConsumeFloatingPointInRange<double>(0.1, 20.0))
+                                                     : in.value<double>();
+        arma::vec self, src;
+        if (in.ConsumeBool())
+            self = {coord(in, 3.0), coord(in, 1.5), in.ConsumeFloatingPointInRange<double>(0.1, 6.3), in.ConsumeFloatingPointInRange<double>(0.1, 3.2)};
+        if (in.ConsumeBool())
+        {
+            src.set_size(near(in, n_ray));
+            for (auto &v : src)
+                v = g_ok ? in.ConsumeFloatingPointInRange<double>(0.01, 100.0) : in.value<double>();
+        }
+        const double heading = g_ok ? coord(in, 3.0) : in.value<double>();
+        fz::clean([&] { quadriga_lib::blocker_loss(f2, aoa_s, eoa_s, blk, self, heading, src); });
     }
 }

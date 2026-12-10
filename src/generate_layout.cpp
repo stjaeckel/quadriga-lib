@@ -1300,16 +1300,16 @@ quadriga_lib::layout quadriga_lib::generate_layout(
 - **`bs`** *(optional)* — The BSs; `[height, tilt, azimuth_offset]`:
   - `height`: in m
   - `tilt`: mechanical downtilt in degrees, positive down; SMa: Notes; others: 0°
-  - `azimuth_offset`: in degrees, added to all sector headings; all: 0°
+  - `azimuth_offset`: in degrees, added to all sector headings; default: 0°
 - **`ut`** *(optional)* — The UTs; a value replaces the rule of the preset (Notes, UT drop) for all UTs, also for those
   of `ut_pos`; `[height, min_distance, speed, bank, tilt, heading, direction]`:
   - `height`: in m; puts all UTs in buildings on the floor at that height, which must be floor 1000 or lower
   - `min_distance`: smallest 2D distance of the random UTs to the nearest site in m, >= 0; not for roads
   - `speed`: in m/s, >= 0; on roads, it also sets the gaps between the vehicles
-  - `bank`: in degrees; all: 0°
-  - `tilt`: in degrees; all: 0°
-  - `heading`: in degrees, where the UT faces; all: random, uniform (roads: along the lane)
-  - `direction`: in degrees, the azimuth of the movement; all: random, uniform, independent of the heading; not for
+  - `bank`: in degrees; default: 0°
+  - `tilt`: in degrees; default: 0°
+  - `heading`: in degrees, where the UT faces; default: random, uniform (roads: along the lane)
+  - `direction`: in degrees, the azimuth of the movement; default: random, uniform, independent of the heading; not for
     roads, where the vehicles move along their lane
 - **`indoor`** *(optional)* — The UTs in buildings, presets with O2I states only;
   `[indoor_ratio, min_floors, max_floors, floor_height]`:

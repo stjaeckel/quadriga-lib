@@ -755,6 +755,105 @@ namespace qd_layout
         return rnd;
     }
 
+    // Message of an invalid blockage tuple (input 'blockage' of init_link_states, member 'links.blockage'), "" if valid:
+    // at most 8 entries, each NaN (family value) or: n_blocker an integer 0 to 100, spans > 0 and < 60 deg, the minimum
+    // span not above the maximum, distance and d_corr > 0 and finite, speed >= 0 and finite
+    // Used by:
+    // - layout_pipeline.cpp (layout_links::is_valid, qd_init_links)
+    static inline std::string blockage_check(const arma::vec &v)
+    {
+        if (v.n_elem > 8)
+            return "must have at most 8 entries";
+        auto at = [&](arma::uword i) { return i < v.n_elem ? v[i] : arma::datum::nan; };
+        auto bad = [&](arma::uword i, bool ok) { return !std::isnan(at(i)) && !ok; };
+        if (bad(0, at(0) >= 0.0 && at(0) <= 100.0 && at(0) == std::floor(at(0))))
+            return "entry 'n_blocker' must be an integer from 0 to 100";
+        for (arma::uword i = 1; i <= 4; ++i)
+            if (bad(i, at(i) > 0.0 && at(i) < 60.0))
+                return "the spans (entries 'width_min' to 'height_max') must be > 0 and < 60 degrees";
+        if ((!std::isnan(at(1)) && !std::isnan(at(2)) && at(1) > at(2)) || (!std::isnan(at(3)) && !std::isnan(at(4)) && at(3) > at(4)))
+            return "entry 'width_min' must not exceed 'width_max', and 'height_min' not 'height_max'";
+        if (bad(5, at(5) > 0.0 && std::isfinite(at(5))) || bad(6, at(6) > 0.0 && std::isfinite(at(6))))
+            return "entries 'distance' and 'd_corr' must be > 0 and finite";
+        if (bad(7, at(7) >= 0.0 && std::isfinite(at(7))))
+            return "entry 'speed' must be >= 0 and finite";
+        return "";
+    }
+
+    // Values of blockage model A for a terminal (TR 38.901 clause 7.6.4.1), [8] = n_blocker, width_min, width_max,
+    // height_min, height_max in [deg], distance, d_corr in [m], speed in [m/s]: the tuple 'given' with NaN or missing
+    // entries from the family: InH, and InF (no values in the TR), the InH row of Table 7.6.4.1-2, else the row of UMi,
+    // UMa, SMa, RMa; d_corr of Table 7.6.4.1-4: 5 m in InH, InF and for building UTs, else 10 m; K = 4, speed 0. 'family'
+    // "" = a user conf without family: the spans, distance and d_corr must be given
+    // Used by:
+    // - layout_pipeline.cpp (qd_init_links, qd_blk_link)
+    static inline arma::vec blockage_values(const arma::vec &given, const std::string &family, bool building)
+    {
+        const bool in = family.rfind("InH", 0) == 0 || family.rfind("InF", 0) == 0;
+        const double def[8] = {4.0, in ? 15.0 : 5.0, in ? 45.0 : 15.0, 5.0, in ? 15.0 : 5.0, in ? 2.0 : 10.0, (in || building) ? 5.0 : 10.0, 0.0};
+        arma::vec v(8);
+        for (arma::uword i = 0; i < 8; ++i)
+        {
+            const double g = i < given.n_elem ? given[i] : arma::datum::nan;
+            if (std::isnan(g) && family.empty() && i >= 1 && i <= 6)
+                throw std::invalid_argument("A terminal with a user conf has no scenario family: give the spans, 'distance' and 'd_corr' in 'blockage'.");
+            v[i] = std::isnan(g) ? def[i] : g;
+        }
+        if (v[1] > v[2] || v[3] > v[4])
+            throw std::invalid_argument("Input 'blockage': entry 'width_min' must not exceed 'width_max', and 'height_min' not 'height_max' (with the family values).");
+        return v;
+    }
+
+    // Blocker regions of blockage model A of one terminal at the positions 'xy' [n, 2] in [m] and times 'time' [n] in [s]
+    // (empty or 1 value: all at that time); returns [5, n_blocker, n] as 'blockers' of blocker_loss: azimuth, elevation 0
+    // (zenith 90 deg, Table 7.6.4.1-2), width, height in [rad], distance in [m]. 'v' from blockage_values. Per blocker k,
+    // four fields with the preset Exp256 at d_corr, seeded with qd_layout_seed_hash(base_seed, "blockage|<k>|<purpose>|<state>"),
+    // 'state' "out" or "in<floor_id>" (Table 7.6.3.4-2: buildings and floors uncorrelated; no site in the key, since all
+    // sites share the blockers of a terminal, Table 7.6.3.4-1): "ax", "ay" Normal, the azimuth atan2(ay, ax) (uniform
+    // without a barrier at 0 deg, library choice); with a speed, the time times the speed is the second SOS device, so that
+    // the ACF is close to exp(-(dx + v dt) / d_corr) (eq. 7.6-28); "w", "h" Uniform, the spans between min and max
+    // (constant in time; the TR correlates only the center)
+    // Used by:
+    // - layout_pipeline.cpp (qd_blk_link)
+    static inline arma::cube blockers_at(arma::sword base_seed, const arma::vec &v, const std::string &state, const arma::mat &xy, const arma::vec &time)
+    {
+        const arma::uword n = xy.n_rows, n_blk = (arma::uword)v[0];
+        const double deg = arma::datum::pi / 180.0, d = v[6], speed = v[7];
+        arma::cube B(5, n_blk, n);
+        if (n == 0 || n_blk == 0)
+            return B;
+        arma::mat vt;
+        if (speed > 0.0)
+        {
+            vt.set_size(n, 1);
+            for (arma::uword i = 0; i < n; ++i)
+                vt(i, 0) = speed * (time.n_elem == 0 ? 0.0 : time[time.n_elem == 1 ? 0 : i]);
+        }
+        const arma::mat freq10 = quadriga_lib::sos_preset<double>("Exp256");
+        auto field = [&](arma::uword k, const char *purpose, bool uniform, bool moving)
+        {
+            const arma::sword seed = qd_layout_seed_hash(base_seed, "blockage|" + std::to_string(k) + "|" + purpose + "|" + state);
+            arma::mat rot, val;
+            const arma::mat ph = quadriga_lib::sos_init<double>(freq10.n_rows, 1, seed, &rot);
+            const arma::mat f = freq10 * rot.t() * (10.0 / d);
+            const quadriga_lib::flag_list fl = uniform ? quadriga_lib::flag_list{"uniform"} : quadriga_lib::flag_list{}; // not "reciprocal": product ACF
+            quadriga_lib::sos_val<double>(f, ph, xy, val, moving ? vt : arma::mat(), 1.0, fl);
+            return arma::vec(val.col(0));
+        };
+        for (arma::uword k = 0; k < n_blk; ++k)
+        {
+            const arma::vec ax = field(k, "ax", false, !vt.is_empty()), ay = field(k, "ay", false, !vt.is_empty());
+            const arma::vec uw = field(k, "w", true, false), uh = field(k, "h", true, false);
+            for (arma::uword i = 0; i < n; ++i)
+            {
+                B(0, k, i) = std::atan2(ay[i], ax[i]), B(1, k, i) = 0.0;
+                B(2, k, i) = (v[1] + uw[i] * (v[2] - v[1])) * deg, B(3, k, i) = (v[3] + uh[i] * (v[4] - v[3])) * deg;
+                B(4, k, i) = v[5];
+            }
+        }
+        return B;
+    }
+
     // Indoor 2D distance of a building UT from the columns 1 and 2 of 'rnd', as o2i_loss gives it for its building models
     // (TR 38.901 clause 7.4.3.1: the minimum of two uniform variables in [0, d2d_in_max])
     // Used by:
@@ -779,6 +878,27 @@ namespace qd_layout
             return (double)(z >> 11) * (1.0 / 9007199254740992.0);
         }
     };
+
+    // Grip of a terminal as set_grip draws it (TR 38.901 Table 7.6.14.2-1): one uniform draw from the stream
+    // "grip|<name>" of 'base', scaled by 'sum', against the cumulative weights 'cum' [4] of no grip, one hand, dual hand,
+    // head and one hand; returns 0 to 3
+    // Used by:
+    // - qd_layout.cpp (set_grip)
+    // - get_channels_tr38901.cpp (flag "grip")
+    // Grips of TR 38.901 clause 7.6.14.2: shares of no grip, one hand, dual hand, head and one hand (Table 7.6.14.2-1, 90 %
+    // with a grip), and the tilt and bank in [deg] that clause 7.3 assumes for each (as set_grip sets them)
+    static constexpr double grip_share[4] = {0.1, 0.522, 0.261, 0.117};
+    static constexpr double grip_tilt[4] = {45.0, 45.0, 0.0, 90.0}, grip_bank[4] = {0.0, 0.0, 45.0, 0.0};
+
+    static inline int grip_draw(arma::sword base, const std::string &name, const double *cum, double sum)
+    {
+        const double u = hash_rng(qd_layout_seed_hash(base, "grip|" + name)).uniform() * sum;
+        int g = 0;
+        while (g < 3 && u >= cum[g]) // A grip of weight 0 has an empty interval
+            ++g;
+        return g;
+    }
+
 
     // Floor of a generated UT, drawn without spatial correlation from the stream "floor|<family>|<terminal>" (hash_rng with
     // that seed, two uniform draws u1, u2): the building has N_fl = n_min + floor(u1 (n_max - n_min + 1)) floors and the UT

@@ -4,6 +4,7 @@
 
 #include "quadriga_layout.hpp"
 #include "qd_helpers_channel.hpp"
+#include "qd_helpers_arrayant.hpp"
 #include "qd_helpers_layout.hpp"
 
 #include <cmath>
@@ -46,8 +47,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_tr38901(
     const std::string &method = "",
     const flag_list &flags = {},
     double o2i_low = NAN,
-    double bandwidth = 0.0,
-    arma::uword n_ray_max = 100,
+    const double_list &anchor = {},
     const double_mat &ut_pos = {},
     const std::unordered_map<std::string, double> &scenpar = {},
     const std::vector<std::string> &config_dirs = {},
@@ -91,7 +91,7 @@ throws. [[generate_layout]] takes the same inputs.
 - **`bs`** *(optional)* — The BSs; `[height, tilt, azimuth_offset]`:
   - `height`: UMa: 25 m; UMi: 10 m; [RMa, SMa]: 35 m; InH: 3 m; [InF_SL, InF_DL]: 1.5 m; [InF_DH, InF_SH, InF_HH]: 8 m
   - `tilt`: mechanical downtilt in degrees, positive down; SMa: 5° at ISD 1299 m, 2° at ISD 1732 m; others: 0°
-  - `azimuth_offset`: in degrees, added to all sector headings; all: 0°
+  - `azimuth_offset`: in degrees, added to all sector headings; default: 0°
 - **`ut`** *(optional)* — The UTs, the same values for all, also for those of `ut_pos`;
   `[height, min_distance, speed, bank, tilt, heading, direction]`:
   - `height`: in m; outdoors: 1.5 m; InH: 1 m; InF_HH: 3 m. In buildings (UMa, UMi, SMa), each UT is on a random
@@ -99,10 +99,10 @@ throws. [[generate_layout]] takes the same inputs.
   - `min_distance`: smallest 2D distance of the random UTs to the BS in m; UMi: 10 m; [UMa, RMa, SMa]: 35 m; InH: 0 m;
     InF: 1 m. In UMa and UMi buildings, only the part outside the building counts
   - `speed`: in m/s; walking: 3 km/h (0.83 m/s); in cars (RMa, SMa): 40 km/h (11.1 m/s)
-  - `bank`: in degrees; all: 0°
-  - `tilt`: in degrees; all: 0°; e.g. 90° for the calibration of TR 38.901 Table 7.8-2
-  - `heading`: in degrees, where the UT faces; all: random, uniform over 0° to 360°
-  - `direction`: in degrees, the azimuth of the movement; all: random, uniform, independent of the heading
+  - `bank`: in degrees; default: 0°
+  - `tilt`: in degrees; default: 0°; e.g. 90° for the calibration of TR 38.901 Table 7.8-2
+  - `heading`: in degrees, where the UT faces; default: random, uniform over 0° to 360°
+  - `direction`: in degrees, the azimuth of the movement; default: random, uniform, independent of the heading
 - **`indoor`** *(optional)* — The UTs in buildings, hexagonal scenarios only (indoors, all UTs are inside);
   `[indoor_ratio, min_floors, max_floors, floor_height]`:
   - `indoor_ratio`: share of the UTs in buildings, 0 to 1; [UMa, UMi, SMa]: 0.8; RMa: 0.5; the rest are outdoors
@@ -141,15 +141,26 @@ Simulation settings:
     for InH and InF
   - `"sns"`: visibility regions at the BS arrays (spatial non-stationarity at the TRP, TR 38.901 clause 7.6.14.1.3; flag
     `"sns"` of [[init_link_states]]) in the channels and, with `"rsrp"`, in the choice of the serving sector
+  - `"blockage"`: four blockers around each UT (blockage model A, TR 38.901 clause 7.6.4.1, see [[ssf_models]]) in
+    the channels and, with `"rsrp"`, in the choice of the serving sector; not in the coupling gain
+  - `"selfblock"`: the self-blocking region of each UT (see [[ssf_models]]), as `"blockage"`; its mode follows the
+    grip of the UT array: with `"grip"` the drawn grip, else the grip the `ut_array` was generated with (none:
+    landscape)
+  - `"grip"`: a grip per UT (TR 38.901 clause 7.6.14.2: none 10 %, one hand 52 %, dual hand 26 %, head and one hand
+    12 %), with the grip loss of [[generate_antenna]] at each frequency and the tilt and bank of the grip as in
+    [[set_grip]]. All UTs use `ut_array`, which must come from `generate_antenna("3GPP-UT")` without a grip; another
+    array raises an error. The flag sets tilt and bank, so entries `bank` and `tilt` of `ut` raise an error
   - `"global"`: `n_ut` UTs in total, uniform over all cells, as in [[generate_layout]]; without it, `n_ut` UTs in each
     cell
 - **`o2i_low`** *(optional)* — Share of the buildings with the low-loss model of the building penetration loss, 0 to 1;
   NAN = the TR 38.901 value (50 % in UMa and UMi); no effect in RMa and SMa (one building model); not for InH, InF
-- **`bandwidth`** *(optional)* — Bandwidth in Hz for the number of rays per cluster of the `_LB` methods (see
-  [[init_link_states]]); 0 = only the array size counts; must be 0 for the other methods. Wide bands need the flag
-  `"rays"`: a tap sums rays of different delays
-- **`n_ray_max`** *(optional)* — Upper limit of the rays per cluster of the `_LB` methods (M_max of TR 38.901 eq.
-  (7.6-8)), 1 to 1000; must be 100 for the other methods
+- **`anchor`** *(optional)* — Ray models of the `_MF` and `_LB` methods, as in [[init_link_states]];
+  `[anchor_freq, bandwidth, n_ray_max]`:
+  - `anchor_freq`: anchor frequency of `"38.901_MF"` and `"38.901_MF_LB"` in Hz; default: 2 GHz
+  - `bandwidth`: in Hz, for the number of rays per cluster of the `_LB` methods; default: 0, only the array size counts.
+    Wide bands need the flag `"rays"`: a tap sums rays of different delays
+  - `n_ray_max`: upper limit of the rays per cluster of the `_LB` methods (M_max of TR 38.901 eq. (7.6-8)), 1 to
+    1000; default: 100, the only value of the other methods
 - **`ut_pos`** *(optional)* — UTs at given positions in m, in the layout coordinates (BS1 or the hall center at the
   origin), e.g. a line of positions along a street. They come first (`UT1`, `UT2`, … in column order), followed by the
   `n_ut` random UTs; with `n_ut` = 0 there are only these. `ut` sets their speed, orientation and direction of
@@ -203,17 +214,23 @@ auto chan = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", {3.5e9}, 10, 1
 auto c2 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMi", 3.5e9, 10, 1, {}, 0, {}, {}, {}, {},
                                              0.1);
 
-// 4 outdoor UTs on a line from the site (input 19, ut_pos), walking along x (0°) at 5 km/h for 1 s
+// 4 outdoor UTs on a line from the site (input 18, ut_pos), walking along x (0°) at 5 km/h for 1 s
 const arma::mat P = {{50.0, 100.0, 200.0, 400.0}, {0.0, 0.0, 0.0, 0.0}, {1.5, 1.5, 1.5, 1.5}};
 auto c3 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", 3.5e9, 0, 1, {}, 0, {}, {},
                                              {NAN, NAN, 5.0 / 3.6, NAN, NAN, NAN, 0.0}, {0.0}, 1.0, "",
-                                             {}, NAN, 0.0, 100, P);
+                                             {}, NAN, {}, P);
 
-// The LOS path and its ground reflection (TR 38.901 clause 7.6.8), no shadow fading (input 20, scenpar)
+// The LOS path and its ground reflection (TR 38.901 clause 7.6.8), no shadow fading (input 19, scenpar)
 const std::unordered_map<std::string, double> sp = {{"GR_enabled", 1.0}, {"NumClusters", 1.0},
                                                      {"SF_sigma", 0.0}};
 auto c4 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", 3.5e9, 0, 1, {}, 0, {}, {}, {},
-                                             {0.0}, {}, "", "los", NAN, 0.0, 100, P, sp);
+                                             {0.0}, {}, "", "los", NAN, {}, P, sp);
+
+// Handheld UTs with grips, blockers and self-blocking, serving sector by RSRP (TR 38.901 clause 7.6.4.1)
+const auto hh = quadriga_lib::generate_antenna<double>("3GPP-UT", 10.0, 7.0e9, {}, {}, {}, {}, {}, {},
+                                                       {}, {1, 7, 3, 5});
+auto c5 = quadriga_lib::get_channels_tr38901({bs}, {hh}, "UMi", 7.0e9, 10, 1, {}, {}, {}, {}, {}, {}, {},
+                                             "", {"grip", "blockage", "selfblock", "rsrp"});
 ```
 
 ## Notes:
@@ -254,6 +271,8 @@ auto c4 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", 3.5e9, 0, 1, {},
   spreads of each frequency (method `"38.901_MF"`, TR 38.901 clause 7.6.5)
 - **Arrays per frequency**: one array is used unchanged at all frequencies (element positions in meters; a grip array
   holds the loss of its own band); one array per frequency sets each band, as [[set_antenna]] with `center_freq`
+- **Blockage and grips**: see [[ssf_models]] (Blockage); grips need the bands of TR 38.901 Table 7.6.14.2-2
+  (below 1 GHz, 1 to 8.4 GHz, 14.5 to 15.5 GHz)
 - **Uplink**: the transposed downlink (reciprocal channel, the same Doppler shift), with the two ends swapped in all
   members and the name; `chan_ind` and `gain_dB` keep the downlink meaning. This is the uplink of a TDD system; for FDD,
   add the uplink frequency to `center_freq`
@@ -276,9 +295,10 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
     const std::vector<arrayant<double>> &bs_array, const std::vector<arrayant<double>> &ut_array, const std::string &scenario, const double_list &center_freq_in,
     arma::uword n_ut, arma::sword seed, const double_list &spacing_in, const double_list &grid_in, const double_list &area_in, const double_list &bs_in,
     const double_list &ut_in, const double_list &indoor_in, const double_list &time_grid_in, const std::string &method, const flag_list &flags, double o2i_low,
-    double bandwidth, arma::uword n_ray_max, const double_mat &ut_pos_in, const std::unordered_map<std::string, double> &scenpar,
+    const double_list &anchor_in, const double_mat &ut_pos_in, const std::unordered_map<std::string, double> &scenpar,
     const std::vector<std::string> &config_dirs, arma::mat *gain_dB, layout *layout_out, arma::umat *chan_ind)
 {
+    const arma::vec &anchor = anchor_in.vec();
     const arma::vec &center_freq = center_freq_in.vec();
     const arma::vec &spacing = spacing_in.vec();
     const arma::vec &grid = grid_in.vec();
@@ -301,14 +321,16 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
     if (n_ut == 0 && ut_pos_in.view<double>(true).is_empty())
         throw std::invalid_argument("Input 'n_ut' must be at least 1 when 'ut_pos' is empty.");
     const arma::vec times = qd_time_grid(time_grid);
-    flags.check({"site", "all", "los", "nlos", "rays", "rsrp", "nolinkgain", "uplink", "oxygen", "wrap", "sns", "global"});
+    flags.check({"site", "all", "los", "nlos", "rays", "rsrp", "nolinkgain", "uplink", "oxygen", "wrap", "sns", "blockage", "selfblock", "grip", "global"});
     const bool all = flags.has("all"), site_links = flags.has("site"), los = flags.has("los"), nlos = flags.has("nlos");
     if (site_links && all)
         throw std::invalid_argument("Input 'flags' cannot have both 'site' and 'all'.");
     if (los && nlos)
         throw std::invalid_argument("Input 'flags' cannot have both 'los' and 'nlos'.");
     const bool nolinkgain = flags.has("nolinkgain"), uplink = flags.has("uplink"), oxygen = flags.has("oxygen"), wrap = flags.has("wrap");
-    const bool sns = flags.has("sns"), global = flags.has("global");
+    const bool sns = flags.has("sns"), global = flags.has("global"), grip = flags.has("grip");
+    if (grip && ((ut.n_elem > 3 && !std::isnan(ut[3])) || (ut.n_elem > 4 && !std::isnan(ut[4]))))
+        throw std::invalid_argument("Flag 'grip' sets the bank and tilt of the UTs; 'ut' must not give them.");
     if (!std::isnan(o2i_low) && !(o2i_low >= 0.0 && o2i_low <= 1.0))
         throw std::invalid_argument("Input 'o2i_low' must be in [0, 1], or NaN.");
 
@@ -334,9 +356,41 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
         else
             for (arma::uword k = 0; k < center_freq.n_elem; ++k)
                 set_antenna(L, (*a)[k], qd_flags({{"rx", rx}}), {}, center_freq[k]);
+    if (grip) // one grip per UT as set_grip draws it; per grip and band the handheld array with its loss
+    {
+        arma::sword base = L.seed;
+        if (base < 0)
+            base = seed;
+        double cum[4], sum = 0.0;
+        for (int g = 0; g < 4; ++g)
+            cum[g] = (sum += qd_layout::grip_share[g]);
+        std::vector<std::vector<arma::uword>> nodes(4);
+        for (arma::uword i = 0; i < L.rx.n_node(); ++i)
+        {
+            const int g = qd_layout::grip_draw(base, L.rx.name[i], cum, sum);
+            nodes[(size_t)g].push_back(i);
+            const double deg = arma::datum::pi / 180.0;
+            for (arma::uword r = L.rx.offset[i], r_end = r + L.rx.n_row(i); r < r_end; ++r)
+                L.rx.orientation(0, r) = qd_layout::grip_bank[g] * deg, L.rx.orientation(1, r) = qd_layout::grip_tilt[g] * deg;
+        }
+        for (arma::uword g = 0; g < 4; ++g)
+            for (arma::uword k = 0; k < center_freq.n_elem && !nodes[g].empty(); ++k)
+            {
+                arrayant<double> a;
+                try
+                {
+                    a = qd_handheld_grip(ut_array[ut_array.size() == 1 ? 0 : k], g, center_freq[k]);
+                }
+                catch (const std::invalid_argument &e)
+                {
+                    throw std::invalid_argument(std::string("Flag 'grip': ") + e.what());
+                }
+                set_antenna(L, a, "rx", arma::uvec(nodes[g]), center_freq[k]);
+            }
+    }
     const std::string m = !method.empty() ? method : (center_freq.n_elem > 1 ? "38.901_MF" : "38.901");
-    init_link_states(L, m, std::isnan(o2i_low) ? arma::vec() : arma::vec{o2i_low}, sns ? flag_list("sns") : flag_list(), 2.0e9,
-                     bandwidth, n_ray_max, "", -1, config_dirs);
+    init_link_states(L, m, qd_flags({{"sns", sns}, {"blockage", flags.has("blockage")}, {"selfblock", flags.has("selfblock")}}), anchor,
+                     std::isnan(o2i_low) ? arma::vec() : arma::vec{o2i_low}, {}, "", -1, config_dirs);
     if (los || nlos)
     {
         L.links.los.fill(los ? 1 : 0);

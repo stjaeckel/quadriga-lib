@@ -354,6 +354,18 @@ namespace quadriga_lib
         const double_mat &screen_size,       // Width and height in [m], [2, n_screen]
         const arma::u32_vec &path_type = {}, // Optional: Path type, 0 = LOS, 1 = GR, 2 = NLOS, [n_ray]; empty = all NLOS
         const arma::mat &lbs_pos = {});      // Optional: Last-bounce scatterer positions in [m], [3, n_ray]; empty = TR plane-wave form for NLOS and GR
+
+    // Loss of arrival directions by blockers around the receiver (TR 38.901 clause 7.6.4.1, blockage model A)
+    // - Blockers in the GCS: eq. (7.6-22) within the full span around the center; self-blocking: 30 dB inside the region
+    // - Losses of all regions add in dB; returns the loss in [dB], >= 0, [n_dir, n_freq]
+    arma::mat blocker_loss(
+        const double_list &center_freq,      // Carrier frequencies in [Hz], [n_freq]
+        const arma::vec &aoa,                // Azimuth of arrival in [rad], GCS, [n_dir]
+        const arma::vec &eoa,                // Elevation of arrival in [rad], GCS, [n_dir]
+        const double_mat &blockers,          // Center azimuth, center elevation, width, height in [rad], distance in [m], [5, n_blocker]
+        const double_list &self_region = {}, // Self-blocking region: azimuth relative to the heading, elevation, width, height in [rad], [4]; empty = none
+        double heading = 0.0,                // Heading of the receiver in [rad]; turns the self-blocking region (tilt and bank do not)
+        const arma::vec &src_dist = {});     // Optional: Distance to the source of each direction in [m], [n_dir]; empty = plane wave (TR)
 }
 
 #endif

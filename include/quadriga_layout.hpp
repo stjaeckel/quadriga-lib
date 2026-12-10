@@ -73,6 +73,8 @@ namespace quadriga_lib
         bool sns = false;                                 // Visibility regions at the Tx arrays (TR 38.901 clause 7.6.14.1.3)
         double bandwidth = 0.0;                           // Bandwidth in [Hz] for the rays per cluster of the _LB methods; 0 = array size only
         arma::uword n_ray_max = 100;                      // Upper limit of the rays per cluster of the _LB methods
+        arma::vec blockage;                               // Blockers (TR 38.901 clause 7.6.4.1): input 'blockage' of init_link_states, NaN = family value, [8]; empty = none
+        bool selfblock = false;                           // Self-blocking region of each terminal, mode from its grip (TR 38.901 clause 7.6.4.1)
         std::vector<std::string> conf_files;              // Resolved paths of the conf files, [n_conf]
         unsigned long long layout_hash = 0;               // Hash of all layout members that determine the links
 
@@ -286,11 +288,10 @@ namespace quadriga_lib
     void init_link_states(
         layout &layout,                                      // Layout, links and seed updated in place
         const std::string &method = "38.901",                // "38.901", "38.901_MF", "38.901_LB", "38.901_MF_LB" or "quadriga"
+        const flag_list &flags = {},                         // Options "polvar" (TR 38.901 clause 7.6.16; TR methods only), "sns" (visibility regions), "blockage" (blockers, TR 38.901 clause 7.6.4.1), "selfblock" (self-blocking, mode from the grip); default: none
+        const double_list &anchor = {},                      // [anchor_freq, bandwidth, n_ray_max] in [Hz], [Hz], [1]: anchor of the _MF methods, rays per cluster of the _LB methods (TR 38.901 eq. (7.6-8)); NaN or omitted = 2 GHz, 0 (array size only), 100
         const double_list &o2i_low = {},                     // Share of the low-loss building model, [1]; empty = family value
-        const flag_list &flags = {},                         // Options "polvar" (TR 38.901 clause 7.6.16; TR methods only); default: none
-        double anchor_freq = 2.0e9,                          // Anchor frequency of "38.901_MF" and "38.901_MF_LB" in [Hz]
-        double bandwidth = 0.0,                              // Bandwidth in [Hz] for the rays per cluster of the _LB methods (TR 38.901 eq. (7.6-8)); 0 = array size only
-        arma::uword n_ray_max = 100,                         // Upper limit of the rays per cluster (M_max of eq. (7.6-8)), 1 to 1000
+        const double_list &blockage = {},                    // [n_blocker, width_min, width_max, height_min, height_max, distance, d_corr, speed] in [1], [deg], [m], [m/s]; NaN or omitted = family value
         const std::string &sos_preset = "",                  // SOS preset of the GBSM sets; "" = Exp256 for the TR methods, Comb256 for quadriga
         arma::sword seed = -1,                               // Master seed; -1 = layout.seed, else the system random device
         const std::vector<std::string> &config_dirs = {});   // Folders of user conf files, searched before the shipped folder
@@ -361,10 +362,9 @@ namespace quadriga_lib
         const double_list &indoor = {},                      // [indoor_ratio, min_floors, max_floors, floor_height in [m]] (generate_layout)
         const double_list &time_grid = {},                   // [observation_time, update_interval] in [s]; empty = one snapshot; one entry: interval 1 ms
         const std::string &method = "",                      // A method of ssf_rays; "" = "38.901" for one frequency, "38.901_MF" for several
-        const flag_list &flags = {},                         // Options "site", "all" (links returned; none: the serving sector), "los", "nlos" (state of all links; none: drawn), "rays" (one path per ray; without it, taps), "rsrp" (serving sector by RSRP), "nolinkgain" (no path loss, O2I loss, SF in the coefficients), "uplink" (UT as Tx), "oxygen" (TR 38.901 clause 7.6.1), "wrap" (wrap-around images), "sns" (visibility regions), "global" (n_ut in total)
+        const flag_list &flags = {},                         // Options "site", "all" (links returned; none: the serving sector), "los", "nlos" (state of all links; none: drawn), "rays" (one path per ray; without it, taps), "rsrp" (serving sector by RSRP), "nolinkgain" (no path loss, O2I loss, SF in the coefficients), "uplink" (UT as Tx), "oxygen" (TR 38.901 clause 7.6.1), "wrap" (wrap-around images), "sns" (visibility regions), "blockage", "selfblock" (TR 38.901 clause 7.6.4.1), "grip" (UT grips, TR 38.901 clause 7.6.14.2), "global" (n_ut in total)
         double o2i_low = NAN,                                // Share of the low-loss building model, 0 to 1; NaN = family value
-        double bandwidth = 0.0,                              // Bandwidth in [Hz] for the rays per cluster of the _LB methods (init_link_states); 0 = array size only
-        arma::uword n_ray_max = 100,                         // Upper limit of the rays per cluster of the _LB methods
+        const double_list &anchor = {},                      // [anchor_freq, bandwidth, n_ray_max] as in init_link_states
         const double_mat &ut_pos = {},                       // UT positions in [m], placed before the random UTs, [3, n_pos]; NaN z = scenario height
         const std::unordered_map<std::string, double> &scenpar = {}, // Overrides of scenario parameters, as in generate_layout
         const std::vector<std::string> &config_dirs = {},    // Folders of user conf files, searched before the shipped folder

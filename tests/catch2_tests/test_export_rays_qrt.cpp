@@ -653,3 +653,29 @@ TEST_CASE("export_rays_qrt - screens: the CIRs read back give the channels of st
             ratio = std::max(ratio, arma::accu(arma::square(arma::abs(c0[c].coeff[s]))) / arma::accu(arma::square(arma::abs(c1[c].coeff[s]))));
     CHECK(ratio > 2.0);
 }
+
+TEST_CASE("export_rays_qrt - blockage model A: the CIRs read back give the channels of stage 3 with the blockers")
+{
+    // Wide moving blockers and self-blocking; UT2 moves at 1.5 m/s, so the blockers of its rows differ
+    quadriga_lib::layout L = make_layout();
+    L.rx.speed.zeros(L.rx.pos.n_cols);
+    for (arma::uword r = 0; r < L.rx.n_row(2); ++r)
+        L.rx.speed[L.rx.offset[2] + r] = 1.5;
+    quadriga_lib::layout Lb = L;
+    quadriga_lib::init_link_states(L);
+    quadriga_lib::init_link_states(Lb, "38.901", quadriga_lib::flag_list{"blockage", "selfblock"}, {}, {}, {12.0, 40.0, 55.0, 30.0, 50.0, NAN, NAN, 1.0});
+    const qd_layout_files F("export_rays_qrt_blockage");
+    const std::string fn = F.path("a.qrt");
+    const arma::vec shift = quadriga_lib::export_rays_qrt(fn, Lb);
+    const auto rays = quadriga_lib::generate_rays(Lb, {}, "scatterers");
+    size_t n_compared = 0, n_empty = 0;
+    CHECK(compare_all(fn, Lb, shift, rays, n_compared, n_empty) <= 1.0);
+    CHECK(n_compared == 3 * 2 + 3 * 3 * 1 + 3 * 1);
+    const auto c0 = quadriga_lib::get_channels_from_rays(L, rays, "drift");
+    const auto c1 = quadriga_lib::get_channels_from_rays(Lb, rays, "drift");
+    double ratio = 0.0; // largest power ratio without / with blockers of a CIR
+    for (size_t c = 0; c < c0.size(); ++c)
+        for (size_t s = 0; s < c0[c].coeff.size(); ++s)
+            ratio = std::max(ratio, arma::accu(arma::square(arma::abs(c0[c].coeff[s]))) / arma::accu(arma::square(arma::abs(c1[c].coeff[s]))));
+    CHECK(ratio > 2.0);
+}

@@ -327,4 +327,11 @@ static inline void qd_arrayant_axes(const arma::Mat<dtype> &pos, double &ux, dou
     }
 }
 
+// A handheld UT array (generate_antenna "3GPP-UT", no grip, not edited) with the grip loss of TR 38.901 Table 7.6.14.2-2
+// (grip 0 to 3) at center_freq, named "3gpp-ut-grip<grip>" (grip 0: the array unchanged); the location label of each element follows from the signs of
+// its position; throws std::invalid_argument (message without the input name) for other arrays and bands without values
+// Used by:
+// - get_channels_tr38901.cpp (flag "grip")
+quadriga_lib::arrayant<double> qd_handheld_grip(const quadriga_lib::arrayant<double> &a, arma::uword grip, double center_freq);
+
 #endif

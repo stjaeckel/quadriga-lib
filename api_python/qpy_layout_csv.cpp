@@ -176,6 +176,8 @@ Layout dict
 | `sns` | bool | Visibility regions at the Tx arrays (TR 38.901 clause 7.6.14.1.3), flag `"sns"` of [[init_link_states]], default `False` |
 | `bandwidth` | float | Bandwidth in Hz for the rays per cluster of the `_LB` methods, default 0 (only the array size counts) |
 | `n_ray_max` | int | Upper limit of the rays per cluster of the `_LB` methods, default 100 |
+| `blockage` | `(8,)` or empty | Blockers of blockage model A, input `blockage` of [[init_link_states]] (NaN = family value); empty = none |
+| `selfblock` | bool | Self-blocking region of each terminal, flag `"selfblock"` of [[init_link_states]], default `False` |
 | `conf_files` | list of str | Resolved paths of the conf files; empty = not resolved |
 | `layout_hash` | int | Hash of the layout keys that determine the links (see [[init_link_states]]) |
 

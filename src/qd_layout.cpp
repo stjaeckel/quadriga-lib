@@ -1651,7 +1651,7 @@ arma::uvec quadriga_lib::set_grip(quadriga_lib::layout &layout, const std::unord
     const arma::vec &w_in = share.vec();
     if (!w_in.is_empty() && w_in.n_elem != 4)
         throw std::invalid_argument("Input 'share' must have 4 entries (no grip, one hand, dual hand, head and one hand).");
-    const arma::vec w = w_in.is_empty() ? arma::vec{0.1, 0.522, 0.261, 0.117} : w_in;
+    const arma::vec w = w_in.is_empty() ? arma::vec(qd_layout::grip_share, 4) : w_in;
     double cum[4], sum = 0.0;
     for (arma::uword g = 0; g < 4; ++g)
     {
@@ -1684,17 +1684,14 @@ arma::uvec quadriga_lib::set_grip(quadriga_lib::layout &layout, const std::unord
     for (arma::uword i = 0; i < n_node; ++i)
         if (chosen.count(R.name[i])) // The nodes of one terminal share the stream, so they get the same grip
         {
-            const double u = qd_layout::hash_rng(qd_layout_seed_hash(base, "grip|" + R.name[i])).uniform() * sum;
-            int g = 0;
-            while (g < 3 && u >= cum[g]) // A grip of weight 0 has an empty interval
-                ++g;
+            const int g = qd_layout::grip_draw(base, R.name[i], cum, sum);
             grip_of[i] = g;
             nodes[(size_t)g].push_back(i);
         }
 
     // Antennas and orientations on a copy, so that a failed call leaves the layout unchanged
     quadriga_lib::layout L = layout;
-    const double deg = arma::datum::pi / 180.0, tilt[4] = {45.0, 45.0, 0.0, 90.0}, bank[4] = {0.0, 0.0, 45.0, 0.0};
+    const double deg = arma::datum::pi / 180.0, *tilt = qd_layout::grip_tilt, *bank = qd_layout::grip_bank;
     for (size_t g = 0; g < 4; ++g)
     {
         if (nodes[g].empty()) // An empty i_node would select all nodes

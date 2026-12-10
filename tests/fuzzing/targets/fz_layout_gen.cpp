@@ -233,11 +233,13 @@ static void stage_layout(fz::input &in)
 static quadriga_lib::arrayant<double> small_array(fz::input &in)
 {
     quadriga_lib::arrayant<double> a;
-    const std::vector<std::string> types = {"omni", "xpol", "dipole", "3GPP"};
+    const std::vector<std::string> types = {"omni", "xpol", "dipole", "3GPP", "3GPP-UT"};
     const std::string t = pick(in, types);
     fz::clean([&] {
         if (t == "3GPP")
             a = quadriga_lib::generate_antenna<double>(t, 30.0, 3.5e9, {}, quadriga_lib::uint_list{1u + (unsigned)in.size(1), 1u + (unsigned)in.size(1)});
+        else if (t == "3GPP-UT") // the handheld of the flag "grip"
+            a = quadriga_lib::generate_antenna<double>(t, 30.0, 3.5e9, {}, {}, {}, {}, {}, {}, {}, quadriga_lib::uint_list{1u, 7u, 3u, 5u});
         else
             a = quadriga_lib::generate_antenna<double>(t, 30.0, 3.5e9);
     });
@@ -289,6 +291,7 @@ static void stage_tr38901(fz::input &in)
     const std::string m = pick(in, methods), o = pick(in, outs), a = pick(in, att);
     const bool f_los = in.ConsumeBool(), f_nlos = in.ConsumeBool(), f_site = in.ConsumeBool(), f_all = in.ConsumeBool();
     const bool lg = in.ConsumeBool(), up = in.ConsumeBool(), oxy = in.ConsumeBool(), wrap = in.ConsumeBool();
+    const bool blk = in.ConsumeBool(), self = in.ConsumeBool(), grip = in.ConsumeBool();
     const double o2i = in.ConsumeBool() ? NAN : num(in, 0.0, 1.0), bw = in.ConsumeBool() ? 0.0 : num(in, 0.0, 1e9);
     const arma::uword n_ray_max = in.ConsumeBool() ? 100 : in.size(20);
     arma::mat ut_pos;
@@ -305,7 +308,7 @@ static void stage_tr38901(fz::input &in)
     arma::umat ci;
     const int omask = in.ConsumeIntegralInRange<int>(0, 7);
     fz::clean([&] { quadriga_lib::get_channels_tr38901(bs, ut, scen, fc, n_ut, in.ConsumeIntegralInRange<int>(0, 100), {}, grid, {}, {},
-                                                       ut_t, ind_t, tg, m, qdt_flags({{"los", f_los}, {"nlos", f_nlos}, {"site", f_site}, {"all", f_all}, {"rays", o == "rays"}, {"rsrp", a == "rsrp"}, {"nolinkgain", lg}, {"uplink", up}, {"oxygen", oxy}, {"wrap", wrap}}), o2i, bw, n_ray_max, ut_pos, {}, {},
+                                                       ut_t, ind_t, tg, m, qdt_flags({{"los", f_los}, {"nlos", f_nlos}, {"site", f_site}, {"all", f_all}, {"rays", o == "rays"}, {"rsrp", a == "rsrp"}, {"nolinkgain", lg}, {"uplink", up}, {"oxygen", oxy}, {"wrap", wrap}, {"blockage", blk}, {"selfblock", self}, {"grip", grip}}), o2i, {2e9, bw, (double)n_ray_max}, ut_pos, {}, {},
                                                        (omask & 1) ? &gain : nullptr, (omask & 2) ? &Lo : nullptr, (omask & 4) ? &ci : nullptr); });
 }
 

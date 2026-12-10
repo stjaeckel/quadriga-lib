@@ -1018,7 +1018,7 @@ Generate the channels of a TR 38.901 scenario in one call
 ```
 chan, gain_dB, layout, chan_ind = quadriga_lib.channel.tr38901( bs_array, ut_array, scenario, \
     center_freq, *, n_ut, seed, spacing, grid, area, bs, ut, indoor, time_grid, method, flags, \
-    o2i_low, bandwidth, n_ray_max, ut_pos, scenpar, config_dirs, stack, strict )
+    o2i_low, anchor, ut_pos, scenpar, config_dirs, stack, strict )
 ```
 
 ## Inputs:
@@ -1056,7 +1056,7 @@ raises an error. [[generate_layout]] takes the same inputs.
 - **`bs`** — The BSs; `[height, tilt, azimuth_offset]`; default: None:
   - `height`: UMa: 25 m; UMi: 10 m; [RMa, SMa]: 35 m; InH: 3 m; [InF_SL, InF_DL]: 1.5 m; [InF_DH, InF_SH, InF_HH]: 8 m
   - `tilt`: mechanical downtilt in degrees, positive down; SMa: 5° at ISD 1299 m, 2° at ISD 1732 m; others: 0°
-  - `azimuth_offset`: in degrees, added to all sector headings; all: 0°
+  - `azimuth_offset`: in degrees, added to all sector headings; default: 0°
 - **`ut`** — The UTs, the same values for all, also for those of `ut_pos`;
   `[height, min_distance, speed, bank, tilt, heading, direction]`; default: None:
   - `height`: in m; outdoors: 1.5 m; InH: 1 m; InF_HH: 3 m. In buildings (UMa, UMi, SMa), each UT is on a random
@@ -1064,10 +1064,10 @@ raises an error. [[generate_layout]] takes the same inputs.
   - `min_distance`: smallest 2D distance of the random UTs to the BS in m; UMi: 10 m; [UMa, RMa, SMa]: 35 m; InH: 0 m;
     InF: 1 m. In UMa and UMi buildings, only the part outside the building counts
   - `speed`: in m/s; walking: 3 km/h (0.83 m/s); in cars (RMa, SMa): 40 km/h (11.1 m/s)
-  - `bank`: in degrees; all: 0°
-  - `tilt`: in degrees; all: 0°; e.g. 90° for the calibration of TR 38.901 Table 7.8-2
-  - `heading`: in degrees, where the UT faces; all: random, uniform over 0° to 360°
-  - `direction`: in degrees, the azimuth of the movement; all: random, uniform, independent of the heading
+  - `bank`: in degrees; default: 0°
+  - `tilt`: in degrees; default: 0°; e.g. 90° for the calibration of TR 38.901 Table 7.8-2
+  - `heading`: in degrees, where the UT faces; default: random, uniform over 0° to 360°
+  - `direction`: in degrees, the azimuth of the movement; default: random, uniform, independent of the heading
 - **`indoor`** — The UTs in buildings, hexagonal scenarios only (indoors, all UTs are inside);
   `[indoor_ratio, min_floors, max_floors, floor_height]`; default: None:
   - `indoor_ratio`: share of the UTs in buildings, 0 to 1; [UMa, UMi, SMa]: 0.8; RMa: 0.5; the rest are outdoors
@@ -1107,16 +1107,27 @@ Simulation settings:
     for InH and InF
   - `"sns"`: visibility regions at the BS arrays (spatial non-stationarity at the TRP, TR 38.901 clause 7.6.14.1.3; flag
     `"sns"` of [[init_link_states]]) in the channels and, with `"rsrp"`, in the choice of the serving sector
+  - `"blockage"`: four blockers around each UT (blockage model A, TR 38.901 clause 7.6.4.1, see [[ssf_models]]) in
+    the channels and, with `"rsrp"`, in the choice of the serving sector; not in the coupling gain
+  - `"selfblock"`: the self-blocking region of each UT (see [[ssf_models]]), as `"blockage"`; its mode follows the
+    grip of the UT array: with `"grip"` the drawn grip, else the grip the `ut_array` was generated with (none:
+    landscape)
+  - `"grip"`: a grip per UT (TR 38.901 clause 7.6.14.2: none 10 %, one hand 52 %, dual hand 26 %, head and one hand
+    12 %), with the grip loss of [[generate_antenna]] at each frequency and the tilt and bank of the grip as in
+    [[set_grip]]. All UTs use `ut_array`, which must come from `generate_antenna("3GPP-UT")` without a grip; another
+    array raises an error. The flag sets tilt and bank, so entries `bank` and `tilt` of `ut` raise an error
   - `"global"`: `n_ut` UTs in total, uniform over all cells, as in [[generate_layout]]; without it, `n_ut` UTs in each
     cell
 - **`o2i_low`** — Share of the buildings with the low-loss model of the building penetration loss, 0 to 1;
   nan = the TR 38.901 value (50 % in UMa and UMi); no effect in RMa and SMa (one building model); not for InH, InF;
   default: nan
-- **`bandwidth`** — Bandwidth in Hz for the number of rays per cluster of the `_LB` methods (see
-  [[init_link_states]]); 0 = only the array size counts; must be 0 for the other methods. Wide bands need the flag
-  `"rays"`: a tap sums rays of different delays; default: 0.0
-- **`n_ray_max`** — Upper limit of the rays per cluster of the `_LB` methods (M_max of TR 38.901 eq.
-  (7.6-8)), 1 to 1000; must be 100 for the other methods; default: 100
+- **`anchor`** — Ray models of the `_MF` and `_LB` methods, as in [[init_link_states]];
+  `[anchor_freq, bandwidth, n_ray_max]`; default: None:
+  - `anchor_freq`: anchor frequency of `"38.901_MF"` and `"38.901_MF_LB"` in Hz; default: 2 GHz
+  - `bandwidth`: in Hz, for the number of rays per cluster of the `_LB` methods; default: 0, only the array size counts.
+    Wide bands need the flag `"rays"`: a tap sums rays of different delays
+  - `n_ray_max`: upper limit of the rays per cluster of the `_LB` methods (M_max of TR 38.901 eq. (7.6-8)), 1 to
+    1000; default: 100, the only value of the other methods
 - **`ut_pos`** — UTs at given positions in m, in the layout coordinates (BS1 or the hall center at the
   origin), e.g. a line of positions along a street. They come first (`UT1`, `UT2`, … in column order), followed by the
   `n_ut` random UTs; with `n_ut` = 0 there are only these. `ut` sets their speed, orientation and direction of
@@ -1183,6 +1194,11 @@ chan, gain_dB, layout, chan_ind = qd.channel.tr38901( bs, ut, "UMa", 3.5e9, n_ut
 sp = {"GR_enabled": 1, "NumClusters": 1, "SF_sigma": 0}
 chan, gain_dB, layout, chan_ind = qd.channel.tr38901( bs, ut, "UMa", 3.5e9, n_ut=0, seed=1, grid=[0],
                                                       indoor=[0], ut_pos=P, flags="los", scenpar=sp )
+
+# Handheld UTs with grips, blockers and self-blocking, serving sector by RSRP (TR 38.901 clause 7.6.4.1)
+hh = qd.arrayant.generate_antenna( "3GPP-UT", center_freq=7e9, locations=[1, 7, 3, 5] )
+chan, gain_dB, layout, chan_ind = qd.channel.tr38901( bs, hh, "UMi", 7e9, n_ut=10, seed=1,
+                                                      flags=["grip", "blockage", "selfblock", "rsrp"] )
 ```
 
 ## Notes:
@@ -1223,6 +1239,8 @@ chan, gain_dB, layout, chan_ind = qd.channel.tr38901( bs, ut, "UMa", 3.5e9, n_ut
   spreads of each frequency (method `"38.901_MF"`, TR 38.901 clause 7.6.5)
 - **Arrays per frequency**: one array is used unchanged at all frequencies (element positions in meters; a grip array
   holds the loss of its own band); one array per frequency sets each band, as [[set_antenna]] with `center_freq`
+- **Blockage and grips**: see [[ssf_models]] (Blockage); grips need the bands of TR 38.901 Table 7.6.14.2-2
+  (below 1 GHz, 1 to 8.4 GHz, 14.5 to 15.5 GHz)
 - **Uplink**: the transposed downlink (reciprocal channel, the same Doppler shift), with the two ends swapped in all
   members and the name; `chan_ind` and `gain_dB` keep the downlink meaning. This is the uplink of a TDD system; for FDD,
   add the uplink frequency to `center_freq`
@@ -1256,8 +1274,7 @@ py::tuple get_channels_tr38901(const py::handle &bs_array,
                                const std::string &method,
                                py::handle flags,
                                const double o2i_low,
-                               const double bandwidth,
-                               unsigned long long n_ray_max,
+                               py::handle anchor,
                                py::handle ut_pos,
                                py::handle scenpar,
                                py::handle config_dirs,
@@ -1293,8 +1310,8 @@ py::tuple get_channels_tr38901(const py::handle &bs_array,
     quadriga_lib::layout lay;
     arma::umat chan_ind;
     const auto chan = quadriga_lib::get_channels_tr38901(bs_a, ut_a, scenario, center_freq.is_none() ? arma::vec{3.5e9} : vec(center_freq), n_ut, (arma::sword)seed, vec(spacing),
-                                                         vec(grid), vec(area), vec(bs), vec(ut), vec(indoor), vec(time_grid), method, flags_l, o2i_low, bandwidth,
-                                                         (arma::uword)n_ray_max, ut_pos_a, scenpar_m, config_dirs_v, &gain_dB, &lay, &chan_ind);
+                                                         vec(grid), vec(area), vec(bs), vec(ut), vec(indoor), vec(time_grid), method, flags_l, o2i_low, vec(anchor),
+                                                         ut_pos_a, scenpar_m, config_dirs_v, &gain_dB, &lay, &chan_ind);
     return py::make_tuple(qd_python_channel2list(chan, false, stack_b), qd_python_copy2numpy(&gain_dB), qd_python_layout2dict(lay),
                           qd_python_copy2numpy<arma::uword, py::ssize_t>(&chan_ind));
 }

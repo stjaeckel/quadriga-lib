@@ -522,6 +522,9 @@ static const double qd_grip_loss_dB[3][3][8] = {
     {{NAN, NAN, NAN, 5.8, NAN, NAN, NAN, 5.6}, {11.0, 1.1, 10.5, 5.6, 1.5, 1.4, 1.3, 6.2}, {3.8, 3.8, 3.8, 2.6, 1.0, 1.0, 1.0, 2.6}},
     {{NAN, NAN, NAN, 15.1, NAN, NAN, NAN, 4.9}, {3.7, 4.6, 4.3, 7.8, 11.7, 10.1, 2.9, 4.2}, {4.0, 3.7, 3.3, 3.3, 3.3, 3.7, 4.0, 4.0}}};
 
+// Signs of the coordinates of the location labels 1 to 9: x and y of the handheld (labels 1 to 8), y and z = -x of the CPE
+static const int qd_label_sign_x[9] = {-1, 0, 1, 1, 1, 0, -1, -1, 0}, qd_label_sign_y[9] = {-1, -1, -1, 0, 1, 1, 1, 0, 0};
+
 // Field factors 10^(-L/20) of the grip loss L of each label (grip 1 to 3) at center_freq; throws outside the bands of
 // the table, and below 1 GHz for labels other than 4 and 8
 static arma::vec qd_grip_factors(arma::uword grip, double center_freq, const arma::uvec &labels)
@@ -584,15 +587,13 @@ static quadriga_lib::arrayant<dtype> qd_generate_device_array(bool handheld, con
     const arma::uword P = elem.n_elements();
     q.M = labels.n_elem, q.MP = labels.n_elem; // One column of elements, placed below
     quadriga_lib::arrayant<dtype> ant = qd_arrayant_panel(elem, 299792458.0, q, false);
-    ant.name = handheld ? "3gpp-ut" : "3gpp-cpe";
+    ant.name = handheld ? (grip != 0 ? "3gpp-ut-grip" + std::to_string(grip) : "3gpp-ut") : "3gpp-cpe";
 
-    // Signs of the coordinates per label: x and y of the handheld, y and z = -x of the CPE
-    static const int sign_x[9] = {-1, 0, 1, 1, 1, 0, -1, -1, 0}, sign_y[9] = {-1, -1, -1, 0, 1, 1, 1, 0, 0};
     const double roll = (P == 2 && q.pol != 3 ? 0.25 : 0.5) * arma::datum::pi; // TR 38.901 Table A.6-2 for two field patterns, else A.6-1
     for (arma::uword l = 0; l < labels.n_elem; ++l)
     {
         const arma::uword u = labels[l] - 1;
-        const double sx = double(sign_x[u]), sy = double(sign_y[u]);
+        const double sx = double(qd_label_sign_x[u]), sy = double(qd_label_sign_y[u]);
         const double x = 0.5 * sx * size[0] + 0.0, y = 0.5 * sy * size[1] + 0.0, z = 0.0 - 0.5 * sx * size[2]; // Handheld Z and CPE X are 0, never -0
         if (handheld)
         {
@@ -608,6 +609,43 @@ static quadriga_lib::arrayant<dtype> qd_generate_device_array(bool handheld, con
     }
     qd_arrayant_mark_valid(ant);
     return ant;
+}
+
+quadriga_lib::arrayant<double> qd_handheld_grip(const quadriga_lib::arrayant<double> &a, arma::uword grip, double center_freq)
+{
+    if (a.name.compare(0, 12, "3gpp-ut-grip") == 0)
+        throw std::invalid_argument("the UT array already has a grip ('" + a.name + "'); generate it without 'grip'.");
+    if (a.name != "3gpp-ut")
+        throw std::invalid_argument("the UT array must be a handheld UT from generate_antenna('3GPP-UT') without a grip, but its name is '" + a.name + "'.");
+    if (grip > 3)
+        throw std::invalid_argument("grip must be 0 to 3.");
+    // The label of each element from the signs of its position on the device rectangle
+    const arma::uword n = a.n_elements();
+    const double X = arma::abs(a.element_pos.row(0)).max(), Y = arma::abs(a.element_pos.row(1)).max(), tol = 1e-6 * std::max(X, Y);
+    arma::uvec labels(n);
+    for (arma::uword e = 0; e < n; ++e)
+    {
+        const double x = a.element_pos(0, e), y = a.element_pos(1, e), z = a.element_pos(2, e);
+        const int sx = std::abs(x) <= tol ? 0 : (x > 0.0 ? 1 : -1), sy = std::abs(y) <= tol ? 0 : (y > 0.0 ? 1 : -1);
+        const bool on_grid = std::abs(z) <= tol && (sx == 0 || std::abs(std::abs(x) - X) <= tol) && (sy == 0 || std::abs(std::abs(y) - Y) <= tol);
+        labels[e] = 0;
+        for (arma::uword u = 0; u < 8 && on_grid; ++u)
+            if (qd_label_sign_x[u] == sx && qd_label_sign_y[u] == sy)
+                labels[e] = u + 1;
+        if (labels[e] == 0)
+            throw std::invalid_argument("the UT array has an element that is not at a location of the handheld UT (edited or turned array).");
+    }
+    quadriga_lib::arrayant<double> out = a;
+    if (grip == 0) // no grip: the array as it is, the self-blocking mode of an array without a grip
+        return out;
+    {
+        const arma::vec f = qd_grip_factors(grip, center_freq, labels);
+        for (arma::uword e = 0; e < n; ++e)
+            out.e_theta.slice(e) *= f[e], out.e_phi.slice(e) *= f[e];
+    }
+    out.name = "3gpp-ut-grip" + std::to_string(grip);
+    qd_arrayant_mark_valid(out);
+    return out;
 }
 
 // Fill rule of the custom-shape element tuple [az_3dB, el_3dB, floor_dB]: omitted or NaN beamwidths take bw_default,

@@ -124,27 +124,46 @@ Draw the discrete state of the propagation links of a layout (stage 1 of the cha
 
 ## Usage:
 ```
-layout_out = quadriga_lib.layout.init_link_states( layout_in, *, method, o2i_low, flags, \
-    anchor_freq, bandwidth, n_ray_max, sos_preset, seed, config_dirs, strict )
+layout_out = quadriga_lib.layout.init_link_states( layout_in, *, method, flags, anchor, o2i_low, \
+    blockage, sos_preset, seed, config_dirs, strict )
 ```
 
 ## Inputs:
 - **`layout_in`** — Layout, valid, with `center_freq`, see [[layout]]
 - **`method`** — `"38.901"`, `"38.901_MF"` (TR 38.901 clause 7.6.5.1), `"38.901_LB"`, `"38.901_MF_LB"` (clause 7.6.2.2)
   or `"quadriga"`, see [[ssf_models]] and [[generate_rays]]; default: `"38.901"`
-- **`o2i_low`** — Share of the low-loss model among the building UTs of UMa and UMi, in [0, 1], `(1,)`; the other
-  families have one building model; `None` = the share of TR 38.901 Table 7.8-1 (0.5); default: None
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
   `None` = none
   - `"polvar"`: polarization power variability of TR 38.901 clause 7.6.16; TR methods only
   - `"sns"`: visibility regions at the Tx arrays (spatial non-stationarity at the TRP, TR 38.901 clause 7.6.14.1.3, see
     [[ssf_models]]), stored in the links as `sns`; [[generate_rays]] then draws the regions, and the channels and the
     `"rsrp"` rule of [[attach_terminals]] apply them; all methods; a conf without the `SNS_*` keys gives no regions
-- **`anchor_freq`** — Anchor frequency of `"38.901_MF"` and `"38.901_MF_LB"` in Hz; default: 2e9
-- **`bandwidth`** — Bandwidth in Hz for the number of rays per cluster of the `_LB` methods; 0: only the array size
-  counts; default: 0
-- **`n_ray_max`** — Upper limit of the rays per cluster of the `_LB` methods (M_max of TR 38.901 eq. (7.6-8)), 1 to
-  1000; other methods only 100; default: 100
+  - `"blockage"`: blockers around each terminal (TR 38.901 clause 7.6.4.1, blockage model A; [[ssf_models]]), stored in the
+    links as `blockage`
+  - `"selfblock"`: the self-blocking region of each terminal ([[ssf_models]]); the mode comes from the grip of its antenna, so
+    call [[set_grip]] before [[attach_terminals]] and the channels; a terminal without a grip gets landscape
+- **`anchor`** — Ray models of the `_MF` and `_LB` methods; `[anchor_freq, bandwidth, n_ray_max]`; default: None:
+  - `anchor_freq`: anchor frequency of `"38.901_MF"` and `"38.901_MF_LB"` in Hz; default: 2 GHz
+  - `bandwidth`: in Hz, for the number of rays per cluster of the `_LB` methods (Notes); default: 0, only the array
+    size counts
+  - `n_ray_max`: upper limit of the rays per cluster of the `_LB` methods (M_max of TR 38.901 eq. (7.6-8)), 1 to
+    1000; default: 100, the only value of the other methods
+- **`o2i_low`** — Share of the low-loss model among the building UTs of UMa and UMi, in [0, 1], `(1,)`; the other
+  families have one building model; `None` = the share of TR 38.901 Table 7.8-1 (0.5); default: None
+- **`blockage`** — The blockers of `"blockage"` (see [[ssf_models]]); the span of each blocker is uniform
+  between its minimum and maximum; NaN or a missing entry: the default; default: None (all defaults);
+  `[n_blocker, width_min, width_max, height_min, height_max, distance, d_corr, speed]`:
+  - `n_blocker`: number of blockers per terminal, 0 to 100; default: 4
+  - `width_min`: smallest azimuth span in degrees, > 0; default: UMi, UMa, SMa, RMa: 5°; InH, InF: 15°
+  - `width_max`: largest azimuth span in degrees, at least `width_min` and < 60°; default: UMi, UMa, SMa, RMa: 15°;
+    InH, InF: 45°
+  - `height_min`: smallest elevation span in degrees, > 0; default: 5°
+  - `height_max`: largest elevation span in degrees, at least `height_min` and < 60°; default: UMi, UMa, SMa, RMa: 5°;
+    InH, InF: 15°
+  - `distance`: of the blockers from the terminal in m; default: UMi, UMa, SMa, RMa: 10 m; InH, InF: 2 m
+  - `d_corr`: correlation distance of the blocker centers in m; default: UMi, UMa, SMa, RMa: 10 m outdoors and in cars,
+    5 m in buildings; InH, InF: 5 m
+  - `speed`: of the blockers in m/s, for the correlation time `d_corr / speed`; default: 0, static
 - **`sos_preset`** — SOS preset of the GBSM random sets, see [[sos.preset]]; `""` = `Exp256` (TR methods), `Comb256`
   (`"quadriga"`); default: `""`
 - **`seed`** — Master seed, >= -1; -1 = `layout_in["seed"]`, if that is -1 one draw of the system random device. The
@@ -231,11 +250,10 @@ layout_out = quadriga_lib.layout.init_link_states( layout_in, *, method, o2i_low
 MD!*/
 py::dict init_link_states(const py::dict &layout_in,
                           const std::string &method,
-                          py::handle o2i_low,
                           py::handle flags,
-                          double anchor_freq,
-                          double bandwidth,
-                          unsigned long long n_ray_max,
+                          py::handle anchor,
+                          py::handle o2i_low,
+                          py::handle blockage,
                           const std::string &sos_preset,
                           long long seed,
                           py::handle config_dirs,
@@ -243,10 +261,12 @@ py::dict init_link_states(const py::dict &layout_in,
 {
     auto lay = qd_python_dict2layout(layout_in, false, "layout_in", strict);
     const auto o2i_low_a = qd_python_numpy2arma_Col<double>(o2i_low, true);
+    const auto anchor_a = qd_python_numpy2arma_Col<double>(anchor, true);
+    const auto blockage_a = qd_python_numpy2arma_Col<double>(blockage, true);
     const auto config_dirs_v = qd_pl_config_dirs(config_dirs);
 
-    quadriga_lib::init_link_states(lay, method, o2i_low_a, qd_python_flags(flags, {}, "flags"),
-                                   anchor_freq, bandwidth, (arma::uword)n_ray_max, sos_preset, (arma::sword)seed, config_dirs_v);
+    quadriga_lib::init_link_states(lay, method, qd_python_flags(flags, {}, "flags"), anchor_a, o2i_low_a, blockage_a,
+                                   sos_preset, (arma::sword)seed, config_dirs_v);
     return qd_python_layout2dict(lay);
 }
 
@@ -462,6 +482,8 @@ channels, chan_ind = quadriga_lib.layout.get_channels_from_rays( layout, rays, *
   node in its own orientation, so the sectors of a site share the regions of their link
 - **Screens** (`layout["screens"]`, see [[layout]]): each path loses the loss of [[screen_loss]] at its snapshot, with
   the screens at the snapshot time, also in the cross-fade ramps
+- **Blockers** (flags `"blockage"` and `"selfblock"` of [[init_link_states]]): the loss of [[blocker_loss]] attenuates each
+  path at its snapshot, also in the cross-fade ramps
 - **Frequencies**: rays with `n_freq` entries are used as entry `i_freq` (TR methods), rays with one entry at frequency
   `i_freq` (`"quadriga"`)
 - **Segments**: the snapshots of a segment are those whose row (see [[sample_track]]) is in it; each segment is also
@@ -576,6 +598,8 @@ chan_site, chan_ind_site = qd.layout.get_channels_layout( layout )   # all secto
   [[gbsm.channel]] (flags `"rays"` and `"phase"`), link gain included, transmit power 1
 - **Screens** (`layout["screens"]`, see [[layout]]): `"rsrp"` includes their loss, with the screens at the time of
   the first row of the Rx node; the coupling gain has no rays and ignores them
+- **Blockers** (flags `"blockage"` and `"selfblock"` of [[init_link_states]]): `"rsrp"` includes their loss at the first
+  row of the terminal; the coupling gain ignores them
 - **Rays**: without `rays`, `"rsrp"` generates the rays of the first segment of each link, at all frequencies of the
   layout and at the cost of one [[generate_rays]] call, from the current `layout["links"]` (also when edited), in
   batches of up to 4096 links that it discards after use. Edited rays must be passed. Passing the rays avoids generating
@@ -667,6 +691,7 @@ shift = quadriga_lib.layout.export_rays_qrt( fn, layout, *, rays, strict )
   back gives the channel of [[get_channels_from_rays]] (flags `"rays"` and `"drift"`) at the row within float32
   accuracy, outside the cross-fade ramps between segments
 - **Screens**: the loss of `layout["screens"]` at the time of each row is in the path gains
+- **Blockers**: the loss of the blockers of the links ([[init_link_states]]) at the time of each row is in the path gains
 - **Reading back**: [[gbsm.paths2rays]] with the method of the links and the `n_interact` of the file as
   `path_type`, then [[gbsm.channel]] with link gain 0 and path model `"drift"`
 - **Point drops with speed**: one CIR; the motion is applied at the evaluation, at the link gain of the segment start

@@ -85,6 +85,8 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
   of each node in its own orientation, so the sectors of a site share the regions of their link
 - **Screens** (`layout.screens`, see [[layout]]): each path loses the loss of [[screen_loss]] at its snapshot, with the
   screens at the snapshot time, also in the cross-fade ramps
+- **Blockers** (flags `'blockage'` and `'selfblock'` of [[init_link_states]]): the loss of [[blocker_loss]] attenuates each
+  path at its snapshot, also in the cross-fade ramps
 - **Frequencies**: rays with `n_freq` entries are used as entry `i_freq` (TR methods), rays with one entry at frequency
   `i_freq` (`'quadriga'`)
 - **Segments**: the snapshots of a segment are those whose row (see [[sample_track]]) is in it; each segment is also

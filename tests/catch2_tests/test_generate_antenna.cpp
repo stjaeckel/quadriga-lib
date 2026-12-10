@@ -1306,7 +1306,8 @@ TEST_CASE("generate_antenna 3GPP-UT - grip loss of TR 38.901 Table 7.6.14.2-2")
                     CHECK(arma::abs(ref.e_theta).max() > 0.1);
                     CHECK(arma::abs(ref.e_phi).max() > 0.1);
                     CHECK(arma::abs(quadriga_lib::calc_directivity(g) - quadriga_lib::calc_directivity(ref)).max() < 1e-9);
-                    CHECK(g.name == ref.name);
+                    CHECK(ref.name == "3gpp-ut");
+                    CHECK(g.name == "3gpp-ut-grip" + std::to_string(grip)); // the grip in the name (self-blocking mode)
                 }
     }
     SECTION("Reordered and repeated labels, slanted polarizations and a user pattern")

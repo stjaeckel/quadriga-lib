@@ -304,7 +304,7 @@ TEST_CASE("get_channels_layout - a restored copy of the links is used")
     quadriga_lib::init_link_states(L);
     const quadriga_lib::layout_links A = L.links;
     const auto ra = quadriga_lib::generate_rays(L);
-    quadriga_lib::init_link_states(L, "38.901", {}, {}, 2e9, 0.0, 100, "", 99);
+    quadriga_lib::init_link_states(L, "38.901", {}, {}, {}, {}, "", 99);
     CHECK(L.seed == 99);
     CHECK(qd_layout_diff_rays(quadriga_lib::generate_rays(L, 0)[0][0], ra[0][0], 1e-12) != "");
     L.links = A;

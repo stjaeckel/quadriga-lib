@@ -225,4 +225,15 @@ void quadriga_lib_gbsm(py::module_ &m)
           py::arg("path_type") = py::none(),
           py::arg("lbs_pos") = py::none(),
           qd_python_doc("gbsm.screen_loss"));
+
+    m.def("blocker_loss", &blocker_loss,
+          py::arg("center_freq").none(false),
+          py::arg("aoa").none(false),
+          py::arg("eoa").none(false),
+          py::arg("blockers").none(false),
+          py::kw_only(),
+          py::arg("self_region") = py::none(),
+          py::arg("heading") = 0.0,
+          py::arg("src_dist") = py::none(),
+          qd_python_doc("gbsm.blocker_loss"));
 }

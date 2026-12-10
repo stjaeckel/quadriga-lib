@@ -56,6 +56,8 @@ State of the propagation links of one realization of a layout
 | `bool sns` | scalar | Visibility regions at the Tx arrays (TR 38.901 clause 7.6.14.1.3), flag `"sns"` of [[init_link_states]], default false |
 | `double bandwidth` | scalar | Bandwidth in [Hz] for the rays per cluster of the `_LB` methods, default 0 (only the array size counts) |
 | `arma::uword n_ray_max` | scalar | Upper limit of the rays per cluster of the `_LB` methods, default 100 |
+| `arma::vec blockage` | `[8]` or empty | Blockers of blockage model A, input `blockage` of [[init_link_states]] (NaN = family value); empty = none |
+| `bool selfblock` | scalar | Self-blocking region of each terminal, flag `"selfblock"` of [[init_link_states]], default false |
 | `std::vector<std::string> conf_files` | `[n_conf]` | Resolved paths of the conf files; empty = not resolved |
 | `unsigned long long layout_hash` | scalar | Hash of the layout members that determine the links (see Notes) |
 
@@ -119,6 +121,10 @@ std::string quadriga_lib::layout_links::is_valid() const
         return "Member 'bandwidth' must be finite and >= 0.";
     if (n_ray_max < 1 || n_ray_max > 1000)
         return "Member 'n_ray_max' must be from 1 to 1000.";
+    if (!blockage.is_empty() && blockage.n_elem != 8)
+        return "Member 'blockage' must be empty or have 8 entries.";
+    if (const std::string msg = qd_layout::blockage_check(blockage); !msg.empty())
+        return "Member 'blockage': " + msg + ".";
     return "";
 }
 
@@ -323,6 +329,18 @@ static std::vector<const qd_family *> qd_term_families(const std::vector<qd_scen
     return F;
 }
 
+// The family of each terminal for blockage model A: that of its first link (in site order); nullptr = a user conf.
+// All sites share the blockers of a terminal (TR 38.901 Table 7.6.3.4-1), so one family gives their values
+static std::vector<const qd_family *> qd_blk_families(const std::vector<qd_scen> &scen, const arma::u32_vec &i_rx, size_t n_term)
+{
+    std::vector<const qd_family *> F(n_term, nullptr);
+    std::vector<char> set(n_term, 0);
+    for (arma::uword l = 0; l < i_rx.n_elem; ++l)
+        if (!set[i_rx[l]])
+            F[i_rx[l]] = scen[l].fam, set[i_rx[l]] = 1;
+    return F;
+}
+
 // Maximum indoor distance of a building state of a family (SMa: residential 3, commercial 1)
 static double qd_d2d_in_max(const qd_family &f, int indoor) { return indoor == 1 ? f.d2d_in_max_commercial : f.d2d_in_max; }
 
@@ -435,27 +453,46 @@ namespace
     }
 } // namespace
 
+// The tuple 'anchor' of init_link_states, [anchor_freq, bandwidth, n_ray_max], NaN or missing = default
+static void qd_anchor(const arma::vec &a, double &anchor_freq, double &bandwidth, arma::uword &n_ray_max)
+{
+    if (a.n_elem > 3)
+        throw std::invalid_argument("Input 'anchor' must have at most 3 entries.");
+    if (a.n_elem > 0 && !std::isnan(a[0]))
+        anchor_freq = a[0];
+    if (a.n_elem > 1 && !std::isnan(a[1]))
+        bandwidth = a[1];
+    if (a.n_elem > 2 && !std::isnan(a[2]))
+    {
+        if (!(a[2] >= 1.0 && a[2] <= 1000.0 && a[2] == std::floor(a[2])))
+            throw std::invalid_argument("Input 'anchor': entry 'n_ray_max' must be an integer from 1 to 1000.");
+        n_ray_max = (arma::uword)a[2];
+    }
+}
+
 // Stage 1 into 'K' without changing the layout; get_channels_layout draws local links with it
 static void qd_init_links(const quadriga_lib::layout &L, const std::string &method, const arma::vec &o2i_low, bool polvar, bool sns,
-                          double anchor_freq, double bandwidth, arma::uword n_ray_max, const std::string &sos_preset, arma::sword seed, const std::vector<std::string> &config_dirs,
-                          quadriga_lib::layout_links &K)
+                          double anchor_freq, double bandwidth, arma::uword n_ray_max, const arma::vec &blockage, bool blockers, bool selfblock,
+                          const std::string &sos_preset, arma::sword seed, const std::vector<std::string> &config_dirs, quadriga_lib::layout_links &K)
 {
     // Arguments
     qd_check_method(method);
+    if (const std::string msg = qd_layout::blockage_check(blockage); !msg.empty())
+        throw std::invalid_argument("Input 'blockage' " + (msg.compare(0, 4, "must") == 0 ? msg : "is not valid: " + msg) + ".");
     if (o2i_low.n_elem > 1 || (o2i_low.n_elem == 1 && !(o2i_low[0] >= 0.0 && o2i_low[0] <= 1.0)))
         throw std::invalid_argument("Input 'o2i_low' must be empty or one value in [0, 1].");
     if (polvar && method == "quadriga")
         throw std::invalid_argument("Flag 'polvar' applies to the TR methods only.");
     if (!(anchor_freq > 0.0) || !std::isfinite(anchor_freq))
-        throw std::invalid_argument("Input 'anchor_freq' must be positive and finite.");
+        throw std::invalid_argument("Input 'anchor': entry 'anchor_freq' must be positive and finite.");
     if (!(bandwidth >= 0.0) || !std::isfinite(bandwidth))
-        throw std::invalid_argument("Input 'bandwidth' must be finite and >= 0.");
+        throw std::invalid_argument("Input 'anchor': entry 'bandwidth' must be finite and >= 0.");
     if (bandwidth > 0.0 && !qd_gbsm_method(method).lb)
-        throw std::invalid_argument("Input 'bandwidth' applies to the methods '38.901_LB' and '38.901_MF_LB' only.");
+        throw std::invalid_argument("Input 'anchor': entry 'bandwidth' applies to the methods '38.901_LB' and '38.901_MF_LB' only.");
     if (n_ray_max < 1 || n_ray_max > 1000)
-        throw std::invalid_argument("Input 'n_ray_max' must be from 1 to 1000.");
+        throw std::invalid_argument("Input 'anchor': entry 'n_ray_max' must be an integer from 1 to 1000.");
     if (n_ray_max != 100 && !qd_gbsm_method(method).lb)
-        throw std::invalid_argument("Input 'n_ray_max' applies to the methods '38.901_LB' and '38.901_MF_LB' only.");
+        throw std::invalid_argument("Input 'anchor': entry 'n_ray_max' applies to the methods '38.901_LB' and '38.901_MF_LB' only.");
     const std::string preset = !sos_preset.empty() ? sos_preset : (method == "quadriga" ? "Comb256" : "Exp256");
     try
     {
@@ -580,6 +617,7 @@ static void qd_init_links(const quadriga_lib::layout &L, const std::string &meth
     // O2I state per terminal, from the fields of its O2I family at its first position. The O2I inputs, the model and the
     // floor are stored for every terminal of a family with O2I, whatever its state, so that an edited state finds them
     const std::vector<const qd_family *> term_fam = qd_term_families(scen, arma::conv_to<arma::u32_vec>::from(l_rx), S.n_term);
+    const std::vector<const qd_family *> blk_fam = qd_blk_families(scen, arma::conv_to<arma::u32_vec>::from(l_rx), S.n_term);
     std::vector<std::vector<int>> t_indoor(S.n_term), t_floor(S.n_term); // Per terminal and segment
     for (size_t t = 0; t < S.n_term; ++t)
         t_indoor[t].assign(seg[t].size(), 0), t_floor[t].assign(seg[t].size(), 1);
@@ -733,6 +771,22 @@ static void qd_init_links(const quadriga_lib::layout &L, const std::string &meth
     K.seed = master, K.method = method, K.sos_preset = preset, K.anchor_freq = anchor_freq, K.polvar = polvar;
     K.sns = sns;
     K.bandwidth = bandwidth, K.n_ray_max = n_ray_max;
+    if (blockers) // all NaN = family values; a terminal without family needs the given values
+    {
+        K.blockage.set_size(8);
+        K.blockage.fill(arma::datum::nan);
+        K.blockage.head(blockage.n_elem) = blockage;
+        for (size_t t = 0; t < S.n_term; ++t)
+            try
+            {
+                qd_layout::blockage_values(K.blockage, blk_fam[t] != nullptr ? blk_fam[t]->name : std::string(), false);
+            }
+            catch (const std::invalid_argument &e)
+            {
+                throw std::invalid_argument("Terminal '" + L.rx.name[S.term_nodes[t][0]] + "': " + e.what());
+            }
+    }
+    K.selfblock = selfblock;
     K.layout_hash = qd_links_hash(L);
 }
 
@@ -750,11 +804,10 @@ Draw the discrete state of the propagation links of a layout (stage 1 of the cha
 void quadriga_lib::init_link_states(
     layout &layout,
     const std::string &method = "38.901",
-    const double_list &o2i_low = {},
     const flag_list &flags = {},
-    double anchor_freq = 2.0e9,
-    double bandwidth = 0.0,
-    arma::uword n_ray_max = 100,
+    const double_list &anchor = {},
+    const double_list &o2i_low = {},
+    const double_list &blockage = {},
     const std::string &sos_preset = "",
     arma::sword seed = -1,
     const std::vector<std::string> &config_dirs = {});
@@ -764,18 +817,37 @@ void quadriga_lib::init_link_states(
 - **`layout`** — Layout, valid, with `center_freq`; `layout.links` and `layout.seed` are written, the rest is unchanged
 - **`method`** *(optional)* — `"38.901"`, `"38.901_MF"` (TR 38.901 clause 7.6.5.1), `"38.901_LB"`, `"38.901_MF_LB"`
   (clause 7.6.2.2) or `"quadriga"`, see [[ssf_models]] and [[generate_rays]]
-- **`o2i_low`** *(optional)* — Share of the low-loss model among the building UTs of UMa and UMi, in [0, 1]; omitted:
-  the share of TR 38.901 Table 7.8-1 (0.5); the other families have one building model; `[1]`
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"polvar"`: polarization power variability of TR 38.901 clause 7.6.16; TR methods only
   - `"sns"`: visibility regions at the Tx arrays (spatial non-stationarity at the TRP, TR 38.901 clause 7.6.14.1.3, see
     [[ssf_models]]), stored in `layout.links.sns`; [[generate_rays]] then draws the regions, and the channels and the
     `"rsrp"` rule of [[attach_terminals]] apply them; all methods; a conf without the `SNS_*` keys gives no regions
-- **`anchor_freq`** *(optional)* — Anchor frequency of `"38.901_MF"` and `"38.901_MF_LB"` in [Hz]
-- **`bandwidth`** *(optional)* — Bandwidth in [Hz] for the number of rays per cluster of the `_LB` methods; 0: only the
-  array size counts
-- **`n_ray_max`** *(optional)* — Upper limit of the rays per cluster of the `_LB` methods (M_max of TR 38.901 eq.
-  (7.6-8)), 1 to 1000; other methods only 100
+  - `"blockage"`: blockers around each terminal (TR 38.901 clause 7.6.4.1, blockage model A; [[ssf_models]]), stored in
+    `layout.links.blockage`
+  - `"selfblock"`: the self-blocking region of each terminal ([[ssf_models]]); the mode comes from the grip of its antenna, so
+    call [[set_grip]] before [[attach_terminals]] and the channels; a terminal without a grip gets landscape
+- **`anchor`** *(optional)* — Ray models of the `_MF` and `_LB` methods; `[anchor_freq, bandwidth, n_ray_max]`:
+  - `anchor_freq`: anchor frequency of `"38.901_MF"` and `"38.901_MF_LB"` in Hz; default: 2 GHz
+  - `bandwidth`: in Hz, for the number of rays per cluster of the `_LB` methods (Notes); default: 0, only the array
+    size counts
+  - `n_ray_max`: upper limit of the rays per cluster of the `_LB` methods (M_max of TR 38.901 eq. (7.6-8)), 1 to
+    1000; default: 100, the only value of the other methods
+- **`o2i_low`** *(optional)* — Share of the low-loss model among the building UTs of UMa and UMi, in [0, 1]; omitted:
+  the share of TR 38.901 Table 7.8-1 (0.5); the other families have one building model; `[1]`
+- **`blockage`** *(optional)* — The blockers of `"blockage"` (see [[ssf_models]]); the span of each blocker is uniform
+  between its minimum and maximum; NaN or a missing entry: the default;
+  `[n_blocker, width_min, width_max, height_min, height_max, distance, d_corr, speed]`:
+  - `n_blocker`: number of blockers per terminal, 0 to 100; default: 4
+  - `width_min`: smallest azimuth span in degrees, > 0; default: UMi, UMa, SMa, RMa: 5°; InH, InF: 15°
+  - `width_max`: largest azimuth span in degrees, at least `width_min` and < 60°; default: UMi, UMa, SMa, RMa: 15°;
+    InH, InF: 45°
+  - `height_min`: smallest elevation span in degrees, > 0; default: 5°
+  - `height_max`: largest elevation span in degrees, at least `height_min` and < 60°; default: UMi, UMa, SMa, RMa: 5°;
+    InH, InF: 15°
+  - `distance`: of the blockers from the terminal in m; default: UMi, UMa, SMa, RMa: 10 m; InH, InF: 2 m
+  - `d_corr`: correlation distance of the blocker centers in m; default: UMi, UMa, SMa, RMa: 10 m outdoors and in cars,
+    5 m in buildings; InH, InF: 5 m
+  - `speed`: of the blockers in m/s, for the correlation time `d_corr / speed`; default: 0, static
 - **`sos_preset`** *(optional)* — SOS preset of the GBSM random sets, see [[sos_preset]]; omitted: `Exp256` (TR
   methods), `Comb256` (`"quadriga"`)
 - **`seed`** *(optional)* — Master seed, >= -1; -1 = `layout.seed`, if that is -1 one draw of the system random device.
@@ -846,14 +918,21 @@ void quadriga_lib::init_link_states(
 - [[get_channels_layout]] (all stages in one call)
 MD!*/
 
-void quadriga_lib::init_link_states(layout &layout, const std::string &method, const double_list &o2i_low_in, const flag_list &flags, double anchor_freq,
-                                    double bandwidth, arma::uword n_ray_max, const std::string &sos_preset, arma::sword seed,
+void quadriga_lib::init_link_states(layout &layout, const std::string &method, const flag_list &flags, const double_list &anchor_in,
+                                    const double_list &o2i_low_in, const double_list &blockage_in, const std::string &sos_preset, arma::sword seed,
                                     const std::vector<std::string> &config_dirs)
 {
     const arma::vec &o2i_low = o2i_low_in.vec();
-    flags.check({"polvar", "sns"});
+    flags.check({"polvar", "sns", "blockage", "selfblock"});
+    double anchor_freq = 2.0e9, bandwidth = 0.0;
+    arma::uword n_ray_max = 100;
+    qd_anchor(anchor_in.vec(), anchor_freq, bandwidth, n_ray_max);
+    const arma::vec &blockage = blockage_in.vec();
+    if (!blockage.is_empty() && !flags.has("blockage"))
+        throw std::invalid_argument("Input 'blockage' needs the flag 'blockage'.");
     layout_links K;
-    qd_init_links(layout, method, o2i_low, flags.has("polvar"), flags.has("sns"), anchor_freq, bandwidth, n_ray_max, sos_preset, seed, config_dirs, K);
+    qd_init_links(layout, method, o2i_low, flags.has("polvar"), flags.has("sns"), anchor_freq, bandwidth, n_ray_max,
+                  flags.has("blockage") ? arma::vec(blockage) : arma::vec(), flags.has("blockage"), flags.has("selfblock"), sos_preset, seed, config_dirs, K);
     layout.seed = K.seed;
     layout.links = std::move(K);
 }
@@ -970,6 +1049,9 @@ namespace
         arma::uword n_freq;
         std::vector<qd_scen> scen;                 // Per link
         std::vector<const qd_family *> term_fam;   // Per terminal
+        std::vector<const qd_family *> blk_fam;    // Per terminal: the family of its first link (blockage model A); nullptr = user conf
+        std::vector<std::string> blk_state;        // Per link: field state of blockage model A, "out" or "in<floor_id>", shared by
+                                                   // the links of its terminal and segment (building if any of them is)
         std::vector<std::vector<arma::uword>> seg; // Per terminal: the Rx rows at which its segments start
         std::vector<arma::uword> conf, group, row; // Per link: derived conf index, group, Rx row at the segment start
         std::vector<arma::sword> seed;             // Per link
@@ -1045,12 +1127,23 @@ namespace
                                                                                                                std::to_string(K.image[l]) + "|" + c);
             }
             term_fam = qd_term_families(scen, K.i_rx, S.n_term);
+            blk_fam = qd_blk_families(scen, K.i_rx, S.n_term);
             floor_id.set_size(n_link), d2d_in.set_size(n_link);
             for (arma::uword l = 0; l < n_link; ++l)
             {
                 const arma::uword t = K.i_rx[l];
                 qd_o2i_geometry(scen[l].has_o2i() ? term_fam[t] : nullptr, K.indoor[l], K.o2i_rnd(t, 1), K.o2i_rnd(t, 2), qd_floor(L.rx, row[l]),
                                 floor_id[l], d2d_in[l], L.rx.name[S.term_nodes[t][0]]);
+            }
+            std::map<std::pair<arma::uword, arma::uword>, std::string> st; // terminal, segment
+            for (arma::uword l = 0; l < n_link; ++l)
+                if (K.indoor[l] == 1 || K.indoor[l] == 3)
+                    st.emplace(std::make_pair((arma::uword)K.i_rx[l], (arma::uword)K.i_segment[l]), "in" + std::to_string(floor_id[l]));
+            blk_state.resize(n_link);
+            for (arma::uword l = 0; l < n_link; ++l)
+            {
+                const auto it = st.find(std::make_pair((arma::uword)K.i_rx[l], (arma::uword)K.i_segment[l]));
+                blk_state[l] = it == st.end() ? "out" : it->second;
             }
             dual.resize(S.n_site);
             for (size_t s = 0; s < S.n_site; ++s)
@@ -1538,16 +1631,110 @@ namespace
                                          lbs != nullptr ? *lbs : arma::mat());
     }
 
-    // The loss of the screens for qd_gbsm_channel at one frequency, with the time of each snapshot of the call [n_snap]
-    struct qd_screen_hook : qd_ray_loss_hook
+    // Self-blocking region [4] in [rad] of the Rx node 'i' by the grip of its antenna (TR 38.901 Table 7.6.4.1-1, elevation
+    // = 90° - zenith): grip 1 (one hand) and 3 (head and one hand): portrait; otherwise (dual hand, no grip): landscape.
+    // The grip is the cell of the antenna line, else the name "3gpp-ut-grip<g>" of the array
+    arma::vec qd_self_region(const quadriga_lib::layout &L, arma::uword i)
+    {
+        const double deg = arma::datum::pi / 180.0;
+        const arma::vec portrait = {260.0 * deg, -10.0 * deg, 120.0 * deg, 80.0 * deg}, landscape = {40.0 * deg, -20.0 * deg, 160.0 * deg, 75.0 * deg};
+        const arma::u32 e = L.rx.i_antenna.is_empty() ? 0 : L.rx.i_antenna[i];
+        int grip = -1;
+        if (e > 0 && e <= L.antenna_args.size() && !L.antenna_args[e - 1].empty() && !L.antenna_args[e - 1][0].empty())
+        {
+            const std::string g = qd_layout::parse_antenna_line(L.antenna_args[e - 1][0], L.antenna_cols)[(size_t)(qd_layout::c_grip - qd_layout::c_center_freq)];
+            double v = 0.0;
+            if (!g.empty() && qd_csv::parse_number(g, v) == qd_csv::number_status::ok)
+                grip = (int)v;
+        }
+        else if (e > 0 && e <= L.antenna.size() && !L.antenna[e - 1].empty())
+        {
+            const std::string &n = L.antenna[e - 1][0].name;
+            if (n.size() == 13 && n.compare(0, 12, "3gpp-ut-grip") == 0 && n[12] >= '0' && n[12] <= '3')
+                grip = n[12] - '0';
+        }
+        return (grip == 1 || grip == 3) ? portrait : landscape;
+    }
+
+    // Blockage model A of a propagation link (TR 38.901 clause 7.6.4.1): the values of its terminal, the seed and field
+    // state of blockers_at and the self-blocking region; empty members = none
+    struct qd_blk_link
+    {
+        arma::vec v, self;
+        std::string state;
+        arma::sword seed = -1;
+        bool on() const { return !v.is_empty() || !self.is_empty(); }
+    };
+    qd_blk_link qd_blk_of(const qd_pipe &P, arma::uword l)
+    {
+        const quadriga_lib::layout &L = P.L;
+        const quadriga_lib::layout_links &K = P.K;
+        qd_blk_link B;
+        const arma::uword t = K.i_rx[l];
+        if (!K.blockage.is_empty())
+        {
+            B.state = P.blk_state[l], B.seed = K.seed;
+            B.v = qd_layout::blockage_values(K.blockage, P.blk_fam[t] != nullptr ? P.blk_fam[t]->name : std::string(), B.state != "out");
+        }
+        if (K.selfblock)
+            B.self = qd_self_region(L, P.S.term_nodes[t][0]);
+        return B;
+    }
+
+    // Blocker regions [5, n_blocker, n] of a link at the terminal positions R [3, n] and times ([n], [1] or empty)
+    arma::cube qd_blk_regions(const qd_blk_link &B, const arma::mat &R, const arma::vec &time)
+    {
+        if (B.v.is_empty())
+            return arma::cube();
+        return qd_layout::blockers_at(B.seed, B.v, B.state, arma::mat(R.rows(0, 1).t()), time);
+    }
+
+    // The loss of blockage model A [n_ray] at one frequency: LOS rays arrive from the Tx; with scatterers ('lbs'), the
+    // source distance is that of the last-bounce scatterer, for LOS that of the Tx; without, the plane wave of the TR
+    arma::mat qd_blk_loss(const qd_blk_link &B, const arma::mat &blk, double heading, const arma::vec &fc, const arma::vec &T, const arma::vec &R,
+                          const arma::vec &aoa_in, const arma::vec &eoa_in, const arma::u32_vec &path_type, const arma::mat *lbs)
+    {
+        const arma::uword n = aoa_in.n_elem;
+        arma::vec aoa = aoa_in, eoa = eoa_in, src;
+        const double dx = T[0] - R[0], dy = T[1] - R[1], dz = T[2] - R[2], dT = std::sqrt(dx * dx + dy * dy + dz * dz);
+        if (lbs != nullptr)
+            src.set_size(n);
+        for (arma::uword i = 0; i < n; ++i)
+        {
+            const bool los = path_type.n_elem == n && path_type[i] == 0;
+            if (los && dT > 0.0)
+                aoa[i] = std::atan2(dy, dx), eoa[i] = std::asin(std::max(-1.0, std::min(1.0, dz / dT)));
+            if (lbs != nullptr)
+            {
+                const double d = los ? dT : arma::norm(lbs->col(i) - R);
+                src[i] = std::max(d, 1e-12);
+            }
+        }
+        return quadriga_lib::blocker_loss(fc, aoa, eoa, blk, B.self, heading, src);
+    }
+
+    // The loss of the screens and of blockage model A for qd_gbsm_channel at one frequency; per snapshot of the call: the
+    // time [n_snap] or [1] (screens), the heading of the terminal [n_snap] or [1] (self-blocking) and the blocker regions
+    // [5, n_blocker, n_snap or 1]
+    struct qd_layout_hook : qd_ray_loss_hook
     {
         const quadriga_lib::layout_screens &S;
-        const arma::vec fc, time;
-        qd_screen_hook(const quadriga_lib::layout_screens &S, double fc, const arma::vec &time) : S(S), fc{fc}, time(time) {}
+        const qd_blk_link &B;
+        const arma::vec fc, time, heading;
+        const arma::cube &blk; // the caller keeps it for the call
+        qd_layout_hook(const quadriga_lib::layout_screens &S, const qd_blk_link &B, double fc, const arma::vec &time, const arma::vec &heading, const arma::cube &blk)
+            : S(S), B(B), fc{fc}, time(time.is_empty() ? arma::vec{0.0} : time), heading(heading.is_empty() ? arma::vec{0.0} : heading), blk(blk) {}
+        bool active() const { return S.n_screen() != 0 || B.on(); }
         void loss(arma::uword t, const arma::vec &T, const arma::vec &R, const arma::vec &aoa, const arma::vec &eoa,
                   const arma::u32_vec &path_type, const arma::mat *lbs, arma::vec &loss_dB) const override
         {
-            loss_dB = qd_screen_loss(S, time[time.n_elem == 1 ? 0 : t], fc, T, R, aoa, eoa, path_type, lbs).col(0);
+            if (S.n_screen() != 0)
+                loss_dB = qd_screen_loss(S, time[time.n_elem == 1 ? 0 : t], fc, T, R, aoa, eoa, path_type, lbs).col(0);
+            else
+                loss_dB.zeros(aoa.n_elem);
+            if (B.on())
+                loss_dB += qd_blk_loss(B, blk.n_slices == 0 ? arma::mat() : arma::mat(blk.slice(blk.n_slices == 1 ? 0 : t)),
+                                       heading[heading.n_elem == 1 ? 0 : t], fc, T, R, aoa, eoa, path_type, lbs).col(0);
         }
     };
 
@@ -1602,7 +1789,9 @@ namespace
         // Positions per propagation link over all snapshots, and the snapshots [own0, own1) of its segment
         const size_t n_sel = sel.size();
         std::vector<arma::mat> T(n_sel), R(n_sel), G(n_sel), KF(n_sel);
-        std::vector<arma::vec> TS(n_sel); // Snapshot times for moving screens
+        std::vector<arma::vec> TS(n_sel), HD(n_sel); // Snapshot times for moving screens and blockers, heading of the terminal
+        std::vector<qd_blk_link> BL(n_sel);          // Blockage model A per link
+        std::vector<arma::cube> BK(n_sel);           // Its blocker regions per snapshot
         std::vector<arma::uword> own0(n_sel, 0), own1(n_sel, 0), first(n_sel, 0), last(n_sel, 0), n_lead(n_sel, 0);
         std::vector<char> used(n_sel, 0);
         for (const qd_item &it : items)
@@ -1617,14 +1806,17 @@ namespace
                       arma::uvec i_row, i_tx_row;
                       quadriga_lib::sample_track(L.tx, nt, times, T[j], o, &i_tx_row);
                       quadriga_lib::sample_track(L.rx, nr, times, R[j], o, &i_row);
-                      if (L.screens.n_screen() != 0)
+                      BL[j] = qd_blk_of(P, l);
+                      if (L.screens.n_screen() != 0 || !BL[j].v.is_empty())
                           TS[j] = qd_snap_times(L, nt, nr, times, i_row, i_tx_row, R[j].n_cols == 1 && T[j].n_cols > 1);
+                      if (!BL[j].self.is_empty())
+                          HD[j] = o.row(2).t();
                       if (T[j].n_cols != R[j].n_cols)
                       {
                           if (T[j].n_cols == 1)
                               T[j] = arma::repmat(T[j], 1, R[j].n_cols);
                           else if (R[j].n_cols == 1)
-                              R[j] = arma::repmat(R[j], 1, T[j].n_cols), i_row = arma::repmat(i_row, R[j].n_cols, 1);
+                              R[j] = arma::repmat(R[j], 1, T[j].n_cols), i_row = arma::repmat(i_row, R[j].n_cols, 1), HD[j] = arma::repmat(HD[j], R[j].n_cols, 1);
                           else
                               throw std::invalid_argument("Channel '" + qd_node_name(L.tx, nt) + "_" + qd_node_name(L.rx, nr) + "': the Tx and the Rx track have " +
                                                           std::to_string(T[j].n_cols) + " and " + std::to_string(R[j].n_cols) +
@@ -1691,8 +1883,11 @@ namespace
                       {
                           if (TS[j].n_elem == R[j].n_cols)
                               TS[j] = TS[j].subvec(first[j], last[j] - 1);
+                          if (HD[j].n_elem == R[j].n_cols)
+                              HD[j] = HD[j].subvec(first[j], last[j] - 1);
                           T[j] = T[j].cols(first[j], last[j] - 1), R[j] = R[j].cols(first[j], last[j] - 1);
                       }
+                      BK[j] = qd_blk_regions(BL[j], R[j], TS[j]);
                       auto fixed = [](const arma::mat &X)
                       {
                           for (arma::uword i = 1; i < X.n_cols; ++i)
@@ -1746,9 +1941,9 @@ namespace
                                        const quadriga_lib::gbsm_rays &ray = r.size() == n_freq ? r[k] : r[0];
                                        const arma::uword i_freq = r.size() == n_freq ? 0 : k;
                                        const bool abs_delays = absolute || (merge && drift);
-                                       const bool scr = L.screens.n_screen() != 0;
                                        const double fc = L.center_freq[k];
-                                       const qd_screen_hook hp(L.screens, fc, scr ? TS[j] : arma::vec{0.0});
+                                       const qd_layout_hook hp(L.screens, BL[j], fc, TS[j], HD[j], BK[j]);
+                                       const bool scr = hp.active();
                                        parts[q] = qd_gbsm_channel(
                                                *atx[it.tx * n_freq + k], *arx[it.rx * n_freq + k], ray,
                                                qd_flags({{"rays", !taps}, {"phase", mobility == "phase"}, {"drift", mobility == "drift"}, {"oxygen", oxygen}, {"absolute", abs_delays}}),
@@ -1769,8 +1964,18 @@ namespace
                                            continue;
                                        auto pick = [&idx](const arma::mat &M) { return M.n_cols == 1 ? M : arma::mat(M.cols(idx)); };
                                        auto pickv = [&idx](const arma::vec &v) { return v.n_elem <= 1 ? v : arma::vec(v.elem(idx)); };
-                                       const arma::vec ts = scr ? pickv(TS[j]) : arma::vec{0.0};
-                                       const qd_screen_hook hs(L.screens, fc, ts), h0(L.screens, L.center_freq[0], ts);
+                                       auto pickc = [&idx](const arma::cube &c)
+                                       {
+                                           if (c.n_slices <= 1)
+                                               return c;
+                                           arma::cube o(c.n_rows, c.n_cols, idx.n_elem);
+                                           for (arma::uword i = 0; i < idx.n_elem; ++i)
+                                               o.slice(i) = c.slice(idx[i]);
+                                           return o;
+                                       };
+                                       const arma::vec ts = pickv(TS[j]), hd = pickv(HD[j]);
+                                       const arma::cube bk = pickc(BK[j]);
+                                       const qd_layout_hook hs(L.screens, BL[j], fc, ts, hd, bk), h0(L.screens, BL[j], L.center_freq[0], ts, hd, bk);
                                        st[q] = qd_gbsm_channel(
                                                iso[k], iso[k], ray,
                                                qd_flags({{"rays", true}, {"phase", mobility == "phase"}, {"drift", mobility == "drift"}, {"oxygen", oxygen}, {"absolute", absolute}}),
@@ -2006,18 +2211,27 @@ namespace
         const arma::mat tx = qd_local(T, E.shift);
         std::vector<quadriga_lib::path> out;
         const quadriga_lib::layout_screens &S = P.L.screens;
-        const arma::vec rt = S.n_screen() != 0 ? qd_row_times(P.L.rx, P.S.term_nodes[t][0]) : arma::vec();
+        const qd_blk_link B = qd_blk_of(P, l); // blockage model A
+        const bool loss = S.n_screen() != 0 || B.on();
+        const arma::vec rt = loss ? qd_row_times(P.L.rx, P.S.term_nodes[t][0]) : arma::vec();
+        arma::mat o_rows, p_rows; // orientation of the device (first node) per row, for the heading
+        if (!B.self.is_empty())
+            quadriga_lib::sample_track(P.L.rx, P.S.term_nodes[t][0], {}, p_rows, o_rows);
+        const arma::cube BK = B.v.is_empty() ? arma::cube() : qd_blk_regions(B, R, arma::vec(rt.subvec(r0, r1 - 1)));
         for (arma::uword i = 0; i < R.n_cols; ++i)
         {
             arma::vec len, aoa, eoa;
             arma::cube pm;
             arma::u32_vec type;
             quadriga_lib::ssf_paths(*r, pg, len, pm, "drift", g.row(i).t(), T, R.col(i), kfr.row(i).t(), nullptr,
-                                    nullptr, S.n_screen() != 0 ? &aoa : nullptr, S.n_screen() != 0 ? &eoa : nullptr, &fbs, &lbs, &type);
+                                    nullptr, loss ? &aoa : nullptr, loss ? &eoa : nullptr, &fbs, &lbs, &type);
             if (S.n_screen() != 0 && pg.n_rows != 0) // the screens at the time of the row
             {
                 pg %= arma::exp10(-0.1 * qd_screen_loss(S, rt[r0 + i], P.L.center_freq, T, R.col(i), aoa, eoa, type, &lbs));
             }
+            if (B.on() && pg.n_rows != 0) // the blockers at the time of the row
+                pg %= arma::exp10(-0.1 * qd_blk_loss(B, BK.n_slices == 0 ? arma::mat() : arma::mat(BK.slice(i)), o_rows.is_empty() ? 0.0 : o_rows(2, r0 + i),
+                                                     P.L.center_freq, T, R.col(i), aoa, eoa, type, &lbs));
             std::vector<quadriga_lib::path> q = quadriga_lib::qrt_paths_from_scatterers(P.L.center_freq, tx, qd_local(R.col(i), E.shift), qd_local(fbs, E.shift),
                                                                                         qd_local(lbs, E.shift), pg, pm, type, E.cir_offset[t] + (unsigned)(r0 + i));
             out.insert(out.end(), std::make_move_iterator(q.begin()), std::make_move_iterator(q.end()));
@@ -2254,6 +2468,8 @@ std::vector<channel<double>> quadriga_lib::get_channels_from_rays(
   so the sectors of a site share the regions of their link
 - **Screens** (`layout.screens`, see [[layout_screens]]): each path loses the loss of [[screen_loss]] at its snapshot,
   with the screens at the snapshot time, also in the cross-fade ramps
+- **Blockers** (flags `"blockage"` and `"selfblock"` of [[init_link_states]]): the loss of [[blocker_loss]] attenuates each
+  path at its snapshot, also in the cross-fade ramps
 - **Frequencies**: rays with `n_freq` entries are used as entry `i_freq` (TR methods), rays with one entry at frequency
   `i_freq` (`"quadriga"`)
 - **Segments**: the snapshots of a segment are those whose row (see [[sample_track]]) is in it; each segment is also
@@ -2405,7 +2621,7 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_layout(con
             throw std::invalid_argument("Input 'seed' must be -1 when the links of the layout are filled.");
     }
     else
-        qd_init_links(layout, method.empty() ? "38.901" : method, {}, false, false, 2.0e9, 0.0, 100, "", seed, config_dirs, local);
+        qd_init_links(layout, method.empty() ? "38.901" : method, {}, false, false, 2.0e9, 0.0, 100, {}, false, false, "", seed, config_dirs, local);
     qd_pipe P(layout, filled ? layout.links : local, filled);
     const std::vector<char> pair = qd_pairs(P, i_tx_node);
     const bool scatterers = mobility == "drift" || (mobility == "auto" && P.qd);
@@ -2539,6 +2755,8 @@ auto chan_site = quadriga_lib::get_channels_layout(L);   // all sectors of the s
   (flags `"rays"` and `"phase"`), link gain included, transmit power 1
 - **Screens** (`layout.screens`, see [[layout_screens]]): `"rsrp"` includes their loss, with the screens at the time of
   the first row of the Rx node; the coupling gain has no rays and ignores them
+- **Blockers** (flags `"blockage"` and `"selfblock"` of [[init_link_states]]): `"rsrp"` includes their loss at the first
+  row of the terminal; the coupling gain ignores them
 - **Rays**: without `rays`, `"rsrp"` generates the rays of the first segment of each link, at all frequencies of the
   layout and at the cost of one [[generate_rays]] call, from the current `layout.links` (also when edited), in batches
   of up to 4096 links that it discards after use. Edited rays must be passed. Passing the rays avoids generating them
@@ -2691,6 +2909,30 @@ arma::uvec quadriga_lib::attach_terminals(const layout &layout, const flag_list 
         else
             pairs[b_of[l]].push_back(c);
     }
+    // Blockage model A at the first row of each terminal: one set of blocker regions per terminal and field state, shared
+    // by its links to all sites
+    std::vector<qd_blk_link> BL(rsrp ? n_link : 0);
+    std::vector<arma::cube> BK(BL.size());
+    if (rsrp && (!K.blockage.is_empty() || K.selfblock))
+    {
+        std::map<std::pair<arma::uword, std::string>, arma::uword> done;
+        for (arma::uword l : all)
+        {
+            BL[l] = qd_blk_of(P, l);
+            const auto key = std::make_pair((arma::uword)K.i_rx[l], BL[l].state);
+            const auto it = done.find(key);
+            if (it != done.end())
+                BK[l] = BK[it->second];
+            else
+            {
+                const arma::uword r0 = P.S.term_nodes[K.i_rx[l]][0];
+                double t0 = 0.0;
+                if (!qd_row_time(layout.rx, r0, layout.rx.offset[r0], t0))
+                    t0 = 0.0;
+                BK[l] = qd_blk_regions(BL[l], P.rx0(l), arma::vec{t0}), done[key] = l;
+            }
+        }
+    }
     for (size_t b = 0; b < batch.size(); ++b)
     {
         const std::vector<std::vector<gbsm_rays>> gen = own ? P.rays(batch[b], false) : std::vector<std::vector<gbsm_rays>>();
@@ -2714,12 +2956,13 @@ arma::uvec quadriga_lib::attach_terminals(const layout &layout, const flag_list 
                                            double t0 = 0.0; // screens at the time of the first row
                                            if (!qd_row_time(layout.rx, r, layout.rx.offset[r], t0))
                                                t0 = 0.0;
-                                           const qd_screen_hook h(layout.screens, layout.center_freq[i_freq], arma::vec{t0});
+                                           const arma::uword r0 = P.S.term_nodes[P.S.term_of_rx[r]][0]; // the device: the first node
+                                           const qd_layout_hook h(layout.screens, BL[l], layout.center_freq[i_freq], arma::vec{t0}, arma::vec{orx(2, r0)}, BK[l]);
                                            const channel<double> ch = qd_gbsm_channel(
                                                    *atx[i], *arx[r], ray,
                                                    qd_flags({{"rays", true}, {"phase", true}, {"oxygen", oxygen}}),
                                                    per_freq ? 0 : i_freq, lg[l], T, R, otx.col(i), orx.col(r), {}, {},
-                                                   layout.screens.n_screen() != 0 ? &h : nullptr);
+                                                   h.active() ? &h : nullptr);
                                            V(r, i) = 10.0 * std::log10(qd_rsrp(ch, i_tx_port));
                                        }
                                    }); });
@@ -2790,8 +3033,8 @@ arma::vec quadriga_lib::export_rays_qrt(
   link gain and the K-factor ratio of [[get_channels_from_rays]] at the row, [[ssf_paths]] with `"drift"`,
   [[qrt_paths_from_scatterers]]. A CIR read back gives the channel of [[get_channels_from_rays]] (flags `"rays"` and
   `"drift"`) at the row within float32 accuracy, outside the
-  cross-fade ramps between segments. The loss of `layout.screens` ([[layout_screens]]) at the time of the row is in the
-  path gains
+  cross-fade ramps between segments. The loss of `layout.screens` ([[layout_screens]]) and of the blockers of the links
+  ([[init_link_states]]) at the time of the row is in the path gains
 - **Reading back**: [[gbsm_paths2rays]] with the method of the links and the `n_interact` of the file as
   `path_type`, then [[gbsm_channel]] with link gain 0 and path model `"drift"`
 - **Point drops with speed**: one CIR; the motion is applied at the evaluation, at the link gain of the segment start

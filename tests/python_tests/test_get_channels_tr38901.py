@@ -47,12 +47,12 @@ class test_case(unittest.TestCase):
     def test_method(self):
         # The method reaches the links; "38.901_MF" also for one frequency; the _LB methods with a bandwidth
         for method in ["38.901_MF", "38.901_LB", "quadriga"]:
-            kw = dict(bandwidth=4e8, n_ray_max=40) if method == "38.901_LB" else {}
+            kw = dict(anchor=[np.nan, 4e8, 40]) if method == "38.901_LB" else {}
             chan, _, layout, _ = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMi", 3.5e9, seed=3, grid=[0], method=method, **kw)
             self.assertEqual(len(chan), 3)
             self.assertEqual(layout["links"]["method"], method)
-            self.assertEqual(layout["links"]["bandwidth"], kw.get("bandwidth", 0.0))
-            self.assertEqual(layout["links"]["n_ray_max"], kw.get("n_ray_max", 100))
+            self.assertEqual(layout["links"]["bandwidth"], 4e8 if kw else 0.0)
+            self.assertEqual(layout["links"]["n_ray_max"], 40 if kw else 100)
         with self.assertRaisesRegex(ValueError, "Input 'method' must be"):
             quadriga_lib.channel.tr38901(self.bs, self.ut, "UMi", 3.5e9, seed=3, grid=[0], method="38.901-LB")
         with self.assertRaisesRegex(ValueError, "Input 'scenario' must be 'UMa', "):  # short names only

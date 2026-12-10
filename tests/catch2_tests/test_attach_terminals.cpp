@@ -948,7 +948,7 @@ TEST_CASE("attach_terminals - sns: regions in the rays, the rest unchanged, no Q
         INFO("method " << method);
         quadriga_lib::layout A = L, B = L;
         quadriga_lib::init_link_states(A, method);
-        quadriga_lib::init_link_states(B, method, {}, "sns");
+        quadriga_lib::init_link_states(B, method, "sns");
         CHECK(!A.links.sns);
         CHECK(B.links.sns);
         const auto ra = quadriga_lib::generate_rays(A), rb = quadriga_lib::generate_rays(B);

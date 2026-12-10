@@ -153,7 +153,7 @@ assertTrue( max( abs( c2.coeff(:) - c0.coeff(:) ) ) > 1e-3 * max( abs( c0.coeff(
 
 %% The layout flag 'sns' reaches the rays through the layout struct
 L = quadriga_lib.generate_layout( 'UMi', 1, 3.5e9, [], 0, [], [], [], [], [], [], [], [], 1 );
-L = quadriga_lib.init_link_states( L, '38.901', [], { 'sns' } );
+L = quadriga_lib.init_link_states( L, '38.901', { 'sns' } );
 assertTrue( L.links.sns );
 rl = quadriga_lib.generate_rays( L );
 assertEqual( size( rl{1}(1).vis_region, 1 ), 4 );

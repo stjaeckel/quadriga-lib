@@ -22,27 +22,46 @@ Draw the discrete state of the propagation links of a layout (stage 1 of the cha
 
 ## Usage:
 ```
-layout_out = quadriga_lib.init_link_states( layout_in, method, o2i_low, flags, anchor_freq, ...
-    bandwidth, n_ray_max, sos_preset, seed, config_dirs );
+layout_out = quadriga_lib.init_link_states( layout_in, method, flags, anchor, o2i_low, ...
+    blockage, sos_preset, seed, config_dirs );
 ```
 
 ## Inputs:
 - **`layout_in`** — Layout, valid, with `center_freq`, see [[layout]]
 - **`method`** — `'38.901'`, `'38.901_MF'` (TR 38.901 clause 7.6.5.1), `'38.901_LB'`, `'38.901_MF_LB'` (clause 7.6.2.2)
   or `'quadriga'`, see [[ssf_models]] and [[generate_rays]]; default: `'38.901'`
-- **`o2i_low`** — Share of the low-loss model among the building UTs of UMa and UMi, in [0, 1]; the other families have
-  one building model; `[]` = the share of TR 38.901 Table 7.8-1 (0.5); default: `[]`
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'polvar'`: polarization power variability of TR 38.901 clause 7.6.16; TR methods only
   - `'sns'`: visibility regions at the Tx arrays (spatial non-stationarity at the TRP, TR 38.901 clause 7.6.14.1.3, see
     [[ssf_models]]), stored in the links as `sns`; [[generate_rays]] then draws the regions, and the channels and the
     `'rsrp'` rule of [[attach_terminals]] apply them; all methods; a conf without the `SNS_*` keys gives no regions
-- **`anchor_freq`** — Anchor frequency of `'38.901_MF'` and `'38.901_MF_LB'` in [Hz]; default: 2e9
-- **`bandwidth`** — Bandwidth in [Hz] for the number of rays per cluster of the `_LB` methods; 0: only the array size
-  counts; default: 0
-- **`n_ray_max`** — Upper limit of the rays per cluster of the `_LB` methods (M_max of TR 38.901 eq. (7.6-8)), 1 to
-  1000; other methods only 100; default: 100
+  - `'blockage'`: blockers around each terminal (TR 38.901 clause 7.6.4.1, blockage model A; [[ssf_models]]), stored in the
+    links as `blockage`
+  - `'selfblock'`: the self-blocking region of each terminal ([[ssf_models]]); the mode comes from the grip of its antenna, so
+    call [[set_grip]] before [[attach_terminals]] and the channels; a terminal without a grip gets landscape
+- **`anchor`** — Ray models of the `_MF` and `_LB` methods; `[anchor_freq, bandwidth, n_ray_max]`; default: `[]`:
+  - `anchor_freq`: anchor frequency of `'38.901_MF'` and `'38.901_MF_LB'` in Hz; default: 2 GHz
+  - `bandwidth`: in Hz, for the number of rays per cluster of the `_LB` methods (Notes); default: 0, only the array
+    size counts
+  - `n_ray_max`: upper limit of the rays per cluster of the `_LB` methods (M_max of TR 38.901 eq. (7.6-8)), 1 to
+    1000; default: 100, the only value of the other methods
+- **`o2i_low`** — Share of the low-loss model among the building UTs of UMa and UMi, in [0, 1]; the other families have
+  one building model; `[]` = the share of TR 38.901 Table 7.8-1 (0.5); default: `[]`
+- **`blockage`** — The blockers of `'blockage'` (see [[ssf_models]]); the span of each blocker is uniform
+  between its minimum and maximum; NaN or a missing entry: the default; default: `[]` (all defaults);
+  `[n_blocker, width_min, width_max, height_min, height_max, distance, d_corr, speed]`:
+  - `n_blocker`: number of blockers per terminal, 0 to 100; default: 4
+  - `width_min`: smallest azimuth span in degrees, > 0; default: UMi, UMa, SMa, RMa: 5°; InH, InF: 15°
+  - `width_max`: largest azimuth span in degrees, at least `width_min` and < 60°; default: UMi, UMa, SMa, RMa: 15°;
+    InH, InF: 45°
+  - `height_min`: smallest elevation span in degrees, > 0; default: 5°
+  - `height_max`: largest elevation span in degrees, at least `height_min` and < 60°; default: UMi, UMa, SMa, RMa: 5°;
+    InH, InF: 15°
+  - `distance`: of the blockers from the terminal in m; default: UMi, UMa, SMa, RMa: 10 m; InH, InF: 2 m
+  - `d_corr`: correlation distance of the blocker centers in m; default: UMi, UMa, SMa, RMa: 10 m outdoors and in cars,
+    5 m in buildings; InH, InF: 5 m
+  - `speed`: of the blockers in m/s, for the correlation time `d_corr / speed`; default: 0, static
 - **`sos_preset`** — SOS preset of the GBSM random sets, see [[sos_preset]]; `''` = `Exp256` (TR methods), `Comb256`
   (`'quadriga'`); default: `''`
 - **`seed`** — Master seed, >= -1; -1 = `layout_in.seed`, if that is -1 one draw of the system random device; default:
@@ -129,24 +148,22 @@ MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-    if (nrhs < 1 || nrhs > 10)
+    if (nrhs < 1 || nrhs > 9)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
     if (nlhs > 1)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
 
     quadriga_lib::layout layout = qd_mex_struct2layout(prhs[0], true, "layout_in");
     const std::string method = (nrhs < 2) ? std::string("38.901") : qd_mex_get_string(prhs[1], "38.901", "method");
-    const arma::vec o2i_low = (nrhs < 3) ? arma::vec() : qd_mex_get_Col<double>(prhs[2], false, "o2i_low");
-    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 4) ? nullptr : prhs[3], {}, "flags");
-    const double anchor_freq = (nrhs < 5) ? 2.0e9 : qd_mex_get_scalar<double>(prhs[4], "anchor_freq", 2.0e9);
-    const double bandwidth = (nrhs < 6) ? 0.0 : qd_mex_get_scalar<double>(prhs[5], "bandwidth", 0.0);
-    const arma::uword n_ray_max = (nrhs < 7) ? 100 : qd_mex_get_scalar<arma::uword>(prhs[6], "n_ray_max", 100);
-    const std::string sos_preset = (nrhs < 8) ? std::string() : qd_mex_get_string(prhs[7], "", "sos_preset");
-    const arma::sword seed = (nrhs < 9) ? -1 : (arma::sword)qd_mex_get_seed(prhs[8], "seed");
-    const std::vector<std::string> config_dirs = qd_mex_layout_config_dirs((nrhs < 10) ? nullptr : prhs[9]);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 3) ? nullptr : prhs[2], {}, "flags");
+    const arma::vec anchor = (nrhs < 4) ? arma::vec() : qd_mex_get_Col<double>(prhs[3], false, "anchor");
+    const arma::vec o2i_low = (nrhs < 5) ? arma::vec() : qd_mex_get_Col<double>(prhs[4], false, "o2i_low");
+    const arma::vec blockage = (nrhs < 6) ? arma::vec() : qd_mex_get_Col<double>(prhs[5], false, "blockage");
+    const std::string sos_preset = (nrhs < 7) ? std::string() : qd_mex_get_string(prhs[6], "", "sos_preset");
+    const arma::sword seed = (nrhs < 8) ? -1 : (arma::sword)qd_mex_get_seed(prhs[7], "seed");
+    const std::vector<std::string> config_dirs = qd_mex_layout_config_dirs((nrhs < 9) ? nullptr : prhs[8]);
 
-    CALL_QD(quadriga_lib::init_link_states(layout, method, o2i_low, flags, anchor_freq, bandwidth, n_ray_max, sos_preset,
-                                           seed, config_dirs));
+    CALL_QD(quadriga_lib::init_link_states(layout, method, flags, anchor, o2i_low, blockage, sos_preset, seed, config_dirs));
 
     plhs[0] = qd_mex_layout2struct(layout);
 }

@@ -359,6 +359,35 @@ to the LOS path and the NLOS clusters:
   as the scalar multiple of $\mathrm{diag}(R_\mathrm{par}, -R_\mathrm{perp})$ that best fits the stored one (a matrix of
   another form, e.g. a conjugated one, is replaced); this needs `gr_eps` in the ray data
 
+**Blockage** (TR 38.901 clause 7.6.4): people, vehicles and the user's body attenuate rays near the terminal. The
+loss acts per ray (library choice; the TR applies model A per cluster) and snapshot after the K-factor rescale, losses
+add in dB: in [[gbsm_channel]] (`ray_loss_dB`) and in the layout functions ([[get_channels_from_rays]], [[get_channels_layout]],
+[[get_channels_tr38901]], the `"rsrp"` rule of [[attach_terminals]], [[export_rays_qrt]]), not in the coupling gain.
+
+- Model A, blockers (clause 7.6.4.1, [[blocker_loss]]; flag `"blockage"` of [[init_link_states]] and [[get_channels_tr38901]]):
+  four regions at elevation 0° around the terminal with the loss of eq. (7.6-22), the same for all its sites and
+  frequencies. The centers are spatially consistent fields at the terminal position (eq. (7.6-28)), static unless a
+  blocker speed is given; one field outdoors and in cars, one per floor index in buildings; the azimuth is the angle
+  of two Gaussian fields, so that no direction is special (library choice). Rays with a last-bounce scatterer take it
+  as the source, LOS rays the Tx: a blocker beyond the source does not block; other rays use the plane wave of the TR.
+  Defaults (Tables 7.6.4.1-2 and 7.6.4.1-4; InF has no values in the TR and uses those of InH), changed with the
+  input `blockage` of [[init_link_states]]:
+
+  | | UMi, UMa, SMa, RMa | InH, InF |
+  | --- | --- | --- |
+  | Azimuth span, uniform | 5° to 15° | 15° to 45° |
+  | Elevation span, uniform | 5° | 5° to 15° |
+  | Distance from the terminal | 10 m | 2 m |
+  | Correlation distance | 10 m, in buildings 5 m | 5 m |
+
+- Model A, self-blocking (flag `"selfblock"`): 30 dB inside the region of Table 7.6.4.1-1; portrait for the grips
+  one hand and head with one hand, landscape for dual hand and without a grip (the mode of the calibration, Table
+  7.8-6); the grip of the terminal's antenna ([[set_grip]], flag `"grip"` of [[get_channels_tr38901]]). The region turns with the
+  heading of the terminal's first node, not with its tilt and bank, so the body stays upright when the device is
+  tilted (library choice; the TR uses the UT LCS)
+- Model B (clause 7.6.4.2, [[screen_loss]]): rectangular screens near the terminals, `layout.screens` ([[layout_screens]]), with the knife-edge
+  loss of eqs. (7.6-29) and (7.6-30)
+
 **Oxygen absorption** (flag `"oxygen"`, TR 38.901 clause 7.6.1): a loss applied per path over its own length, i.e. per
 ray, as in TR 38.901 clause 8.4 (eq. (8.4-33)); clause 7.6.1 (eq. (7.6-1)) uses one loss per cluster, shared by its
 rays. The difference is below 0.1 dB, because the rays of a cluster differ in delay by only a few $c_\mathrm{DS}$. It

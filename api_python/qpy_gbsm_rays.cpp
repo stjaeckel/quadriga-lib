@@ -347,6 +347,35 @@ to the LOS path and the NLOS clusters:
   as the scalar multiple of $\mathrm{diag}(R_\mathrm{par}, -R_\mathrm{perp})$ that best fits the stored one (a matrix of
   another form, e.g. a conjugated one, is replaced); this needs `gr_eps` in the ray data
 
+**Blockage** (TR 38.901 clause 7.6.4): people, vehicles and the user's body attenuate rays near the terminal. The
+loss acts per ray (library choice; the TR applies model A per cluster) and snapshot after the K-factor rescale, losses
+add in dB: in [[gbsm.channel]] (`ray_loss_dB`) and in the layout functions ([[get_channels_from_rays]], [[get_channels_layout]],
+[[channel.tr38901]], the `"rsrp"` rule of [[attach_terminals]], [[export_rays_qrt]]), not in the coupling gain.
+
+- Model A, blockers (clause 7.6.4.1, [[blocker_loss]]; flag `"blockage"` of [[init_link_states]] and [[channel.tr38901]]):
+  four regions at elevation 0° around the terminal with the loss of eq. (7.6-22), the same for all its sites and
+  frequencies. The centers are spatially consistent fields at the terminal position (eq. (7.6-28)), static unless a
+  blocker speed is given; one field outdoors and in cars, one per floor index in buildings; the azimuth is the angle
+  of two Gaussian fields, so that no direction is special (library choice). Rays with a last-bounce scatterer take it
+  as the source, LOS rays the Tx: a blocker beyond the source does not block; other rays use the plane wave of the TR.
+  Defaults (Tables 7.6.4.1-2 and 7.6.4.1-4; InF has no values in the TR and uses those of InH), changed with the
+  input `blockage` of [[init_link_states]]:
+
+  | | UMi, UMa, SMa, RMa | InH, InF |
+  | --- | --- | --- |
+  | Azimuth span, uniform | 5° to 15° | 15° to 45° |
+  | Elevation span, uniform | 5° | 5° to 15° |
+  | Distance from the terminal | 10 m | 2 m |
+  | Correlation distance | 10 m, in buildings 5 m | 5 m |
+
+- Model A, self-blocking (flag `"selfblock"`): 30 dB inside the region of Table 7.6.4.1-1; portrait for the grips
+  one hand and head with one hand, landscape for dual hand and without a grip (the mode of the calibration, Table
+  7.8-6); the grip of the terminal's antenna ([[set_grip]], flag `"grip"` of [[channel.tr38901]]). The region turns with the
+  heading of the terminal's first node, not with its tilt and bank, so the body stays upright when the device is
+  tilted (library choice; the TR uses the UT LCS)
+- Model B (clause 7.6.4.2, [[screen_loss]]): rectangular screens near the terminals, `layout["screens"]` ([[layout]]), with the knife-edge
+  loss of eqs. (7.6-29) and (7.6-30)
+
 **Oxygen absorption** (flag `"oxygen"`, TR 38.901 clause 7.6.1): a loss applied per path over its own length, i.e. per
 ray, as in TR 38.901 clause 8.4 (eq. (8.4-33)); clause 7.6.1 (eq. (7.6-1)) uses one loss per cluster, shared by its
 rays. The difference is below 0.1 dB, because the rays of a cluster differ in delay by only a few $c_\mathrm{DS}$. It
@@ -756,6 +785,93 @@ py::array_t<double> screen_loss(const py::array_t<double> &center_freq,
 
     const arma::mat loss_dB = quadriga_lib::screen_loss(center_freq_a, tx_pos_a, rx_pos_a, aoa_a, eoa_a, screen_pos_a,
                                                         screen_size_a, path_type_a, lbs_pos_a);
+    return qd_python_copy2numpy(&loss_dB);
+}
+
+/*!MD
+# blocker_loss
+Loss of arrival directions by blockers around the receiver
+
+- People and vehicles near a terminal, and the user's own body, block some directions of arrival. This function computes
+  the loss of each direction with blockage model A (TR 38.901 clause 7.6.4.1): the knife-edge loss of eqs. (7.6-22) to
+  (7.6-27) for rectangular angular regions around the receiver, and 30 dB inside a self-blocking region
+- The regions are inputs of the caller; in a layout, [[init_link_states]] with the flags `"blockage"` and `"selfblock"`
+  draws them
+- Pass the result as `ray_loss_dB` to [[gbsm.channel]], one column per snapshot
+
+## Usage:
+```
+loss_dB = quadriga_lib.gbsm.blocker_loss( center_freq, aoa, eoa, blockers, *, self_region, heading, \
+    src_dist )
+```
+
+## Inputs:
+- **`center_freq`** — Carrier frequencies in Hz, finite and > 0; `(n_freq,)`
+- **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in rad, GCS; `(n_dir,)`
+- **`blockers`** — Blocker regions in the GCS, one column per blocker; `(5, n_blocker)`, `n_blocker = 0` allowed; one blocker also `(5,)` or `(1, 5)`;
+  `[azimuth, elevation, width, height, distance]`:
+  - `azimuth`: of the center in rad
+  - `elevation`: of the center in rad
+  - `width`: azimuth span in rad, > 0 and < 60°
+  - `height`: elevation span in rad, > 0 and < 60°
+  - `distance`: from the receiver in m, > 0
+- **`self_region`** — Self-blocking region in the user frame (TR 38.901 Table 7.6.4.1-1); `None`: none; default: None;
+  `[azimuth, elevation, width, height]`:
+  - `azimuth`: of the center in rad, relative to `heading`; portrait 260°, landscape 40°
+  - `elevation`: of the center in rad; portrait -10°, landscape -20°
+  - `width`: azimuth span in rad, in (0, 360°]; portrait 120°, landscape 160°
+  - `height`: elevation span in rad, in (0, 180°]; portrait 80°, landscape 75°
+- **`heading`** — Heading of the receiver in rad; turns the self-blocking region; default: 0
+- **`src_dist`** — Distance from the receiver to the source of each direction in m (e.g. the last-bounce
+  scatterer), > 0, inf allowed; `None`: the plane wave of the TR; `(n_dir,)`; default: None
+
+## Outputs:
+- **`loss_dB`** — Loss in dB, >= 0 (used by [[gbsm.channel]] as `ray_loss_dB`); `(n_dir, n_freq)`
+
+## Example:
+```
+import numpy as np
+import quadriga_lib as qd
+
+# One blocker 10 m away at 30° azimuth, 10° wide and 5° high; arrivals across it at 28 GHz
+blk = np.array([np.deg2rad(30), 0.0, np.deg2rad(10), np.deg2rad(5), 10.0])
+aoa = np.deg2rad(np.linspace(15, 45, 31))
+loss = qd.gbsm.blocker_loss(28e9, aoa, np.zeros(31), blk)
+```
+
+## Notes:
+- **Blockers**: a direction within the full span around the center (`|Δazimuth| < width`, `|Δelevation| < height`)
+  gets the loss of eq. (7.6-22) with the signs of Table 7.6.4.1-3; elsewhere 0 dB. Azimuth differences wrap at ±180°
+- **Source distance**: the TR assumes a plane wave, i.e. the path difference `r (1/cos A - 1)` of an edge at angle `A`.
+  With `src_dist` = `D`, the path difference is that of the edge at distance `r` and a source at `D`; a blocker
+  at or beyond the source (`D <= r`) gives no loss; `D` = inf gives the TR value
+- **Self-blocking**: 30 dB inside the region; the region turns with the heading only, not with tilt or bank, since
+  the body stays upright when the device is tilted (library choice; the TR defines the region in the UT LCS)
+- **Sum**: the losses of all regions add in dB (library choice; the TR states this for model B only)
+- **Errors**: raises `ValueError` for invalid input
+
+## See also:
+- [[screen_loss]] (blockage model B)
+- [[gbsm.channel]] (applies the loss per ray and snapshot)
+- [[init_link_states]] (blockage in a layout)
+MD!*/
+
+py::array_t<double> blocker_loss(const py::array_t<double> &center_freq,
+                                 const py::array_t<double> &aoa,
+                                 const py::array_t<double> &eoa,
+                                 const py::array_t<double> &blockers,
+                                 py::handle self_region,
+                                 double heading,
+                                 py::handle src_dist)
+{
+    const auto center_freq_a = qd_python_numpy2arma_Col<double>(center_freq, true);
+    const auto aoa_a = qd_python_numpy2arma_Col<double>(aoa, true);
+    const auto eoa_a = qd_python_numpy2arma_Col<double>(eoa, true);
+    const auto blockers_a = qd_python_numpy2arma_Mat<double>(blockers, true); // (5,) = one blocker
+    const auto self_a = qd_python_numpy2arma_Col<double>(self_region, true);
+    const auto src_a = qd_python_numpy2arma_Col<double>(src_dist, true);
+
+    const arma::mat loss_dB = quadriga_lib::blocker_loss(center_freq_a, aoa_a, eoa_a, blockers_a, self_a, heading, src_a);
     return qd_python_copy2numpy(&loss_dB);
 }
 

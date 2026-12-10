@@ -71,6 +71,8 @@ chan_site = quadriga_lib.get_channels_layout( layout );   % all sectors of the s
   (flags `'rays'` and `'phase'`), link gain included, transmit power 1
 - **Screens** (`layout.screens`, see [[layout]]): `'rsrp'` includes their loss, with the screens at the time of the
   first row of the Rx node; the coupling gain has no rays and ignores them
+- **Blockers** (flags `'blockage'` and `'selfblock'` of [[init_link_states]]): `'rsrp'` includes their loss at the first
+  row of the terminal; the coupling gain ignores them
 - **Rays**: without `rays`, `'rsrp'` generates the rays of the first segment of each link, at all frequencies of the
   layout and at the cost of one [[generate_rays]] call, from the current `layout.links` (also when edited), in batches
   of up to 4096 links that it discards after use. Edited rays must be passed. Passing the rays avoids generating them

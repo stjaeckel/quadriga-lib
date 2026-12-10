@@ -172,6 +172,8 @@ Layout struct
 | `sns` | logical | Visibility regions at the Tx arrays (TR 38.901 clause 7.6.14.1.3), flag `'sns'` of [[init_link_states]], default `false` |
 | `bandwidth` | double | Bandwidth in [Hz] for the rays per cluster of the `_LB` methods, default 0 (only the array size counts) |
 | `n_ray_max` | uint64 | Upper limit of the rays per cluster of the `_LB` methods, default 100 |
+| `blockage` | double `[8, 1]` or empty | Blockers of blockage model A, input `blockage` of [[init_link_states]] (NaN = family value); empty = none |
+| `selfblock` | logical | Self-blocking region of each terminal, flag `'selfblock'` of [[init_link_states]], default `false` |
 | `conf_files` | cell `[n_conf, 1]` of char | Resolved paths of the conf files; empty = not resolved |
 | `layout_hash` | uint64 | Hash of the layout fields that determine the links (see [[init_link_states]]) |
 
