@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="440" viewBox="0 0 1000 440" font-family="DejaVu Sans, Verdana, sans-serif" font-size="18" fill="#222222"><defs><marker id="mk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#222222"/></marker><marker id="mb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1f77b4"/></marker><marker id="mo" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#ff7f0e"/></marker><marker id="mg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2ca02c"/></marker><marker id="mp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#9467bd"/></marker><marker id="mx" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#777777"/></marker></defs>
+<rect width="1000" height="440" fill="white"/>
+<rect x="120" y="30" width="230" height="90" fill="#dddddd" stroke="#777777" stroke-width="1.5"/>
+<rect x="140" y="320" width="190" height="90" fill="#dddddd" stroke="#777777" stroke-width="1.5"/>
+<rect x="400" y="30" width="250" height="90" fill="#dddddd" stroke="#777777" stroke-width="1.5"/>
+<rect x="420" y="320" width="210" height="90" fill="#dddddd" stroke="#777777" stroke-width="1.5"/>
+<rect x="700" y="30" width="230" height="90" fill="#dddddd" stroke="#777777" stroke-width="1.5"/>
+<rect x="720" y="320" width="190" height="90" fill="#dddddd" stroke="#777777" stroke-width="1.5"/>
+<text x="235" y="80" text-anchor="middle" fill="#777777" font-size="16">building</text>
+<text x="60" y="160" fill="#777777" font-size="16">street</text>
+<line x1="300" y1="120" x2="545.1" y2="214.3" stroke="#1f77b4" stroke-width="2.5" marker-end="url(#mb)"/>
+<circle cx="300" cy="120" r="5" fill="#1f77b4"/>
+<line x1="820" y1="120" x2="574.9" y2="214.3" stroke="#ff7f0e" stroke-width="2.5" marker-end="url(#mo)"/>
+<circle cx="820" cy="120" r="5" fill="#ff7f0e"/>
+<line x1="400" y1="320" x2="546.4" y2="228.5" stroke="#2ca02c" stroke-width="2.5" marker-end="url(#mg)"/>
+<circle cx="400" cy="320" r="5" fill="#2ca02c"/>
+<line x1="760" y1="320" x2="574.3" y2="227.2" stroke="#9467bd" stroke-width="2.5" marker-end="url(#mp)"/>
+<circle cx="760" cy="320" r="5" fill="#9467bd"/>
+<line x1="40" y1="215" x2="544.0" y2="219.8" stroke="#777777" stroke-width="2.5" marker-end="url(#mx)"/>
+<text x="40" y="200" fill="#777777" font-size="16">from the base station</text>
+<rect x="553" y="207" width="14" height="26" rx="3" fill="#222222"/>
+<text x="560" y="265" text-anchor="middle">UT</text>
+<line x1="572" y1="220" x2="710" y2="220" stroke="#222222" stroke-width="3" marker-end="url(#mk)"/>
+<text x="690" y="248">v</text>
+<path d="M640,220 A80,80 0 0,0 634.7,191.3" fill="none" stroke="#ff7f0e" stroke-width="1.5"/>
+<text x="648" y="210" fill="#ff7f0e">θ</text>
+</svg>
