@@ -6,7 +6,7 @@
 <text x="700" y="64" font-size="16" fill="#555555">not in this series</text>
 <rect x="70" y="108" width="640" height="72" rx="6" fill="#f2f2f2" stroke="#777777" stroke-width="1.5"/>
 <text x="86" y="138" font-weight="bold">GBSM (geometry-based stochastic model)</text>
-<text x="86" y="164" font-size="16">random paths, drawn with the statistics of a scenario</text>
+<text x="86" y="164" font-size="16">random rays, drawn with the statistics of a scenario</text>
 <text x="730" y="152" font-size="16" fill="#555555">parts 1, 2 and 6</text>
 <rect x="100" y="196" width="640" height="72" rx="6" fill="#f2f2f2" stroke="#777777" stroke-width="1.5"/>
 <text x="116" y="226" font-weight="bold">CDL (clustered delay line)</text>

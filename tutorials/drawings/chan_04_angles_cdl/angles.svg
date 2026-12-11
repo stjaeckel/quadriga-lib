@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="360" viewBox="0 0 1000 360" font-family="DejaVu Sans, Verdana, sans-serif" font-size="18" fill="#222222"><defs><marker id="mk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#222222"/></marker><marker id="mg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#777777"/></marker></defs>
+<rect width="1000" height="360" fill="white"/>
+<line x1="90" y1="180" x2="780" y2="180" stroke="#1f77b4" stroke-width="2.2"/>
+<text x="560" y="200" font-size="15" fill="#1f77b4" text-anchor="middle">direct ray (LoS)</text>
+<g stroke="#777777" stroke-width="1.8" fill="none">
+<line x1="90" y1="180" x2="330" y2="158"/><line x1="90" y1="180" x2="330" y2="168"/><line x1="90" y1="180" x2="330" y2="194"/><line x1="90" y1="180" x2="330" y2="205"/>
+</g>
+<g stroke="#777777" stroke-width="1.8" fill="none" stroke-dasharray="3,7">
+<line x1="330" y1="158" x2="420" y2="150"/><line x1="330" y1="168" x2="420" y2="164"/><line x1="330" y1="194" x2="420" y2="199"/><line x1="330" y1="205" x2="420" y2="214"/>
+</g>
+<text x="560" y="270" font-size="16" fill="#555555" text-anchor="middle">routes between BS and UT not defined</text>
+<g stroke="#777777" stroke-width="1.8" fill="none" stroke-dasharray="3,7">
+<line x1="700" y1="60" x2="730" y2="90"/><line x1="900" y1="80" x2="870" y2="105"/><line x1="930" y1="200" x2="895" y2="195"/><line x1="880" y1="310" x2="855" y2="280"/><line x1="690" y1="320" x2="715" y2="290"/>
+</g>
+<g stroke="#777777" stroke-width="1.8" fill="none">
+<line x1="730" y1="90" x2="778" y2="162" marker-end="url(#mg)"/><line x1="870" y1="105" x2="803" y2="164" marker-end="url(#mg)"/><line x1="895" y1="195" x2="808" y2="183" marker-end="url(#mg)"/><line x1="855" y1="280" x2="800" y2="200" marker-end="url(#mg)"/><line x1="715" y1="290" x2="778" y2="198" marker-end="url(#mg)"/>
+</g>
+<path d="M 300,160.7 A 210,210 0 0 1 300,201" fill="none" stroke="#d62728" stroke-width="3"/>
+<text x="180" y="240" font-size="16" fill="#d62728">departures: narrow spread</text>
+<circle cx="790" cy="180" r="45" fill="none" stroke="#d62728" stroke-width="3" stroke-dasharray="7,5"/>
+<text x="790" y="40" font-size="16" fill="#d62728" text-anchor="middle">arrivals: wide spread</text>
+<circle cx="90" cy="180" r="11" fill="#ff7f0e" stroke="#222222"/>
+<text x="90" y="222" text-anchor="middle">BS</text>
+<text x="90" y="244" text-anchor="middle" font-size="15" fill="#555555">25 m mast</text>
+<circle cx="790" cy="180" r="8" fill="#222222"/>
+<text x="779" y="130">UT</text>
+<path d="M 250,180 A 160,160 0 0 0 249.4,165.5" fill="none" stroke="#222222" stroke-width="1.5"/>
+<text x="232" y="152" font-size="16">AOD</text>
+<line x1="790" y1="180" x2="980" y2="180" stroke="#222222" stroke-width="1.2" stroke-dasharray="5,4"/>
+<path d="M 860,180 A 70,70 0 0 0 841.1,132.4" fill="none" stroke="#222222" stroke-width="1.5"/>
+<text x="864" y="150" font-size="16">AOA</text>
+<line x1="40" y1="330" x2="120" y2="330" stroke="#222222" stroke-width="2" marker-end="url(#mk)"/>
+<line x1="40" y1="330" x2="40" y2="270" stroke="#222222" stroke-width="2" marker-end="url(#mk)"/>
+<text x="128" y="336" font-size="16">x, along the street</text>
+<text x="48" y="278" font-size="16">y</text>
+</svg>
