@@ -41,9 +41,9 @@ class test_case(unittest.TestCase):
 
         for x in (mse_dB, mse_core_dB, mse_all_dB):
             self.assertIsInstance(x, float)
-        self.assertGreater(mse_dB, 250.0)
+        self.assertLess(mse_dB, -250.0)
         self.assertEqual(mse_core_dB, mse_dB)  # 1-D: both are evaluated on the sample points
-        self.assertTrue(0.0 < mse_all_dB < 30.0)
+        self.assertTrue(-30.0 < mse_all_dB < 0.0)
 
         self.assertEqual(acf_tail.shape, (4,))
         self.assertEqual(acf_tail.dtype, np.float64)
@@ -57,7 +57,7 @@ class test_case(unittest.TestCase):
 
         # A wrong target: the error follows from the definition
         mse2 = quadriga_lib.sos.calc_mse(self.spatial_freq, self.other, self.dist)[0]
-        npt.assert_allclose(mse2, -10.0 * np.log10(np.mean(np.square(self.other - self.acf))), atol=1e-9, rtol=0)
+        npt.assert_allclose(mse2, 10.0 * np.log10(np.mean(np.square(self.other - self.acf))), atol=1e-9, rtol=0)
 
     def test_keyword_arguments(self):
         ref = quadriga_lib.sos.calc_mse(self.f3, self.other, self.dist, n_dir=7)
@@ -71,7 +71,7 @@ class test_case(unittest.TestCase):
         m3, c3, a3, t3, dir3 = quadriga_lib.sos.calc_mse(self.f3, self.other, self.dist)
         self.assertEqual(dir3.shape, (10, 2))
         npt.assert_allclose(np.sin(dir3[:, 1]), (np.arange(10) + 0.5) / 10.0, atol=1e-13, rtol=0)
-        self.assertTrue(c3 > 0.0 and a3 > 0.0 and c3 != m3 and a3 != c3)
+        self.assertTrue(c3 < 0.0 and a3 < 0.0 and c3 != m3 and a3 != c3)
         self.assertEqual(t3.shape, (4,))
 
         m4, _, _, _, dir4 = quadriga_lib.sos.calc_mse(self.f3, self.other, self.dist, n_dir=10)
@@ -140,6 +140,16 @@ class test_case(unittest.TestCase):
             bad[i] = None
             with self.assertRaises(TypeError):
                 quadriga_lib.sos.calc_mse(*bad)
+
+    def test_sign(self):
+        # The results are 10 log10(MSE): negative for an MSE below 1, smaller is better
+        mse_dB, mse_core_dB, mse_all_dB, _, _ = quadriga_lib.sos.calc_mse(self.spatial_freq, self.other, self.dist)
+        ref = np.mean((self.other - self.acf) ** 2)
+        self.assertLess(ref, 1.0)
+        self.assertAlmostEqual(mse_dB, 10.0 * np.log10(ref), delta=1e-9)
+        self.assertLess(mse_dB, 0.0)
+        self.assertLess(mse_all_dB, 0.0)
+        self.assertEqual(mse_core_dB, mse_dB)
 
 
 if __name__ == "__main__":

@@ -7,35 +7,26 @@
 #include "qd_helpers_mex.hpp"
 
 /*!SECTION
-Sum-of-sinusoids random number generator
+Sum-of-sinusoids random fields
 SECTION!*/
 
 /*!MD
 # SOS_ACF_ESTIMATE
 Monte-Carlo estimate of the ACF of one generator
 
-- Estimates the autocorrelation function (ACF) of one realization of a generator from its values at
-  random positions
-- Draws `2·n_pos` positions, uniformly in a cube with half edge `0.4·max(bins)` around the origin,
-  evaluates the generator there, and for each distance bin computes the mean of the product of the
-  two values of all position pairs whose distance falls into the bin. This uses the zero mean and
-  unit variance of the generator, so the estimate is not limited to [-1, 1]
-- Positions: a matrix `[2·n_pos, 3]` is filled column by column (all x, then all y, then all z)
-  with `( 2·u - 1 ) · 0.4·max(bins)`, where `u` comes from the random stream described in
-  [[sos_init]]
-- Bin `n` covers the distances from the midpoint between `bins(n-1)` and `bins(n)` (excluded) to
-  the midpoint between `bins(n)` and `bins(n+1)` (included). The first bin starts at 1e-5 m, the
-  last bin ends half a mean bin spacing above `bins(end)`
-- Bins with fewer than 6 pairs return NaN in `acf_est` and `dist_est`; `acf_est_dual` applies the limit to its own pairs
-- `acf_est_dual`: the same for two devices, reciprocal as in [[sos_val]]. The first `n_pos` positions are the
-  first device, the second `n_pos` positions the second device, and the value of a link is [[sos_val]] with both
-  positions. Two links form a pair if the distances between their first devices and between their second devices
-  fall into the same bin; for the two-device generator of [[sos_val]] the estimate approximates the square of
-  the ACF
-- The estimate describes one realization and scatters around the ACF of the sinusoids, by about 0.25
-  at one decorrelation distance when `max(bins)` is 5 decorrelation distances; the mean over many
-  realizations (phases) approaches that ACF
-- Run time grows with `n_pos^2`; the result does not depend on the number of threads
+- Estimates the ACF of one realization of a generator from its values at `2·n_pos` random positions in a cube with the
+  half edge `0.4 · max(bins)` around the origin. For each distance bin, the estimate is the mean of the product of the
+  two values of all position pairs in the bin. This uses the zero mean and unit variance of the generator, so the
+  estimate is not limited to [-1, 1].
+- Bin `i` reaches from the midpoint between `bins(i-1)` and `bins(i)` (excluded) to the midpoint between `bins(i)` and
+  `bins(i+1)` (included). The first bin starts at 1e-5 m, and the last ends half a mean bin spacing above the last bin
+  center.
+- `acf_est_dual` is the same estimate for the reciprocal value of two devices ([[sos_val]]). The first `n_pos`
+  positions belong to the first device and the others to the second, and two links form a pair if the distances
+  between their first devices and between their second devices fall into the same bin. This estimate approximates the
+  square of the ACF.
+- The estimate scatters around the ACF of the sinusoids, by about 0.25 at one decorrelation distance when `max(bins)`
+  is 5 decorrelation distances. The mean over many realizations approaches that ACF.
 
 ## Usage:
 ```
@@ -44,22 +35,25 @@ Monte-Carlo estimate of the ACF of one generator
 ```
 
 ## Inputs:
-- **`spatial_freq`** — Spatial frequencies; `[n_sin, 3]`
-- **`sos_phase`** — Phases of the generator; `[n_sin]`
-- **`bins`** — Bin centers; must be >= 0, increase strictly and be finite; at least 2
-  elements; `[n_bin]`
+- **`spatial_freq`** — Spatial frequencies in [1/m], one row per sinusoid (from [[sos_preset]] or [[sos_generate]]);
+  `[n_sin, 3]`
+- **`sos_phase`** — SOS phases of one generator in [rad] (from [[sos_init]]); `[n_sin]`
+- **`bins`** — Bin centers in [m]; must be >= 0, increase strictly and be finite; at least 2 elements; `[n_bin]`
 - **`n_pos`** — Number of random positions per device; must be > 1
-- **`seed`** — Seed for the positions; integer from -1 to 2^63-1; -1 seeds from the system random
-  device; default: -1
+- **`seed`** — Seed of the positions; integer from -1 to 2^63-1; -1 seeds from the system random device; default: -1
 
 ## Outputs:
 - **`acf_est`** — Estimated ACF; `[n_bin, 1]`
-- **`dist_est`** — Mean distance of the pairs in each bin; `[n_bin, 1]`
+- **`dist_est`** — Mean distance of the pairs in each bin in [m]; `[n_bin, 1]`
 - **`acf_est_dual`** — Estimated ACF for two devices; `[n_bin, 1]`
+
+## Notes:
+- **Empty bins**: bins with fewer than 6 pairs give NaN in `acf_est` and `dist_est`. `acf_est_dual` counts its own
+  pairs.
+- **Cost**: one device has `2·n_pos^2` pairs. The GENERIC kernel is used, so the result does not depend on the CPU.
 
 ## See also:
 - [[sos_acf_approx]] (ACF of the sinusoids in closed form)
-- [[sos_val]] (evaluation of the generator)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
@@ -88,6 +82,6 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     arma::vec *p_dist_est = dist_est.empty() ? nullptr : &dist_est;
     arma::vec *p_acf_est_dual = acf_est_dual.empty() ? nullptr : &acf_est_dual;
 
-    CALL_QD(acf_est = quadriga_lib::sos_acf_estimate<double>(spatial_freq, phase, bins, n_pos, p_dist_est, p_acf_est_dual, seed));
+    CALL_QD(acf_est = quadriga_lib::sos_acf_estimate<double>(spatial_freq, phase, bins, n_pos, seed, p_dist_est, p_acf_est_dual));
     plhs[0] = qd_mex_copy2matlab(&acf_est);
 }

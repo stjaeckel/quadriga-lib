@@ -15,8 +15,8 @@ SECTION!*/
 Evaluate a random set at the links: spatially correlated random values
 
 - Second step of the random values of the GBSM: evaluates the SOS phases of [[gbsm_init]] at the link positions, one
-  column per generator, as [[sos_val]] with the frequencies turned by `sos_rotation`. Nearby links get similar values,
-  links far apart independent ones; the sets and their columns are listed in [[random_sets]]
+  column per generator, as [[sos_val]] with `sos_rotation`. Nearby links get similar values, links far apart
+  independent ones; the sets and their columns are listed in [[random_sets]]
 - The value of a link depends neither on the other links nor on the other columns; without the flag `'dual'` not on
   `tx_pos`
 - 2D mode (default, as in the TR): the values are correlated in the x-y plane, and links on different floors get

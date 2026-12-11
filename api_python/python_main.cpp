@@ -34,7 +34,7 @@ PYBIND11_MODULE(quadriga_lib, m)
     py::module_ RTtools = m.def_submodule("RTtools", "Site-Specific Simulation Tools");
     quadriga_lib_RTtools(RTtools);
 
-    py::module_ sos = m.def_submodule("sos", "Sum-of-sinusoids random number generator");
+    py::module_ sos = m.def_submodule("sos", "Sum-of-sinusoids random fields");
     quadriga_lib_sos(sos);
 
     py::module_ gbsm = m.def_submodule("gbsm", "Geometry-based stochastic model");

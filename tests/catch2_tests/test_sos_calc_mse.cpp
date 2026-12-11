@@ -127,7 +127,7 @@ namespace
                 }
             core += sc / nc / (double)n_plane, all += sa / na / (double)n_plane;
         }
-        core_dB = -10.0 * std::log10(core), all_dB = -10.0 * std::log10(all);
+        core_dB = 10.0 * std::log10(core), all_dB = 10.0 * std::log10(all);
     }
 }
 
@@ -140,15 +140,14 @@ TEST_CASE("sos_calc_mse - the directional error matches the brute-force evaluati
         {
             arma::mat spatial_freq = rnd(12, n_dim, -0.15, 0.15, 10 + (unsigned)n_dim);
             arma::mat test_dir;
-            double mse = quadriga_lib::sos_calc_mse(spatial_freq, acf, dist, (double *)nullptr, (double *)nullptr,
-                                                    (arma::vec *)nullptr, &test_dir, n_dir);
-            double ref = -10.0 * std::log10(ref_mse_dir(spatial_freq, acf, dist, n_dir));
+            double mse = quadriga_lib::sos_calc_mse(spatial_freq, acf, dist, n_dir, (double *)nullptr, (double *)nullptr, (arma::vec *)nullptr, &test_dir);
+            double ref = 10.0 * std::log10(ref_mse_dir(spatial_freq, acf, dist, n_dir));
             QD_DIAG("\n# diag: sos_calc_mse directional error, n_dim %llu, n_dir %llu: %.6f dB, oracle %.6f dB\n",
                     (unsigned long long)n_dim, (unsigned long long)n_dir, mse, ref);
             INFO("n_dim " << n_dim << ", n_dir " << n_dir);
             CHECK(std::abs(mse - ref) < 1e-9);
-            CHECK(ref > 1.0);
-            CHECK(ref < 40.0);
+            CHECK(ref < -1.0);
+            CHECK(ref > -40.0);
 
             // Test directions as documented
             REQUIRE(test_dir.n_rows == n_dir);
@@ -172,14 +171,14 @@ TEST_CASE("sos_calc_mse - the grid errors match the brute-force evaluation in 2-
     {
         arma::mat spatial_freq = rnd(12, n_dim, -0.15, 0.15, 20 + (unsigned)n_dim);
         double core = 0.0, all = 0.0, ref_core = 0.0, ref_all = 0.0;
-        quadriga_lib::sos_calc_mse(spatial_freq, acf, dist, &core, &all);
+        quadriga_lib::sos_calc_mse(spatial_freq, acf, dist, 10, &core, &all);
         ref_mse_grid(spatial_freq, acf, dist, ref_core, ref_all);
         QD_DIAG("\n# diag: sos_calc_mse grid errors, n_dim %llu\n", (unsigned long long)n_dim);
         QD_DIAG("measure,value_dB,oracle_dB\ncore,%.6f,%.6f\nall,%.6f,%.6f\n", core, ref_core, all, ref_all);
         INFO("n_dim " << n_dim);
         CHECK(std::abs(core - ref_core) < 1e-9);
         CHECK(std::abs(all - ref_all) < 1e-9);
-        CHECK(ref_core > 1.0);
+        CHECK(ref_core < -1.0);
         CHECK(std::abs(ref_core - ref_all) > 1e-3); // The two measures differ
     }
 }
@@ -196,7 +195,7 @@ TEST_CASE("sos_calc_mse - one dimension: an exact target has no error inside the
 
     double core = 0.0, all = 0.0;
     arma::mat test_dir(3, 3);
-    double mse = quadriga_lib::sos_calc_mse(spatial_freq, acf, dist, &core, &all, (arma::vec *)nullptr, &test_dir, 5);
+    double mse = quadriga_lib::sos_calc_mse(spatial_freq, acf, dist, 5, &core, &all, (arma::vec *)nullptr, &test_dir);
 
     // Oracle for the complete axis: 4·S - 3 points, error only on the 2·(S - 1) points beyond Dmax
     const arma::uword S = dist.n_elem;
@@ -206,11 +205,11 @@ TEST_CASE("sos_calc_mse - one dimension: an exact target has no error inside the
         double d = dist(S - 1) + dist(k), r = 0.5 * (std::cos(2.0 * pi * 0.04 * d) + std::cos(2.0 * pi * 0.13 * d));
         acc += 2.0 * r * r;
     }
-    double ref_all = -10.0 * std::log10(acc / (double)(4 * S - 3));
+    double ref_all = 10.0 * std::log10(acc / (double)(4 * S - 3));
 
-    QD_DIAG("\n# diag: sos_calc_mse 1-D exact target\nmeasure,value_dB,oracle_dB\nmse,%.2f,>250\ncore,%.2f,>250\nall,%.6f,%.6f\n", mse, core, all, ref_all);
-    CHECK(mse > 250.0); // Rounding errors of 1e-16 give about 300 dB
-    CHECK(core > 250.0);
+    QD_DIAG("\n# diag: sos_calc_mse 1-D exact target\nmeasure,value_dB,oracle_dB\nmse,%.2f,<-250\ncore,%.2f,<-250\nall,%.6f,%.6f\n", mse, core, all, ref_all);
+    CHECK(mse < -250.0); // Rounding errors of 1e-16 give about -300 dB
+    CHECK(core < -250.0);
     CHECK(mse == core);
     CHECK(std::abs(all - ref_all) < 1e-9);
     CHECK(test_dir.n_elem == 0);
@@ -218,8 +217,8 @@ TEST_CASE("sos_calc_mse - one dimension: an exact target has no error inside the
     // A wrong target has a finite error that matches the oracle
     arma::vec other = arma::exp(-dist / 5.0);
     mse = quadriga_lib::sos_calc_mse(spatial_freq, other, dist);
-    CHECK(std::abs(mse + 10.0 * std::log10(ref_mse_dir(spatial_freq, other, dist, 1))) < 1e-9);
-    CHECK(mse < 30.0);
+    CHECK(std::abs(mse - 10.0 * std::log10(ref_mse_dir(spatial_freq, other, dist, 1))) < 1e-9);
+    CHECK(mse > -30.0);
 }
 
 TEST_CASE("sos_calc_mse - the tail measure is the directional average beyond the fitted range")
@@ -229,7 +228,7 @@ TEST_CASE("sos_calc_mse - the tail measure is the directional average beyond the
     spatial_freq.rows(0, 9).zeros(); // 10 of 40 sinusoids at zero frequency
 
     arma::vec tail;
-    quadriga_lib::sos_calc_mse(spatial_freq, acf, dist, (double *)nullptr, (double *)nullptr, &tail, (arma::mat *)nullptr, 50);
+    quadriga_lib::sos_calc_mse(spatial_freq, acf, dist, 50, (double *)nullptr, (double *)nullptr, &tail);
     REQUIRE(tail.n_elem == 4);
 
     arma::mat u = ref_dirs(50, 3);
@@ -249,7 +248,7 @@ TEST_CASE("sos_calc_mse - the tail measure is the directional average beyond the
 
     // All sinusoids at zero frequency: the ACF is 1 everywhere
     arma::mat zero(5, 3, arma::fill::zeros);
-    quadriga_lib::sos_calc_mse(zero, acf, dist, (double *)nullptr, (double *)nullptr, &tail);
+    quadriga_lib::sos_calc_mse(zero, acf, dist, 10, (double *)nullptr, (double *)nullptr, &tail);
     CHECK(arma::approx_equal(tail, arma::vec({1.0, 1.0, 1.0, 1.0}), "absdiff", 1e-14));
 }
 
@@ -262,26 +261,26 @@ TEST_CASE("sos_calc_mse - optional outputs do not change each other, float agree
     arma::vec tail(9), tail1;
     tail.fill(9.0);
     arma::mat dir, dir1;
-    double m_all = quadriga_lib::sos_calc_mse(spatial_freq, acf, dist, &core, &all, &tail, &dir);
+    double m_all = quadriga_lib::sos_calc_mse(spatial_freq, acf, dist, 10, &core, &all, &tail, &dir);
     double m_none = quadriga_lib::sos_calc_mse(spatial_freq, acf, dist);
     auto near = [](double a, double b) { return std::abs(a - b) <= 1e-12 * std::abs(b); }; // parallel sum: last digits
     CHECK(near(m_all, m_none));
-    CHECK(m_all > 1.0);
-    CHECK(near(quadriga_lib::sos_calc_mse(spatial_freq, acf, dist, &core1), m_none));
+    CHECK(m_all < -1.0);
+    CHECK(near(quadriga_lib::sos_calc_mse(spatial_freq, acf, dist, 10, &core1), m_none));
     CHECK(core1 == core);
-    CHECK(near(quadriga_lib::sos_calc_mse(spatial_freq, acf, dist, (double *)nullptr, &all1), m_none));
+    CHECK(near(quadriga_lib::sos_calc_mse(spatial_freq, acf, dist, 10, (double *)nullptr, &all1), m_none));
     CHECK(all1 == all);
-    quadriga_lib::sos_calc_mse(spatial_freq, acf, dist, (double *)nullptr, (double *)nullptr, &tail1);
+    quadriga_lib::sos_calc_mse(spatial_freq, acf, dist, 10, (double *)nullptr, (double *)nullptr, &tail1);
     REQUIRE(tail.n_elem == 4);
     CHECK(arma::approx_equal(tail, tail1, "absdiff", 0.0));
-    quadriga_lib::sos_calc_mse(spatial_freq, acf, dist, (double *)nullptr, (double *)nullptr, (arma::vec *)nullptr, &dir1);
+    quadriga_lib::sos_calc_mse(spatial_freq, acf, dist, 10, (double *)nullptr, (double *)nullptr, (arma::vec *)nullptr, &dir1);
     REQUIRE(dir.n_rows == 10);
     CHECK(arma::approx_equal(dir, dir1, "absdiff", 0.0));
 
     arma::fmat ff = arma::conv_to<arma::fmat>::from(spatial_freq);
     arma::fvec af = arma::conv_to<arma::fvec>::from(acf), df = arma::conv_to<arma::fvec>::from(dist), tf;
     float cf = 0.0f, alf = 0.0f;
-    float mf = quadriga_lib::sos_calc_mse(ff, af, df, &cf, &alf, &tf);
+    float mf = quadriga_lib::sos_calc_mse(ff, af, df, 10, &cf, &alf, &tf);
     // Float inputs change the ACF by about 1e-6, which is 1e-4 dB at an error level of 10 to 20 dB
     CHECK(std::abs((double)mf - m_all) < 1e-3);
     CHECK(std::abs((double)cf - core) < 1e-3);
@@ -321,28 +320,28 @@ TEST_CASE("sos_calc_mse - input validation")
     }
     SECTION("n_dir")
     {
-        CHECK_THROWS_AS(quadriga_lib::sos_calc_mse(spatial_freq, acf, dist, (double *)nullptr, (double *)nullptr, (arma::vec *)nullptr, (arma::mat *)nullptr, 0), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::sos_calc_mse(spatial_freq, acf, dist, 0), std::invalid_argument);
     }
 }
 
-TEST_CASE("sos_calc_mse - a perfect fit returns +Inf")
+TEST_CASE("sos_calc_mse - a perfect fit returns -Inf")
 {
     // Sinusoids at zero frequency have the ACF 1 at all distances; with a target of 1 the error along the
-    // test directions is exactly 0 and -10·log10(0) is +Inf. This is the documented result, not a cap.
+    // test directions is exactly 0 and 10·log10(0) is -Inf. This is the documented result, not a cap.
     arma::vec dist = arma::regspace(0.0, 2.0, 10.0), acf(dist.n_elem, arma::fill::ones);
     for (arma::uword n_dim = 1; n_dim <= 3; ++n_dim)
     {
         arma::mat spatial_freq(4, n_dim, arma::fill::zeros);
         double core = 0.0, all = 0.0;
-        double mse = quadriga_lib::sos_calc_mse(spatial_freq, acf, dist, &core, &all);
+        double mse = quadriga_lib::sos_calc_mse(spatial_freq, acf, dist, 10, &core, &all);
         QD_DIAG("\n# diag: sos_calc_mse perfect fit, n_dim %llu: mse %f, core %f, all %f\n", (unsigned long long)n_dim, mse, core, all);
         INFO("n_dim " << n_dim);
         CHECK(std::isinf(mse));
-        CHECK(mse > 0.0);
+        CHECK(mse < 0.0);
         // The grids reach beyond the last sample point, where the target is 0 and the sinusoids are 1
         CHECK(std::isfinite(all));
         if (n_dim == 1)
-            CHECK((std::isinf(core) && core > 0.0)); // Equals the return value in 1-D
+            CHECK((std::isinf(core) && core < 0.0)); // Equals the return value in 1-D
         else
             CHECK(std::isfinite(core)); // The core radius of n_acf steps reaches one step beyond the table
     }
@@ -350,7 +349,7 @@ TEST_CASE("sos_calc_mse - a perfect fit returns +Inf")
     arma::fvec df = arma::conv_to<arma::fvec>::from(dist), af(dist.n_elem, arma::fill::ones);
     arma::fmat ff(4, 3, arma::fill::zeros);
     float mf = quadriga_lib::sos_calc_mse(ff, af, df);
-    CHECK((std::isinf(mf) && mf > 0.0f));
+    CHECK((std::isinf(mf) && mf < 0.0f));
 }
 
 TEST_CASE("sos_calc_mse - outputs that alias inputs")
@@ -358,16 +357,16 @@ TEST_CASE("sos_calc_mse - outputs that alias inputs")
     arma::vec dist = arma::regspace(0.0, 2.0, 10.0), acf = arma::exp(-dist / 4.0), tail;
     arma::mat spatial_freq = rnd(12, 3, -0.15, 0.15, 60), dir;
     double core = 0.0, all = 0.0;
-    CHECK_NOTHROW(quadriga_lib::sos_calc_mse(spatial_freq, acf, dist, &core, &all, &tail, &dir, 7));
+    CHECK_NOTHROW(quadriga_lib::sos_calc_mse(spatial_freq, acf, dist, 7, &core, &all, &tail, &dir));
 
     arma::vec a = acf, d = dist;
     arma::mat f = spatial_freq;
-    CHECK_THROWS_AS(quadriga_lib::sos_calc_mse(spatial_freq, a, dist, &core, &all, &a, &dir, 7), std::invalid_argument);  // acf_tail is 'acf'
-    CHECK_THROWS_AS(quadriga_lib::sos_calc_mse(spatial_freq, acf, d, &core, &all, &tail, &d, 7), std::invalid_argument);  // test_dir is 'dist'
-    CHECK_THROWS_AS(quadriga_lib::sos_calc_mse(f, acf, dist, &core, &all, &tail, &f, 7), std::invalid_argument);  // test_dir is 'spatial_freq'
-    CHECK_THROWS_AS(quadriga_lib::sos_calc_mse(spatial_freq, acf, dist, &core, &core, &tail, &dir, 7), std::invalid_argument); // mse_all is 'mse_core'
+    CHECK_THROWS_AS(quadriga_lib::sos_calc_mse(spatial_freq, a, dist, 7, &core, &all, &a, &dir), std::invalid_argument);  // acf_tail is 'acf'
+    CHECK_THROWS_AS(quadriga_lib::sos_calc_mse(spatial_freq, acf, d, 7, &core, &all, &tail, &d), std::invalid_argument);  // test_dir is 'dist'
+    CHECK_THROWS_AS(quadriga_lib::sos_calc_mse(f, acf, dist, 7, &core, &all, &tail, &f), std::invalid_argument);  // test_dir is 'spatial_freq'
+    CHECK_THROWS_AS(quadriga_lib::sos_calc_mse(spatial_freq, acf, dist, 7, &core, &core, &tail, &dir), std::invalid_argument); // mse_all is 'mse_core'
     arma::vec t(f.memptr(), 4, false, true);
-    CHECK_THROWS_AS(quadriga_lib::sos_calc_mse(f, acf, dist, &core, &all, &t, &dir, 7), std::invalid_argument); // acf_tail on the memory of 'spatial_freq'
+    CHECK_THROWS_AS(quadriga_lib::sos_calc_mse(f, acf, dist, 7, &core, &all, &t, &dir), std::invalid_argument); // acf_tail on the memory of 'spatial_freq'
 }
 
 TEST_CASE("sos_calc_mse - results agree for one and all threads")
@@ -385,15 +384,41 @@ TEST_CASE("sos_calc_mse - results agree for one and all threads")
         if (run == 1)
             omp_set_num_threads(1);
 #endif
-        mse[run] = quadriga_lib::sos_calc_mse(spatial_freq, acf, dist, &core[run], &all[run], &tail[run], (arma::mat *)nullptr, 97);
+        mse[run] = quadriga_lib::sos_calc_mse(spatial_freq, acf, dist, 97, &core[run], &all[run], &tail[run]);
 #ifdef _OPENMP
         omp_set_num_threads(n_threads);
 #endif
     }
-    CHECK(mse[0] > 1.0);
+    CHECK(mse[0] < -1.0);
     CHECK(std::abs(mse[0] - mse[1]) <= 1e-12 * std::abs(mse[0]));
     CHECK(std::abs(core[0] - core[1]) <= 1e-12 * std::abs(core[0]));
     CHECK(std::abs(all[0] - all[1]) <= 1e-12 * std::abs(all[0]));
     CHECK(arma::approx_equal(tail[0], tail[1], "absdiff", 0.0));
-    CHECK(std::abs(mse[0] + 10.0 * std::log10(ref_mse_dir(spatial_freq, acf, dist, 97))) < 1e-9);
+    CHECK(std::abs(mse[0] - 10.0 * std::log10(ref_mse_dir(spatial_freq, acf, dist, 97))) < 1e-9);
+}
+
+TEST_CASE("sos_calc_mse - the results are 10·log10 of the MSE, negative for an MSE below 1")
+{
+    // Oracle: the linear MSE along the test directions (ref_mse_dir) and on the complete 1-D axis, typed here.
+    // A wrong target gives an MSE well below 1, so the dB values are negative; smaller is better.
+    arma::mat spatial_freq(2, 1);
+    spatial_freq(0, 0) = 0.04, spatial_freq(1, 0) = 0.13;
+    arma::vec dist = arma::regspace(0.0, 0.5, 20.0), other = arma::exp(-dist / 5.0);
+
+    double core = 0.0, all = 0.0;
+    double mse = quadriga_lib::sos_calc_mse(spatial_freq, other, dist, 10, &core, &all);
+    const double ref = ref_mse_dir(spatial_freq, other, dist, 1);
+    REQUIRE(ref < 1.0);
+    CHECK(mse < 0.0);
+    CHECK(std::abs(mse - 10.0 * std::log10(ref)) < 1e-9);
+    CHECK(core == mse); // 1-D: both on the sample points
+    CHECK(all < 0.0);
+
+    // 3-D: the directional result from the definition
+    arma::mat f3 = rnd(16, 3, -0.2, 0.2, 77);
+    mse = quadriga_lib::sos_calc_mse(f3, other, dist, 7, &core, &all);
+    CHECK(std::abs(mse - 10.0 * std::log10(ref_mse_dir(f3, other, dist, 7))) < 1e-9);
+    CHECK(mse < 0.0);
+    CHECK(core < 0.0);
+    CHECK(all < 0.0);
 }

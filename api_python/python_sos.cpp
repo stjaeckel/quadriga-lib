@@ -32,20 +32,21 @@ void quadriga_lib_sos(py::module_ &m)
           py::arg("rotate") = false,
           qd_python_doc("sos.init"));
 
-    m.def("acfi", &sos_acfi,
+    m.def("acf_interp", &sos_acf_interp,
           py::arg("acf").none(false),
           py::arg("dist").none(false),
-          py::arg("d").none(false),
-          qd_python_doc("sos.acfi"));
+          py::arg("dist_out").none(false),
+          qd_python_doc("sos.acf_interp"));
 
     m.def("val", &sos_val,
           py::arg("spatial_freq").none(false),
           py::arg("sos_phase").none(false),
           py::arg("pos").none(false),
-          py::arg("pos_b") = py::none(),
           py::kw_only(),
-          py::arg("spatial_freq_scale_b") = 1.0,
+          py::arg("sos_rotation") = py::none(),
           py::arg("flags") = py::none(),
+          py::arg("pos_b") = py::none(),
+          py::arg("decorr_ratio") = 1.0,
           py::arg("use_kernel") = 0,
           qd_python_doc("sos.val"));
 
@@ -53,10 +54,11 @@ void quadriga_lib_sos(py::module_ &m)
           py::arg("spatial_freq").none(false),
           py::arg("sos_phase").none(false),
           py::arg("x").none(false),
+          py::kw_only(),
+          py::arg("sos_rotation") = py::none(),
+          py::arg("flags") = py::none(),
           py::arg("y") = py::none(),
           py::arg("z") = py::none(),
-          py::kw_only(),
-          py::arg("flags") = py::none(),
           py::arg("use_kernel") = 0,
           qd_python_doc("sos.map"));
 
@@ -95,10 +97,11 @@ void quadriga_lib_sos(py::module_ &m)
           py::arg("spatial_freq").none(false),
           py::arg("sos_phase_in").none(false),
           py::arg("pos").none(false),
-          py::arg("pos_b") = py::none(),
           py::kw_only(),
-          py::arg("spatial_freq_scale_b") = 1.0,
+          py::arg("sos_rotation") = py::none(),
           py::arg("flags") = py::none(),
+          py::arg("pos_b") = py::none(),
+          py::arg("decorr_ratio") = 1.0,
           qd_python_doc("sos.remove_bias"));
 
     m.def("acf_2d", &sos_acf_2d,
@@ -131,14 +134,10 @@ void quadriga_lib_sos(py::module_ &m)
     m.def("generate", &sos_generate,
           py::arg("acf").none(false),
           py::arg("dist").none(false),
-          py::arg("n_sin"),
-          py::arg("n_dim") = 3,
+          py::arg("sizes").none(false),
           py::kw_only(),
-          py::arg("n_dir") = 10,
-          py::arg("spatial_freq_min") = 0.0,
-          py::arg("spatial_freq_max") = NAN,
-          py::arg("tail_weight") = 0.1,
-          py::arg("seed") = -1,
+          py::arg("fit") = py::none(),
           py::arg("flags") = py::none(),
+          py::arg("seed") = -1,
           qd_python_doc("sos.generate"));
 }

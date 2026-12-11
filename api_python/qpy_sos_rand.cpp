@@ -6,38 +6,21 @@
 #include "quadriga_lib.hpp"
 
 /*!SECTION
-Sum-of-sinusoids random number generator
+Sum-of-sinusoids random fields
 SECTION!*/
 
 /*!MD
 # sos.rand
 Spatially correlated Uniform distributed random numbers
 
-- Convenience function: sets up one sum-of-sinusoids generator per entry of `dist_decorr` from a
-  preset, draws its phases and evaluates it at the given positions; see [[sos.val]] for the model
-- The generators are independent of each other and may have different decorrelation distances
-- Phases: generator `g` uses column `g` of `quadriga_lib.sos.init( n_sin, n_gen, seed=seed )`,
-  with or without a second device; the phases of a generator therefore do not depend on the number of
-  generators
-- Spatial frequencies: the preset rotated by the rotation of `quadriga_lib.sos.init( ..., rotate=True )`, one rotation
-  per seed for all generators of the call. The presets are isotropic, so the direction-averaged ACF does not change;
-  beyond the fitted range, one realization keeps a residual of rms `1/sqrt(2·n_sin)`, which averages out over seeds
-- A decorrelation distance of 0 is replaced by 0.1 m
-- One device (`pos_b` omitted): values of the generator at `pos`
-- Two devices (`pos_b` given): the two-device generator of [[sos.val]]; with the same decorrelation distance
-  (`dist_decorr_b` omitted, or equal to `dist_decorr` for that generator) with `"reciprocal"`, the value does
-  not change when the devices swap positions; with different ones without `"reciprocal"` and
-  `spatial_freq_scale_b = dist_decorr / dist_decorr_b`
-- The Normal distributed value `s` of the generator is mapped to `0.5 · erfc( -s / sqrt(2) )`
-- Each call with `seed = -1` gives a new realization. With a seed >= 0 the phases are the same on
-  all platforms: the same positions give the same values and nearby positions similar values,
-  also in separate calls. The kernel is chosen automatically, so values from machines with and
-  without AVX2 differ by the tolerance stated in [[sos.val]]. The random state of numpy is not used
-- A seed selects the phases, not the field: calls with the same seed but other decorrelation
-  distances or another preset return related fields, equal at the coordinate origin and
-  correlated around it. Use different seeds, or several entries of `dist_decorr` in one call, for
-  quantities that must be independent
-- An optional array that is `None` or empty counts as not given
+- Sets up one generator per entry of `dist_decorr` from a preset, with the SOS phases and the rotation of [[sos.init]]
+  for `seed`, and evaluates it at the positions with [[sos.val]]
+  ([section intro](python_api.html#sec-sum-of-sinusoids-random-fields)).
+- The generators of one call are independent and may have different decorrelation distances. Generator `g` uses column
+  `g` of the SOS phases, so its values do not depend on the number of generators.
+- With two devices (`pos_b` given), the result is the reciprocal value if both devices have the same decorrelation
+  distance. Otherwise it is the directed value with `decorr_ratio = dist_decorr / dist_decorr_b`.
+- Each Normal distributed value $s$ is mapped to $\frac{1}{2} \operatorname{erfc}( -s / \sqrt{2} )$.
 
 ## Usage:
 ```
@@ -45,27 +28,33 @@ val = quadriga_lib.sos.rand( dist_decorr, pos, pos_b, *, dist_decorr_b, preset, 
 ```
 
 ## Inputs:
-- **`dist_decorr`** — Decorrelation distances; one generator per entry; must be >= 0; `(n_gen,)`
-- **`pos`** — Positions of the first device; one row per position; the number of columns sets the
-  number of dimensions: `(n_pos, 1)` = `(x)`, `(n_pos, 2)` = `(x, y)` or `(n_pos, 3)` = `(x, y, z)`;
-  coordinates that are not given are 0; a 1-D array is one column, i.e. one x-coordinate per
-  position
-- **`pos_b`** — Positions of the second device; `None` = one device; `(n_pos, 1)`, `(n_pos, 2)` or
-  `(n_pos, 3)` as for `pos`; the number of columns may differ from `pos`; default: `None`
-- **`dist_decorr_b`** — Decorrelation distances of the second device; requires `pos_b`; must
-  be >= 0; `None` = same as `dist_decorr`; `(n_gen,)`; default: `None`
+- **`dist_decorr`** — Decorrelation distances in [m], one generator per entry; must be >= 0, and 0 is replaced by 0.1
+  m; `(n_gen,)`
+- **`pos`** — Positions of the first device in [m]; `(n_pos, 1)`, `(n_pos, 2)` or `(n_pos, 3)`; a 1-D array is one
+  column, i.e. one x-coordinate per position
+- **`pos_b`** — Positions of the second device in [m]; `None` or empty means one device; the number of columns may
+  differ from `pos`; `(n_pos, 1)`, `(n_pos, 2)` or `(n_pos, 3)`; a 1-D array is one column, i.e. one x-coordinate per
+  position; default: `None`
+- **`dist_decorr_b`** — Decorrelation distances of the second device in [m]; requires `pos_b`; must be >= 0; `None` or
+  empty means the same as `dist_decorr`; `(n_gen,)`; default: `None`
 - **`preset`** — Name of the preset, see [[sos.preset]]; `str`; default: "Comb256"
-- **`seed`** — Seed of the phases; `int`; must be >= -1; -1 seeds from the system random device;
-  default: -1
+- **`seed`** — Seed of the SOS phases and the rotation; `int`; must be >= -1; -1 seeds from the system random device
+  and gives a new realization on each call; default: -1
 
 ## Output:
-- **`val`** — Values, approximately Uniform distributed between 0 and 1; one row per position, one
-  column per generator; `(n_pos, n_gen)`
+- **`val`** — Values, approximately Uniform distributed between 0 and 1; one row per position, one column per
+  generator; `(n_pos, n_gen)`
+
+## Notes:
+- **Reproducibility**: with a seed >= 0, the same positions give the same values and nearby positions similar values,
+  also in separate calls. The kernel is chosen automatically, so values from machines with and without AVX2 differ by
+  the tolerance stated in [[sos.val]].
+- **Same seed, other decorrelation distance**: the fields are related, not independent
+  ([section intro](python_api.html#sec-sum-of-sinusoids-random-fields)).
 
 ## See also:
-- [[sos.val]] (evaluation with given spatial frequencies and phases)
-- [[sos.preset]], [[sos.init]] (the two steps this function combines)
 - [[sos.randn]], [[sos.randi]] (Normal and integer values)
+- [[sos.val]] (evaluation of a kept generator)
 MD!*/
 
 py::array_t<double> sos_rand(const py::array_t<double> &dist_decorr,
@@ -92,32 +81,14 @@ py::array_t<double> sos_rand(const py::array_t<double> &dist_decorr,
 # sos.randi
 Spatially correlated integer random numbers
 
-- Convenience function: sets up one sum-of-sinusoids generator per entry of `dist_decorr` from a
-  preset, draws its phases and evaluates it at the given positions; see [[sos.val]] for the model
-- The generators are independent of each other and may have different decorrelation distances
-- Phases: generator `g` uses column `g` of `quadriga_lib.sos.init( n_sin, n_gen, seed=seed )`,
-  with or without a second device; the phases of a generator therefore do not depend on the number of
-  generators
-- Spatial frequencies: the preset rotated by the rotation of `quadriga_lib.sos.init( ..., rotate=True )`, one rotation
-  per seed for all generators of the call. The presets are isotropic, so the direction-averaged ACF does not change;
-  beyond the fitted range, one realization keeps a residual of rms `1/sqrt(2·n_sin)`, which averages out over seeds
-- A decorrelation distance of 0 is replaced by 0.1 m
-- One device (`pos_b` omitted): values of the generator at `pos`
-- Two devices (`pos_b` given): the two-device generator of [[sos.val]]; with the same decorrelation distance
-  (`dist_decorr_b` omitted, or equal to `dist_decorr` for that generator) with `"reciprocal"`, the value does
-  not change when the devices swap positions; with different ones without `"reciprocal"` and
-  `spatial_freq_scale_b = dist_decorr / dist_decorr_b`
-- The Uniform value `u` of [[sos.rand]] is mapped to `ceil( u · imax )`, limited to 1 ... `imax`
-- Each call with `seed = -1` gives a new realization. With a seed >= 0 the phases are the same on
-  all platforms: the same positions give the same values and nearby positions similar values,
-  also in separate calls. The kernel is chosen automatically, so values from machines with and
-  without AVX2 differ by the tolerance stated in [[sos.val]], and an integer can then differ by 1
-  where the Uniform value lies at a step. The random state of numpy is not used
-- A seed selects the phases, not the field: calls with the same seed but other decorrelation
-  distances or another preset return related fields, equal at the coordinate origin and
-  correlated around it. Use different seeds, or several entries of `dist_decorr` in one call, for
-  quantities that must be independent
-- An optional array that is `None` or empty counts as not given
+- Sets up one generator per entry of `dist_decorr` from a preset, with the SOS phases and the rotation of [[sos.init]]
+  for `seed`, and evaluates it at the positions with [[sos.val]]
+  ([section intro](python_api.html#sec-sum-of-sinusoids-random-fields)).
+- The generators of one call are independent and may have different decorrelation distances. Generator `g` uses column
+  `g` of the SOS phases, so its values do not depend on the number of generators.
+- With two devices (`pos_b` given), the result is the reciprocal value if both devices have the same decorrelation
+  distance. Otherwise it is the directed value with `decorr_ratio = dist_decorr / dist_decorr_b`.
+- Each Uniform value $u$ of [[sos.rand]] is mapped to `ceil( u · imax )` and limited to 1 ... `imax`.
 
 ## Usage:
 ```
@@ -125,28 +96,34 @@ val = quadriga_lib.sos.randi( dist_decorr, pos, imax, pos_b, *, dist_decorr_b, p
 ```
 
 ## Inputs:
-- **`dist_decorr`** — Decorrelation distances; one generator per entry; must be >= 0; `(n_gen,)`
-- **`pos`** — Positions of the first device; one row per position; the number of columns sets the
-  number of dimensions: `(n_pos, 1)` = `(x)`, `(n_pos, 2)` = `(x, y)` or `(n_pos, 3)` = `(x, y, z)`;
-  coordinates that are not given are 0; a 1-D array is one column, i.e. one x-coordinate per
-  position
+- **`dist_decorr`** — Decorrelation distances in [m], one generator per entry; must be >= 0, and 0 is replaced by 0.1
+  m; `(n_gen,)`
+- **`pos`** — Positions of the first device in [m]; `(n_pos, 1)`, `(n_pos, 2)` or `(n_pos, 3)`; a 1-D array is one
+  column, i.e. one x-coordinate per position
 - **`imax`** — Largest value; `int`; must be > 0
-- **`pos_b`** — Positions of the second device; `None` = one device; `(n_pos, 1)`, `(n_pos, 2)` or
-  `(n_pos, 3)` as for `pos`; the number of columns may differ from `pos`; default: `None`
-- **`dist_decorr_b`** — Decorrelation distances of the second device; requires `pos_b`; must
-  be >= 0; `None` = same as `dist_decorr`; `(n_gen,)`; default: `None`
+- **`pos_b`** — Positions of the second device in [m]; `None` or empty means one device; the number of columns may
+  differ from `pos`; `(n_pos, 1)`, `(n_pos, 2)` or `(n_pos, 3)`; a 1-D array is one column, i.e. one x-coordinate per
+  position; default: `None`
+- **`dist_decorr_b`** — Decorrelation distances of the second device in [m]; requires `pos_b`; must be >= 0; `None` or
+  empty means the same as `dist_decorr`; `(n_gen,)`; default: `None`
 - **`preset`** — Name of the preset, see [[sos.preset]]; `str`; default: "Comb256"
-- **`seed`** — Seed of the phases; `int`; must be >= -1; -1 seeds from the system random device;
-  default: -1
+- **`seed`** — Seed of the SOS phases and the rotation; `int`; must be >= -1; -1 seeds from the system random device
+  and gives a new realization on each call; default: -1
 
 ## Output:
-- **`val`** — Integer values from 1 to `imax`, each with approximately the same probability;
-  returned as `float64`; one row per position, one column per generator; `(n_pos, n_gen)`
+- **`val`** — Integer values from 1 to `imax`, each with approximately the same probability; returned as `float64`;
+  one row per position, one column per generator; `(n_pos, n_gen)`
+
+## Notes:
+- **Reproducibility**: with a seed >= 0, the same positions give the same values and nearby positions similar values,
+  also in separate calls. The kernel is chosen automatically, so values from machines with and without AVX2 differ by
+  the tolerance stated in [[sos.val]], and an integer can then differ by 1 where the Uniform value lies at a step.
+- **Same seed, other decorrelation distance**: the fields are related, not independent
+  ([section intro](python_api.html#sec-sum-of-sinusoids-random-fields)).
 
 ## See also:
-- [[sos.val]] (evaluation with given spatial frequencies and phases)
-- [[sos.preset]], [[sos.init]] (the two steps this function combines)
 - [[sos.randn]], [[sos.rand]] (Normal and Uniform values)
+- [[sos.val]] (evaluation of a kept generator)
 MD!*/
 
 py::array_t<double> sos_randi(const py::array_t<double> &dist_decorr,
@@ -174,30 +151,13 @@ py::array_t<double> sos_randi(const py::array_t<double> &dist_decorr,
 # sos.randn
 Spatially correlated Normal distributed random numbers
 
-- Convenience function: sets up one sum-of-sinusoids generator per entry of `dist_decorr` from a
-  preset, draws its phases and evaluates it at the given positions; see [[sos.val]] for the model
-- The generators are independent of each other and may have different decorrelation distances
-- Phases: generator `g` uses column `g` of `quadriga_lib.sos.init( n_sin, n_gen, seed=seed )`,
-  with or without a second device; the phases of a generator therefore do not depend on the number of
-  generators
-- Spatial frequencies: the preset rotated by the rotation of `quadriga_lib.sos.init( ..., rotate=True )`, one rotation
-  per seed for all generators of the call. The presets are isotropic, so the direction-averaged ACF does not change;
-  beyond the fitted range, one realization keeps a residual of rms `1/sqrt(2·n_sin)`, which averages out over seeds
-- A decorrelation distance of 0 is replaced by 0.1 m
-- One device (`pos_b` omitted): values of the generator at `pos`
-- Two devices (`pos_b` given): the two-device generator of [[sos.val]]; with the same decorrelation distance
-  (`dist_decorr_b` omitted, or equal to `dist_decorr` for that generator) with `"reciprocal"`, the value does
-  not change when the devices swap positions; with different ones without `"reciprocal"` and
-  `spatial_freq_scale_b = dist_decorr / dist_decorr_b`
-- Each call with `seed = -1` gives a new realization. With a seed >= 0 the phases are the same on
-  all platforms: the same positions give the same values and nearby positions similar values,
-  also in separate calls. The kernel is chosen automatically, so values from machines with and
-  without AVX2 differ by the tolerance stated in [[sos.val]]. The random state of numpy is not used
-- A seed selects the phases, not the field: calls with the same seed but other decorrelation
-  distances or another preset return related fields, equal at the coordinate origin and
-  correlated around it. Use different seeds, or several entries of `dist_decorr` in one call, for
-  quantities that must be independent
-- An optional array that is `None` or empty counts as not given
+- Sets up one generator per entry of `dist_decorr` from a preset, with the SOS phases and the rotation of [[sos.init]]
+  for `seed`, and evaluates it at the positions with [[sos.val]]
+  ([section intro](python_api.html#sec-sum-of-sinusoids-random-fields)).
+- The generators of one call are independent and may have different decorrelation distances. Generator `g` uses column
+  `g` of the SOS phases, so its values do not depend on the number of generators.
+- With two devices (`pos_b` given), the result is the reciprocal value if both devices have the same decorrelation
+  distance. Otherwise it is the directed value with `decorr_ratio = dist_decorr / dist_decorr_b`.
 
 ## Usage:
 ```
@@ -205,27 +165,33 @@ val = quadriga_lib.sos.randn( dist_decorr, pos, pos_b, *, dist_decorr_b, preset,
 ```
 
 ## Inputs:
-- **`dist_decorr`** — Decorrelation distances; one generator per entry; must be >= 0; `(n_gen,)`
-- **`pos`** — Positions of the first device; one row per position; the number of columns sets the
-  number of dimensions: `(n_pos, 1)` = `(x)`, `(n_pos, 2)` = `(x, y)` or `(n_pos, 3)` = `(x, y, z)`;
-  coordinates that are not given are 0; a 1-D array is one column, i.e. one x-coordinate per
-  position
-- **`pos_b`** — Positions of the second device; `None` = one device; `(n_pos, 1)`, `(n_pos, 2)` or
-  `(n_pos, 3)` as for `pos`; the number of columns may differ from `pos`; default: `None`
-- **`dist_decorr_b`** — Decorrelation distances of the second device; requires `pos_b`; must
-  be >= 0; `None` = same as `dist_decorr`; `(n_gen,)`; default: `None`
+- **`dist_decorr`** — Decorrelation distances in [m], one generator per entry; must be >= 0, and 0 is replaced by 0.1
+  m; `(n_gen,)`
+- **`pos`** — Positions of the first device in [m]; `(n_pos, 1)`, `(n_pos, 2)` or `(n_pos, 3)`; a 1-D array is one
+  column, i.e. one x-coordinate per position
+- **`pos_b`** — Positions of the second device in [m]; `None` or empty means one device; the number of columns may
+  differ from `pos`; `(n_pos, 1)`, `(n_pos, 2)` or `(n_pos, 3)`; a 1-D array is one column, i.e. one x-coordinate per
+  position; default: `None`
+- **`dist_decorr_b`** — Decorrelation distances of the second device in [m]; requires `pos_b`; must be >= 0; `None` or
+  empty means the same as `dist_decorr`; `(n_gen,)`; default: `None`
 - **`preset`** — Name of the preset, see [[sos.preset]]; `str`; default: "Comb256"
-- **`seed`** — Seed of the phases; `int`; must be >= -1; -1 seeds from the system random device;
-  default: -1
+- **`seed`** — Seed of the SOS phases and the rotation; `int`; must be >= -1; -1 seeds from the system random device
+  and gives a new realization on each call; default: -1
 
 ## Output:
-- **`val`** — Values, approximately Normal distributed with zero mean and unit variance; one row
-  per position, one column per generator; `(n_pos, n_gen)`
+- **`val`** — Values, approximately Normal distributed with zero mean and unit variance; one row per position, one
+  column per generator; `(n_pos, n_gen)`
+
+## Notes:
+- **Reproducibility**: with a seed >= 0, the same positions give the same values and nearby positions similar values,
+  also in separate calls. The kernel is chosen automatically, so values from machines with and without AVX2 differ by
+  the tolerance stated in [[sos.val]].
+- **Same seed, other decorrelation distance**: the fields are related, not independent
+  ([section intro](python_api.html#sec-sum-of-sinusoids-random-fields)).
 
 ## See also:
-- [[sos.val]] (evaluation with given spatial frequencies and phases)
-- [[sos.preset]], [[sos.init]] (the two steps this function combines)
 - [[sos.rand]], [[sos.randi]] (Uniform and integer values)
+- [[sos.val]] (evaluation of a kept generator)
 MD!*/
 
 py::array_t<double> sos_randn(const py::array_t<double> &dist_decorr,

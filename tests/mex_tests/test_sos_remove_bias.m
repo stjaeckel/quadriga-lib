@@ -20,8 +20,8 @@ assertEqual( size(phase_out), [128, 3] );
 assertEqual( size(offset), [3, 1] );
 assertEqual( size(mean_before), [3, 1] );
 assertTrue( isa(phase_out, 'double') && isa(offset, 'double') && isa(mean_before, 'double') );
-m0 = mean( quadriga_lib.sos_val( spatial_freq, phase, pos, [], [], [], 1 ), 1 );
-m1 = mean( quadriga_lib.sos_val( spatial_freq, phase_out, pos, [], [], [], 1 ), 1 );
+m0 = mean( quadriga_lib.sos_val( spatial_freq, phase, pos, [], [], [], [], 1 ), 1 );
+m1 = mean( quadriga_lib.sos_val( spatial_freq, phase_out, pos, [], [], [], [], 1 ), 1 );
 assertTrue( all(abs(m0) > 1e-3) );
 assertElementsAlmostEqual( m1, [0, 0, 0], 'absolute', 1e-13 );
 assertElementsAlmostEqual( mean_before, m0', 'absolute', 1e-13 );              % one row per generator
@@ -36,30 +36,30 @@ phase_copy = quadriga_lib.sos_init( 128, 3, 5 );
 assertEqual( phase, phase_copy );
 
 %% Optional inputs: omitted, empty, explicit
-p2 = quadriga_lib.sos_remove_bias( spatial_freq, phase, pos, [], [], [] );
+p2 = quadriga_lib.sos_remove_bias( spatial_freq, phase, pos, [], [], [], [] );
 assertEqual( p2, phase_out );
-p2 = quadriga_lib.sos_remove_bias( spatial_freq, phase, pos, [], [], {} );           % reciprocal: no effect for one device
+p2 = quadriga_lib.sos_remove_bias( spatial_freq, phase, pos, [], 'directed', [], [] );   % 'directed': no effect for one device
 assertEqual( p2, phase_out );
 
 % Two devices: one offset per generator; the mean of sos_val with the same arguments is removed
-% Columns of opt: spatial_freq_scale_b, flags
-opt = { 1, 'reciprocal'; 1, {}; 2.5, {} };
+% Columns of opt: decorr_ratio, flags
+opt = { 1, {}; 1, 'directed'; 2.5, {} };
 o_all = zeros(3, 3);
 for k = 1 : 3
-    [ p3, o3, mb3 ] = quadriga_lib.sos_remove_bias( spatial_freq, phase, pos, pos_b, opt{k, 1}, opt{k, 2} );
+    [ p3, o3, mb3 ] = quadriga_lib.sos_remove_bias( spatial_freq, phase, pos, [], opt{k, 2}, pos_b, opt{k, 1} );
     assertEqual( size(p3), [128, 3] );
     assertEqual( size(o3), [3, 1] );
     assertEqual( size(mb3), [3, 1] );
-    m3 = mean( quadriga_lib.sos_val( spatial_freq, p3, pos, pos_b, opt{k, 1}, opt{k, 2}, 1 ), 1 );
+    m3 = mean( quadriga_lib.sos_val( spatial_freq, p3, pos, [], opt{k, 2}, pos_b, opt{k, 1}, 1 ), 1 );
     assertElementsAlmostEqual( m3, [0, 0, 0], 'absolute', 1e-12 );
-    m3b = mean( quadriga_lib.sos_val( spatial_freq, phase, pos, pos_b, opt{k, 1}, opt{k, 2}, 1 ), 1 );
+    m3b = mean( quadriga_lib.sos_val( spatial_freq, phase, pos, [], opt{k, 2}, pos_b, opt{k, 1}, 1 ), 1 );
     assertElementsAlmostEqual( mb3, m3b', 'absolute', 1e-12 );
     d3 = angle( exp( 1j * ( p3 - phase - repmat( o3', 128, 1 ) ) ) );
     assertElementsAlmostEqual( d3, zeros(128, 3), 'absolute', 1e-13 );
     o_all(:, k) = o3;
 end
 
-% pos_b, flags and the frequency scale reach the library
+% pos_b, flags and the decorr_ratio reach the library
 assertTrue( max(abs(o_all(:, 1) - offset)) > 1e-3 );
 assertTrue( max(abs(o_all(:, 2) - o_all(:, 1))) > 1e-3 );
 assertTrue( max(abs(o_all(:, 3) - o_all(:, 2))) > 1e-3 );
@@ -77,17 +77,32 @@ p7 = quadriga_lib.sos_remove_bias( single(spatial_freq), single(phase), single(p
 assertTrue( isa(p7, 'double') );
 assertElementsAlmostEqual( angle( exp( 1j * ( p7 - phase_out ) ) ), zeros(128, 3), 'absolute', 1e-4 );
 
+%% Rotation: the mean of sos_val with the same rotation vanishes
+Rz = [cos(0.7), -sin(0.7), 0; sin(0.7), cos(0.7), 0; 0, 0, 1];
+Ry = [cos(-0.4), 0, sin(-0.4); 0, 1, 0; -sin(-0.4), 0, cos(-0.4)];
+Rx = [1, 0, 0; 0, cos(1.9), -sin(1.9); 0, sin(1.9), cos(1.9)];
+R = Rz * Ry * Rx;
+[ ph_r, ~, mb_r ] = quadriga_lib.sos_remove_bias( spatial_freq, phase, pos, R );
+m0 = mean( quadriga_lib.sos_val( spatial_freq, phase, pos, R, [], [], [], 1 ), 1 );
+assertElementsAlmostEqual( mb_r, m0', 'absolute', 1e-13 );
+assertElementsAlmostEqual( mean( quadriga_lib.sos_val( spatial_freq, ph_r, pos, R, [], [], [], 1 ), 1 ), [0, 0, 0], 'absolute', 1e-13 );
+ph_r = quadriga_lib.sos_remove_bias( spatial_freq, phase, pos, R, 'directed', pos_b, 2 );
+m1 = mean( quadriga_lib.sos_val( spatial_freq, ph_r, pos, R, 'directed', pos_b, 2, 1 ), 1 );
+assertElementsAlmostEqual( m1, [0, 0, 0], 'absolute', 1e-13 );
+assert_throws( @() quadriga_lib.sos_remove_bias( spatial_freq, phase, pos, [R; R] ), ...
+    'Input ''sos_rotation'' must be a finite 3x3 matrix or empty.' );
+
 %% Errors
 assert_throws( @() quadriga_lib.sos_remove_bias( spatial_freq, phase ), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.sos_remove_bias( spatial_freq, phase, pos, [], 1, 'reciprocal', 1 ), 'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.sos_remove_bias( spatial_freq, phase, pos, [], 'directed', [], 1, 1 ), 'Wrong number of input arguments.' );
 assert_throws( @() out4( spatial_freq, phase, pos ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.sos_remove_bias( spatial_freq, phase(1:5, :), pos ), 'phase' );                 % thrown by C++
-assert_throws( @() quadriga_lib.sos_remove_bias( spatial_freq, phase, pos, pos_b(1:5, :) ), ...
+assert_throws( @() quadriga_lib.sos_remove_bias( spatial_freq, phase, pos, [], [], pos_b(1:5, :) ), ...
     'Number of rows in ''pos_b'' does not match number of rows in ''pos''.' );                                   % thrown by C++
-assert_throws( @() quadriga_lib.sos_remove_bias( spatial_freq, phase, pos, [], 2, {} ), ...
-    'Input ''spatial_freq_scale_b'' other than 1 requires ''pos_b''.' );                                         % thrown by C++
-assert_throws( @() quadriga_lib.sos_remove_bias( spatial_freq, phase, pos, pos_b, 2 ), ...
-    'Input ''spatial_freq_scale_b'' other than 1 cannot be used with the flag ''reciprocal''.' );                % thrown by C++
+assert_throws( @() quadriga_lib.sos_remove_bias( spatial_freq, phase, pos, [], {}, [], 2 ), ...
+    'Input ''decorr_ratio'' other than 1 requires ''pos_b''.' );                                         % thrown by C++
+assert_throws( @() quadriga_lib.sos_remove_bias( spatial_freq, phase, pos, [], 'reciprocal', pos_b, [] ), ...
+    'Input ''flags'' has the unknown flag ''reciprocal''; allowed: ''directed''.' );                           % thrown by C++
 
 end
 

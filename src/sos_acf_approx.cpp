@@ -11,25 +11,20 @@
 #include <vector>
 
 /*!SECTION
-Sum-of-sinusoids random number generator
+Sum-of-sinusoids random fields
 SECTION!*/
 
 /*!MD
 # sos_acf_approx
 ACF produced by a set of sinusoids
 
-- Autocorrelation function (ACF) of the values of [[sos_val]] over uniformly random phases:
-  `R(dx) = (1/n_sin) · sum_n cos( 2·pi · f_n·dx )`
-- Evaluated on the grid axis of [[sos_acf_2d]]: from `-2·Dmax` to `2·Dmax` with the spacing of `dist`,
-  `n_grid = 4·n_acf - 3`
-- `n_dim = 1`: along the axis; `[n_grid, 1, 1]`
-- `n_dim = 2`: on the x-y plane; `[n_grid, n_grid, 1]`; element `(iy, ix)`
-- `n_dim = 3`: on the x-y, x-z and y-z plane (slices 0, 1, 2); `[n_grid, n_grid, 3]`; the row index belongs
-  to the second axis of the plane, the column index to the first
-- Only the sample points `dist` are used, not the ACF values
-- `R(-dx) = R(dx)`: each plane is point-symmetric about its center. One half is computed and the other
-  half is its mirror image, so the symmetry is exact
-- Equally spaced has the meaning given in [[sos_acf_2d]]
+- Evaluates the ACF $R$ of the sinusoids ([section intro](cpp_api.html#sec-sum-of-sinusoids-random-fields)) on the
+  grid axis of [[sos_acf_2d]]. Only the distances `dist` are used, not the ACF values.
+- For `n_dim = 1` the result lies along the axis, `[n_grid, 1, 1]`. For `n_dim = 2` it covers the x-y plane,
+  `[n_grid, n_grid, 1]`. For `n_dim = 3` it covers the x-y, x-z and y-z planes in the slices 0, 1 and 2,
+  `[n_grid, n_grid, 3]`.
+- In a plane, the row index belongs to the second axis and the column index to the first. Each plane is exactly
+  point-symmetric about its center, since $R(-\Delta\mathbf{x}) = R(\Delta\mathbf{x})$.
 
 ## Declaration:
 ```
@@ -40,19 +35,20 @@ arma::Cube<dtype> quadriga_lib::sos_acf_approx(
 ```
 
 ## Inputs:
-- **`spatial_freq`** — Spatial frequencies in [1/m]; `n_dim` = 1, 2 or 3; `[n_sin, n_dim]`
-- **`dist`** — Sample points of the ACF in [m]; must start at 0, be equally spaced and finite; at least
-  2 elements; `[n_acf]`
+- **`spatial_freq`** — Spatial frequencies in [1/m], one row per sinusoid (from [[sos_preset]] or [[sos_generate]]);
+  `n_dim` = 1, 2 or 3; `[n_sin, n_dim]`
+- **`dist`** — Distances of the target ACF in [m]; must start at 0, be equally spaced and finite; at least 2 elements;
+  `[n_acf]`
 
 ## Output:
 - **`dist_2d`** *(optional)* — Grid axis in [m]; `[n_grid]`
 
 ## Returns:
-- Approximated ACF `acf_approx`; size depends on `n_dim`, see above
+- ACF of the sinusoids `acf_approx`; its size depends on `n_dim` as described above
 
 ## See also:
 - [[sos_acf_2d]] (target ACF on the same grid)
-- [[sos_calc_mse]] (difference between the two)
+- [[sos_calc_mse]] (mean squared error between the two)
 MD!*/
 
 template <typename dtype>

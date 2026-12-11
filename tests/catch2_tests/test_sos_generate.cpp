@@ -102,28 +102,28 @@ TEST_CASE("sos_generate - a 1-D target made of two sinusoids is recovered")
     for (arma::uword s = 0; s < dist.n_elem; ++s)
         acf(s) = 0.5 * (std::cos(2.0 * pi * 0.04 * dist(s)) + std::cos(2.0 * pi * 0.13 * dist(s)));
 
-    QD_DIAG("\n# diag: sos_generate 1-D recovery\nseed,random_init,f_low,f_high,final_ase,passes\n");
+    QD_DIAG("\n# diag: sos_generate 1-D recovery\nseed,random_init,f_low,f_high,final_mse_pass,passes\n");
     for (bool random_init : {true, false})
         for (arma::sword seed = 0; seed < 4; ++seed)
         {
             arma::mat spatial_freq, test_dir(2, 2);
-            arma::vec ase;
-            spatial_freq = quadriga_lib::sos_generate(acf, dist, 2, &ase, &test_dir, 1, 10, 0.0, 0.0, 0.0, seed, qdt_flags({{"regular", true}, {"random", random_init}})); // The target is periodic: no tail term
+            arma::vec mse_pass;
+            spatial_freq = quadriga_lib::sos_generate(acf, dist, {2, 1, 10}, {0.0, 0.0, 0.0}, qdt_flags({{"incremental", !random_init}}), seed, &mse_pass, &test_dir); // The target is periodic: no tail term
             REQUIRE(spatial_freq.n_rows == 2);
             REQUIRE(spatial_freq.n_cols == 1);
-            REQUIRE(ase.n_elem >= 1);
+            REQUIRE(mse_pass.n_elem >= 1);
             CHECK(test_dir.n_elem == 0);
 
             double f_low = std::min(std::abs(spatial_freq(0, 0)), std::abs(spatial_freq(1, 0)));
             double f_high = std::max(std::abs(spatial_freq(0, 0)), std::abs(spatial_freq(1, 0)));
-            QD_DIAG("%lld,%d,%.7f,%.7f,%.3e,%llu\n", (long long)seed, (int)random_init, f_low, f_high, ase(ase.n_elem - 1), (unsigned long long)ase.n_elem);
+            QD_DIAG("%lld,%d,%.7f,%.7f,%.3e,%llu\n", (long long)seed, (int)random_init, f_low, f_high, mse_pass(mse_pass.n_elem - 1), (unsigned long long)mse_pass.n_elem);
 
             // The step refinement stops at a step of 1e-6 periods per 50 m, i.e. 2e-8 / m. The tolerance of
             // 1e-5 / m leaves room for the last accepted step; the error is then below 1e-6.
             INFO("seed " << seed << ", random_init " << random_init);
             CHECK(std::abs(f_low - 0.04) < 1e-5);
             CHECK(std::abs(f_high - 0.13) < 1e-5);
-            CHECK(ase(ase.n_elem - 1) < 1e-6);
+            CHECK(mse_pass(mse_pass.n_elem - 1) < 1e-6);
         }
 }
 
@@ -142,8 +142,8 @@ TEST_CASE("sos_generate - the ACF of a 1-D fit decays beyond the fitted range")
     for (arma::sword seed = 0; seed <= 3; ++seed)
     {
         const bool random_init = seed > 0; // Build-up start once: there, the seed only sets the signs
-        arma::vec ase;
-        arma::mat spatial_freq = quadriga_lib::sos_generate(acf, dist, 64, &ase, (arma::mat *)nullptr, 1, 1, 0.0, NAN, 0.1, seed, qdt_flags({{"regular", true}, {"random", random_init}}));
+        arma::vec mse_pass;
+        arma::mat spatial_freq = quadriga_lib::sos_generate(acf, dist, {64, 1, 1}, {0.0, NAN, 0.1}, qdt_flags({{"incremental", !random_init}}), seed, &mse_pass);
         REQUIRE(spatial_freq.n_rows == 64);
         REQUIRE(spatial_freq.n_cols == 1);
         arma::mat u = ref_dirs(1, 1);
@@ -159,9 +159,9 @@ TEST_CASE("sos_generate - the ACF of a 1-D fit decays beyond the fitted range")
             tail += e * e;
         }
         in = std::sqrt(in / 400.0), tail = std::sqrt(tail / 5000.0);
-        QD_DIAG("%d,%lld,%.4f,%.4f,%llu\n", (int)random_init, (long long)seed, in, tail, (unsigned long long)ase.n_elem);
+        QD_DIAG("%d,%lld,%.4f,%.4f,%llu\n", (int)random_init, (long long)seed, in, tail, (unsigned long long)mse_pass.n_elem);
         INFO("random_init " << random_init << ", seed " << seed << ", in range " << in << ", beyond " << tail);
-        CHECK(ase.n_elem < 100);
+        CHECK(mse_pass.n_elem < 100);
         CHECK(tail < 1.0 / std::sqrt(128.0));
         CHECK(in < 0.02);
     }
@@ -187,7 +187,7 @@ TEST_CASE("sos_generate - the tail term is the mean squared ACF from max(dist) t
     QD_DIAG("\n# diag: sos_generate tail term of one sinusoid\nrandom_init,f_returned,f_reference,cost,cost_at_0\n");
     for (bool random_init : {true, false})
     {
-        arma::mat spatial_freq = quadriga_lib::sos_generate(acf, dist, 1, (arma::vec *)nullptr, (arma::mat *)nullptr, 1, 1, 0.0, NAN, 1.0, 1, qdt_flags({{"regular", true}, {"random", random_init}}));
+        arma::mat spatial_freq = quadriga_lib::sos_generate(acf, dist, {1, 1, 1}, {0.0, NAN, 1.0}, qdt_flags({{"incremental", !random_init}}), 1);
         REQUIRE(spatial_freq.n_elem == 1);
         const double f = std::abs(spatial_freq(0, 0));
 
@@ -214,21 +214,21 @@ TEST_CASE("sos_generate - the reported error is the error of the returned table 
 {
     arma::vec dist = arma::regspace(0.0, 1.0, 40.0), acf = arma::exp(-dist / 10.0);
 
-    QD_DIAG("\n# diag: sos_generate reported error\nn_dim,uniform_smp,random_init,passes,first_ase,final_ase,oracle\n");
+    QD_DIAG("\n# diag: sos_generate reported error\nn_dim,uniform_smp,random_init,passes,first_mse_pass,final_mse_pass,oracle\n");
     for (arma::uword n_dim = 1; n_dim <= 3; ++n_dim)
         for (bool uniform_smp : {true, false})
             for (bool random_init : {true, false})
             {
                 arma::mat spatial_freq, test_dir;
-                arma::vec ase;
-                spatial_freq = quadriga_lib::sos_generate(acf, dist, 24, &ase, &test_dir, n_dim, 7, 0.0, 0.0, 0.1, 3, qdt_flags({{"regular", uniform_smp}, {"random", random_init}}));
+                arma::vec mse_pass;
+                spatial_freq = quadriga_lib::sos_generate(acf, dist, {24, n_dim, 7}, {0.0, 0.0, 0.1}, qdt_flags({{"randdir", !uniform_smp}, {"incremental", !random_init}}), 3, &mse_pass, &test_dir);
                 REQUIRE(spatial_freq.n_rows == 24);
                 REQUIRE(spatial_freq.n_cols == n_dim);
-                REQUIRE(ase.n_elem >= 1);
+                REQUIRE(mse_pass.n_elem >= 1);
 
-                double ref = ref_mse_dir(spatial_freq, acf, dist, 7), last = ase(ase.n_elem - 1);
+                double ref = ref_mse_dir(spatial_freq, acf, dist, 7), last = mse_pass(mse_pass.n_elem - 1);
                 QD_DIAG("%llu,%d,%d,%llu,%.5e,%.5e,%.5e\n", (unsigned long long)n_dim, (int)uniform_smp, (int)random_init,
-                        (unsigned long long)ase.n_elem, ase(0), last, ref);
+                        (unsigned long long)mse_pass.n_elem, mse_pass(0), last, ref);
                 INFO("n_dim " << n_dim << ", uniform_smp " << uniform_smp << ", random_init " << random_init);
                 CHECK(std::abs(last - ref) < 1e-10);
                 CHECK(arma::abs(spatial_freq).max() > 1e-3);
@@ -236,9 +236,9 @@ TEST_CASE("sos_generate - the reported error is the error of the returned table 
                 // 24 sinusoids reach a mean squared error below 1e-2 for an exponential ACF (MATLAB: 50
                 // sinusoids within 0.1 to 0.15 absolute error)
                 CHECK(last < 1e-2);
-                if (n_dim > 1) // In 1-D the cost includes the tail term, which 'ase' does not
-                    for (arma::uword i = 1; i < ase.n_elem; ++i)
-                        CHECK(ase(i) <= ase(i - 1));
+                if (n_dim > 1) // In 1-D the cost includes the tail term, which 'mse_pass' does not
+                    for (arma::uword i = 1; i < mse_pass.n_elem; ++i)
+                        CHECK(mse_pass(i) <= mse_pass(i - 1));
 
                 REQUIRE(test_dir.n_rows == (n_dim == 1 ? 0 : 7));
                 REQUIRE(test_dir.n_cols == (n_dim == 1 ? 0 : n_dim - 1));
@@ -259,7 +259,7 @@ TEST_CASE("sos_generate - regular directions are the documented lattice")
     for (arma::uword n_dim = 2; n_dim <= 3; ++n_dim)
     {
         arma::mat spatial_freq;
-        spatial_freq = quadriga_lib::sos_generate(acf, dist, 16, (arma::vec *)nullptr, (arma::mat *)nullptr, n_dim, 5, 0.0, 0.0, 0.1, 1);
+        spatial_freq = quadriga_lib::sos_generate(acf, dist, {16, n_dim, 5}, {0.0, 0.0, 0.1}, {}, 1);
         REQUIRE(spatial_freq.n_rows == 16);
         arma::mat u = ref_dirs(16, n_dim);
         double max_err = 0.0, min_len = 1e9;
@@ -286,8 +286,8 @@ TEST_CASE("sos_generate - frequency limits are respected")
     for (bool random_init : {true, false})
     {
         arma::mat spatial_freq, def;
-        spatial_freq = quadriga_lib::sos_generate(acf, dist, 32, (arma::vec *)nullptr, (arma::mat *)nullptr, 3, 7, f_min, f_max, 0.1, 2, qdt_flags({{"regular", true}, {"random", random_init}}));
-        def = quadriga_lib::sos_generate(acf, dist, 32, (arma::vec *)nullptr, (arma::mat *)nullptr, 3, 7, 0.0, 0.0, 0.1, 2, qdt_flags({{"regular", true}, {"random", random_init}}));
+        spatial_freq = quadriga_lib::sos_generate(acf, dist, {32, 3, 7}, {f_min, f_max, 0.1}, qdt_flags({{"incremental", !random_init}}), 2);
+        def = quadriga_lib::sos_generate(acf, dist, {32, 3, 7}, {0.0, 0.0, 0.1}, qdt_flags({{"incremental", !random_init}}), 2);
         REQUIRE(spatial_freq.n_rows == 32);
         REQUIRE(def.n_rows == 32);
         double lo = 1e9, hi = 0.0, def_lo = 1e9, def_hi = 0.0;
@@ -312,20 +312,20 @@ TEST_CASE("sos_generate - a seed is reproducible, outputs are sized, float agree
     arma::vec dist = arma::regspace(0.0, 1.0, 40.0), acf = arma::exp(-dist / 10.0);
 
     arma::mat a, b, c;
-    arma::vec ase_a, ase_b(7);
-    a = quadriga_lib::sos_generate(acf, dist, 20, &ase_a, (arma::mat *)nullptr, 3, 7, 0.0, 0.0, 0.1, 11, "random");
-    b = quadriga_lib::sos_generate(acf, dist, 20, &ase_b, (arma::mat *)nullptr, 3, 7, 0.0, 0.0, 0.1, 11, "random");
-    c = quadriga_lib::sos_generate(acf, dist, 20, (arma::vec *)nullptr, (arma::mat *)nullptr, 3, 7, 0.0, 0.0, 0.1, 12, "random");
+    arma::vec mse_pass_a, mse_pass_b(7);
+    a = quadriga_lib::sos_generate(acf, dist, {20, 3, 7}, {0.0, 0.0, 0.1}, "randdir", 11, &mse_pass_a);
+    b = quadriga_lib::sos_generate(acf, dist, {20, 3, 7}, {0.0, 0.0, 0.1}, "randdir", 11, &mse_pass_b);
+    c = quadriga_lib::sos_generate(acf, dist, {20, 3, 7}, {0.0, 0.0, 0.1}, "randdir", 12);
     REQUIRE(a.n_rows == 20);
     CHECK(arma::abs(a).max() > 1e-3);
     CHECK(arma::approx_equal(a, b, "absdiff", 0.0));
-    CHECK(arma::approx_equal(ase_a, ase_b, "absdiff", 0.0));
+    CHECK(arma::approx_equal(mse_pass_a, mse_pass_b, "absdiff", 0.0));
     CHECK(arma::abs(a - c).max() > 1e-4);
 
     // The computation is done in double for both types: the float result is the rounded double result
     arma::fvec af = arma::conv_to<arma::fvec>::from(acf), df = arma::conv_to<arma::fvec>::from(dist), asf;
     arma::fmat ff, tdf;
-    ff = quadriga_lib::sos_generate(af, df, 20, &asf, &tdf, 3, 7, 0.0f, 0.0f, 0.1, 11, "random");
+    ff = quadriga_lib::sos_generate(af, df, {20, 3, 7}, {0.0f, 0.0f, 0.1}, "randdir", 11, &asf, &tdf);
     REQUIRE(ff.n_rows == 20);
     REQUIRE(ff.n_cols == 3);
     REQUIRE(tdf.n_rows == 7);
@@ -348,8 +348,8 @@ TEST_CASE("sos_generate - input validation")
 
     SECTION("valid baseline")
     {
-        CHECK_NOTHROW(spatial_freq = quadriga_lib::sos_generate(acf, dist, 4, no_vec, no_mat, 3, 5, 0.0, 0.0, 0.1, 1));
-        CHECK_NOTHROW(spatial_freq = quadriga_lib::sos_generate(acf, dist, 4, no_vec, no_mat, 1, 5, 0.01, 0.3, 0.1, 1));
+        CHECK_NOTHROW(spatial_freq = quadriga_lib::sos_generate(acf, dist, {4, 3, 5}, {0.0, 0.0, 0.1}, {}, 1));
+        CHECK_NOTHROW(spatial_freq = quadriga_lib::sos_generate(acf, dist, {4, 1, 5}, {0.01, 0.3, 0.1}, {}, 1));
         CHECK_NOTHROW(spatial_freq = quadriga_lib::sos_generate(acf, dist, 2)); // Defaults, random seed
         CHECK(spatial_freq.n_rows == 2);
         CHECK(spatial_freq.n_cols == 3);
@@ -364,9 +364,29 @@ TEST_CASE("sos_generate - input validation")
         // Non-finite table: an Inf sample point or a NaN ACF value throws invalid_argument
         arma::vec inf_dist = dist, nan_acf = acf;
         inf_dist(20) = arma::datum::inf, nan_acf(3) = std::nan("");
-        CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_generate(acf, inf_dist, 4, no_vec, no_mat, 3, 5, 0.0, 1.0, 0.1, 1), std::invalid_argument);
+        CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_generate(acf, inf_dist, {4, 3, 5}, {0.0, 1.0, 0.1}, {}, 1), std::invalid_argument);
         CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_generate(acf, inf_dist, 4), std::invalid_argument);
         CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_generate(nan_acf, dist, 4), std::invalid_argument);
+    }
+    SECTION("sizes and fit: trailing entries take their defaults, too many entries throw")
+    {
+        CHECK_THROWS_WITH(spatial_freq = quadriga_lib::sos_generate(acf, dist, arma::uvec()), "Input 'sizes' must have 1 to 3 entries.");
+        CHECK_THROWS_WITH(spatial_freq = quadriga_lib::sos_generate(acf, dist, {4, 3, 5, 1}), "Input 'sizes' must have 1 to 3 entries.");
+        CHECK_THROWS_WITH(spatial_freq = quadriga_lib::sos_generate(acf, dist, {4, 3, 5}, {0.0, 0.0, 0.1, 1.0}),
+                          "Input 'fit' must have at most 3 entries.");
+        CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_generate(acf, dist, {4, 3, 5}, {-1.0}), std::invalid_argument);
+        arma::mat ref = quadriga_lib::sos_generate(acf, dist, {4, 3, 10}, {0.0, NAN, 0.1}, {}, 7), f;
+        CHECK_NOTHROW(f = quadriga_lib::sos_generate(acf, dist, 4, {}, {}, 7));
+        CHECK(arma::approx_equal(f, ref, "absdiff", 0.0));
+        CHECK_NOTHROW(f = quadriga_lib::sos_generate(acf, dist, {4, 3}, {0.0}, {}, 7));
+        CHECK(arma::approx_equal(f, ref, "absdiff", 0.0));
+        CHECK_NOTHROW(f = quadriga_lib::sos_generate(acf, dist, {64, 1}, {}, {}, 7));
+        CHECK(f.n_rows == 64);
+        CHECK(f.n_cols == 1);
+        // n_dir and tail_weight are used: other values give other tables
+        CHECK(!arma::approx_equal(quadriga_lib::sos_generate(acf, dist, {4, 3, 3}, {}, {}, 7), ref, "absdiff", 1e-12));
+        CHECK(!arma::approx_equal(quadriga_lib::sos_generate(acf, dist, {6, 1}, {0.0, NAN, 0.0}, {}, 7),
+                                  quadriga_lib::sos_generate(acf, dist, {6, 1}, {}, {}, 7), "absdiff", 1e-12));
     }
     SECTION("n_sin")
     {
@@ -374,82 +394,85 @@ TEST_CASE("sos_generate - input validation")
     }
     SECTION("n_dim")
     {
-        CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_generate(acf, dist, 4, no_vec, no_mat, 0), std::invalid_argument);
-        CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_generate(acf, dist, 4, no_vec, no_mat, 4), std::invalid_argument);
+        CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_generate(acf, dist, {4, 0}), std::invalid_argument);
+        CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_generate(acf, dist, {4, 4}), std::invalid_argument);
     }
     SECTION("n_dir")
     {
-        CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_generate(acf, dist, 4, no_vec, no_mat, 3, 0), std::invalid_argument);
+        CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_generate(acf, dist, {4, 3, 0}), std::invalid_argument);
     }
     SECTION("spatial_freq_min and spatial_freq_max")
     {
-        CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_generate(acf, dist, 4, no_vec, no_mat, 3, 5, -0.1, 0.0, 0.1, 1), std::invalid_argument);
-        CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_generate(acf, dist, 4, no_vec, no_mat, 3, 5, 0.2, 0.1, 0.1, 1), std::invalid_argument);
+        CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_generate(acf, dist, {4, 3, 5}, {-0.1, 0.0, 0.1}, {}, 1), std::invalid_argument);
+        CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_generate(acf, dist, {4, 3, 5}, {0.2, 0.1, 0.1}, {}, 1), std::invalid_argument);
         // The lower limit must also stay below the default upper limit of 15 / 20 = 0.75 / m
-        CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_generate(acf, dist, 4, no_vec, no_mat, 3, 5, 0.8, 0.0, 0.1, 1), std::invalid_argument);
+        CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_generate(acf, dist, {4, 3, 5}, {0.8, 0.0, 0.1}, {}, 1), std::invalid_argument);
     }
     SECTION("spatial_freq_max: NaN or <= 0 selects 15 / max(dist); infinite values throw")
     {
         // max(dist) = 20 m: the default is 0.75 / m
         const double nan = std::numeric_limits<double>::quiet_NaN(), inf = std::numeric_limits<double>::infinity();
         arma::mat ref, f;
-        ref = quadriga_lib::sos_generate(acf, dist, 4, no_vec, no_mat, 2, 5, 0.0, 0.75, 0.1, 1);
+        ref = quadriga_lib::sos_generate(acf, dist, {4, 2, 5}, {0.0, 0.75, 0.1}, {}, 1);
         for (double v : {nan, 0.0, -0.1})
         {
-            f = quadriga_lib::sos_generate(acf, dist, 4, no_vec, no_mat, 2, 5, 0.0, v, 0.1, 1);
+            f = quadriga_lib::sos_generate(acf, dist, {4, 2, 5}, {0.0, v, 0.1}, {}, 1);
             CHECK(arma::approx_equal(f, ref, "absdiff", 0.0));
         }
-        CHECK_THROWS_AS(f = quadriga_lib::sos_generate(acf, dist, 4, no_vec, no_mat, 2, 5, 0.0, inf, 0.1, 1), std::invalid_argument);
-        CHECK_THROWS_AS(f = quadriga_lib::sos_generate(acf, dist, 4, no_vec, no_mat, 2, 5, 0.0, -inf, 0.1, 1), std::invalid_argument);
+        CHECK_THROWS_AS(f = quadriga_lib::sos_generate(acf, dist, {4, 2, 5}, {0.0, inf, 0.1}, {}, 1), std::invalid_argument);
+        CHECK_THROWS_AS(f = quadriga_lib::sos_generate(acf, dist, {4, 2, 5}, {0.0, -inf, 0.1}, {}, 1), std::invalid_argument);
         // The lower limit must stay below the default also when NaN selects it
-        CHECK_THROWS_AS(f = quadriga_lib::sos_generate(acf, dist, 4, no_vec, no_mat, 2, 5, 0.8, nan, 0.1, 1), std::invalid_argument);
+        CHECK_THROWS_AS(f = quadriga_lib::sos_generate(acf, dist, {4, 2, 5}, {0.8, nan, 0.1}, {}, 1), std::invalid_argument);
     }
     SECTION("spatial_freq_max: the search grid is limited to 100000 points")
     {
         // The grid has ( spatial_freq_max - spatial_freq_min ) · max(dist) / 0.1 + 1 points; max(dist) = 20 m.
         // 499.99 / m gives 99999 points and is accepted (one sinusoid in 1-D keeps it short), 500.01 / m is rejected.
         arma::vec d3 = {0.0, 10.0, 20.0}, a3 = {1.0, 0.5, 0.2};
-        CHECK_NOTHROW(spatial_freq = quadriga_lib::sos_generate(a3, d3, 1, no_vec, no_mat, 1, 1, 0.0, 499.99, 0.1, 1));
-        CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_generate(a3, d3, 1, no_vec, no_mat, 1, 1, 0.0, 500.01, 0.1, 1), std::invalid_argument);
-        CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_generate(a3, d3, 1, no_vec, no_mat, 1, 1, 0.0, 1.0e6, 0.1, 1), std::invalid_argument);
-        CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_generate(a3, d3, 1, no_vec, no_mat, 1, 1, 0.0, 1.0e300, 0.1, 1), std::invalid_argument);
+        CHECK_NOTHROW(spatial_freq = quadriga_lib::sos_generate(a3, d3, {1, 1, 1}, {0.0, 499.99, 0.1}, {}, 1));
+        CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_generate(a3, d3, {1, 1, 1}, {0.0, 500.01, 0.1}, {}, 1), std::invalid_argument);
+        CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_generate(a3, d3, {1, 1, 1}, {0.0, 1.0e6, 0.1}, {}, 1), std::invalid_argument);
+        CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_generate(a3, d3, {1, 1, 1}, {0.0, 1.0e300, 0.1}, {}, 1), std::invalid_argument);
         // The lower limit counts: 600 / m is fine with a lower limit of 200 / m
-        CHECK_NOTHROW(spatial_freq = quadriga_lib::sos_generate(a3, d3, 1, no_vec, no_mat, 1, 1, 200.0, 600.0, 0.1, 1));
+        CHECK_NOTHROW(spatial_freq = quadriga_lib::sos_generate(a3, d3, {1, 1, 1}, {200.0, 600.0, 0.1}, {}, 1));
     }
     SECTION("a failed call leaves the outputs untouched")
     {
         arma::mat keep(2, 2);
         keep.fill(7.0);
-        arma::vec ase(3);
-        ase.fill(7.0);
-        CHECK_THROWS_AS(keep = quadriga_lib::sos_generate(acf, dist, 0, &ase), std::invalid_argument);
+        arma::vec mse_pass(3);
+        mse_pass.fill(7.0);
+        CHECK_THROWS_AS(keep = quadriga_lib::sos_generate(acf, dist, 0, {}, {}, -1, &mse_pass), std::invalid_argument);
         CHECK(keep.n_rows == 2);
         CHECK(keep(1, 1) == 7.0);
-        CHECK(ase.n_elem == 3);
+        CHECK(mse_pass.n_elem == 3);
     }
     SECTION("tail_weight")
     {
         const double nan = std::numeric_limits<double>::quiet_NaN(), inf = std::numeric_limits<double>::infinity();
         for (double v : {-0.1, nan, inf})
-            CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_generate(acf, dist, 4, no_vec, no_mat, 1, 5, 0.0, 0.0, v, 1), std::invalid_argument);
+            CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_generate(acf, dist, {4, 1, 5}, {0.0, 0.0, v}, {}, 1), std::invalid_argument);
 
         // It changes the result in 1-D only
         for (arma::uword n_dim = 1; n_dim <= 3; ++n_dim)
         {
-            arma::mat off = quadriga_lib::sos_generate(acf, dist, 12, no_vec, no_mat, n_dim, 5, 0.0, 0.0, 0.0, 1);
-            arma::mat on = quadriga_lib::sos_generate(acf, dist, 12, no_vec, no_mat, n_dim, 5, 0.0, 0.0, 1.0, 1);
+            arma::mat off = quadriga_lib::sos_generate(acf, dist, {12, n_dim, 5}, {0.0, 0.0, 0.0}, {}, 1);
+            arma::mat on = quadriga_lib::sos_generate(acf, dist, {12, n_dim, 5}, {0.0, 0.0, 1.0}, {}, 1);
             INFO("n_dim " << n_dim);
             CHECK((arma::abs(on - off).max() > 1e-4) == (n_dim == 1));
         }
     }
     SECTION("seed")
     {
-        CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_generate(acf, dist, 4, no_vec, no_mat, 3, 5, 0.0, 0.0, 0.1, -2), std::invalid_argument);
+        CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_generate(acf, dist, {4, 3, 5}, {0.0, 0.0, 0.1}, {}, -2), std::invalid_argument);
     }
     SECTION("flags")
     {
-        CHECK_THROWS_WITH(spatial_freq = quadriga_lib::sos_generate(acf, dist, 4, no_vec, no_mat, 3, 5, 0.0, 0.0, 0.1, 1, "bogus"),
-                          "Input 'flags' has the unknown flag 'bogus'; allowed: 'regular', 'random'.");
+        CHECK_THROWS_WITH(spatial_freq = quadriga_lib::sos_generate(acf, dist, {4, 3, 5}, {0.0, 0.0, 0.1}, "bogus", 1),
+                          "Input 'flags' has the unknown flag 'bogus'; allowed: 'randdir', 'incremental'.");
+        // The flags of earlier versions are unknown
+        CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_generate(acf, dist, {4, 3, 5}, {}, "regular", 1), std::invalid_argument);
+        CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_generate(acf, dist, {4, 3, 5}, {}, "random", 1), std::invalid_argument);
     }
 }
 
@@ -462,26 +485,26 @@ TEST_CASE("sos_generate - with unequal sample spacing the reported error is the 
     for (arma::uword i = 0; i < 40; ++i)
         dist(i) = 0.02 * (double)(i * i) + 0.5 * (double)i, acf(i) = std::exp(-dist(i) / 10.0);
 
-    QD_DIAG("\n# diag: sos_generate unequal sample spacing\nn_dim,random_init,passes,final_ase,oracle,diff\n");
+    QD_DIAG("\n# diag: sos_generate unequal sample spacing\nn_dim,random_init,passes,final_mse_pass,oracle,diff\n");
     for (arma::uword n_dim = 1; n_dim <= 3; ++n_dim)
         for (bool random_init : {true, false})
         {
             arma::mat spatial_freq;
-            arma::vec ase;
-            spatial_freq = quadriga_lib::sos_generate(acf, dist, 16, &ase, (arma::mat *)nullptr, n_dim, 7, 0.0, 0.0, 0.1, 4, qdt_flags({{"regular", true}, {"random", random_init}}));
+            arma::vec mse_pass;
+            spatial_freq = quadriga_lib::sos_generate(acf, dist, {16, n_dim, 7}, {0.0, 0.0, 0.1}, qdt_flags({{"incremental", !random_init}}), 4, &mse_pass);
             REQUIRE(spatial_freq.n_rows == 16);
             REQUIRE(spatial_freq.n_cols == n_dim);
-            REQUIRE(ase.n_elem >= 1);
-            double ref = ref_mse_dir(spatial_freq, acf, dist, 7), last = ase(ase.n_elem - 1);
-            QD_DIAG("%llu,%d,%llu,%.6e,%.6e,%.2e\n", (unsigned long long)n_dim, (int)random_init, (unsigned long long)ase.n_elem, last, ref, last - ref);
+            REQUIRE(mse_pass.n_elem >= 1);
+            double ref = ref_mse_dir(spatial_freq, acf, dist, 7), last = mse_pass(mse_pass.n_elem - 1);
+            QD_DIAG("%llu,%d,%llu,%.6e,%.6e,%.2e\n", (unsigned long long)n_dim, (int)random_init, (unsigned long long)mse_pass.n_elem, last, ref, last - ref);
             INFO("n_dim " << n_dim << ", random_init " << random_init);
             // Cosines evaluated directly on both sides: equal to the rounding of sums of about 300 terms
             CHECK(std::abs(last - ref) < 1e-13);
             CHECK(last < 3e-2);
             CHECK(arma::abs(spatial_freq).max() > 1e-3);
-            if (n_dim > 1) // In 1-D the cost includes the tail term, which 'ase' does not
-                for (arma::uword i = 1; i < ase.n_elem; ++i)
-                    CHECK(ase(i) <= ase(i - 1));
+            if (n_dim > 1) // In 1-D the cost includes the tail term, which 'mse_pass' does not
+                for (arma::uword i = 1; i < mse_pass.n_elem; ++i)
+                    CHECK(mse_pass(i) <= mse_pass(i - 1));
         }
 }
 
@@ -501,15 +524,15 @@ TEST_CASE("sos_generate - the iteration stops by the documented rules")
             for (arma::uword n_sin : {4, 24})
             {
                 arma::mat spatial_freq;
-                arma::vec ase;
-                spatial_freq = quadriga_lib::sos_generate(acf, dist, n_sin, &ase, (arma::mat *)nullptr, n_dim, 7, 0.0, 0.0, 0.0, 3, qdt_flags({{"regular", true}, {"random", random_init}}));
-                const arma::uword n = ase.n_elem;
+                arma::vec mse_pass;
+                spatial_freq = quadriga_lib::sos_generate(acf, dist, {n_sin, n_dim, 7}, {0.0, 0.0, 0.0}, qdt_flags({{"incremental", !random_init}}), 3, &mse_pass);
+                const arma::uword n = mse_pass.n_elem;
                 REQUIRE(n >= 1);
                 INFO("n_dim " << n_dim << ", random_init " << random_init << ", n_sin " << n_sin << ", passes " << n);
                 CHECK(n <= 1000);
                 for (arma::uword i = 1; i + 1 < n; ++i)
-                    CHECK(ase(i - 1) - ase(i) >= 1.0e-6 * ase(i - 1));
-                double last_gain = (n > 1) ? (ase(n - 2) - ase(n - 1)) / ase(n - 2) : 0.0;
+                    CHECK(mse_pass(i - 1) - mse_pass(i) >= 1.0e-6 * mse_pass(i - 1));
+                double last_gain = (n > 1) ? (mse_pass(n - 2) - mse_pass(n - 1)) / mse_pass(n - 2) : 0.0;
                 if (n > 1 && n < 1000)
                     CHECK(last_gain < 1.0e-6);
                 const char *ended = (n == 1000) ? "limit" : (last_gain > 0.0 ? "gain below 1e-6" : "nothing changed");
@@ -526,16 +549,16 @@ TEST_CASE("sos_generate - the iteration stops by the documented rules")
 
 TEST_CASE("sos_generate - the smallest problem runs: one sinusoid, two samples, one test direction")
 {
-    arma::vec acf = {1.0, 0.5}, dist = {0.0, 10.0}, ase;
+    arma::vec acf = {1.0, 0.5}, dist = {0.0, 10.0}, mse_pass;
     arma::mat spatial_freq, test_dir;
-    spatial_freq = quadriga_lib::sos_generate(acf, dist, 1, &ase, &test_dir, 3, 1, 0.0, 0.0, 0.1, 1);
+    spatial_freq = quadriga_lib::sos_generate(acf, dist, {1, 3, 1}, {0.0, 0.0, 0.1}, {}, 1, &mse_pass, &test_dir);
     REQUIRE(spatial_freq.n_rows == 1);
     REQUIRE(spatial_freq.n_cols == 3);
-    REQUIRE(ase.n_elem >= 1);
+    REQUIRE(mse_pass.n_elem >= 1);
     REQUIRE(test_dir.n_rows == 1);
     REQUIRE(test_dir.n_cols == 2);
-    double ref = ref_mse_dir(spatial_freq, acf, dist, 1), last = ase(ase.n_elem - 1);
-    QD_DIAG("\n# diag: sos_generate smallest problem: %llu passes, error %.3e, oracle %.3e\n", (unsigned long long)ase.n_elem, last, ref);
+    double ref = ref_mse_dir(spatial_freq, acf, dist, 1), last = mse_pass(mse_pass.n_elem - 1);
+    QD_DIAG("\n# diag: sos_generate smallest problem: %llu passes, error %.3e, oracle %.3e\n", (unsigned long long)mse_pass.n_elem, last, ref);
     CHECK(std::abs(last - ref) < 1e-13);
     // One cosine can meet the single value 0.5 at 10 m exactly; the step refinement stops at 1e-6 periods
     CHECK(last < 1e-9);
@@ -552,36 +575,41 @@ TEST_CASE("sos_generate - with few test directions the result fits those directi
     for (arma::sword seed = 1; seed <= 3; ++seed)
     {
         arma::mat spatial_freq;
-        arma::vec ase;
-        spatial_freq = quadriga_lib::sos_generate(acf, dist, 24, &ase, (arma::mat *)nullptr, 3, 3, 0.0, 0.0, 0.1, seed);
+        arma::vec mse_pass;
+        spatial_freq = quadriga_lib::sos_generate(acf, dist, {24, 3, 3}, {0.0, 0.0, 0.1}, {}, seed, &mse_pass);
         REQUIRE(spatial_freq.n_rows == 24);
         double fit = ref_mse_dir(spatial_freq, acf, dist, 3), other = ref_mse_dir(spatial_freq, acf, dist, 101);
         QD_DIAG("%lld,%.3e,%.3e,%.2f\n", (long long)seed, fit, other, other / fit);
         INFO("seed " << seed);
-        CHECK(std::abs(ase(ase.n_elem - 1) - fit) < 1e-10);
+        CHECK(std::abs(mse_pass(mse_pass.n_elem - 1) - fit) < 1e-10);
         CHECK(other > 1.5 * fit);
     }
 }
 
 TEST_CASE("sos_generate - outputs that alias inputs")
 {
-    arma::vec dist = arma::regspace(0.0, 1.0, 40.0), acf = arma::exp(-dist / 10.0), ase;
+    arma::vec dist = arma::regspace(0.0, 1.0, 40.0), acf = arma::exp(-dist / 10.0), mse_pass;
     arma::mat spatial_freq, td;
-    CHECK_NOTHROW(spatial_freq = quadriga_lib::sos_generate(acf, dist, 4, &ase, &td, 3, 3, 0.0, 0.0, 0.1, 5));
+    CHECK_NOTHROW(spatial_freq = quadriga_lib::sos_generate(acf, dist, {4, 3, 3}, {0.0, 0.0, 0.1}, {}, 5, &mse_pass, &td));
 
     arma::vec a = acf, d = dist;
-    CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_generate(a, dist, 4, &a, &td, 3, 3, 0.0, 0.0, 0.1, 5), std::invalid_argument); // ase is 'acf'
-    CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_generate(acf, d, 4, &ase, &d, 3, 3, 0.0, 0.0, 0.1, 5), std::invalid_argument); // test_dir is 'dist'
+    CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_generate(a, dist, {4, 3, 3}, {0.0, 0.0, 0.1}, {}, 5, &a, &td), std::invalid_argument); // mse_pass is 'acf'
+    CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_generate(acf, d, {4, 3, 3}, {0.0, 0.0, 0.1}, {}, 5, &mse_pass, &d), std::invalid_argument); // test_dir is 'dist'
 }
 
-// The default flags are {"regular", "random"}: an omitted argument equals the explicit list, and the list without
-// "random" (built up sinusoid by sinusoid) gives another table
-TEST_CASE("sos_generate - the default flags are regular and random")
+// No flags: regular directions and random start values. "incremental" (built up sinusoid by sinusoid) and "randdir"
+// (random directions) each give another table; both flags together are accepted
+TEST_CASE("sos_generate - no flags are regular directions and a random start")
 {
     const arma::vec dist = arma::linspace<arma::vec>(0.0, 10.0, 11), acf = arma::exp(-dist / 5.0);
-    const arma::mat a = quadriga_lib::sos_generate(acf, dist, 8, (arma::vec *)nullptr, (arma::mat *)nullptr, 2, 5, 0.0, 0.0, 0.1, 4);
-    const arma::mat b = quadriga_lib::sos_generate(acf, dist, 8, (arma::vec *)nullptr, (arma::mat *)nullptr, 2, 5, 0.0, 0.0, 0.1, 4, {"regular", "random"});
-    const arma::mat c = quadriga_lib::sos_generate(acf, dist, 8, (arma::vec *)nullptr, (arma::mat *)nullptr, 2, 5, 0.0, 0.0, 0.1, 4, "regular");
-    CHECK(arma::approx_equal(a, b, "absdiff", 0.0));
+    const arma::mat a = quadriga_lib::sos_generate(acf, dist, {8, 2, 5}, {0.0, 0.0, 0.1}, {}, 4);
+    const arma::mat b = quadriga_lib::sos_generate(acf, dist, {8, 2, 5}, {0.0, 0.0, 0.1});
+    const arma::mat c = quadriga_lib::sos_generate(acf, dist, {8, 2, 5}, {0.0, 0.0, 0.1}, "incremental", 4);
+    const arma::mat d = quadriga_lib::sos_generate(acf, dist, {8, 2, 5}, {0.0, 0.0, 0.1}, "randdir", 4);
+    arma::mat e;
+    CHECK_NOTHROW(e = quadriga_lib::sos_generate(acf, dist, {8, 2, 5}, {0.0, 0.0, 0.1}, {"randdir", "incremental"}, 4));
+    CHECK(b.n_rows == 8);
     CHECK(!arma::approx_equal(a, c, "absdiff", 1e-12));
+    CHECK(!arma::approx_equal(a, d, "absdiff", 1e-12));
+    CHECK(e.n_cols == 2);
 }

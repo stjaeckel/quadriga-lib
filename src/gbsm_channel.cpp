@@ -138,7 +138,7 @@ Random sets
 
 A **random set** holds the spatially correlated random values that one step of the GBSM needs per link: those of the
 large-scale parameters, of the clusters or of the rays. Each column comes from one
-[sum-of-sinusoids (SOS)](cpp_api.html#sec-sum-of-sinusoids-random-number-generator) generator. [[gbsm_init]] draws the
+[sum-of-sinusoids (SOS)](cpp_api.html#sec-sum-of-sinusoids-random-fields) generator. [[gbsm_init]] draws the
 SOS phases of a set, once per BS site and scenario; [[gbsm_draw]] evaluates them at the links. Nearby links get similar
 values, links far apart independent ones. The functions in the column "Used by" turn the values into the model
 quantities.

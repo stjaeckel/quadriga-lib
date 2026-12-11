@@ -7,31 +7,31 @@
 #include "qd_helpers_mex.hpp"
 
 /*!SECTION
-Sum-of-sinusoids random number generator
+Sum-of-sinusoids random fields
 SECTION!*/
 
 /*!MD
-# SOS_ACFI
+# SOS_ACF_INTERP
 Target ACF at given distances
 
-- Linear interpolation of the autocorrelation function (ACF) given as a table
-- Distances beyond the last sample point return the last value of the table
+- Interpolates a target ACF linearly at the given distances. Beyond the last distance of the target ACF, the result is
+  the last value of the table.
 
 ## Usage:
 ```
-val = quadriga_lib.sos_acfi( acf, dist, d );
+acf_out = quadriga_lib.sos_acf_interp( acf, dist, dist_out );
 ```
 
 ## Inputs:
-- **`acf`** — Target ACF; at least 2 elements; `[n_acf]`
-- **`dist`** — Sample points of the ACF; must start at 0, increase strictly and be finite; `[n_acf]`
-- **`d`** — Distances; must be >= 0; `[n_d]`
+- **`acf`** — Target ACF at the distances `dist` (e.g. from [[sos_preset]]); at least 2 elements; `[n_acf]`
+- **`dist`** — Distances of the target ACF in [m]; must start at 0, increase strictly and be finite; `[n_acf]`
+- **`dist_out`** — Distances in [m] at which the ACF is wanted; must be >= 0; `[n_out]`
 
 ## Output:
-- **`val`** — ACF at the distances `d`; `[n_d, 1]`
+- **`acf_out`** — ACF at the distances `dist_out`; `[n_out, 1]`
 
 ## See also:
-- [[sos_preset]] (ACF tables of the predefined models)
+- [[sos_preset]] (target ACFs of the predefined models)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
@@ -43,9 +43,9 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 
     const arma::vec acf = qd_mex_get_Col<double>(prhs[0], false, "acf");
     const arma::vec dist = qd_mex_get_Col<double>(prhs[1], false, "dist");
-    const arma::vec d = qd_mex_get_Col<double>(prhs[2], false, "d");
+    const arma::vec dist_out = qd_mex_get_Col<double>(prhs[2], false, "dist_out");
 
     arma::vec val;
-    CALL_QD(val = quadriga_lib::sos_acfi<double>(acf, dist, d));
+    CALL_QD(val = quadriga_lib::sos_acf_interp<double>(acf, dist, dist_out));
     plhs[0] = qd_mex_copy2matlab(&val);
 }

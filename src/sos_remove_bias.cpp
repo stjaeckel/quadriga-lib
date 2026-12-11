@@ -31,43 +31,22 @@ static inline double qd_sos_pair_weight(const double *dfx, const double *dfy, co
 }
 
 /*!SECTION
-Sum-of-sinusoids random number generator
+Sum-of-sinusoids random fields
 SECTION!*/
 
 /*!MD
 # sos_remove_bias
 Remove the sample mean of sum-of-sinusoids generators over a set of positions
 
-- One realization of a spatially correlated random field has a non-zero mean over a finite set of
-  positions. Its variance over the realizations is the mean of the autocorrelation function (ACF) over all
-  pairs of positions, which is much larger than `1 / n_pos` when the positions lie within a few
-  decorrelation distances of each other. This is a property of any correlated field, not an error of the
-  generator
-- This function adds one offset to all phases of a generator such that the mean of the Normal distributed
-  values of [[sos_val]] over the given positions becomes zero
-- Closed form, no iteration: with `z_n = mean over the positions of exp( j·2·pi · f_n·x )` and
-  `Z = sum_n z_n · exp( j·phi_n )`, the mean is `sqrt(2/n_sin) · Re( exp( j·offset ) · Z )`, which
-  vanishes for `offset = pi/2 - arg(Z)` and for that value minus pi; the one with the smaller magnitude is
-  applied, so the offset lies between -pi/2 and pi/2
-- One offset per generator; with two devices (`pos_b` given) it zeroes the mean of the two-device value of
-  [[sos_val]] with the same `spatial_freq_scale_b` and flag `"reciprocal"`
-- Two reciprocal devices at a position where the normalization of [[sos_val]] is singular (`c = -1`) throw
-- Effect on the statistics: the result is the field conditioned on a zero mean over the positions. The
-  variance at a position drops from 1 to `1 - c^2 / v`, where `v` is the variance of the sample mean and
-  `c` the mean ACF between that position and all positions; on average over the positions the loss is at
-  least `v`. It is small only if the positions spread over many decorrelation distances. For positions
-  within about one decorrelation distance most of the variance is removed
-- Rule of thumb, measured for 200 positions in a square with the edge `L` and the decorrelation distance
-  `d` (`Comb256`): the variance drops by 74 % for `L = d`, 44 % for `L = 2·d`, 14 % for `L = 5·d`, 5 % for
-  `L = 10·d`, 2.5 % for `L = 20·d` and less than 1 % from `L = 50·d` on
-- The zero mean holds for exactly these positions and spatial frequencies. It is lost when the phases are used
-  with other spatial frequencies (another decorrelation distance) or positions
-- The mean of the Uniform output of [[sos_val]] is not exactly 0.5 afterwards
-- Phases are returned in the interval from -pi (included) to pi (excluded). A generator whose `abs(Z)` is
-  below `1e-14 · n_sin` already has a zero mean for every offset and is left unchanged, also if its
-  phases lie outside that interval
-- The sums over the positions are computed in parallel over the sinusoids; the result does not depend
-  on the number of threads
+- One realization of a correlated field has a non-zero mean over positions that lie within a few decorrelation
+  distances of each other ([section intro](cpp_api.html#sec-sum-of-sinusoids-random-fields)). This function adds one
+  offset per generator to its SOS phases, so that the mean of the Normal distributed values of [[sos_val]] over the
+  given positions becomes 0.
+- The offset follows in closed form. With $z_n$ the mean of $e^{j 2\pi \mathbf{f}_n \cdot \mathbf{x}}$ over the
+  positions and $Z = \sum_n z_n e^{j\varphi_n}$, the mean is $\sqrt{2/N}\, \operatorname{Re}( e^{j\delta} Z )$. Of its
+  two zeros, the offset $\delta$ between $-\pi/2$ and $\pi/2$ is applied.
+- With two devices (`pos_b` given), the mean of the value of [[sos_val]] with the same `decorr_ratio` and flags
+  becomes 0.
 
 ## Declaration:
 ```
@@ -75,50 +54,71 @@ void quadriga_lib::sos_remove_bias(
     const arma::Mat<dtype> &spatial_freq,
     arma::Mat<dtype> &sos_phase,
     const arma::Mat<dtype> &pos,
-    const arma::Mat<dtype> &pos_b = arma::Mat<dtype>(),
-    double spatial_freq_scale_b = 1.0,
-    const flag_list &flags = {"reciprocal"},
+    const arma::Mat<dtype> &sos_rotation = {},
+    const flag_list &flags = {},
+    const arma::Mat<dtype> &pos_b = {},
+    double decorr_ratio = 1.0,
     arma::Mat<dtype> *offset = nullptr,
     arma::Mat<dtype> *mean_before = nullptr);
 ```
 
 ## Inputs:
-- **`spatial_freq`** — Spatial frequencies in [1/m]; `n_dim` = 1, 2 or 3; `[n_sin, n_dim]`
-- **`sos_phase`** — Phases in [rad]; one column per generator; updated in-place; `[n_sin, n_gen]`
-- **`pos`** — Positions of the first device in [m]; one row per position; the number of columns sets the
-  number of dimensions: `[n_pos, 1]` = `{x}`, `[n_pos, 2]` = `{x, y}` or `[n_pos, 3]` = `{x, y, z}`;
-  coordinates that are not given are 0; not more columns than `spatial_freq`
-- **`pos_b`** *(optional)* — Positions of the second device in [m]; omitted or empty = one device;
-  `[n_pos, 1]`, `[n_pos, 2]` or `[n_pos, 3]` as for `pos`
-- **`spatial_freq_scale_b`** *(optional)* — Spatial-frequency scale of the second device as in [[sos_val]]; must be > 0;
-  other than 1 requires `pos_b` and flags without `"reciprocal"`
-- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: `{"reciprocal"}`; a
-  given list replaces the default list
-  - `"reciprocal"`: two devices: the reciprocal mode of [[sos_val]]
+- **`spatial_freq`** — Spatial frequencies in [1/m], one row per sinusoid (from [[sos_preset]] or [[sos_generate]]);
+  `n_dim` = 1, 2 or 3; `[n_sin, n_dim]`
+- **`sos_phase`** — SOS phases in [rad], one column per generator (from [[sos_init]]); `[n_sin, n_gen]`; updated in
+  place
+- **`pos`** — Positions of the first device in [m]; at most `n_dim` columns; `[n_pos, 1]`, `[n_pos, 2]` or
+  `[n_pos, 3]`
+- **`sos_rotation`** *(optional)* — Random rotation of the spatial frequencies (from [[sos_init]]); applied as
+  `spatial_freq * sos_rotation.t()`; omitted or empty means the spatial frequencies are used as given; requires 3
+  columns of `spatial_freq`; `[3, 3]`
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
+  - `"directed"`: with two devices, the directed value instead of the reciprocal value, as in [[sos_val]]
+- **`pos_b`** *(optional)* — Positions of the second device in [m]; omitted or empty means one device; at most `n_dim`
+  columns, and the number may differ from `pos`; `[n_pos, 1]`, `[n_pos, 2]` or `[n_pos, 3]`
+- **`decorr_ratio`** *(optional)* — Decorrelation distance of the first device divided by that of the second ($b$ in
+  the [section intro](cpp_api.html#sec-sum-of-sinusoids-random-fields)); must be finite and > 0; a value other than 1
+  requires `pos_b` and gives the directed value
 
 ## Outputs:
 - **`offset`** *(optional)* — Offsets added to the phases in [rad]; `[n_gen, 1]`
-- **`mean_before`** *(optional)* — Sample mean of the values of [[sos_val]] for the given arguments before the
-  correction; `[n_gen, 1]`
+- **`mean_before`** *(optional)* — Mean of the values over the positions before the correction; `[n_gen, 1]`
+
+## Notes:
+- **Loss of variance**: the result is the field under the condition of a zero mean over the positions. At a position,
+  the variance drops from 1 to $1 - r^2 / v$, where $v$ is the variance of the sample mean (the mean ACF over all
+  pairs of positions) and $r$ is the mean ACF between that position and all positions. Averaged over the positions,
+  the loss is at least $v$.
+- **Rule of thumb**, measured for 200 positions in a square with the edge $L$ and the decorrelation distance $d_c$
+  (`Comb256`): the variance drops by 74 % for $L = d_c$, 44 % for $L = 2 d_c$, 14 % for $L = 5 d_c$, 5 % for
+  $L = 10 d_c$, 2.5 % for $L = 20 d_c$, and by less than 1 % from $L = 50 d_c$ on. The function is meant for positions
+  that spread over many decorrelation distances.
+- **Validity**: the zero mean holds for exactly these positions and spatial frequencies. Other positions or another
+  decorrelation distance lose it. The mean of the Uniform values of [[sos_val]] is not exactly 0.5 afterwards.
+- **Phases**: phases that get an offset are returned in $[-\pi, \pi)$. A generator with $\lvert Z \rvert$ below
+  $10^{-14} N$ already has a zero mean and is left unchanged.
+- **Singular normalization**: two devices with the reciprocal value at a position where the term $c$ of the reciprocal
+  value ([section intro](cpp_api.html#sec-sum-of-sinusoids-random-fields)) is -1 throw.
 
 ## See also:
 - [[sos_val]] (the values whose mean is removed)
+- [[gbsm_init]] (bias removal of the large-scale parameters)
 MD!*/
 
 template <typename dtype>
 void quadriga_lib::sos_remove_bias(const arma::Mat<dtype> &spatial_freq,
                                    arma::Mat<dtype> &phase,
                                    const arma::Mat<dtype> &pos,
-                                   const arma::Mat<dtype> &pos_b,
-                                   double spatial_freq_scale_b_in,
+                                   const arma::Mat<dtype> &sos_rotation,
                                    const flag_list &flags,
+                                   const arma::Mat<dtype> &pos_b,
+                                   double decorr_ratio_in,
                                    arma::Mat<dtype> *offset,
                                    arma::Mat<dtype> *mean_before)
 {
-    const dtype spatial_freq_scale_b = dtype(spatial_freq_scale_b_in);
+    const dtype decorr_ratio = dtype(decorr_ratio_in);
     const bool two_devices = !pos_b.is_empty();
-    flags.check({"reciprocal"});
-    const bool reciprocal = flags.has("reciprocal");
+    flags.check({"directed"});
 
     if (spatial_freq.n_elem == 0)
         throw std::invalid_argument("Input 'spatial_freq' cannot be empty.");
@@ -139,17 +139,21 @@ void quadriga_lib::sos_remove_bias(const arma::Mat<dtype> &spatial_freq,
         if (pos_b.n_rows != pos.n_rows)
             throw std::invalid_argument("Number of rows in 'pos_b' does not match number of rows in 'pos'.");
     }
-    if (!(spatial_freq_scale_b > (dtype)0.0) || !std::isfinite((double)spatial_freq_scale_b))
-        throw std::invalid_argument("Input 'spatial_freq_scale_b' must be finite and > 0.");
-    if (spatial_freq_scale_b != (dtype)1.0 && !two_devices)
-        throw std::invalid_argument("Input 'spatial_freq_scale_b' other than 1 requires 'pos_b'.");
-    if (spatial_freq_scale_b != (dtype)1.0 && reciprocal)
-        throw std::invalid_argument("Input 'spatial_freq_scale_b' other than 1 cannot be used with the flag 'reciprocal'.");
+    if (!(decorr_ratio > (dtype)0.0) || !std::isfinite((double)decorr_ratio))
+        throw std::invalid_argument("Input 'decorr_ratio' must be finite and > 0.");
+    if (decorr_ratio != (dtype)1.0 && !two_devices)
+        throw std::invalid_argument("Input 'decorr_ratio' other than 1 requires 'pos_b'.");
+    // Two devices are reciprocal unless "directed" is set or the scale is not 1, as in sos_val
+    const bool reciprocal = !flags.has("directed") && decorr_ratio == (dtype)1.0;
+
+    // Rotated frequencies in double, or the frequencies as given
+    arma::mat freq_rot;
+    const bool rotate = qd_sos_rotate_freq(spatial_freq, sos_rotation, &freq_rot);
 
     // 'phase' is updated in place, 'offset' and 'mean_before' are written
-    qd_check_alias(&phase, "sos_phase", &spatial_freq, &pos, &pos_b);
-    qd_check_alias(offset, "offset", &spatial_freq, &phase, &pos, &pos_b);
-    qd_check_alias(mean_before, "mean_before", &spatial_freq, &phase, &pos, &pos_b);
+    qd_check_alias(&phase, "sos_phase", &spatial_freq, &pos, &pos_b, &sos_rotation);
+    qd_check_alias(offset, "offset", &spatial_freq, &phase, &pos, &pos_b, &sos_rotation);
+    qd_check_alias(mean_before, "mean_before", &spatial_freq, &phase, &pos, &pos_b, &sos_rotation);
     qd_check_alias_outputs(offset, "offset", mean_before, "mean_before");
 
     const arma::uword n_gen = phase.n_cols, n_sin = spatial_freq.n_rows, n_pos = pos.n_rows;
@@ -167,14 +171,20 @@ void quadriga_lib::sos_remove_bias(const arma::Mat<dtype> &spatial_freq,
 
     std::vector<double> fx, fy, fz, gx, gy, gz;
     // Frequencies {x, y, z} in double: f of the first device; with two devices g = b·f_p(n) of the second (as sos_val)
-    qd_sos_split_freq(spatial_freq, 1.0, fx, fy, fz);
+    if (rotate)
+        qd_sos_split_freq(freq_rot, 1.0, fx, fy, fz);
+    else
+        qd_sos_split_freq(spatial_freq, 1.0, fx, fy, fz);
     const arma::mat A = pos3(pos), B = two_devices ? pos3(pos_b) : arma::mat();
     std::vector<arma::uword> perm;
     std::vector<double> w(n_pos, 1.0 / (double)n_pos);
     if (two_devices)
     {
         perm = qd_sos_permutation(n_sin);
-        qd_sos_split_freq(spatial_freq, (double)spatial_freq_scale_b, gx, gy, gz, &perm);
+        if (rotate)
+            qd_sos_split_freq(freq_rot, (double)decorr_ratio, gx, gy, gz, &perm);
+        else
+            qd_sos_split_freq(spatial_freq, (double)decorr_ratio, gx, gy, gz, &perm);
         if (reciprocal)
         {
             std::vector<double> dfx(n_sin), dfy(n_sin), dfz(n_sin);
@@ -185,7 +195,7 @@ void quadriga_lib::sos_remove_bias(const arma::Mat<dtype> &spatial_freq,
                 w[i] = qd_sos_pair_weight(dfx.data(), dfy.data(), dfz.data(), n_sin, A.at(i, 0) - B.at(i, 0),
                                           A.at(i, 1) - B.at(i, 1), A.at(i, 2) - B.at(i, 2)) / (double)n_pos;
                 if (std::isnan(w[i]))
-                    throw std::invalid_argument("Inputs 'pos' and 'pos_b' give a singular normalization (c = -1) with the flag 'reciprocal'; use more sinusoids.");
+                    throw std::invalid_argument("Inputs 'pos' and 'pos_b' give a singular normalization (c = -1) for the reciprocal value; use more sinusoids.");
             }
         }
     }
@@ -254,7 +264,7 @@ void quadriga_lib::sos_remove_bias(const arma::Mat<dtype> &spatial_freq,
         *mean_before = arma::conv_to<arma::Mat<dtype>>::from(arma::mat(mean));
 }
 
-template void quadriga_lib::sos_remove_bias(const arma::Mat<float> &spatial_freq, arma::Mat<float> &phase, const arma::Mat<float> &pos, const arma::Mat<float> &pos_b,
-                                            double spatial_freq_scale_b, const flag_list &flags, arma::Mat<float> *offset, arma::Mat<float> *mean_before);
-template void quadriga_lib::sos_remove_bias(const arma::Mat<double> &spatial_freq, arma::Mat<double> &phase, const arma::Mat<double> &pos, const arma::Mat<double> &pos_b,
-                                            double spatial_freq_scale_b, const flag_list &flags, arma::Mat<double> *offset, arma::Mat<double> *mean_before);
+template void quadriga_lib::sos_remove_bias(const arma::Mat<float> &spatial_freq, arma::Mat<float> &phase, const arma::Mat<float> &pos, const arma::Mat<float> &sos_rotation,
+                                            const flag_list &flags, const arma::Mat<float> &pos_b, double decorr_ratio, arma::Mat<float> *offset, arma::Mat<float> *mean_before);
+template void quadriga_lib::sos_remove_bias(const arma::Mat<double> &spatial_freq, arma::Mat<double> &phase, const arma::Mat<double> &pos, const arma::Mat<double> &sos_rotation,
+                                            const flag_list &flags, const arma::Mat<double> &pos_b, double decorr_ratio, arma::Mat<double> *offset, arma::Mat<double> *mean_before);

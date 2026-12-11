@@ -59,10 +59,11 @@ Draw the SOS phases of one random set of a BS site and scenario
 - **Bias removal**: [[sos_remove_bias]] sets the sample mean of columns 1 to 9 of the `'lsf'` set over the links (in 2D
   mode all on floor 0) to 0, so the mean LSPs of a drop do not vary from drop to drop; with `'dual'`, columns 5 (ASA)
   and 7 (ESA), the ASD and ESD fields with Tx and Rx exchanged, are not corrected
-- **Rotation** (second output requested): the random rotation of the spatial frequencies that [[sos_init]] draws for the
-  seed of the set, one for all generators of the set; without it, far-apart links keep a correlation residual of rms
-  `1/sqrt(2·n_sin)` that is the same in every drop (see [[sos_init]]). The bias removal uses the rotated frequencies, so
-  pass the same `sos_rotation` to [[gbsm_draw]]
+- **Rotation** (second output requested): the random rotation of the spatial frequencies that [[sos_init]] draws for
+  the seed of the set, one for all generators of the set; without it, far-apart links keep a correlation residual of
+  rms `1/sqrt(2·n_sin)` that is the same in every drop
+  ([SOS section intro](mex_api.html#sec-sum-of-sinusoids-random-fields)). The bias removal uses the rotated
+  frequencies, so pass the same `sos_rotation` to [[gbsm_draw]]
 - **Sample correlation**: within one drop, the columns of a set keep a sample cross-correlation of rms about
   `1/sqrt(2·n_sin)` (0.04 for 256 sinusoids, also with the rotation), so the inter-LSP correlations of one drop of
   3000 links differ from those of the conf file by about 0.04 rms, single pairs by up to about 0.15; this averages out

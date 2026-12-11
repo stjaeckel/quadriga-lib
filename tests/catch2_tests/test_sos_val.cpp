@@ -109,7 +109,7 @@ TEST_CASE("sos_val - a single sinusoid on the axis gives the hand-computed value
     for (int kernel = 1; kernel <= (has_avx2() ? 2 : 1); ++kernel)
     {
         arma::mat val;
-        quadriga_lib::sos_val(spatial_freq, phase, pos, val, {}, 1.0, "reciprocal", kernel);
+        quadriga_lib::sos_val(spatial_freq, phase, pos, val, {}, {}, {}, 1.0, kernel);
         REQUIRE(val.n_rows == 5);
         REQUIRE(val.n_cols == 2);
 
@@ -131,7 +131,7 @@ TEST_CASE("sos_val - values match the brute-force sum for several generators")
     for (int kernel = 1; kernel <= (has_avx2() ? 2 : 1); ++kernel)
     {
         arma::mat val;
-        quadriga_lib::sos_val(spatial_freq, phase, pos, val, {}, 1.0, "reciprocal", kernel);
+        quadriga_lib::sos_val(spatial_freq, phase, pos, val, {}, {}, {}, 1.0, kernel);
         REQUIRE(val.n_rows == 11);
         REQUIRE(val.n_cols == 6);
 
@@ -165,7 +165,7 @@ TEST_CASE("sos_val - a shift by one wavelength leaves a single sinusoid unchange
     pos.row(3) = pos.row(0) + 0.5 * spatial_freq / f2;  // Half a wavelength: sign flip
 
     arma::mat val;
-    quadriga_lib::sos_val(spatial_freq, phase, pos, val, {}, 1.0, "reciprocal", 1);
+    quadriga_lib::sos_val(spatial_freq, phase, pos, val, {}, {}, {}, 1.0, 1);
     REQUIRE(val.n_rows == 4);
     CHECK(std::abs(val(0, 0)) > 0.1);
     CHECK(std::abs(val(1, 0) - val(0, 0)) < 1e-12);
@@ -180,13 +180,13 @@ TEST_CASE("sos_val - a column of a batched call equals the call with that phase 
     for (int kernel = 1; kernel <= (has_avx2() ? 2 : 1); ++kernel)
     {
         arma::mat all;
-        quadriga_lib::sos_val(spatial_freq, phase, pos, all, {}, 1.0, "reciprocal", kernel);
+        quadriga_lib::sos_val(spatial_freq, phase, pos, all, {}, {}, {}, 1.0, kernel);
         REQUIRE(all.n_cols == 9);
         CHECK(arma::abs(all).max() > 0.5);
         for (arma::uword g = 0; g < 9; ++g)
         {
             arma::mat one, ph = phase.col(g);
-            quadriga_lib::sos_val(spatial_freq, ph, pos, one, {}, 1.0, "reciprocal", kernel);
+            quadriga_lib::sos_val(spatial_freq, ph, pos, one, {}, {}, {}, 1.0, kernel);
             INFO("kernel " << kernel << ", generator " << g);
             const double tol = kernel == 1 ? 0.0 : 5e-7 * arma::abs(all).max(); // GENERIC: bit-identical
             CHECK(arma::approx_equal(one, all.col(g), "absdiff", tol));
@@ -204,7 +204,7 @@ TEST_CASE("sos_val - the value at a position does not depend on the other positi
     for (int kernel = 1; kernel <= (has_avx2() ? 2 : 1); ++kernel)
     {
         arma::mat ref;
-        quadriga_lib::sos_val(spatial_freq, phase, probe, ref, {}, 1.0, "reciprocal", kernel);
+        quadriga_lib::sos_val(spatial_freq, phase, probe, ref, {}, {}, {}, 1.0, kernel);
         REQUIRE(ref.n_cols == 5);
         CHECK(arma::abs(ref).max() > 0.1);
 
@@ -214,7 +214,7 @@ TEST_CASE("sos_val - the value at a position does not depend on the other positi
             {
                 arma::mat pos = rnd(n_pos, 3, -200.0, 200.0, 100 + (unsigned)(n_pos * 31 + slot)), val;
                 pos.row(slot) = probe;
-                quadriga_lib::sos_val(spatial_freq, phase, pos, val, {}, 1.0, "reciprocal", kernel);
+                quadriga_lib::sos_val(spatial_freq, phase, pos, val, {}, {}, {}, 1.0, kernel);
                 ++n_checked;
                 if (val.n_rows == n_pos && arma::approx_equal(val.row(slot), ref, "absdiff", 0.0))
                     ++n_equal;
@@ -242,8 +242,8 @@ TEST_CASE("sos_val - the AVX2 kernel agrees with GENERIC at any distance from th
     for (arma::uword i = 0; i < offset.n_elem; ++i)
     {
         arma::mat pos = rnd(64, 3, -5.0, 5.0, 11 + (unsigned)i) + offset(i), a, b;
-        quadriga_lib::sos_val(spatial_freq, phase, pos, a, {}, 1.0, "reciprocal", 1);
-        quadriga_lib::sos_val(spatial_freq, phase, pos, b, {}, 1.0, "reciprocal", 2);
+        quadriga_lib::sos_val(spatial_freq, phase, pos, a, {}, {}, {}, 1.0, 1);
+        quadriga_lib::sos_val(spatial_freq, phase, pos, b, {}, {}, {}, 1.0, 2);
         REQUIRE(a.n_elem == 256);
         REQUIRE(b.n_elem == 256);
         double mx = arma::abs(a - b).max(), rms = 0.0;
@@ -274,10 +274,10 @@ TEST_CASE("sos_val - missing position columns count as zero")
     for (int kernel = 1; kernel <= (has_avx2() ? 2 : 1); ++kernel)
     {
         arma::mat v3, v2, v1, v1z;
-        quadriga_lib::sos_val(spatial_freq, phase, pos3, v3, {}, 1.0, "reciprocal", kernel);
-        quadriga_lib::sos_val(spatial_freq, phase, pos2, v2, {}, 1.0, "reciprocal", kernel);
-        quadriga_lib::sos_val(spatial_freq, phase, pos1, v1, {}, 1.0, "reciprocal", kernel);
-        quadriga_lib::sos_val(spatial_freq, phase, pos1z, v1z, {}, 1.0, "reciprocal", kernel);
+        quadriga_lib::sos_val(spatial_freq, phase, pos3, v3, {}, {}, {}, 1.0, kernel);
+        quadriga_lib::sos_val(spatial_freq, phase, pos2, v2, {}, {}, {}, 1.0, kernel);
+        quadriga_lib::sos_val(spatial_freq, phase, pos1, v1, {}, {}, {}, 1.0, kernel);
+        quadriga_lib::sos_val(spatial_freq, phase, pos1z, v1z, {}, {}, {}, 1.0, kernel);
         INFO("kernel " << kernel);
         REQUIRE(v2.n_rows == 9);
         CHECK(arma::abs(v3).max() > 0.5);
@@ -288,9 +288,9 @@ TEST_CASE("sos_val - missing position columns count as zero")
 
     // Frequencies with one and two columns
     arma::mat f1 = spatial_freq.col(0), f2 = spatial_freq.cols(0, 1), val;
-    quadriga_lib::sos_val(f1, phase, pos1, val, {}, 1.0, "reciprocal", 1);
+    quadriga_lib::sos_val(f1, phase, pos1, val, {}, {}, {}, 1.0, 1);
     CHECK(std::abs(val(3, 1) - ref_s(f1, phase, 1, pos1, 3)) < 1e-12);
-    quadriga_lib::sos_val(f2, phase, pos2, val, {}, 1.0, "reciprocal", 1);
+    quadriga_lib::sos_val(f2, phase, pos2, val, {}, {}, {}, 1.0, 1);
     CHECK(std::abs(val(3, 1) - ref_s(f2, phase, 1, pos2, 3)) < 1e-12);
 }
 
@@ -346,7 +346,7 @@ TEST_CASE("sos_val - two devices follow the sum over both positions with the per
         for (double scale : {1.0, 2.5})
         {
             arma::mat val;
-            quadriga_lib::sos_val(spatial_freq, phase, pa, val, pb, scale, {}, kernel);
+            quadriga_lib::sos_val(spatial_freq, phase, pa, val, {}, "directed", pb, scale, kernel);
             REQUIRE(val.n_rows == 10);
             REQUIRE(val.n_cols == 3);
 
@@ -369,17 +369,17 @@ TEST_CASE("sos_val - two devices follow the sum over both positions with the per
         for (arma::uword n = 0; n < 20; ++n)
             for (arma::uword g = 0; g < 3; ++g)
                 ph_y(n, g) += 2.0 * pi * 2.5 * arma::dot(spatial_freq.row(p[n]), y);
-        quadriga_lib::sos_val(spatial_freq, phase, pa, v_two, pby, 2.5, {}, 1);
-        quadriga_lib::sos_val(spatial_freq, ph_y, pa, v_one, {}, 1.0, "reciprocal", 1);
+        quadriga_lib::sos_val(spatial_freq, phase, pa, v_two, {}, "directed", pby, 2.5, 1);
+        quadriga_lib::sos_val(spatial_freq, ph_y, pa, v_one, {}, {}, {}, 1.0, 1);
         CHECK(arma::abs(v_two - v_one).max() < 1e-12);
     }
 
     // The second device at the origin gives the one-device value; the scale changes the result
     arma::mat v0, single, v1, v2;
-    quadriga_lib::sos_val(spatial_freq, phase, pa, v0, arma::mat(10, 3, arma::fill::zeros), 1.0, {}, 1);
-    quadriga_lib::sos_val(spatial_freq, phase, pa, single, {}, 1.0, "reciprocal", 1);
-    quadriga_lib::sos_val(spatial_freq, phase, pa, v1, pb, 1.0, {}, 1);
-    quadriga_lib::sos_val(spatial_freq, phase, pa, v2, pb, 2.5, {}, 1);
+    quadriga_lib::sos_val(spatial_freq, phase, pa, v0, {}, "directed", arma::mat(10, 3, arma::fill::zeros), 1.0, 1);
+    quadriga_lib::sos_val(spatial_freq, phase, pa, single, {}, {}, {}, 1.0, 1);
+    quadriga_lib::sos_val(spatial_freq, phase, pa, v1, {}, "directed", pb, 1.0, 1);
+    quadriga_lib::sos_val(spatial_freq, phase, pa, v2, {}, "directed", pb, 2.5, 1);
     CHECK(arma::approx_equal(v0, single, "absdiff", 1e-14));
     CHECK(arma::abs(v1 - v2).max() > 0.05);
 }
@@ -396,8 +396,8 @@ TEST_CASE("sos_val - reciprocal two devices follow the normalised sum and are sy
     for (int kernel = 1; kernel <= (has_avx2() ? 2 : 1); ++kernel)
     {
         arma::mat val, swp, dflt;
-        quadriga_lib::sos_val(spatial_freq, phase, pa, val, pb, 1.0, "reciprocal", kernel);
-        quadriga_lib::sos_val(spatial_freq, phase, pb, swp, pa, 1.0, "reciprocal", kernel);
+        quadriga_lib::sos_val(spatial_freq, phase, pa, val, {}, {}, pb, 1.0, kernel);
+        quadriga_lib::sos_val(spatial_freq, phase, pb, swp, {}, {}, pa, 1.0, kernel);
         REQUIRE(val.n_rows == 10);
         REQUIRE(val.n_cols == 3);
 
@@ -426,10 +426,13 @@ TEST_CASE("sos_val - reciprocal two devices follow the normalised sum and are sy
         CHECK(max_err < tol);
         CHECK(arma::abs(val).max() > 0.3);
 
-        // Swapping the devices gives the same value bit for bit; reciprocal is the default
+        // Swapping the devices gives the same value bit for bit; reciprocal is the default (omitted flags)
         CHECK(arma::all(arma::vectorise(val == swp)));
-        quadriga_lib::sos_val(spatial_freq, phase, pa, dflt, pb, 1.0, "reciprocal", kernel);
-        CHECK(arma::all(arma::vectorise(val == dflt)));
+        if (kernel == (has_avx2() ? 2 : 1)) // The automatic kernel
+        {
+            quadriga_lib::sos_val(spatial_freq, phase, pa, dflt, {}, {}, pb);
+            CHECK(arma::all(arma::vectorise(val == dflt)));
+        }
     }
 }
 
@@ -448,7 +451,7 @@ TEST_CASE("sos_val - reciprocal two devices keep unit variance for small and lar
     pb.col(0) += dx;
 
     arma::mat val;
-    quadriga_lib::sos_val(spatial_freq, phase, pa, val, pb);
+    quadriga_lib::sos_val(spatial_freq, phase, pa, val, {}, {}, pb);
     REQUIRE(val.n_rows == dx.n_elem);
     REQUIRE(val.n_cols == n_gen);
 
@@ -470,8 +473,8 @@ TEST_CASE("sos_val - the Uniform output is the Normal output mapped through the 
     arma::mat pos = {{7.0, -4.0, 1.5}};
 
     arma::mat nrm, uni;
-    quadriga_lib::sos_val(spatial_freq, phase, pos, nrm, {}, 1.0, "reciprocal", 1);
-    quadriga_lib::sos_val(spatial_freq, phase, pos, uni, {}, 1.0, {"reciprocal", "uniform"}, 1);
+    quadriga_lib::sos_val(spatial_freq, phase, pos, nrm, {}, {}, {}, 1.0, 1);
+    quadriga_lib::sos_val(spatial_freq, phase, pos, uni, {}, "uniform", {}, 1.0, 1);
     REQUIRE(uni.n_cols == n_gen);
 
     double max_err = 0.0;
@@ -501,8 +504,8 @@ TEST_CASE("sos_val - the Uniform output is the Normal output mapped through the 
 
     // The mapping is applied after the combination of two devices
     arma::mat pb = {{9.0, -4.0, 1.5}}, ph2 = phase.cols(0, 4), n2, u2;
-    quadriga_lib::sos_val(spatial_freq, ph2, pos, n2, pb, 1.0, "reciprocal", 1);
-    quadriga_lib::sos_val(spatial_freq, ph2, pos, u2, pb, 1.0, {"reciprocal", "uniform"}, 1);
+    quadriga_lib::sos_val(spatial_freq, ph2, pos, n2, {}, {}, pb, 1.0, 1);
+    quadriga_lib::sos_val(spatial_freq, ph2, pos, u2, {}, "uniform", pb, 1.0, 1);
     for (arma::uword g = 0; g < 5; ++g)
         CHECK(std::abs(u2(0, g) - 0.5 * std::erfc(-n2(0, g) / std::sqrt(2.0))) < 1e-14);
 }
@@ -518,7 +521,7 @@ TEST_CASE("sos_val - empty optional matrices mean omitted, outputs are sized and
     REQUIRE(ref.n_cols == 2);
     CHECK(arma::abs(ref).max() > 0.3);
 
-    quadriga_lib::sos_val(spatial_freq, phase, pos, val, empty);
+    quadriga_lib::sos_val(spatial_freq, phase, pos, val, {}, {}, empty);
     CHECK(arma::approx_equal(val, ref, "absdiff", 0.0));
 
     arma::mat sized(5, 2);
@@ -550,8 +553,8 @@ TEST_CASE("sos_val - float agrees with double within single precision")
     {
         arma::mat vd;
         arma::fmat vf;
-        quadriga_lib::sos_val(spatial_freq, phase, pa, vd, pb, 1.0, "reciprocal", kernel);
-        quadriga_lib::sos_val(ff, pf, paf, vf, pbf, 1.0, "reciprocal", kernel);
+        quadriga_lib::sos_val(spatial_freq, phase, pa, vd, {}, {}, pb, 1.0, kernel);
+        quadriga_lib::sos_val(ff, pf, paf, vf, {}, {}, pbf, 1.0, kernel);
         REQUIRE(vf.n_rows == 21);
         REQUIRE(vf.n_cols == 4);
         double mx = arma::abs(arma::conv_to<arma::mat>::from(vf) - vd).max();
@@ -570,13 +573,13 @@ TEST_CASE("sos_val - results are repeatable and do not depend on the number of t
     for (int kernel = 1; kernel <= (has_avx2() ? 2 : 1); ++kernel)
     {
         arma::mat a, b, c;
-        quadriga_lib::sos_val(spatial_freq, phase, pos, a, {}, 1.0, "reciprocal", kernel);
-        quadriga_lib::sos_val(spatial_freq, phase, pos, b, {}, 1.0, "reciprocal", kernel);
+        quadriga_lib::sos_val(spatial_freq, phase, pos, a, {}, {}, {}, 1.0, kernel);
+        quadriga_lib::sos_val(spatial_freq, phase, pos, b, {}, {}, {}, 1.0, kernel);
 #ifdef _OPENMP
         int n_threads = omp_get_max_threads();
         omp_set_num_threads(1);
 #endif
-        quadriga_lib::sos_val(spatial_freq, phase, pos, c, {}, 1.0, "reciprocal", kernel);
+        quadriga_lib::sos_val(spatial_freq, phase, pos, c, {}, {}, {}, 1.0, kernel);
 #ifdef _OPENMP
         omp_set_num_threads(n_threads);
 #endif
@@ -593,11 +596,11 @@ TEST_CASE("sos_val - results are repeatable and do not depend on the number of t
             for (bool uniform : {false, true})
             {
                 arma::mat all, one;
-                quadriga_lib::sos_val(spatial_freq, phase, pos, all, pos_b, mode == 2 ? 1.5 : 1.0, qdt_flags({{"reciprocal", mode == 1}, {"uniform", uniform}}), kernel);
+                quadriga_lib::sos_val(spatial_freq, phase, pos, all, {}, qdt_flags({{"directed", mode != 1}, {"uniform", uniform}}), pos_b, mode == 2 ? 1.5 : 1.0, kernel);
 #ifdef _OPENMP
                 omp_set_num_threads(1);
 #endif
-                quadriga_lib::sos_val(spatial_freq, phase, pos, one, pos_b, mode == 2 ? 1.5 : 1.0, qdt_flags({{"reciprocal", mode == 1}, {"uniform", uniform}}), kernel);
+                quadriga_lib::sos_val(spatial_freq, phase, pos, one, {}, qdt_flags({{"directed", mode != 1}, {"uniform", uniform}}), pos_b, mode == 2 ? 1.5 : 1.0, kernel);
 #ifdef _OPENMP
                 omp_set_num_threads(n_threads);
 #endif
@@ -614,7 +617,7 @@ TEST_CASE("sos_val - the automatic kernel is AVX2 when available")
     arma::mat spatial_freq = rnd(100, 3, -0.3, 0.3, 40), phase = rnd(100, 2, -pi, pi, 41), pos = rnd(30, 3, -50.0, 50.0, 42);
     arma::mat v0, vk;
     quadriga_lib::sos_val(spatial_freq, phase, pos, v0);
-    quadriga_lib::sos_val(spatial_freq, phase, pos, vk, {}, 1.0, "reciprocal", has_avx2() ? 2 : 1);
+    quadriga_lib::sos_val(spatial_freq, phase, pos, vk, {}, {}, {}, 1.0, has_avx2() ? 2 : 1);
     REQUIRE(v0.n_rows == 30);
     CHECK(arma::abs(v0).max() > 0.5);
     CHECK(arma::approx_equal(v0, vk, "absdiff", 0.0));
@@ -628,10 +631,10 @@ TEST_CASE("sos_val - input validation")
     SECTION("valid baseline")
     {
         CHECK_NOTHROW(quadriga_lib::sos_val(spatial_freq, phase, pos, val));
-        CHECK_NOTHROW(quadriga_lib::sos_val(spatial_freq, phase, pos, val, pos_b));
-        CHECK_NOTHROW(quadriga_lib::sos_val(spatial_freq, phase, pos, val, pos_b, 1.0, {}));
-        CHECK_NOTHROW(quadriga_lib::sos_val(spatial_freq, phase, pos, val, pos_b, 2.0, {}));
-        CHECK_NOTHROW(quadriga_lib::sos_val(spatial_freq, phase, pos, val, {}, 1.0, {"reciprocal", "uniform"}, 1));
+        CHECK_NOTHROW(quadriga_lib::sos_val(spatial_freq, phase, pos, val, {}, {}, pos_b));
+        CHECK_NOTHROW(quadriga_lib::sos_val(spatial_freq, phase, pos, val, {}, "directed", pos_b, 1.0));
+        CHECK_NOTHROW(quadriga_lib::sos_val(spatial_freq, phase, pos, val, {}, "directed", pos_b, 2.0));
+        CHECK_NOTHROW(quadriga_lib::sos_val(spatial_freq, phase, pos, val, {}, "uniform", {}, 1.0, 1));
     }
     SECTION("spatial_freq")
     {
@@ -654,37 +657,41 @@ TEST_CASE("sos_val - input validation")
     SECTION("pos_b")
     {
         arma::mat rows(4, 3, arma::fill::ones), f2 = spatial_freq.cols(0, 1), p2 = pos.cols(0, 1);
-        CHECK_THROWS_AS(quadriga_lib::sos_val(spatial_freq, phase, pos, val, rows), std::invalid_argument);
-        CHECK_THROWS_AS(quadriga_lib::sos_val(f2, phase, p2, val, pos_b), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::sos_val(spatial_freq, phase, pos, val, {}, {}, rows), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::sos_val(f2, phase, p2, val, {}, {}, pos_b), std::invalid_argument);
     }
-    SECTION("spatial_freq_scale_b")
+    SECTION("decorr_ratio")
     {
-        CHECK_THROWS_AS(quadriga_lib::sos_val(spatial_freq, phase, pos, val, pos_b, 0.0, {}), std::invalid_argument);
-        CHECK_THROWS_AS(quadriga_lib::sos_val(spatial_freq, phase, pos, val, pos_b, -1.0, {}), std::invalid_argument);
-        CHECK_THROWS_AS(quadriga_lib::sos_val(spatial_freq, phase, pos, val, pos_b, std::nan(""), {}), std::invalid_argument);
-        CHECK_THROWS_AS(quadriga_lib::sos_val(spatial_freq, phase, pos, val, pos_b, arma::datum::inf, {}), std::invalid_argument);
-        // A scale other than 1 needs a second device and the non-reciprocal mode
-        CHECK_THROWS_AS(quadriga_lib::sos_val(spatial_freq, phase, pos, val, {}, 2.0, {}), std::invalid_argument);
-        CHECK_THROWS_AS(quadriga_lib::sos_val(spatial_freq, phase, pos, val, pos_b, 2.0, "reciprocal"), std::invalid_argument);
-        CHECK_THROWS_AS(quadriga_lib::sos_val(spatial_freq, phase, pos, val, pos_b, 2.0), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::sos_val(spatial_freq, phase, pos, val, {}, "directed", pos_b, 0.0), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::sos_val(spatial_freq, phase, pos, val, {}, "directed", pos_b, -1.0), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::sos_val(spatial_freq, phase, pos, val, {}, "directed", pos_b, std::nan("")), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::sos_val(spatial_freq, phase, pos, val, {}, "directed", pos_b, arma::datum::inf), std::invalid_argument);
+        // A scale other than 1 needs a second device; it gives the directed value with or without the flag
+        CHECK_THROWS_WITH(quadriga_lib::sos_val(spatial_freq, phase, pos, val, {}, {}, {}, 2.0), "Input 'decorr_ratio' other than 1 requires 'pos_b'.");
+        CHECK_THROWS_WITH(quadriga_lib::sos_val(spatial_freq, phase, pos, val, {}, "directed", {}, 2.0), "Input 'decorr_ratio' other than 1 requires 'pos_b'.");
+        CHECK_NOTHROW(quadriga_lib::sos_val(spatial_freq, phase, pos, val, {}, {}, pos_b, 2.0));
+        CHECK_NOTHROW(quadriga_lib::sos_val(spatial_freq, phase, pos, val, {}, {}, pos_b, 2.0));
     }
     SECTION("flags")
     {
-        CHECK_THROWS_WITH(quadriga_lib::sos_val(spatial_freq, phase, pos, val, {}, 1.0, "bogus"),
-                          "Input 'flags' has the unknown flag 'bogus'; allowed: 'reciprocal', 'uniform'.");
+        CHECK_THROWS_WITH(quadriga_lib::sos_val(spatial_freq, phase, pos, val, {}, "bogus", {}, 1.0),
+                          "Input 'flags' has the unknown flag 'bogus'; allowed: 'directed', 'uniform'.");
+        // The flag of earlier versions is unknown
+        CHECK_THROWS_WITH(quadriga_lib::sos_val(spatial_freq, phase, pos, val, {}, "reciprocal", pos_b, 1.0),
+                          "Input 'flags' has the unknown flag 'reciprocal'; allowed: 'directed', 'uniform'.");
     }
     SECTION("use_kernel")
     {
-        CHECK_THROWS_AS(quadriga_lib::sos_val(spatial_freq, phase, pos, val, {}, 1.0, "reciprocal", 3), std::invalid_argument);
-        CHECK_THROWS_AS(quadriga_lib::sos_val(spatial_freq, phase, pos, val, {}, 1.0, "reciprocal", -1), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::sos_val(spatial_freq, phase, pos, val, {}, {}, {}, 1.0, 3), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::sos_val(spatial_freq, phase, pos, val, {}, {}, {}, 1.0, -1), std::invalid_argument);
     }
     SECTION("a kernel that is not available")
     {
         // Runs in a build without AVX2 or on a CPU without it; with AVX2 the same call must work
         if (!has_avx2())
-            CHECK_THROWS_AS(quadriga_lib::sos_val(spatial_freq, phase, pos, val, {}, 1.0, "reciprocal", 2), std::invalid_argument);
+            CHECK_THROWS_AS(quadriga_lib::sos_val(spatial_freq, phase, pos, val, {}, {}, {}, 1.0, 2), std::invalid_argument);
         else
-            CHECK_NOTHROW(quadriga_lib::sos_val(spatial_freq, phase, pos, val, {}, 1.0, "reciprocal", 2));
+            CHECK_NOTHROW(quadriga_lib::sos_val(spatial_freq, phase, pos, val, {}, {}, {}, 1.0, 2));
     }
     SECTION("a failed call leaves the output untouched")
     {
@@ -703,7 +710,7 @@ TEST_CASE("sos_val - input validation")
         CHECK_THROWS_AS(quadriga_lib::sos_val(f, phase, pos, f), std::invalid_argument);
         CHECK_THROWS_AS(quadriga_lib::sos_val(spatial_freq, ph, pos, ph), std::invalid_argument);
         CHECK_THROWS_AS(quadriga_lib::sos_val(spatial_freq, phase, p, p), std::invalid_argument);
-        CHECK_THROWS_AS(quadriga_lib::sos_val(spatial_freq, phase, pos, pb, pb), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::sos_val(spatial_freq, phase, pos, pb, {}, {}, pb), std::invalid_argument);
         CHECK(arma::approx_equal(f, spatial_freq, "absdiff", 0.0));
         CHECK(arma::approx_equal(ph, phase, "absdiff", 0.0));
         CHECK(arma::approx_equal(p, pos, "absdiff", 0.0));
@@ -731,15 +738,15 @@ TEST_CASE("sos_val - an output that shares only part of the memory of an input t
     arma::mat pos = rnd(40, 3, -20.0, 20.0, 63), pos_b = pos + 1.0;
 
     arma::mat ref_recip, ref_plain;
-    quadriga_lib::sos_val<double>(spatial_freq, phase, pos, ref_recip, pos_b);
-    quadriga_lib::sos_val<double>(spatial_freq, phase, pos, ref_plain, pos_b, 1.5, {});
+    quadriga_lib::sos_val<double>(spatial_freq, phase, pos, ref_recip, {}, {}, pos_b);
+    quadriga_lib::sos_val<double>(spatial_freq, phase, pos, ref_plain, {}, "directed", pos_b, 1.5);
 
     SECTION("val on column 1 of pos, every device mode")
     {
         arma::mat p = pos;
         arma::mat v(p.colptr(1), 40, 1, false, true);
-        CHECK_THROWS_AS(quadriga_lib::sos_val<double>(spatial_freq, phase, p, v, pos_b), std::invalid_argument);
-        CHECK_THROWS_AS(quadriga_lib::sos_val<double>(spatial_freq, phase, p, v, pos_b, 1.5, {}), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::sos_val<double>(spatial_freq, phase, p, v, {}, {}, pos_b), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::sos_val<double>(spatial_freq, phase, p, v, {}, "directed", pos_b, 1.5), std::invalid_argument);
         CHECK_THROWS_AS(quadriga_lib::sos_val<double>(spatial_freq, phase, p, v), std::invalid_argument);
         CHECK(arma::approx_equal(p, pos, "absdiff", 0.0));
     }
@@ -749,7 +756,7 @@ TEST_CASE("sos_val - an output that shares only part of the memory of an input t
         arma::vec block(165);
         std::copy(pos_b.begin(), pos_b.end(), block.begin() + 45);
         arma::mat pb(block.memptr() + 45, 40, 3, false, true), v(block.memptr() + 10, 40, 1, false, true);
-        CHECK_THROWS_AS(quadriga_lib::sos_val<double>(spatial_freq, phase, pos, v, pb), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::sos_val<double>(spatial_freq, phase, pos, v, {}, {}, pb), std::invalid_argument);
         CHECK(arma::approx_equal(pb, pos_b, "absdiff", 0.0));
     }
     SECTION("each input in turn")
@@ -757,10 +764,10 @@ TEST_CASE("sos_val - an output that shares only part of the memory of an input t
         // A one-element output on the last element of each input (one position: 'val' is [1, 1])
         arma::mat f = spatial_freq, ph = phase, pb = pos_b, p1 = pos.row(0), pb1 = pos_b.row(0);
         arma::mat vf(f.memptr() + f.n_elem - 1, 1, 1, false, true), vph(ph.memptr() + ph.n_elem - 1, 1, 1, false, true);
-        CHECK_THROWS_AS(quadriga_lib::sos_val<double>(f, phase, p1, vf, pb1), std::invalid_argument);
-        CHECK_THROWS_AS(quadriga_lib::sos_val<double>(spatial_freq, ph, p1, vph, pb1), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::sos_val<double>(f, phase, p1, vf, {}, {}, pb1), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::sos_val<double>(spatial_freq, ph, p1, vph, {}, {}, pb1), std::invalid_argument);
         arma::mat vpb(pb.memptr() + 70, 40, 1, false, true);
-        CHECK_THROWS_AS(quadriga_lib::sos_val<double>(spatial_freq, phase, pos, vpb, pb), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::sos_val<double>(spatial_freq, phase, pos, vpb, {}, {}, pb), std::invalid_argument);
         CHECK(arma::approx_equal(f, spatial_freq, "absdiff", 0.0));
         CHECK(arma::approx_equal(ph, phase, "absdiff", 0.0));
         CHECK(arma::approx_equal(pb, pos_b, "absdiff", 0.0));
@@ -772,7 +779,7 @@ TEST_CASE("sos_val - an output that shares only part of the memory of an input t
         std::string msg;
         try
         {
-            quadriga_lib::sos_val<double>(spatial_freq, phase, p, v, pos_b);
+            quadriga_lib::sos_val<double>(spatial_freq, phase, p, v, {}, {}, pos_b);
         }
         catch (const std::invalid_argument &e)
         {
@@ -785,7 +792,7 @@ TEST_CASE("sos_val - an output that shares only part of the memory of an input t
         arma::fmat ff = arma::conv_to<arma::fmat>::from(spatial_freq), phf = arma::conv_to<arma::fmat>::from(phase);
         arma::fmat pf = arma::conv_to<arma::fmat>::from(pos), pbf = arma::conv_to<arma::fmat>::from(pos_b), keep = pf;
         arma::fmat v(pf.colptr(1), 40, 1, false, true);
-        CHECK_THROWS_AS(quadriga_lib::sos_val<float>(ff, phf, pf, v, pbf), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::sos_val<float>(ff, phf, pf, v, {}, {}, pbf), std::invalid_argument);
         CHECK(arma::approx_equal(pf, keep, "absdiff", 0.0f));
     }
     SECTION("memory next to an input is accepted")
@@ -796,9 +803,9 @@ TEST_CASE("sos_val - an output that shares only part of the memory of an input t
         std::copy(pos_b.begin(), pos_b.end(), block.begin() + 160);
         arma::mat p(block.memptr(), 40, 3, false, true), pb(block.memptr() + 160, 40, 3, false, true);
         arma::mat v(block.memptr() + 120, 40, 1, false, true);
-        REQUIRE_NOTHROW(quadriga_lib::sos_val<double>(spatial_freq, phase, p, v, pb));
+        REQUIRE_NOTHROW(quadriga_lib::sos_val<double>(spatial_freq, phase, p, v, {}, {}, pb));
         CHECK(arma::approx_equal(v, ref_recip, "absdiff", 0.0));
-        REQUIRE_NOTHROW(quadriga_lib::sos_val<double>(spatial_freq, phase, p, v, pb, 1.5, {}));
+        REQUIRE_NOTHROW(quadriga_lib::sos_val<double>(spatial_freq, phase, p, v, {}, "directed", pb, 1.5));
         CHECK(arma::approx_equal(v, ref_plain, "absdiff", 0.0));
         CHECK(arma::approx_equal(p, pos, "absdiff", 0.0));
         CHECK(arma::approx_equal(pb, pos_b, "absdiff", 0.0));
@@ -814,8 +821,8 @@ TEST_CASE("sos_val - a NaN or Inf coordinate gives NaN at that position only")
     for (int kernel = 1; kernel <= (has_avx2() ? 2 : 1); ++kernel)
     {
         arma::mat ref, val;
-        quadriga_lib::sos_val(spatial_freq, phase, pos, ref, {}, 1.0, "reciprocal", kernel);
-        quadriga_lib::sos_val(spatial_freq, phase, bad, val, {}, 1.0, "reciprocal", kernel);
+        quadriga_lib::sos_val(spatial_freq, phase, pos, ref, {}, {}, {}, 1.0, kernel);
+        quadriga_lib::sos_val(spatial_freq, phase, bad, val, {}, {}, {}, 1.0, kernel);
         REQUIRE(val.n_rows == 19);
         REQUIRE(val.n_cols == 5);
         arma::uword n_nan = 0, n_same = 0;
@@ -852,8 +859,8 @@ TEST_CASE("sos_val - the AVX2 kernel stays within its bound up to 1e9 periods fr
     for (double offset : {1e8, 1e9, 1e10})
     {
         arma::mat pos = rnd(64, 3, -50.0, 50.0, 55) + offset, a, b;
-        quadriga_lib::sos_val(spatial_freq, phase, pos, a, {}, 1.0, "reciprocal", 1);
-        quadriga_lib::sos_val(spatial_freq, phase, pos, b, {}, 1.0, "reciprocal", 2);
+        quadriga_lib::sos_val(spatial_freq, phase, pos, a, {}, {}, {}, 1.0, 1);
+        quadriga_lib::sos_val(spatial_freq, phase, pos, b, {}, {}, {}, 1.0, 2);
         REQUIRE(a.n_elem == 256);
         double mx = arma::abs(a - b).max();
         QD_DIAG("%.0e,%.0e,%.3e\n", offset, 0.1 * offset, mx);
@@ -874,9 +881,9 @@ TEST_CASE("sos_val - the AVX2 kernel stays within its bound for the largest pres
     for (double d : {10.0, 1.0})
     {
         arma::mat spatial_freq, phase = rnd(1024, 6, -pi, pi, 56), pos = rnd(200, 3, -500.0, 500.0, 57), a, b;
-        spatial_freq = quadriga_lib::sos_preset("Comb1024", (arma::vec *)nullptr, (arma::vec *)nullptr, d);
-        quadriga_lib::sos_val(spatial_freq, phase, pos, a, {}, 1.0, "reciprocal", 1);
-        quadriga_lib::sos_val(spatial_freq, phase, pos, b, {}, 1.0, "reciprocal", 2);
+        spatial_freq = quadriga_lib::sos_preset("Comb1024", d);
+        quadriga_lib::sos_val(spatial_freq, phase, pos, a, {}, {}, {}, 1.0, 1);
+        quadriga_lib::sos_val(spatial_freq, phase, pos, b, {}, {}, {}, 1.0, 2);
         REQUIRE(a.n_elem == 1200);
         double mx = arma::abs(a - b).max();
         QD_DIAG("%.0f,%.3e\n", d, mx);
@@ -903,8 +910,8 @@ TEST_CASE("sos_val - two devices with different numbers of position columns equa
                     for (arma::uword c = cb; c < 3; ++c)
                         pb_pad.col(c).zeros();
                     arma::mat pa = pa3.cols(0, ca - 1), pb = pb3.cols(0, cb - 1), val, ref;
-                    quadriga_lib::sos_val(spatial_freq, phase, pa, val, pb, mode == 2 ? 0.7 : 1.0, qdt_flags({{"reciprocal", mode == 1}}), kernel);
-                    quadriga_lib::sos_val(spatial_freq, phase, pa_pad, ref, pb_pad, mode == 2 ? 0.7 : 1.0, qdt_flags({{"reciprocal", mode == 1}}), kernel);
+                    quadriga_lib::sos_val(spatial_freq, phase, pa, val, {}, qdt_flags({{"directed", mode != 1}}), pb, mode == 2 ? 0.7 : 1.0, kernel);
+                    quadriga_lib::sos_val(spatial_freq, phase, pa_pad, ref, {}, qdt_flags({{"directed", mode != 1}}), pb_pad, mode == 2 ? 0.7 : 1.0, kernel);
                     INFO("kernel " << kernel << ", mode " << mode << ", columns " << ca << " and " << cb);
                     REQUIRE(val.n_rows == 13);
                     CHECK(arma::abs(ref).max() > 0.3);
@@ -933,18 +940,18 @@ TEST_CASE("sos_val - the float instantiation is the double computation on the fl
                 arma::mat vd;
                 if (mode == 0)
                 {
-                    quadriga_lib::sos_val(ff, pf, paf, vf, {}, 1.0f, qdt_flags({{"reciprocal", true}, {"uniform", uniform}}), kernel);
-                    quadriga_lib::sos_val(fd, pd, pad, vd, {}, 1.0, qdt_flags({{"reciprocal", true}, {"uniform", uniform}}), kernel);
+                    quadriga_lib::sos_val(ff, pf, paf, vf, {}, qdt_flags({{"uniform", uniform}}), {}, 1.0f, kernel);
+                    quadriga_lib::sos_val(fd, pd, pad, vd, {}, qdt_flags({{"uniform", uniform}}), {}, 1.0, kernel);
                 }
                 else if (mode == 1)
                 {
-                    quadriga_lib::sos_val(ff, pf, paf, vf, pbpf, 1.0, qdt_flags({{"reciprocal", true}, {"uniform", uniform}}), kernel);
-                    quadriga_lib::sos_val(fd, pd, pad, vd, pbpd, 1.0, qdt_flags({{"reciprocal", true}, {"uniform", uniform}}), kernel);
+                    quadriga_lib::sos_val(ff, pf, paf, vf, {}, qdt_flags({{"uniform", uniform}}), pbpf, 1.0, kernel);
+                    quadriga_lib::sos_val(fd, pd, pad, vd, {}, qdt_flags({{"uniform", uniform}}), pbpd, 1.0, kernel);
                 }
                 else
                 {
-                    quadriga_lib::sos_val(ff, pf, paf, vf, pbpf, scale_f, qdt_flags({{"uniform", uniform}}), kernel);
-                    quadriga_lib::sos_val(fd, pd, pad, vd, pbpd, (double)scale_f, qdt_flags({{"uniform", uniform}}), kernel);
+                    quadriga_lib::sos_val(ff, pf, paf, vf, {}, qdt_flags({{"directed", true}, {"uniform", uniform}}), pbpf, scale_f, kernel);
+                    quadriga_lib::sos_val(fd, pd, pad, vd, {}, qdt_flags({{"directed", true}, {"uniform", uniform}}), pbpd, (double)scale_f, kernel);
                 }
                 REQUIRE(vf.n_rows == 21);
                 REQUIRE(vf.n_cols == 4);
@@ -970,7 +977,7 @@ TEST_CASE("sos_val - the value of a generator does not depend on the number of g
         for (arma::uword g = 0; g < 18; ++g)
         {
             arma::mat one, ph = phase.col(g);
-            quadriga_lib::sos_val(spatial_freq, ph, pos, one, {}, 1.0, "reciprocal", kernel);
+            quadriga_lib::sos_val(spatial_freq, ph, pos, one, {}, {}, {}, 1.0, kernel);
             REQUIRE(one.n_rows == 300);
             single.col(g) = one;
         }
@@ -980,7 +987,7 @@ TEST_CASE("sos_val - the value of a generator does not depend on the number of g
         for (arma::uword n_gen = 1; n_gen <= 18; ++n_gen)
         {
             arma::mat val, ph = phase.cols(0, n_gen - 1);
-            quadriga_lib::sos_val(spatial_freq, ph, pos, val, {}, 1.0, "reciprocal", kernel);
+            quadriga_lib::sos_val(spatial_freq, ph, pos, val, {}, {}, {}, 1.0, kernel);
             REQUIRE(val.n_cols == n_gen);
             n_equal += arma::approx_equal(val, single.cols(0, n_gen - 1), "absdiff", 0.0) ? 1 : 0;
         }
@@ -998,12 +1005,12 @@ TEST_CASE("sos_val - two devices: a link decorrelates when one device moves away
     // that), plus a sampling error of 0.022, so |corr| < 0.2. The sum of two one-device fields gives (1 + 0.37)/2 =
     // 0.68 for L1 and 0.5 for L2 and L3. L5: both devices moved 20 m, the product of the two ACFs exp(-2) = 0.135
     // (within 0.1); the sum gives 0.37.
-    const arma::mat F = quadriga_lib::sos_preset<double>("Exp256", nullptr, nullptr, 20.0);
+    const arma::mat F = quadriga_lib::sos_preset<double>("Exp256", 20.0);
     const arma::mat P = quadriga_lib::sos_init<double>(F.n_rows, 2000, 3);
     const arma::mat rx = {{500.0, 0.0, 0.0}, {520.0, 0.0, 0.0}, {1500.0, 0.0, 0.0}, {500.0, 0.0, 0.0}, {1500.0, 0.0, 0.0}, {520.0, 0.0, 0.0}};
     const arma::mat tx = {{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}, {1000.0, 0.0, 0.0}, {1000.0, 0.0, 0.0}, {0.0, 20.0, 0.0}};
     arma::mat val;
-    quadriga_lib::sos_val(F, P, rx, val, tx);
+    quadriga_lib::sos_val(F, P, rx, val, {}, {}, tx);
     auto corr = [&](arma::uword k)
     { return arma::as_scalar(arma::cor(arma::vec(val.row(0).t()), arma::vec(val.row(k).t()))); };
     QD_DIAG("\n# diag: sos_val two devices, correlation with L0: L1 %.3f, L2 %.3f, L3 %.3f, L4 %.3f, L5 %.3f\n", corr(1), corr(2), corr(3), corr(4), corr(5));
@@ -1022,11 +1029,205 @@ TEST_CASE("sos_val - reciprocal two devices give NaN where the normalisation is 
     for (int kernel = 1; kernel <= (has_avx2() ? 2 : 1); ++kernel)
     {
         arma::mat val;
-        quadriga_lib::sos_val(spatial_freq, phase, pa, val, pb, 1.0, "reciprocal", kernel);
+        quadriga_lib::sos_val(spatial_freq, phase, pa, val, {}, {}, pb, 1.0, kernel);
         INFO("kernel " << kernel);
         CHECK(val.row(0).has_nan());
         CHECK(val.row(1).is_finite());
     }
     arma::mat ph = phase;
-    CHECK_THROWS_AS(quadriga_lib::sos_remove_bias(spatial_freq, ph, pa, pb), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::sos_remove_bias(spatial_freq, ph, pa, {}, {}, pb), std::invalid_argument);
+}
+
+TEST_CASE("sos_val - two devices without flags are reciprocal")
+{
+    // No flag: the value does not change when the devices swap positions, also with "uniform" alone
+    arma::mat spatial_freq = rnd(20, 3, -0.2, 0.2, 80), phase = rnd(20, 4, -pi, pi, 81);
+    arma::mat pa = rnd(9, 3, -30.0, 30.0, 82), pb = rnd(9, 3, -30.0, 30.0, 83);
+    for (int kernel = 1; kernel <= (has_avx2() ? 2 : 1); ++kernel)
+        for (bool uniform : {false, true})
+        {
+            arma::mat v_ab, v_ba;
+            quadriga_lib::sos_val(spatial_freq, phase, pa, v_ab, {}, qdt_flags({{"uniform", uniform}}), pb, 1.0, kernel);
+            quadriga_lib::sos_val(spatial_freq, phase, pb, v_ba, {}, qdt_flags({{"uniform", uniform}}), pa, 1.0, kernel);
+            INFO("kernel " << kernel << ", uniform " << uniform);
+            REQUIRE(v_ab.n_rows == 9);
+            CHECK(v_ab.max() - v_ab.min() > 0.3);
+            CHECK(arma::approx_equal(v_ab, v_ba, "absdiff", 0.0));
+        }
+}
+
+TEST_CASE("sos_val - the flag directed gives s(pos, pos_b), which changes when the devices swap")
+{
+    arma::mat spatial_freq = rnd(20, 3, -0.2, 0.2, 84), phase = rnd(20, 3, -pi, pi, 85);
+    arma::mat pa = rnd(10, 3, -30.0, 30.0, 86), pb = rnd(10, 3, -30.0, 30.0, 87);
+    const std::vector<arma::uword> p = qd_perm(20);
+
+    arma::mat v_ab, v_ba;
+    quadriga_lib::sos_val(spatial_freq, phase, pa, v_ab, {}, "directed", pb, 1.0, 1);
+    quadriga_lib::sos_val(spatial_freq, phase, pb, v_ba, {}, "directed", pa, 1.0, 1);
+    REQUIRE(v_ab.n_rows == 10);
+    REQUIRE(v_ab.n_cols == 3);
+    double max_err = 0.0;
+    for (arma::uword q = 0; q < 10; ++q)
+        for (arma::uword g = 0; g < 3; ++g)
+            max_err = std::max(max_err, std::abs(v_ab(q, g) - ref_s2(spatial_freq, phase, g, pa, pb, q, p, 1.0)));
+    CHECK(max_err < 1e-12);
+    CHECK(arma::abs(v_ab - v_ba).max() > 0.3);
+
+    // One device: "directed" has no effect
+    arma::mat one, one_d;
+    quadriga_lib::sos_val(spatial_freq, phase, pa, one, {}, {}, {}, 1.0, 1);
+    quadriga_lib::sos_val(spatial_freq, phase, pa, one_d, {}, "directed", {}, 1.0, 1);
+    CHECK(arma::approx_equal(one, one_d, "absdiff", 0.0));
+}
+
+TEST_CASE("sos_val - a decorr_ratio other than 1 is directed with or without the flag")
+{
+    arma::mat spatial_freq = rnd(20, 3, -0.2, 0.2, 88), phase = rnd(20, 3, -pi, pi, 89);
+    arma::mat pa = rnd(10, 3, -30.0, 30.0, 90), pb = rnd(10, 3, -30.0, 30.0, 91);
+    const std::vector<arma::uword> p = qd_perm(20);
+
+    arma::mat v, v_d;
+    REQUIRE_NOTHROW(quadriga_lib::sos_val(spatial_freq, phase, pa, v, {}, {}, pb, 2.0, 1));
+    REQUIRE_NOTHROW(quadriga_lib::sos_val(spatial_freq, phase, pa, v_d, {}, "directed", pb, 2.0, 1));
+    CHECK(arma::approx_equal(v, v_d, "absdiff", 0.0));
+    double max_err = 0.0;
+    for (arma::uword q = 0; q < 10; ++q)
+        for (arma::uword g = 0; g < 3; ++g)
+            max_err = std::max(max_err, std::abs(v(q, g) - ref_s2(spatial_freq, phase, g, pa, pb, q, p, 2.0)));
+    CHECK(max_err < 1e-12);
+    CHECK(arma::abs(v).max() > 0.3);
+}
+
+namespace
+{
+    // Rotation matrix Rz(a)·Ry(b)·Rx(c), typed here
+    arma::mat rot_zyx(double a, double b, double c)
+    {
+        arma::mat Rz = {{std::cos(a), -std::sin(a), 0.0}, {std::sin(a), std::cos(a), 0.0}, {0.0, 0.0, 1.0}};
+        arma::mat Ry = {{std::cos(b), 0.0, std::sin(b)}, {0.0, 1.0, 0.0}, {-std::sin(b), 0.0, std::cos(b)}};
+        arma::mat Rx = {{1.0, 0.0, 0.0}, {0.0, std::cos(c), -std::sin(c)}, {0.0, std::sin(c), std::cos(c)}};
+        arma::mat R(3, 3, arma::fill::zeros), T(3, 3, arma::fill::zeros);
+        for (arma::uword i = 0; i < 3; ++i)
+            for (arma::uword j = 0; j < 3; ++j)
+                for (arma::uword k = 0; k < 3; ++k)
+                    T(i, j) += Rz(i, k) * Ry(k, j);
+        for (arma::uword i = 0; i < 3; ++i)
+            for (arma::uword j = 0; j < 3; ++j)
+                for (arma::uword k = 0; k < 3; ++k)
+                    R(i, j) += T(i, k) * Rx(k, j);
+        return R;
+    }
+
+    // spatial_freq * R.t() as a plain loop (the tests are linked without BLAS)
+    arma::mat rotate_freq(const arma::mat &f, const arma::mat &R)
+    {
+        arma::mat out(f.n_rows, 3, arma::fill::zeros);
+        for (arma::uword n = 0; n < f.n_rows; ++n)
+            for (arma::uword i = 0; i < 3; ++i)
+                for (arma::uword k = 0; k < 3; ++k)
+                    out(n, i) += f(n, k) * R(i, k);
+        return out;
+    }
+}
+
+TEST_CASE("sos_val - sos_rotation gives the values of the rotated spatial frequencies")
+{
+    // Oracle: sos_val without rotation on spatial_freq * R.t(), computed here. Both use the GENERIC kernel in double.
+    // The rotated frequencies of the library and of the oracle may differ by about one rounding (another order of the
+    // products); with |f| < 0.6 / m and |x| < 50 m this changes each argument 2·pi·f·x by less than 1e-13 rad, and the
+    // sum of N terms of amplitude sqrt(2/N) by less than sqrt(2·N)·1e-13 (1.2e-12 for N = 64), also after the
+    // reciprocal normalization (factor up to about 2). Bound 1e-11.
+    const arma::mat F = rnd(64, 3, -0.3, 0.3, 501), ph = rnd(64, 3, -pi, pi, 502);
+    const arma::mat pa = rnd(20, 3, -30.0, 30.0, 503), pb = rnd(20, 3, -30.0, 30.0, 504);
+    const arma::mat R = rot_zyx(0.7, -0.4, 1.9), FR = rotate_freq(F, R);
+
+    arma::mat val, ref, plain;
+    SECTION("one device")
+    {
+        quadriga_lib::sos_val(F, ph, pa, val, R, {}, {}, 1.0, 1);
+        quadriga_lib::sos_val(FR, ph, pa, ref, {}, {}, {}, 1.0, 1);
+        quadriga_lib::sos_val(F, ph, pa, plain, {}, {}, {}, 1.0, 1);
+        CHECK(arma::abs(val - ref).max() < 1e-11);
+        CHECK(arma::abs(val - plain).max() > 0.1); // The rotation changes the values
+
+        // Uniform values and the automatic kernel (AVX2 where available: within twice the kernel bound)
+        quadriga_lib::sos_val(F, ph, pa, val, R, "uniform", {}, 1.0, 1);
+        quadriga_lib::sos_val(FR, ph, pa, ref, {}, "uniform", {}, 1.0, 1);
+        CHECK(arma::abs(val - ref).max() < 1e-11);
+        quadriga_lib::sos_val(F, ph, pa, val, R);
+        quadriga_lib::sos_val(FR, ph, pa, ref);
+        CHECK(arma::abs(val - ref).max() < 2.0 * tol_avx2(64));
+    }
+    SECTION("two devices")
+    {
+        for (int mode = 0; mode < 3; ++mode) // reciprocal, directed, decorr_ratio 2
+        {
+            const quadriga_lib::flag_list fl = (mode == 1) ? quadriga_lib::flag_list("directed") : quadriga_lib::flag_list();
+            const double ratio = (mode == 2) ? 2.0 : 1.0;
+            INFO("mode " << mode);
+            quadriga_lib::sos_val(F, ph, pa, val, R, fl, pb, ratio, 1);
+            quadriga_lib::sos_val(FR, ph, pa, ref, {}, fl, pb, ratio, 1);
+            quadriga_lib::sos_val(F, ph, pa, plain, {}, fl, pb, ratio, 1);
+            REQUIRE(val.n_rows == 20);
+            REQUIRE(val.n_cols == 3);
+            CHECK(arma::abs(val - ref).max() < 1e-11);
+            CHECK(arma::abs(val - plain).max() > 0.1);
+        }
+    }
+    SECTION("float")
+    {
+        // The float instantiation computes in double from the float inputs and rounds the result
+        const arma::fmat Ff = arma::conv_to<arma::fmat>::from(F), phf = arma::conv_to<arma::fmat>::from(ph);
+        const arma::fmat paf = arma::conv_to<arma::fmat>::from(pa), Rf = arma::conv_to<arma::fmat>::from(R);
+        arma::fmat vf;
+        quadriga_lib::sos_val(Ff, phf, paf, vf, Rf, {}, {}, 1.0, 1);
+        quadriga_lib::sos_val(arma::conv_to<arma::mat>::from(Ff), arma::conv_to<arma::mat>::from(phf), arma::conv_to<arma::mat>::from(paf), val,
+                              arma::conv_to<arma::mat>::from(Rf), {}, {}, 1.0, 1);
+        CHECK(arma::abs(arma::conv_to<arma::mat>::from(vf) - val).max() < 1e-5);
+    }
+}
+
+TEST_CASE("sos_val - sos_rotation input validation")
+{
+    const arma::mat F = rnd(10, 3, -0.3, 0.3, 511), ph = rnd(10, 2, -pi, pi, 512);
+    const arma::mat pos = rnd(5, 3, -20.0, 20.0, 513), pos_b = rnd(5, 3, -20.0, 20.0, 514);
+    const arma::mat R = rot_zyx(0.3, 0.2, -1.1);
+    const std::string msg = "Input 'sos_rotation' must be a finite 3x3 matrix or empty.";
+    arma::mat val;
+
+    arma::mat r32 = R.cols(0, 1), r23 = R.rows(0, 1), r91 = arma::vectorise(R), rnan = R, rinf = R;
+    rnan(1, 2) = arma::datum::nan, rinf(0, 0) = -arma::datum::inf;
+    for (const arma::mat *bad : {&r32, &r23, &r91, &rnan, &rinf})
+    {
+        CHECK_THROWS_WITH(quadriga_lib::sos_val(F, ph, pos, val, *bad), msg);
+        CHECK_THROWS_WITH(quadriga_lib::sos_val(F, ph, pos, val, *bad, {}, pos_b), msg);
+    }
+    const arma::mat F2 = F.cols(0, 1), F1 = F.col(0), p1 = pos.col(0);
+    CHECK_THROWS_WITH(quadriga_lib::sos_val(F2, ph, p1, val, R), "Input 'sos_rotation' requires 'spatial_freq' with 3 columns.");
+    CHECK_THROWS_WITH(quadriga_lib::sos_val(F1, ph, p1, val, R), "Input 'sos_rotation' requires 'spatial_freq' with 3 columns.");
+
+    // A failed call leaves the output untouched
+    arma::mat keep(2, 2);
+    keep.fill(7.0);
+    CHECK_THROWS_AS(quadriga_lib::sos_val(F, ph, pos, keep, rnan), std::invalid_argument);
+    CHECK(keep.n_rows == 2);
+    CHECK(keep(1, 1) == 7.0);
+
+    // Empty means the frequencies as given; a finite matrix that is not a rotation is accepted
+    arma::mat ref, val2;
+    quadriga_lib::sos_val(F, ph, pos, ref, {}, {}, {}, 1.0, 1);
+    quadriga_lib::sos_val(F, ph, pos, val, arma::mat(), {}, {}, 1.0, 1);
+    CHECK(arma::abs(val - ref).max() < 1e-11);
+    arma::mat M(3, 3, arma::fill::zeros), F_scaled = F;
+    M(0, 0) = 2.0, M(1, 1) = 1.0, M(2, 2) = 0.5;
+    F_scaled.col(0) *= 2.0, F_scaled.col(2) *= 0.5;
+    quadriga_lib::sos_val(F, ph, pos, val, M, {}, {}, 1.0, 1);
+    quadriga_lib::sos_val(F_scaled, ph, pos, val2, {}, {}, {}, 1.0, 1);
+    CHECK(arma::abs(val - val2).max() < 1e-11);
+
+    // The output cannot be the rotation
+    arma::mat r = R, ph1 = ph.col(0), pos3 = pos.rows(0, 2);
+    CHECK_THROWS_AS(quadriga_lib::sos_val(F, ph1, pos3, r, r), std::invalid_argument);
+    CHECK(arma::approx_equal(r, R, "absdiff", 0.0));
 }

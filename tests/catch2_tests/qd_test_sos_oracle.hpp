@@ -5,7 +5,7 @@
 // Oracles and helpers of the phase-set tests (test_gbsm_phases_*.cpp), independent of the functions under test:
 //  - qd_ref_sos: the sum of sinusoids sqrt(2/N) · sum_n cos( 2·pi · F(n,:)·x + phi(n) + off(n) ), typed here
 //  - qd_unif: the Uniform map 0.5·erfc(-v/sqrt(2))
-//  - qd_preset / qd_acf_at: frequencies and ACF table of sos_preset, the ACF interpolated linearly by sos_acfi
+//  - qd_preset / qd_acf_at: frequencies and ACF table of sos_preset, the ACF interpolated linearly by sos_acf_interp
 //  - qd_floor_offset: floor offsets 2·pi·k·n/N + psi_b(n), k = q mod N, b = q div N, psi_0 = 0, psi_b(n) = 2·pi·u_n
 //    with u_n from the raw outputs x_n of std::mt19937_64 seeded with b: u_n = (x_n >> 11)·2^-53
 //  - qd_perm / qd_ref_sos2 / qd_ref_dual: the fixed permutation of the two-device generator of sos_val (Sattolo's
@@ -95,14 +95,14 @@ struct qd_preset_tab
 static inline qd_preset_tab qd_preset(const std::string &preset, double d)
 {
     qd_preset_tab t;
-    t.F = quadriga_lib::sos_preset<double>(preset, &t.acf, &t.dist, d);
+    t.F = quadriga_lib::sos_preset<double>(preset, d, &t.acf, &t.dist);
     return t;
 }
 
 static inline double qd_acf_at(const qd_preset_tab &t, double D)
 {
     arma::vec v;
-    v = quadriga_lib::sos_acfi<double>(t.acf, t.dist, arma::vec{D});
+    v = quadriga_lib::sos_acf_interp<double>(t.acf, t.dist, arma::vec{D});
     return v(0);
 }
 

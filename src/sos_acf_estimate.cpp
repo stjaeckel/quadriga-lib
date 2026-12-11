@@ -21,36 +21,26 @@ struct qd_sos_pair
 };
 
 /*!SECTION
-Sum-of-sinusoids random number generator
+Sum-of-sinusoids random fields
 SECTION!*/
 
 /*!MD
 # sos_acf_estimate
 Monte-Carlo estimate of the ACF of one generator
 
-- Estimates the autocorrelation function (ACF) of one realization of a generator from its values at random
-  positions, without using the spatial frequencies other than through [[sos_val]]
-- Draws `2·n_pos` positions, uniformly in a cube with half edge `0.4·max(bins)` around the origin, evaluates
-  the generator there, and for each distance bin computes the mean of the product of the two values of all
-  position pairs whose distance falls into the bin. This uses the zero mean and unit variance of the generator,
-  so the estimate is not limited to [-1, 1]
-- Positions: a matrix `[2·n_pos, 3]` is filled column by column (all x, then all y, then all z) with
-  `( 2·u - 1 ) · 0.4·max(bins)`, where `u` comes from the random stream described in [[sos_init]]
-- Bin `n` covers the distances from the midpoint between `bins(n-1)` and `bins(n)` (excluded) to the midpoint
-  between `bins(n)` and `bins(n+1)` (included). The first bin starts at 1e-5 m, the last bin ends half a mean
-  bin spacing above `bins(end)`
-- Bins with fewer than 6 pairs return NaN in `acf_est` and `dist_est`; `acf_est_dual` applies the limit to its own pairs
-- `acf_est_dual`: the same for two devices, reciprocal as in [[sos_val]]. The first `n_pos` positions are the
-  first device, the second `n_pos` positions the second device, and the value of a link is [[sos_val]] with both
-  positions. Two links form a pair if the distances between their first devices and between their second devices
-  fall into the same bin; for the two-device generator of [[sos_val]] the estimate approximates the square of
-  the ACF
-- The estimate describes one realization and scatters around the ACF of the sinusoids, by about 0.25 at one
-  decorrelation distance when `max(bins)` is 5 decorrelation distances; the mean over many realizations (phases)
-  approaches that ACF
-- The pairs are searched in parallel and added in a fixed order; the result does not depend on the number
-  of threads. Run time and memory: `2·n_pos^2` pairs for one device, at most 36 MB for the pairs of a block
-  of rows
+- Estimates the ACF of one realization of a generator from its values at `2·n_pos` random positions in a cube with the
+  half edge `0.4 · max(bins)` around the origin. For each distance bin, the estimate is the mean of the product of the
+  two values of all position pairs in the bin. This uses the zero mean and unit variance of the generator, so the
+  estimate is not limited to [-1, 1].
+- Bin `i` reaches from the midpoint between `bins(i-1)` and `bins(i)` (excluded) to the midpoint between `bins(i)` and
+  `bins(i+1)` (included). The first bin starts at 1e-5 m, and the last ends half a mean bin spacing above the last bin
+  center.
+- `acf_est_dual` is the same estimate for the reciprocal value of two devices ([[sos_val]]). The first `n_pos`
+  positions belong to the first device and the others to the second, and two links form a pair if the distances
+  between their first devices and between their second devices fall into the same bin. This estimate approximates the
+  square of the ACF.
+- The estimate scatters around the ACF of the sinusoids, by about 0.25 at one decorrelation distance when `max(bins)`
+  is 5 decorrelation distances. The mean over many realizations approaches that ACF.
 
 ## Declaration:
 ```
@@ -59,18 +49,18 @@ arma::Col<dtype> quadriga_lib::sos_acf_estimate(
     const arma::Col<dtype> &sos_phase,
     const arma::Col<dtype> &bins,
     arma::uword n_pos,
+    arma::sword seed = -1,
     arma::Col<dtype> *dist_est = nullptr,
-    arma::Col<dtype> *acf_est_dual = nullptr,
-    arma::sword seed = -1);
+    arma::Col<dtype> *acf_est_dual = nullptr);
 ```
 
 ## Inputs:
-- **`spatial_freq`** — Spatial frequencies in [1/m]; `[n_sin, 3]`
-- **`sos_phase`** — Phases of the generator in [rad]; `[n_sin]`
-- **`bins`** — Bin centers in [m]; must be >= 0, increase strictly and be finite; at least 2 elements;
-  `[n_bin]`
+- **`spatial_freq`** — Spatial frequencies in [1/m], one row per sinusoid (from [[sos_preset]] or [[sos_generate]]);
+  `[n_sin, 3]`
+- **`sos_phase`** — SOS phases of one generator in [rad] (from [[sos_init]]); `[n_sin]`
+- **`bins`** — Bin centers in [m]; must be >= 0, increase strictly and be finite; at least 2 elements; `[n_bin]`
 - **`n_pos`** — Number of random positions per device; must be > 1
-- **`seed`** *(optional)* — Seed for the positions; must be >= -1; `-1` seeds from the system random device
+- **`seed`** *(optional)* — Seed of the positions; must be >= -1; -1 seeds from the system random device
 
 ## Outputs:
 - **`dist_est`** *(optional)* — Mean distance of the pairs in each bin in [m]; `[n_bin]`
@@ -79,9 +69,13 @@ arma::Col<dtype> quadriga_lib::sos_acf_estimate(
 ## Returns:
 - Estimated ACF `acf_est`; `[n_bin]`
 
+## Notes:
+- **Empty bins**: bins with fewer than 6 pairs give NaN in `acf_est` and `dist_est`. `acf_est_dual` counts its own
+  pairs.
+- **Cost**: one device has `2·n_pos^2` pairs. The GENERIC kernel is used, so the result does not depend on the CPU.
+
 ## See also:
 - [[sos_acf_approx]] (ACF of the sinusoids in closed form)
-- [[sos_val]] (evaluation of the generator)
 MD!*/
 
 template <typename dtype>
@@ -89,9 +83,9 @@ arma::Col<dtype> quadriga_lib::sos_acf_estimate(const arma::Mat<dtype> &spatial_
                                                 const arma::Col<dtype> &phase,
                                                 const arma::Col<dtype> &bins,
                                                 arma::uword n_pos,
+                                                arma::sword seed,
                                                 arma::Col<dtype> *dist_est,
-                                                arma::Col<dtype> *acf_est_dual,
-                                                arma::sword seed)
+                                                arma::Col<dtype> *acf_est_dual)
 {
     if (spatial_freq.n_elem == 0)
         throw std::invalid_argument("Input 'spatial_freq' cannot be empty.");
@@ -170,7 +164,7 @@ arma::Col<dtype> quadriga_lib::sos_acf_estimate(const arma::Mat<dtype> &spatial_
     // The GENERIC kernel is used: this is an offline tool and its result should not depend on the CPU
     const arma::mat freq_d = arma::conv_to<arma::mat>::from(spatial_freq), phase_d = arma::conv_to<arma::mat>::from(phase);
     arma::mat val;
-    quadriga_lib::sos_val<double>(freq_d, phase_d, pos, val, {}, 1.0, "reciprocal", 1);
+    quadriga_lib::sos_val<double>(freq_d, phase_d, pos, val, {}, {}, {}, 1.0, 1);
 
     // Sums over all pairs (i, j > i) of the first n_rows positions. Finding the pairs of a row (distance and
     // bin) is the expensive part and runs in parallel for a block of rows, each row writing its pairs to its
@@ -233,7 +227,7 @@ arma::Col<dtype> quadriga_lib::sos_acf_estimate(const arma::Mat<dtype> &spatial_
     if (acf_est_dual != nullptr)
     {
         const arma::mat pos_a = pos.rows(0, n_pos - 1), pos_b = pos.rows(n_pos, n_all - 1);
-        quadriga_lib::sos_val<double>(freq_d, phase_d, pos_a, val, pos_b, 1.0, "reciprocal", 1);
+        quadriga_lib::sos_val<double>(freq_d, phase_d, pos_a, val, {}, {}, pos_b, 1.0, 1);
 
         pv = val.memptr();
         pair_sums(n_pos, true, acc);
@@ -250,6 +244,6 @@ arma::Col<dtype> quadriga_lib::sos_acf_estimate(const arma::Mat<dtype> &spatial_
 }
 
 template arma::Col<float> quadriga_lib::sos_acf_estimate(const arma::Mat<float> &spatial_freq, const arma::Col<float> &phase, const arma::Col<float> &bins, arma::uword n_pos,
-                                                         arma::Col<float> *dist_est, arma::Col<float> *acf_est_dual, arma::sword seed);
+                                                         arma::sword seed, arma::Col<float> *dist_est, arma::Col<float> *acf_est_dual);
 template arma::Col<double> quadriga_lib::sos_acf_estimate(const arma::Mat<double> &spatial_freq, const arma::Col<double> &phase, const arma::Col<double> &bins, arma::uword n_pos,
-                                                          arma::Col<double> *dist_est, arma::Col<double> *acf_est_dual, arma::sword seed);
+                                                          arma::sword seed, arma::Col<double> *dist_est, arma::Col<double> *acf_est_dual);

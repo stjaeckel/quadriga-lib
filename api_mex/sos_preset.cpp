@@ -7,31 +7,23 @@
 #include "qd_helpers_mex.hpp"
 
 /*!SECTION
-Sum-of-sinusoids random number generator
+Sum-of-sinusoids random fields
 SECTION!*/
 
 /*!MD
 # SOS_PRESET
 Spatial frequencies and ACF of a predefined sum-of-sinusoids generator
 
-- Returns a precomputed spatial-frequency table for [[sos_val]] together with the autocorrelation
-  function (ACF) it was fitted to
-- Presets: 'Exp128', 'Exp256', 'Exp512', 'Exp1024', 'Gauss128', 'Gauss256', 'Gauss512',
-  'Gauss1024', 'Comb128', 'Comb256', 'Comb512', 'Comb1024'. The number is the number of
-  sinusoids, `n_sin`. The name is matched exactly, including upper and lower case
-- ACF types, with the distance `D` and the decorrelation distance `d`: `Exp`: `R = exp( -D/d )`;
-  `Gauss`: `R = exp( -(D/d)^2 )`; `Comb`: `Gauss` for `D <= d`, `Exp` beyond.
-  All three have `R(d) = exp(-1)`
-- The sinusoids reach this ACF only approximately: at `D = d` their direction-averaged ACF is
-  0.39 to 0.41 instead of `exp(-1)` = 0.37 for the Comb tables and Exp128, so it falls to `exp(-1)`
-  about 5 to 8 % beyond `d`; for the other tables within 2.5 % of `d`
-- The ACF is returned as a table with 200 samples from 0 to `4.975·d` in steps of `0.025·d`
-- The tables are stored for `d = 10 m`. For another decorrelation distance the distances are
-  multiplied by `d/10` and the spatial frequencies by `10/d`
-- All tables are 3-dimensional and can be used with positions of 1, 2 or 3 columns
-- No sinusoid has a wavelength above 20 decorrelation distances. The ACF of the tables stays near
-  zero beyond the fitted range, and the mean of the generator over a large area is not offset by
-  sinusoids of nearly zero spatial frequency
+- Returns precomputed spatial frequencies for the decorrelation distance $d_c$, together with the target ACF they were
+  fitted to.
+- A preset name is the ACF type `Exp`, `Gauss` or `Comb` followed by the number of sinusoids `n_sin` (128, 256, 512 or
+  1024), e.g. `'Comb256'`. Upper and lower case must match.
+- At the distance $D$, the target ACF is $e^{-D/d_c}$ for `Exp` and $e^{-(D/d_c)^2}$ for `Gauss`. `Comb` follows
+  `Gauss` up to $D = d_c$ and `Exp` beyond. All three are $e^{-1}$ at $D = d_c$.
+- Each doubling of `n_sin` doubles the computing time and lowers the mean squared error of the ACF by 3 to 5 dB.
+  [[sos_calc_mse]] reports an $\text{MSE}_{dB}$ of -27, -31, -34 and -38 dB for `Exp128` to `Exp1024`, and -31, -36,
+  -40 and -42 dB for `Comb128` to `Comb1024`. `Comb256` is a good default; take a larger table if the shape of the ACF
+  matters, and a smaller one if speed does.
 
 ## Usage:
 ```
@@ -39,18 +31,32 @@ Spatial frequencies and ACF of a predefined sum-of-sinusoids generator
 ```
 
 ## Inputs:
-- **`name`** — Name of the preset, e.g. 'Comb256'; string
-- **`dist_decorr`** — Decorrelation distance; must be > 0; default: 10
+- **`name`** — Name of the preset, e.g. `'Comb256'`; string
+- **`dist_decorr`** — Decorrelation distance $d_c$ in [m]; must be > 0; default: 10
 
 ## Outputs:
-- **`spatial_freq`** — Spatial frequencies; `[n_sin, 3]`
-- **`acf`** — Target ACF; `[200, 1]`
-- **`dist`** — Sample points of the ACF; `[200, 1]`
+- **`spatial_freq`** — Spatial frequencies in [1/m] (used by [[sos_val]] and [[sos_map]] after the rotation of
+  [[sos_init]]); `[n_sin, 3]`
+- **`acf`** — Target ACF at the distances `dist` (used by [[sos_calc_mse]], [[sos_acf_interp]]); `[200, 1]`
+- **`dist`** — Distances of the target ACF in [m], from 0 to $4.975\, d_c$ in steps of $0.025\, d_c$; `[200, 1]`
+
+## Notes:
+- **Dimensions**: the tables are 3-dimensional and work with positions of 1, 2 or 3 columns.
+- **Fit at the decorrelation distance**: at $D = d_c$, the direction-averaged ACF of the sinusoids is 0.39 to 0.41
+  instead of $e^{-1} \approx 0.37$ for the `Comb` tables and `Exp128`, so it falls to $e^{-1}$ 5 to 8 % beyond $d_c$.
+  For the other tables it does so within 2.5 % of $d_c$.
+- **Beyond the largest distance of the target ACF**: no sinusoid has a wavelength above 20 decorrelation distances.
+  The direction-averaged ACF therefore stays near 0 (its magnitude is below 0.015 at 10, 20, 50 and 100 decorrelation
+  distances), and the mean over a large area is not offset. One realization keeps a residual
+  ([section intro](mex_api.html#sec-sum-of-sinusoids-random-fields)).
+- **How the tables were made**: [[sos_generate]] with the 200-sample target ACF for $d_c$ = 10 m,
+  `sizes = [n_sin, 3, 300]`, `fit = [0.005, 15 / 49.75]`, no flags, and the seeds 39, 3, 2, 5 (`Exp`), 13, 32, 6, 21
+  (`Gauss`) and 13, 25, 37, 47 (`Comb`) for 128 to 1024 sinusoids. Sinusoid $n$ points in direction $n$ of the spiral
+  lattice of [[sos_calc_mse]]. The tables are stored for 10 m and scaled by $10 / d_c$.
 
 ## See also:
-- [[sos_init]] (random phases for the generator)
-- [[sos_val]] (evaluation)
-- [[sos_generate]] (spatial frequencies for other ACFs)
+- [[sos_init]] (SOS phases and rotation for the generators)
+- [[sos_generate]] (spatial frequencies for other target ACFs)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
@@ -74,7 +80,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     arma::vec *p_acf = acf.empty() ? nullptr : &acf;
     arma::vec *p_dist = dist.empty() ? nullptr : &dist;
 
-    CALL_QD(spatial_freq = quadriga_lib::sos_preset<double>(name, p_acf, p_dist, dist_decorr));
+    CALL_QD(spatial_freq = quadriga_lib::sos_preset<double>(name, dist_decorr, p_acf, p_dist));
 
     plhs[0] = qd_mex_copy2matlab(&spatial_freq);
 }

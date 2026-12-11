@@ -7,21 +7,18 @@
 #include "qd_helpers_mex.hpp"
 
 /*!SECTION
-Sum-of-sinusoids random number generator
+Sum-of-sinusoids random fields
 SECTION!*/
 
 /*!MD
 # SOS_ACF_2D
 Target ACF on a 2-D grid
 
-- Evaluates a rotationally symmetric autocorrelation function (ACF), given as a table over the
-  distance, on a square grid
-- Grid axis: from `-2·Dmax` to `2·Dmax` with the spacing of `dist`, where `Dmax` is the last sample
-  point; `n_grid = 4·n_acf - 3`, the center is element `2·n_acf - 1`
-- Linear interpolation of the table at the radial distance; 0 at radial distances above `Dmax`
-- The result is the reference for [[sos_acf_approx]]
-- Equally spaced means that every sample point lies within 1e-4 of the step from its place on
-  the regular axis
+- Evaluates a rotationally symmetric target ACF on a square grid by linear interpolation at the radial distance.
+  Beyond the last distance $D_{max}$ of the target ACF, the value is 0.
+- The grid axis runs from $-2 D_{max}$ to $2 D_{max}$ with the spacing of `dist`. It has `n_grid = 4·n_acf - 3`
+  points, and its center is element `2·n_acf - 1`.
+- The result is the reference for [[sos_acf_approx]].
 
 ## Usage:
 ```
@@ -29,16 +26,16 @@ Target ACF on a 2-D grid
 ```
 
 ## Inputs:
-- **`acf`** — Target ACF; at least 2 elements; `[n_acf]`
-- **`dist`** — Sample points of the ACF; must start at 0, be equally spaced and finite; `[n_acf]`
+- **`acf`** — Target ACF at the distances `dist` (e.g. from [[sos_preset]]); at least 2 elements; `[n_acf]`
+- **`dist`** — Distances of the target ACF in [m]; must start at 0, be equally spaced and finite; `[n_acf]`
 
 ## Outputs:
-- **`acf_2d`** — ACF on the grid; `[n_grid, n_grid]`
-- **`dist_2d`** — Grid axis; `[n_grid, 1]`
+- **`acf_2d`** — Target ACF on the grid; `[n_grid, n_grid]`
+- **`dist_2d`** — Grid axis in [m]; `[n_grid, 1]`
 
 ## See also:
-- [[sos_acf_approx]] (ACF produced by a set of sinusoids on the same grid)
-- [[sos_calc_mse]] (difference between the two)
+- [[sos_acf_approx]] (ACF of the sinusoids on the same grid)
+- [[sos_calc_mse]] (mean squared error between the two)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])

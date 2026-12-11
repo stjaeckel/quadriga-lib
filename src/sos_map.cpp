@@ -4,6 +4,7 @@
 
 #include "quadriga_sos.hpp"
 #include "qd_helpers_shared.hpp"
+#include "qd_helpers_sos.hpp"
 
 #include <cstdint>
 #include <cstring>
@@ -11,24 +12,17 @@
 #include <vector>
 
 /*!SECTION
-Sum-of-sinusoids random number generator
+Sum-of-sinusoids random fields
 SECTION!*/
 
 /*!MD
 # sos_map
 Spatially correlated random values on a regular grid
 
-- Evaluates the generators of [[sos_val]] for one device at all combinations of the grid vectors
-- Output in meshgrid order: element `(iy, ix, iz)` of a cube belongs to the position `{x(ix), y(iy), z(iz)}`
-- One cube per generator, i.e. per column of `sos_phase`
-- The number of grid vectors given must not exceed the number of columns of `spatial_freq`; an omitted or empty
-  `y` or `z` means a single sample at 0 on that axis
-- `z` can be given without `y` if `spatial_freq` has 3 columns
-- The values are those of [[sos_val]] at the grid points, bit for bit; kernels, accuracy and the Uniform
-  mapping are described there
-- Cubes of the correct size keep their memory. If they lie one after the other in memory (one block of
-  `n_gen` cubes, as the MATLAB and Python interfaces allocate it), the values are computed in place;
-  otherwise they are computed in a matrix `[ny·nx·nz, n_gen]` and copied
+- Evaluates generators for one device at all combinations of the grid vectors. The values are those of [[sos_val]] at
+  the grid points.
+- The result holds one cube per generator in meshgrid order: element `(iy, ix, iz)` belongs to the position
+  `{x(ix), y(iy), z(iz)}`.
 
 ## Declaration:
 ```
@@ -37,30 +31,40 @@ void quadriga_lib::sos_map(
     const arma::Mat<dtype> &sos_phase,
     const double_list &x,
     std::vector<arma::Cube<dtype>> &map,
+    const arma::Mat<dtype> &sos_rotation = {},
+    const flag_list &flags = {},
     const double_list &y = {},
     const double_list &z = {},
-    const flag_list &flags = {},
     int use_kernel = 0);
 ```
 
 ## Inputs:
-- **`spatial_freq`** — Spatial frequencies in [1/m]; `n_dim` = 1, 2 or 3; `[n_sin, n_dim]`
-- **`sos_phase`** — Phases in [rad]; one column per generator; `[n_sin, n_gen]`
+- **`spatial_freq`** — Spatial frequencies in [1/m], one row per sinusoid (from [[sos_preset]] or [[sos_generate]]);
+  `n_dim` = 1, 2 or 3; `[n_sin, n_dim]`
+- **`sos_phase`** — SOS phases in [rad], one column per generator (from [[sos_init]]); `[n_sin, n_gen]`
 - **`x`** — Grid points on the x-axis in [m]; `[nx]`
-- **`y`** *(optional)* — Grid points on the y-axis in [m]; requires `n_dim >= 2`; omitted = one sample at 0,
-  `ny = 1`; `[ny]`
-- **`z`** *(optional)* — Grid points on the z-axis in [m]; requires `n_dim = 3`; omitted = one sample at 0,
-  `nz = 1`; `[nz]`
+- **`sos_rotation`** *(optional)* — Random rotation of the spatial frequencies (from [[sos_init]]); applied as
+  `spatial_freq * sos_rotation.t()`; omitted or empty means the spatial frequencies are used as given; requires 3
+  columns of `spatial_freq`; `[3, 3]`
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
-  - `"uniform"`: values Uniform between 0 and 1; without it, Normal(0,1)
-- **`use_kernel`** *(optional)* — Compute kernel: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2;
-  throws if the requested kernel is unavailable
+  - `"uniform"`: values Uniform between 0 and 1 instead of Normal(0,1), as in [[sos_val]]
+- **`y`** *(optional)* — Grid points on the y-axis in [m]; requires `n_dim >= 2`; omitted or empty means one sample at
+  0; `[ny]`
+- **`z`** *(optional)* — Grid points on the z-axis in [m]; requires `n_dim = 3`, also without `y`; omitted or empty
+  means one sample at 0; `[nz]`
+- **`use_kernel`** *(optional)* — Compute kernel ([usage notes](cpp_api.html#sec-general-usage-notes)): 0 = auto, 1 =
+  GENERIC, 2 = AVX2
 
 ## Output:
-- **`map`** — Values; vector of length `n_gen` with one cube of size `[ny, nx, nz]` per generator
+- **`map`** — Values; one cube `[ny, nx, nz]` per generator; `[n_gen]`
+
+## Notes:
+- **Memory**: cubes of the right size keep their memory. If they lie one after the other in memory (one block, as the
+  MATLAB and Python interfaces allocate it), the values are computed in place. Otherwise they are computed in a matrix
+  `[ny·nx·nz, n_gen]` and copied.
 
 ## See also:
-- [[sos_val]] (evaluation at arbitrary positions, two devices)
+- [[sos_val]] (evaluation at given positions and for two devices)
 MD!*/
 
 template <typename dtype>
@@ -68,9 +72,10 @@ void quadriga_lib::sos_map(const arma::Mat<dtype> &spatial_freq,
                            const arma::Mat<dtype> &phase,
                            const double_list &x_in,
                            std::vector<arma::Cube<dtype>> &map,
+                           const arma::Mat<dtype> &sos_rotation,
+                           const flag_list &flags,
                            const double_list &y_in,
                            const double_list &z_in,
-                           const flag_list &flags,
                            int use_kernel)
 {
     const arma::Col<dtype> x = x_in.as<dtype>();
@@ -94,7 +99,8 @@ void quadriga_lib::sos_map(const arma::Mat<dtype> &spatial_freq,
         throw std::invalid_argument("Input 'y' requires 'spatial_freq' to have at least 2 columns.");
     if (has_z && spatial_freq.n_cols < 3)
         throw std::invalid_argument("Input 'z' requires 'spatial_freq' to have 3 columns.");
-    qd_kernel_auto_avx2(use_kernel); // Checks the selector here; sos_val selects the kernel
+    qd_sos_rotate_freq(spatial_freq, sos_rotation); // Checks the rotation here; sos_val rotates
+    qd_kernel_auto_avx2(use_kernel);                // Checks the selector here; sos_val selects the kernel
 
     const arma::uword nx = x.n_elem, ny = has_y ? y.n_elem : 1, nz = has_z ? z.n_elem : 1, n_gen = phase.n_cols;
 
@@ -114,7 +120,7 @@ void quadriga_lib::sos_map(const arma::Mat<dtype> &spatial_freq,
             }
 
     for (const auto &cube : map)
-        qd_check_alias(&cube, "map", &spatial_freq, &phase); // The grids are copies, an output cannot overwrite them
+        qd_check_alias(&cube, "map", &spatial_freq, &phase, &sos_rotation); // The grids are copies, an output cannot overwrite them
 
     if (map.size() != n_gen)
         map.resize(n_gen);
@@ -130,12 +136,12 @@ void quadriga_lib::sos_map(const arma::Mat<dtype> &spatial_freq,
     if (one_block)
     {
         arma::Mat<dtype> val(map[0].memptr(), n_pos, n_gen, false, true);
-        quadriga_lib::sos_val<dtype>(spatial_freq, phase, pos, val, {}, 1.0, flags, use_kernel);
+        quadriga_lib::sos_val<dtype>(spatial_freq, phase, pos, val, sos_rotation, flags, {}, 1.0, use_kernel);
     }
     else
     {
         arma::Mat<dtype> val;
-        quadriga_lib::sos_val<dtype>(spatial_freq, phase, pos, val, {}, 1.0, flags, use_kernel);
+        quadriga_lib::sos_val<dtype>(spatial_freq, phase, pos, val, sos_rotation, flags, {}, 1.0, use_kernel);
         const long long n_gen_ll = (long long)n_gen;
 #pragma omp parallel for if (n_pos * n_gen > 65536)
         for (long long g = 0; g < n_gen_ll; ++g)
@@ -144,6 +150,6 @@ void quadriga_lib::sos_map(const arma::Mat<dtype> &spatial_freq,
 }
 
 template void quadriga_lib::sos_map(const arma::Mat<float> &spatial_freq, const arma::Mat<float> &phase, const double_list &x, std::vector<arma::Cube<float>> &map,
-                                    const double_list &y, const double_list &z, const flag_list &flags, int use_kernel);
+                                    const arma::Mat<float> &sos_rotation, const flag_list &flags, const double_list &y, const double_list &z, int use_kernel);
 template void quadriga_lib::sos_map(const arma::Mat<double> &spatial_freq, const arma::Mat<double> &phase, const double_list &x, std::vector<arma::Cube<double>> &map,
-                                    const double_list &y, const double_list &z, const flag_list &flags, int use_kernel);
+                                    const arma::Mat<double> &sos_rotation, const flag_list &flags, const double_list &y, const double_list &z, int use_kernel);

@@ -836,8 +836,8 @@ namespace qd_layout
             arma::mat rot, val;
             const arma::mat ph = quadriga_lib::sos_init<double>(freq10.n_rows, 1, seed, &rot);
             const arma::mat f = freq10 * rot.t() * (10.0 / d);
-            const quadriga_lib::flag_list fl = uniform ? quadriga_lib::flag_list{"uniform"} : quadriga_lib::flag_list{}; // not "reciprocal": product ACF
-            quadriga_lib::sos_val<double>(f, ph, xy, val, moving ? vt : arma::mat(), 1.0, fl);
+            const quadriga_lib::flag_list fl = uniform ? quadriga_lib::flag_list{"directed", "uniform"} : quadriga_lib::flag_list{"directed"}; // not reciprocal: product ACF
+            quadriga_lib::sos_val<double>(f, ph, xy, val, {}, fl, moving ? vt : arma::mat(), 1.0);
             return arma::vec(val.col(0));
         };
         for (arma::uword k = 0; k < n_blk; ++k)

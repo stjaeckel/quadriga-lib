@@ -2167,8 +2167,7 @@ arma::mat blk_oracle(long long master, const arma::vec &v, const std::string &st
         arma::mat rot, val;
         const arma::mat ph = quadriga_lib::sos_init<double>(f10.n_rows, 1, qd_layout_oracle_seed(master, "blockage|" + std::to_string(k) + "|" + p + "|" + state), &rot);
         const arma::mat sf = f10 * rot.t() * (10.0 / v[6]);
-        quadriga_lib::sos_val<double>(sf, ph, arma::mat{{x, y}}, val, time ? arma::mat(1, 1, arma::fill::value(v[7] * t)) : arma::mat(), 1.0,
-                                      uniform ? quadriga_lib::flag_list{"uniform"} : quadriga_lib::flag_list{});
+        quadriga_lib::sos_val<double>(sf, ph, arma::mat{{x, y}}, val, {}, uniform ? quadriga_lib::flag_list{"directed", "uniform"} : quadriga_lib::flag_list{"directed"}, time ? arma::mat(1, 1, arma::fill::value(v[7] * t)) : arma::mat(), 1.0);
         return val(0, 0);
     };
     arma::mat B(5, n);

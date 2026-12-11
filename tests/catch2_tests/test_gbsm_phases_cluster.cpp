@@ -34,7 +34,7 @@
 //  - dual mobility: qd_ref_dual, the two-device value of sos_val: self-mirrored columns reciprocal at (R, T); a pair
 //    (c, m), owner o = min(c, m), the plain two-device sum of the owner at (R, T) for c = o and at (T, R) for the
 //    partner, phases of the owner (all columns share SC_lambda, so the scale is 1)
-//    interpolated linearly by sos_acfi, D the horizontal Tx-Rx distance
+//    interpolated linearly by sos_acf_interp, D the horizontal Tx-Rx distance
 //  - statistics: Normal(0,1), Uniform(0,1), the ACF table of sos_preset; for Uniform columns the Pearson
 //    correlation (6/pi)·asin(rho/2) of two Uniform values whose Normal values have the correlation rho
 // Tolerances of gbsm_draw ("cluster") values: the sinusoids are evaluated with the AVX2 kernel where available

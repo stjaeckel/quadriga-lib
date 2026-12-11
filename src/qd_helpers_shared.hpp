@@ -500,7 +500,7 @@ static inline void qd_rng_shuffle(std::mt19937_64 &rng, T *x, size_t n)
 // Used by:
 // - los_probability.cpp (los_probability)
 // - path_loss.cpp (path_loss)
-// - sos_acfi.cpp (sos_acfi)
+// - sos_acf_interp.cpp (sos_acf_interp)
 // - ssf_clusters.cpp (qd_ssf_tr)
 static inline double qd_interp_linear(const double *y, const double *x, size_t n, double x0)
 {

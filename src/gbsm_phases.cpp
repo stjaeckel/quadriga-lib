@@ -214,7 +214,7 @@ namespace
             {
                 lambda.push_back(gen[g].lambda);
                 freq.emplace_back();
-                freq[t] = quadriga_lib::sos_preset<double>(preset, nullptr, nullptr, gen[g].lambda);
+                freq[t] = quadriga_lib::sos_preset<double>(preset, gen[g].lambda);
                 if (!rotation.is_empty())
                     freq[t] = freq[t] * rotation.t();
             }
@@ -253,7 +253,7 @@ namespace
     {
         arma::uword owner; // Generator whose phases and Rx table define the field
         bool swapped;      // true: evaluated with R and T exchanged (partner of the owner)
-        double scale;      // spatial_freq_scale_b of sos_val: Rx-side over Tx-side decorrelation distance of the owner
+        double scale;      // decorr_ratio of sos_val: Rx-side over Tx-side decorrelation distance of the owner
         bool reciprocal;   // reciprocal mode of sos_val
     };
 
@@ -375,7 +375,7 @@ namespace
                     if (group_of[g] == k)
                         cols.push_back(g);
                 const qd_gbsm_dual &md = mode[group_first[k]];
-                const quadriga_lib::flag_list md_flags = md.reciprocal ? quadriga_lib::flag_list("reciprocal") : quadriga_lib::flag_list();
+                const quadriga_lib::flag_list md_flags = md.reciprocal ? quadriga_lib::flag_list() : quadriga_lib::flag_list("directed");
 
                 arma::mat ph(n_sin, cols.size());
                 for (arma::uword i = 0; i < (arma::uword)cols.size(); ++i)
@@ -387,11 +387,11 @@ namespace
 
                 arma::mat v;
                 if (!dual)
-                    quadriga_lib::sos_val<double>(freq[tab[md.owner]], ph, Rf, v, {}, 1.0, "reciprocal", 0);
+                    quadriga_lib::sos_val<double>(freq[tab[md.owner]], ph, Rf, v, {}, {}, {}, 1.0, 0);
                 else if (md.swapped)
-                    quadriga_lib::sos_val<double>(freq[tab[md.owner]], ph, Tf, v, Rf, md.scale, md_flags, 0);
+                    quadriga_lib::sos_val<double>(freq[tab[md.owner]], ph, Tf, v, {}, md_flags, Rf, md.scale, 0);
                 else
-                    quadriga_lib::sos_val<double>(freq[tab[md.owner]], ph, Rf, v, Tf, md.scale, md_flags, 0);
+                    quadriga_lib::sos_val<double>(freq[tab[md.owner]], ph, Rf, v, {}, md_flags, Tf, md.scale, 0);
 
                 for (arma::uword i = 0; i < (arma::uword)cols.size(); ++i)
                 {
@@ -451,8 +451,7 @@ namespace
             for (arma::uword i = 0; i < (arma::uword)cols.size(); ++i)
                 ph.col(i) = P0.col(cols[i]);
             if (dual)
-                quadriga_lib::sos_remove_bias<double>(freq[tab[g0]], ph, R, T, m0.scale,
-                                                      m0.reciprocal ? quadriga_lib::flag_list("reciprocal") : quadriga_lib::flag_list());
+                quadriga_lib::sos_remove_bias<double>(freq[tab[g0]], ph, R, {}, m0.reciprocal ? quadriga_lib::flag_list() : quadriga_lib::flag_list("directed"), T, m0.scale);
             else
                 quadriga_lib::sos_remove_bias<double>(freq[tab[g0]], ph, R);
             for (arma::uword i = 0; i < (arma::uword)cols.size(); ++i)
@@ -525,9 +524,10 @@ arma::cube quadriga_lib::gbsm_init(
   mode all on floor 0) to 0, so the mean LSPs of a drop do not vary from drop to drop; with `"dual"`, columns 4 (ASA)
   and 6 (ESA), the ASD and ESD fields with Tx and Rx exchanged, are not corrected
 - **Rotation** (`sos_rotation` requested): the random rotation of the spatial frequencies that [[sos_init]] draws for
-  the seed of the set, one for all generators of the set; without it, far-apart links keep a correlation residual of rms
-  `1/sqrt(2·n_sin)` that is the same in every drop (see [[sos_init]]). The bias removal uses the rotated frequencies, so
-  pass the same `sos_rotation` to [[gbsm_draw]]
+  the seed of the set, one for all generators of the set; without it, far-apart links keep a correlation residual of
+  rms `1/sqrt(2·n_sin)` that is the same in every drop
+  ([SOS section intro](cpp_api.html#sec-sum-of-sinusoids-random-fields)). The bias removal uses the rotated
+  frequencies, so pass the same `sos_rotation` to [[gbsm_draw]]
 - **Sample correlation**: within one drop, the columns of a set keep a sample cross-correlation of rms about
   `1/sqrt(2·n_sin)` (0.04 for 256 sinusoids, also with the rotation), so the inter-LSP correlations of one drop of
   3000 links differ from those of the conf file by about 0.04 rms, single pairs by up to about 0.15; this averages out
@@ -647,8 +647,8 @@ arma::cube quadriga_lib::gbsm_init(const std::unordered_map<std::string, double>
 Evaluate a random set at the links: spatially correlated random values
 
 - Second step of the random values of the GBSM: evaluates the SOS phases of [[gbsm_init]] at the link positions, one
-  column per generator, as [[sos_val]] with the frequencies turned by `sos_rotation`. Nearby links get similar values,
-  links far apart independent ones; the sets and their columns are listed in [[random_sets]]
+  column per generator, as [[sos_val]] with `sos_rotation`. Nearby links get similar values, links far apart
+  independent ones; the sets and their columns are listed in [[random_sets]]
 - The value of a link depends neither on the other links nor on the other columns; without the flag `"dual"` not on
   `tx_pos`
 - 2D mode (default, as in the TR): the values are correlated in the x-y plane, and links on different floors get

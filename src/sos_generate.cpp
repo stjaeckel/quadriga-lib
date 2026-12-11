@@ -14,144 +14,144 @@
 #include <vector>
 
 /*!SECTION
-Sum-of-sinusoids random number generator
+Sum-of-sinusoids random fields
 SECTION!*/
 
 /*!MD
 # sos_generate
 Find the spatial frequencies of a sum-of-sinusoids generator for a given ACF
 
-- Searches `n_sin` spatial frequencies such that the autocorrelation function (ACF) of the sinusoids,
-  `R(dx) = (1/n_sin) · sum_n cos( 2·pi · f_n·dx )`, approximates the target ACF in all directions
-- Each sinusoid has a fixed direction and a signed spatial frequency along it. `n_dim = 1`: no direction;
-  `n_dim = 2`: directions on the half circle; `n_dim = 3`: directions on the upper hemisphere.
-  The flag `"regular"` places them regularly (equally spaced azimuth, spiral lattice, as the test directions
-  of [[sos_calc_mse]]); without it, they are drawn at random
-- Iteration: in each pass every sinusoid is re-fitted once. Its spatial frequency is chosen to fit the residual between
-  the target and the contribution of all other sinusoids along its own direction: coarse search over a grid with a
-  spacing of `0.1 / max(dist)`, then a step refinement; with the tail term (see below), a second refinement starts at
-  the current spatial frequency. The new spatial frequency is kept only if the cost decreases, i.e. the mean squared
-  error over the test directions plus the tail term. The iteration stops after a pass that changes nothing or lowers the
-  cost by less than a factor of 1e-6 (1e-3 with the tail term), or after 1000 passes
-- The flag `"random"` starts from uniformly random spatial frequencies; without it, the set is built up sinusoid by
-  sinusoid in the first pass
-- Sinusoids with nearly the same spatial frequency look alike inside the range of `dist`, but add up beyond it, and the
-  values stay correlated there (see `acf_tail` of [[sos_calc_mse]])
-- `n_dim = 1`: the tail term `tail_weight · mean( R(dx)^2 )`, with `dx` from `max(dist)` to `50·max(dist)`, lets
-  the ACF fall to an rms of about `1/sqrt( 2·n_sin )`. Set `tail_weight = 0` for targets that stay correlated
-  beyond the range, e.g. periodic ones or ones with a constant part. `spatial_freq_min` does not help here:
-  sinusoids can collect at this limit
-- The tail term increases the error inside the range, with the largest relative increase for smooth targets such
-  as Gaussian or Bessel (Jakes) ACFs. A smaller `tail_weight` usually reduces this increase, but leaves more
-  correlation beyond the range
-- `n_dim = 2, 3`: sinusoids with a spatial frequency near zero keep the ACF above zero at all larger distances. To
-  prevent this, set `spatial_freq_min`; the tables of [[sos_preset]] use `0.05 / d` with the decorrelation distance `d`
-- Use enough test directions: with few (e.g. 10) the result fits those directions and is worse in
-  others; the tables of [[sos_preset]] were made with 300
-- `spatial_freq_min` and `spatial_freq_max` limit the magnitude of the spatial frequency along the direction of each
-  sinusoid; by default there is no lower limit, and the upper limit is `15 / max(dist)`
-- The search grid has `( spatial_freq_max - spatial_freq_min ) · max(dist) / 0.1 + 1` points, and its cosines are stored for
-  all sample points. It must not have more than 100000 points (the default has 151), which limits
-  `spatial_freq_max - spatial_freq_min` to less than `10000 / max(dist)`
-- The function runs on one thread
-- `test_dir` and the reported error use the same test directions as [[sos_calc_mse]] with the same `n_dir`
-- All computations are done in double precision for both instantiations
-- A seed >= 0 makes the result repeatable on one platform. The search takes accept/reject decisions, so a
-  difference in the last bit of the input or of the math library can lead to another table of equivalent
-  quality
+- Fits `n_sin` spatial frequencies so that the ACF of the sinusoids
+  ([section intro](cpp_api.html#sec-sum-of-sinusoids-random-fields)) approximates the target ACF in all directions.
+  The target ACF should reach to about 5 decorrelation distances.
+- Each sinusoid has a fixed direction and a signed spatial frequency along it. By default, the directions lie on the
+  half circle (`n_dim = 2`) or on a spiral lattice on the upper hemisphere (`n_dim = 3`), built like the test
+  directions of [[sos_calc_mse]] with `n_sin` points. With the flag `"randdir"` they are random.
+- The fit runs in passes. In each pass, each sinusoid gets the spatial frequency that best fits the residual between
+  the target and the other sinusoids along its direction: a grid search with a spacing of `0.1 / max(dist)`, then a
+  refinement. The new spatial frequency is kept if the cost decreases. The cost is the mean squared error of the ACF
+  over the test directions ([[sos_calc_mse]]) plus the tail term. The fit stops after a pass that lowers the cost by
+  less than a factor of 1e-6 (1e-3 with the tail term), or after 1000 passes.
+- The result is used like a preset: SOS phases from [[sos_init]], values from [[sos_val]].
 
 ## Declaration:
 ```
 arma::Mat<dtype> quadriga_lib::sos_generate(
     const arma::Col<dtype> &acf,
     const arma::Col<dtype> &dist,
-    arma::uword n_sin,
-    arma::Col<dtype> *ase = nullptr,
-    arma::Mat<dtype> *test_dir = nullptr,
-    arma::uword n_dim = 3,
-    arma::uword n_dir = 10,
-    double spatial_freq_min = 0.0,
-    double spatial_freq_max = NAN,
-    double tail_weight = 0.1,
+    const uint_list &sizes,
+    const double_list &fit = {},
+    const flag_list &flags = {},
     arma::sword seed = -1,
-    const flag_list &flags = {"regular", "random"});
+    arma::Col<dtype> *mse_pass = nullptr,
+    arma::Mat<dtype> *test_dir = nullptr);
 ```
 
 ## Inputs:
-- **`acf`** — Target ACF; at least 2 elements; `[n_acf]`
-- **`dist`** — Sample points of the ACF in [m]; must start at 0, increase strictly and be finite; `[n_acf]`
-- **`n_sin`** — Number of sinusoids; must be > 0
-- **`n_dim`** *(optional)* — Number of dimensions; 1, 2 or 3
-- **`n_dir`** *(optional)* — Number of test directions; must be > 0; ignored for `n_dim = 1`
-- **`spatial_freq_min`** *(optional)* — Lower limit of the spatial-frequency magnitude in [1/m]; must be >= 0; 0 = none
-- **`spatial_freq_max`** *(optional)* — Upper limit of the spatial-frequency magnitude in [1/m]; NaN or <= 0: default
-  `15 / max(dist)`; must be larger than `spatial_freq_min`; limited by the size of the search grid, see above
-- **`tail_weight`** *(optional)* — Weight of the tail term; must be finite and >= 0; 0 = off; only used for
-  `n_dim = 1`
-- **`seed`** *(optional)* — Seed; must be >= -1; `-1` seeds from the system random device
-- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default:
-  `{"regular", "random"}`; a given list replaces the default list
-  - `"regular"`: regular directions of the sinusoids; without it, random directions
-  - `"random"`: start from random spatial frequencies; without it, build up the set sinusoid by sinusoid
+- **`acf`** — Target ACF at the distances `dist` (e.g. from [[sos_preset]]); at least 2 elements; `[n_acf]`
+- **`dist`** — Distances of the target ACF in [m]; must start at 0, increase strictly and be finite; `[n_acf]`
+- **`sizes`** — Sizes `{n_sin, n_dim, n_dir}`; 1 to 3 entries, and missing entries take their defaults
+  - `n_sin`: number of sinusoids; must be > 0
+  - `n_dim`: number of dimensions; 1, 2 or 3; default 3
+  - `n_dir`: number of test directions; must be > 0; default 10; not used for `n_dim = 1`
+- **`fit`** *(optional)* — Fit settings `{spatial_freq_min, spatial_freq_max, tail_weight}`; at most 3 entries, and
+  missing entries take their defaults
+  - `spatial_freq_min`: lower limit of the magnitude of the spatial frequencies in [1/m]; must be >= 0; default 0,
+    which means no limit
+  - `spatial_freq_max`: upper limit of the magnitude in [1/m]; must be finite or NaN; NaN or a value <= 0 selects
+    `15 / max(dist)`; the resulting limit must be larger than `spatial_freq_min`; default NaN
+  - `tail_weight`: weight of the tail term; must be finite and >= 0; 0 turns the tail term off; default 0.1; used only
+    for `n_dim = 1`
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
+  - `"randdir"`: random directions of the sinusoids instead of regular ones
+  - `"incremental"`: the first pass builds up the set sinusoid by sinusoid, instead of starting from random spatial
+    frequencies
+- **`seed`** *(optional)* — Seed of the random directions, start values and signs; must be >= -1; -1 seeds from the
+  system random device
 
 ## Outputs:
-- **`ase`** *(optional)* — Mean squared error over the test directions after each pass, linear scale; does not
-  include the tail term and may rise between passes when that is used; `[n_pass]`
-- **`test_dir`** *(optional)* — Test directions in [rad]; `[n_dir, 2]` with columns `{azimuth, elevation}`
-  for `n_dim = 3`; `[n_dir, 1]` with the azimuth for `n_dim = 2`; empty for `n_dim = 1`
+- **`mse_pass`** *(optional)* — Mean squared error of the ACF over the test directions after each pass, on a linear
+  scale and without the tail term, so it may rise between passes when the tail term is used; `[n_pass]`
+- **`test_dir`** *(optional)* — Test directions in [rad], the same as in [[sos_calc_mse]] for the same `n_dir`;
+  `[n_dir, 2]` with the columns {azimuth, elevation} for `n_dim = 3`, `[n_dir, 1]` with the azimuth for `n_dim = 2`,
+  and empty for `n_dim = 1`
 
 ## Returns:
-- Spatial frequencies `spatial_freq` in [1/m]; `[n_sin, n_dim]`
+- Spatial frequencies `spatial_freq` in [1/m] (used by [[sos_val]], [[sos_map]], [[sos_calc_mse]]); `[n_sin, n_dim]`
+
+## Notes:
+- **Low spatial frequencies**: sinusoids with nearly the same spatial frequency look alike within `dist` but add up
+  beyond it, and so do sinusoids near zero spatial frequency. The values then stay correlated beyond the largest
+  distance of the target ACF (`acf_tail` of [[sos_calc_mse]]). In 2-D and 3-D, set `spatial_freq_min`; the presets use
+  0.05 divided by the decorrelation distance.
+- **Tail term** (1-D only): `tail_weight` times the mean of $R^2$ from `max(dist)` to `50 · max(dist)`. It lets the
+  ACF fall to an rms of about $1/\sqrt{2N}$ beyond the range, but raises the error within the range, most for smooth
+  targets such as Gaussian or Bessel (Jakes) ACFs. A smaller weight raises it less but leaves more correlation beyond
+  the range. Set `tail_weight = 0` for targets that stay correlated beyond the range (periodic ones, or ones with a
+  constant part). `spatial_freq_min` does not help in 1-D, since sinusoids then collect at this limit.
+- **Test directions**: with few of them (e.g. 10), the result fits those directions and is worse in others. The
+  presets were made with 300.
+- **Search grid**: it has `( spatial_freq_max - spatial_freq_min ) · max(dist) / 0.1 + 1` points (151 by default),
+  whose cosines are stored for all distances of the target ACF. It may have at most 100000 points.
+- **Repeatability**: the function runs on one thread and computes in double precision for both instantiations.
+  A seed >= 0 makes the result repeatable on one platform. Since the search takes accept/reject decisions, a
+  difference in the last bit of the input or of the math library can give another table of the same quality.
 
 ## See also:
-- [[sos_calc_mse]] (error of a spatial-frequency table)
+- [[sos_calc_mse]] (mean squared error of the result)
 - [[sos_preset]] (precomputed tables)
 MD!*/
 
 template <typename dtype>
 arma::Mat<dtype> quadriga_lib::sos_generate(const arma::Col<dtype> &acf,
                                             const arma::Col<dtype> &dist,
-                                            arma::uword n_sin,
-                                            arma::Col<dtype> *ase,
-                                            arma::Mat<dtype> *test_dir,
-                                            arma::uword n_dim,
-                                            arma::uword n_dir,
-                                            double spatial_freq_min_in,
-                                            double spatial_freq_max_in,
-                                            double tail_weight,
+                                            const uint_list &sizes_in,
+                                            const double_list &fit_in,
+                                            const flag_list &flags,
                                             arma::sword seed,
-                                            const flag_list &flags)
+                                            arma::Col<dtype> *mse_pass,
+                                            arma::Mat<dtype> *test_dir)
 {
-    const dtype spatial_freq_min = dtype(spatial_freq_min_in);
-    const dtype spatial_freq_max = dtype(spatial_freq_max_in);
+    // sizes = {n_sin, n_dim, n_dir}, fit = {spatial_freq_min, spatial_freq_max, tail_weight}; missing trailing entries
+    // take their defaults
+    const arma::uvec &sizes = sizes_in.vec();
+    const arma::vec &fit = fit_in.vec();
+    if (sizes.n_elem == 0 || sizes.n_elem > 3)
+        throw std::invalid_argument("Input 'sizes' must have 1 to 3 entries.");
+    if (fit.n_elem > 3)
+        throw std::invalid_argument("Input 'fit' must have at most 3 entries.");
+    const arma::uword n_sin = sizes[0], n_dim = (sizes.n_elem > 1) ? sizes[1] : 3, n_dir = (sizes.n_elem > 2) ? sizes[2] : 10;
+    const double tail_weight = (fit.n_elem > 2) ? fit[2] : 0.1;
+    const dtype spatial_freq_min = dtype((fit.n_elem > 0) ? fit[0] : 0.0);
+    const dtype spatial_freq_max = dtype((fit.n_elem > 1) ? fit[1] : NAN);
     qd_sos_check_acf(acf, dist);
-    qd_check_alias(ase, "ase", &acf, &dist);
+    qd_check_alias(mse_pass, "mse_pass", &acf, &dist);
     qd_check_alias(test_dir, "test_dir", &acf, &dist);
-    qd_check_alias_outputs(ase, "ase", test_dir, "test_dir");
+    qd_check_alias_outputs(mse_pass, "mse_pass", test_dir, "test_dir");
     if (n_sin == 0)
-        throw std::invalid_argument("Input 'n_sin' cannot be 0.");
+        throw std::invalid_argument("Input 'sizes': 'n_sin' cannot be 0.");
     if (n_dim < 1 || n_dim > 3)
-        throw std::invalid_argument("Input 'n_dim' must be 1, 2 or 3.");
+        throw std::invalid_argument("Input 'sizes': 'n_dim' must be 1, 2 or 3.");
     if (n_dir == 0)
-        throw std::invalid_argument("Input 'n_dir' cannot be 0.");
+        throw std::invalid_argument("Input 'sizes': 'n_dir' cannot be 0.");
     if (!(spatial_freq_min >= (dtype)0.0) || !std::isfinite((double)spatial_freq_min))
-        throw std::invalid_argument("Input 'spatial_freq_min' must be >= 0.");
+        throw std::invalid_argument("Input 'fit': 'spatial_freq_min' must be >= 0.");
     if (std::isinf((double)spatial_freq_max))
-        throw std::invalid_argument("Input 'spatial_freq_max' must be finite or NaN.");
+        throw std::invalid_argument("Input 'fit': 'spatial_freq_max' must be finite or NaN.");
     const double d_max = (double)dist.at(dist.n_elem - 1);
     const double f_hi = (spatial_freq_max > (dtype)0.0) ? (double)spatial_freq_max : 15.0 / d_max, f_lo = (double)spatial_freq_min;
     if (!(f_hi > f_lo))
-        throw std::invalid_argument("Input 'spatial_freq_max' (or its default) must be larger than 'spatial_freq_min'.");
-    // The cosines of the search grid are stored for all sample points; the presets use 150 grid points
+        throw std::invalid_argument("Input 'fit': 'spatial_freq_max' (or its default) must be larger than 'spatial_freq_min'.");
+    // The cosines of the search grid are stored for all sample points; the presets use 148 grid points
     const double n_grid_d = std::floor((f_hi * d_max - f_lo * d_max) / 0.1 + 1.0e-9) + 1.0;
     if (!(n_grid_d <= 100000.0))
-        throw std::invalid_argument("Input 'spatial_freq_max' is too large: the search grid of ( spatial_freq_max - spatial_freq_min ) · max(dist) / 0.1 points cannot exceed 100000.");
+        throw std::invalid_argument("Input 'fit': 'spatial_freq_max' is too large: the search grid of ( spatial_freq_max - spatial_freq_min ) · max(dist) / 0.1 points cannot exceed 100000.");
     if (!(tail_weight >= 0.0) || !std::isfinite(tail_weight))
-        throw std::invalid_argument("Input 'tail_weight' must be finite and >= 0.");
+        throw std::invalid_argument("Input 'fit': 'tail_weight' must be finite and >= 0.");
     if (seed < -1)
         throw std::invalid_argument("Input 'seed' must be >= -1.");
-    flags.check({"regular", "random"});
-    const bool regular = flags.has("regular"), random = flags.has("random");
+    flags.check({"randdir", "incremental"});
+    const bool regular = !flags.has("randdir"), random = !flags.has("incremental");
 
     const arma::uword n_acf = acf.n_elem, n_test = (n_dim == 1) ? 1 : n_dir;
     const double two_pi = 6.283185307179586;
@@ -313,7 +313,7 @@ arma::Mat<dtype> quadriga_lib::sos_generate(const arma::Col<dtype> &acf,
     };
 
     // The sum and the tail term are updated incrementally, so that the tracked cost never increases
-    std::vector<double> ase_list;
+    std::vector<double> mse_list;
     rebuild_sum();
     double mse = random ? cost_of(sum_test) : std::numeric_limits<double>::infinity(), tail = 0.0;
     for (arma::uword n = 0; use_tail && n < n_sin; ++n)
@@ -413,7 +413,7 @@ arma::Mat<dtype> quadriga_lib::sos_generate(const arma::Col<dtype> &acf,
                 ++n_changed;
             }
         }
-        ase_list.push_back(mse);
+        mse_list.push_back(mse);
         converged = cost_start - cost < (use_tail ? 1.0e-3 : 1.0e-6) * cost_start;
     }
 
@@ -427,11 +427,11 @@ arma::Mat<dtype> quadriga_lib::sos_generate(const arma::Col<dtype> &acf,
             spatial_freq.at(n, 2) = (dtype)(fn[n] * uz[n] / d_max);
     }
 
-    if (ase != nullptr)
+    if (mse_pass != nullptr)
     {
-        ase->set_size(ase_list.size());
-        for (arma::uword i = 0; i < ase_list.size(); ++i)
-            ase->at(i) = (dtype)ase_list[i];
+        mse_pass->set_size(mse_list.size());
+        for (arma::uword i = 0; i < mse_list.size(); ++i)
+            mse_pass->at(i) = (dtype)mse_list[i];
     }
 
     if (test_dir != nullptr)
@@ -448,9 +448,7 @@ arma::Mat<dtype> quadriga_lib::sos_generate(const arma::Col<dtype> &acf,
     return spatial_freq;
 }
 
-template arma::Mat<float> quadriga_lib::sos_generate(const arma::Col<float> &acf, const arma::Col<float> &dist, arma::uword n_sin, arma::Col<float> *ase,
-                                                     arma::Mat<float> *test_dir, arma::uword n_dim, arma::uword n_dir, double spatial_freq_min,
-                                                     double spatial_freq_max, double tail_weight, arma::sword seed, const flag_list &flags);
-template arma::Mat<double> quadriga_lib::sos_generate(const arma::Col<double> &acf, const arma::Col<double> &dist, arma::uword n_sin, arma::Col<double> *ase,
-                                                      arma::Mat<double> *test_dir, arma::uword n_dim, arma::uword n_dir, double spatial_freq_min,
-                                                      double spatial_freq_max, double tail_weight, arma::sword seed, const flag_list &flags);
+template arma::Mat<float> quadriga_lib::sos_generate(const arma::Col<float> &acf, const arma::Col<float> &dist, const uint_list &sizes, const double_list &fit,
+                                                     const flag_list &flags, arma::sword seed, arma::Col<float> *mse_pass, arma::Mat<float> *test_dir);
+template arma::Mat<double> quadriga_lib::sos_generate(const arma::Col<double> &acf, const arma::Col<double> &dist, const uint_list &sizes, const double_list &fit,
+                                                      const flag_list &flags, arma::sword seed, arma::Col<double> *mse_pass, arma::Mat<double> *test_dir);

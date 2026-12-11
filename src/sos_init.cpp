@@ -10,26 +10,20 @@
 #include <stdexcept>
 
 /*!SECTION
-Sum-of-sinusoids random number generator
+Sum-of-sinusoids random fields
 SECTION!*/
 
 /*!MD
 # sos_init
 Draw random phases and a random rotation for a set of sum-of-sinusoids generators
 
-- Each column of `sos_phase` is one realization of the random field of a generator; see [[sos_val]]
-- Phases are uniform in the interval from -pi (included) to pi (excluded). Random stream: `std::mt19937_64` seeded with
-  `seed`; each value is `2·pi · ( u - 0.5 )`, where `u` is the upper 53 bits of one generator output divided by 2^53; no
-  distribution class of the standard library is used, so a seed >= 0 gives the same phases on all platforms
-- The matrix is filled column by column from one stream: for the same seed, column `g` does not depend on `n_gen`
-- `sos_rotation`: a random rotation, uniformly distributed over all rotations, for the spatial-frequency table of the
-  generators (`spatial_freq * sos_rotation.t()` for [[sos_val]]); drawn from a stream of its own, so the phases do not
-  depend on it. With fixed spatial frequencies the ACF of one realization keeps a residual of rms `1/sqrt(2·n_sin)`
-  beyond the fitted range, the same in every realization; with a new rotation per realization it averages out
-- For `dtype = float` the values are rounded from double; a phase that rounds to pi is returned as -pi
-- A seed stands for a set of phases and a rotation. Generators that use them with different spatial frequencies (another
-  decorrelation distance or preset) produce related fields, which are equal at the coordinate origin and correlated
-  around it; draw independent quantities as columns of one call or with different seeds
+- Draws the SOS phases of `n_gen` generators and, on request, the random rotation of their spatial frequencies
+  ([section intro](cpp_api.html#sec-sum-of-sinusoids-random-fields)).
+- The phases are uniform in $[-\pi, \pi)$. The matrix is filled column by column from one random stream, so for the
+  same seed, column `g` does not depend on `n_gen`.
+- The rotation is uniformly distributed over all rotations. It comes from a stream of its own, so the phases do not
+  depend on whether it is requested. Pass it to [[sos_val]], [[sos_map]] and [[sos_remove_bias]], which apply it as
+  `spatial_freq * sos_rotation.t()`.
 
 ## Declaration:
 ```
@@ -41,20 +35,26 @@ arma::Mat<dtype> quadriga_lib::sos_init(
 ```
 
 ## Inputs:
-- **`n_sin`** — Number of sinusoids; must be > 0
+- **`n_sin`** — Number of sinusoids per generator (the rows of the spatial frequencies); must be > 0
 - **`n_gen`** — Number of generators; must be > 0
-- **`seed`** *(optional)* — Seed of the random streams; must be >= -1; `-1` seeds from the system random device and
-  gives different values on each call
+- **`seed`** *(optional)* — Seed of the SOS phases and the rotation; must be >= -1; -1 seeds from the system random
+  device and gives new values on each call
 
 ## Output:
-- **`sos_rotation`** *(optional)* — Rotation matrix of the spatial frequencies; `[3, 3]`
+- **`sos_rotation`** *(optional)* — Rotation matrix of the spatial frequencies (used by [[sos_val]], [[sos_map]],
+  [[sos_remove_bias]]); `[3, 3]`
 
 ## Returns:
-- Phases `sos_phase` in [rad]; `[n_sin, n_gen]`
+- SOS phases `sos_phase` in [rad] (used by [[sos_val]], [[sos_map]], [[sos_remove_bias]]); `[n_sin, n_gen]`
+
+## Notes:
+- **Reproducibility**: a seed >= 0 gives the same phases on all platforms (no distribution class of the standard
+  library is used) and the same rotation within rounding. For `dtype = float` the values are rounded from double, and
+  a phase that rounds to $\pi$ is returned as $-\pi$.
 
 ## See also:
-- [[sos_val]] (evaluates the generators)
-- [[sos_preset]] (spatial frequencies that belong to the phases)
+- [[sos_preset]] (spatial frequencies the phases belong to)
+- [[sos_val]] (evaluation)
 MD!*/
 
 template <typename dtype>

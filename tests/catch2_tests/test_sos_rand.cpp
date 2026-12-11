@@ -11,7 +11,7 @@
 // Pins down: the documented composition (preset, phases, evaluation) including the assignment of phase
 // columns (one phase stream, with or without a second device), the replacement of a zero decorrelation
 // distance, the choice of the two-device mode (reciprocal for equal decorrelation distances, not reciprocal
-// with the frequency scale dist_decorr / dist_decorr_b for different ones), the mapping to Uniform and
+// with the decorr_ratio dist_decorr / dist_decorr_b for different ones), the mapping to Uniform and
 // integer values, the distributions, seeds and what a seed does and does not fix, sizes, float and double,
 // input validation.
 // It leaves the values of the generator, the tables and the phase stream to their own suites.
@@ -56,18 +56,18 @@ namespace
     {
         d_a = d_a == 0.0 ? 0.1 : d_a, d_b = d_b == 0.0 ? 0.1 : d_b;
         arma::mat spatial_freq, phase, val;
-        spatial_freq = quadriga_lib::sos_preset<double>(preset, nullptr, nullptr, d_a);
+        spatial_freq = quadriga_lib::sos_preset<double>(preset, d_a);
         // Phases: one stream, with or without a second device; the table turned by the rotation of the seed
         arma::mat rotation;
         phase = quadriga_lib::sos_init(spatial_freq.n_rows, n_gen, seed, &rotation);
         spatial_freq = spatial_freq * rotation.t();
         arma::mat ph_a = phase.col(g);
         if (pos_b.is_empty())
-            quadriga_lib::sos_val(spatial_freq, ph_a, pos, val, {}, 1.0, qdt_flags({{"reciprocal", true}, {"uniform", uniform}}));
+            quadriga_lib::sos_val(spatial_freq, ph_a, pos, val, {}, qdt_flags({{"uniform", uniform}}), {}, 1.0);
         else if (d_a == d_b)
-            quadriga_lib::sos_val(spatial_freq, ph_a, pos, val, pos_b, 1.0, qdt_flags({{"reciprocal", true}, {"uniform", uniform}}));
+            quadriga_lib::sos_val(spatial_freq, ph_a, pos, val, {}, qdt_flags({{"uniform", uniform}}), pos_b, 1.0);
         else
-            quadriga_lib::sos_val(spatial_freq, ph_a, pos, val, pos_b, d_a / d_b, qdt_flags({{"uniform", uniform}}));
+            quadriga_lib::sos_val(spatial_freq, ph_a, pos, val, {}, qdt_flags({{"directed", true}, {"uniform", uniform}}), pos_b, d_a / d_b);
         return val.col(0);
     }
 }
@@ -209,7 +209,7 @@ TEST_CASE("sos_randn, sos_rand, sos_randi - distributions over widely spread pos
     quadriga_lib::sos_rand(dd, pos, uni, {}, {}, "Comb256", 1);
     quadriga_lib::sos_randi(dd, pos, 10, itg, {}, {}, "Comb256", 1);
     quadriga_lib::sos_randn(dd, pos, dual_recip, pos, {}, "Comb256", 1); // As the MATLAB test: both devices at the same place
-    quadriga_lib::sos_randn(dd, pos, dual_scaled, pos_b, db, "Comb256", 1);    // Not reciprocal, frequency scale 0.4
+    quadriga_lib::sos_randn(dd, pos, dual_scaled, pos_b, db, "Comb256", 1);    // Not reciprocal, decorr_ratio 0.4
     REQUIRE(nrm.n_elem == n);
     REQUIRE(uni.n_elem == n);
     REQUIRE(itg.n_elem == n);

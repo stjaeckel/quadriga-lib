@@ -41,6 +41,7 @@ link = [
 ]
 
 [[group.entry]]
+id = "jaeckel-2018-sos"
 year = 2018
 title = "Efficient Sum-of-Sinusoids-Based Spatial Consistency for the 3GPP New-Radio Channel Model"
 authors = "S. Jaeckel, L. Raschkowski, F. Burkhardt, L. Thiele"

@@ -64,10 +64,10 @@ static void calls_with_literals()
     quadriga_lib::get_channels_planar(a, a, m, m, m, m, vcol, vcol, vcol, vcol, vcol, vcol, vm, cx_vc, vc3, 3.5e9);
 
     // quadriga_sos.hpp
-    m = quadriga_lib::sos_preset<T>("exponential", &col, &col, 10);
-    quadriga_lib::sos_val(m, m, m, v, m, 1);
-    quadriga_lib::sos_remove_bias(m, m2, m, m, 1, "reciprocal", &m, &m);
-    m = quadriga_lib::sos_generate(col, col, 256, &col, &m, 3, 10, 0, 1.0, 0);
+    m = quadriga_lib::sos_preset<T>("exponential", 10, &col, &col);
+    quadriga_lib::sos_val(m, m, m, v, {}, {}, m, 1);
+    quadriga_lib::sos_remove_bias(m, m2, m, {}, "directed", m, 1, &m, &m);
+    m = quadriga_lib::sos_generate(col, col, {256, 3, 10}, {0, 1.0, 0}, {}, -1, &col, &m);
 
     // quadriga_tools.hpp
     col = quadriga_lib::calc_delay_spread(vcol, vcol, 100, 0);

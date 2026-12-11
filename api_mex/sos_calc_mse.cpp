@@ -7,35 +7,24 @@
 #include "qd_helpers_mex.hpp"
 
 /*!SECTION
-Sum-of-sinusoids random number generator
+Sum-of-sinusoids random fields
 SECTION!*/
 
 /*!MD
 # SOS_CALC_MSE
-Approximation error of the ACF of a set of sinusoids
+Mean squared error of the ACF of a set of sinusoids
 
-- Compares the autocorrelation function (ACF) produced by the sinusoids,
-  `R(dx) = (1/n_sin) · sum_n cos( 2·pi · f_n·dx )`, with the target ACF
-- All errors are returned as `-10·log10( mean squared error )`; larger is better
-- `mse_dB`: error along the test directions on the sample points `dist`. `n_dim = 1`: one direction;
-  `n_dim = 2`: `n_dir` directions equally spaced on the half circle, azimuth `pi · i / n_dir`;
-  `n_dim = 3`: `n_dir` directions on a spiral (Fibonacci) lattice on the upper hemisphere,
-  `sin(elevation) = ( i + 0.5 ) / n_dir`, azimuth `i · pi · ( 3 - sqrt(5) )`, with `i` counted
-  from 0. A direction and its opposite give the same ACF
-- `mse_core_dB`: error on the grid of [[sos_acf_approx]] against [[sos_acf_2d]], for the grid points
-  within a radius of `n_acf` grid steps around the center; for `n_dim = 3` the mean squared error
-  is averaged over the three planes
-- `mse_all_dB`: same on the complete grid, which extends to `2·Dmax` and has a target of 0 beyond
-  `Dmax`
-- For `n_dim = 1`, `mse_core_dB` is evaluated on the sample points `dist`, `mse_all_dB` on the axis from
-  `-2·Dmax` to `2·Dmax`, and `mse_dB` equals `mse_core_dB`
-- `acf_tail`: approximated ACF, averaged over the test directions, at 2, 4, 10 and 20 times `Dmax`.
-  The target is 0 there; sinusoids with a spatial frequency near zero show up as a plateau of height
-  `n_low / n_sin`, which adds a constant offset to all values of a large area
-- `mse_core_dB` and `mse_all_dB` need the 2-D grids and are only computed when requested
-- A perfect fit has a mean squared error of 0 and is returned as `Inf`; this happens for a target
-  that the sinusoids reproduce exactly at all sample points
-- Equally spaced has the meaning given in [[sos_acf_2d]]
+- Compares the ACF $R$ of the sinusoids ([section intro](mex_api.html#sec-sum-of-sinusoids-random-fields)) with the
+  target ACF $R_t$ at $K$ test points $\Delta\mathbf{x}_k$. The result is the mean squared error (MSE), given in dB:
+
+  $$ \text{MSE} = \frac{1}{K} \sum_{k=1}^{K} \left( R(\Delta\mathbf{x}_k) - R_t(\lvert \Delta\mathbf{x}_k \rvert) \right)^2, \qquad \text{MSE}_{dB} = 10 \log_{10} \text{MSE} $$
+
+- $\text{MSE}_{dB}$ is negative for an MSE below 1; smaller values mean a better approximation, and an exact match
+  gives -Inf. The three MSE results differ only in their test points.
+- Test directions: for `n_dim = 1` the only direction is the axis. For `n_dim = 2` there are `n_dir` directions on the
+  half circle with the azimuth $\pi i / n_{dir}$. For `n_dim = 3` there are `n_dir` directions on a spiral (Fibonacci)
+  lattice on the upper hemisphere, with $\sin(\theta_i) = (i + 0.5) / n_{dir}$ and the azimuth $i \pi (3 - \sqrt{5})$
+  wrapped to $(-\pi, \pi]$, where $\theta$ is the elevation and $i$ = 0 ... `n_dir - 1`.
 
 ## Usage:
 ```
@@ -44,21 +33,27 @@ Approximation error of the ACF of a set of sinusoids
 ```
 
 ## Inputs:
-- **`spatial_freq`** — Spatial frequencies; `n_dim` = 1, 2 or 3; `[n_sin, n_dim]`
-- **`acf`** — Target ACF; at least 2 elements; `[n_acf]`
-- **`dist`** — Sample points of the ACF; must start at 0, be equally spaced and finite; `[n_acf]`
-- **`n_dir`** — Number of test directions; must be > 0; ignored for `n_dim = 1`; default: 10
+- **`spatial_freq`** — Spatial frequencies in [1/m], one row per sinusoid (from [[sos_preset]] or [[sos_generate]]);
+  `n_dim` = 1, 2 or 3; `[n_sin, n_dim]`
+- **`acf`** — Target ACF at the distances `dist` (e.g. from [[sos_preset]]); at least 2 elements; `[n_acf]`
+- **`dist`** — Distances of the target ACF in [m]; must start at 0, be equally spaced and finite; `[n_acf]`
+- **`n_dir`** — Number of test directions; must be > 0; not used for `n_dim = 1`; default: 10
 
 ## Outputs:
-- **`mse_dB`** — Error along the test directions in [dB]; scalar
-- **`mse_core_dB`** — Error within the core radius in [dB]; scalar
-- **`mse_all_dB`** — Error on the complete grid in [dB]; scalar
-- **`acf_tail`** — Approximated ACF beyond the fitted range; `[4, 1]`
-- **`test_dir`** — Test directions; `[n_dir, 2]` with columns `{azimuth, elevation}` for
-  `n_dim = 3`; `[n_dir, 1]` with the azimuth for `n_dim = 2`; empty for `n_dim = 1`
+- **`mse_dB`** — $\text{MSE}_{dB}$ at the distances `dist` along the test directions; scalar
+- **`mse_core_dB`** — $\text{MSE}_{dB}$ on the grid of [[sos_acf_approx]] against [[sos_acf_2d]], within a radius of
+  `n_acf` grid steps around the center; for `n_dim = 3` averaged over the three planes; for `n_dim = 1` at the
+  distances `dist`, where it equals the result along the test directions; scalar
+- **`mse_all_dB`** — $\text{MSE}_{dB}$ on the complete grid, which reaches to twice the last distance `max(dist)` and
+  has a target of 0 beyond it; for `n_dim = 1` on the whole axis; scalar
+- **`acf_tail`** — ACF of the sinusoids, averaged over the test directions, at 2, 4, 10 and 20 times `max(dist)`,
+  where the target is 0; `n_low` sinusoids near zero spatial frequency show up as a plateau of height `n_low / n_sin`;
+  `[4, 1]`
+- **`test_dir`** — Test directions in [rad]; `[n_dir, 2]` with the columns {azimuth, elevation} for `n_dim = 3`,
+  `[n_dir, 1]` with the azimuth for `n_dim = 2`, and empty for `n_dim = 1`
 
 ## See also:
-- [[sos_generate]] (finds the spatial frequencies; minimizes the error returned here, in 1-D plus a tail term)
+- [[sos_generate]] (minimizes this MSE, in 1-D plus a tail term)
 - [[sos_acf_approx]], [[sos_acf_2d]] (the two grids that are compared)
 MD!*/
 
@@ -82,7 +77,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     arma::vec *p_acf_tail = (nlhs > 3) ? &acf_tail : nullptr;
     arma::mat *p_test_dir = (nlhs > 4) ? &test_dir : nullptr;
 
-    CALL_QD(mse_dB = quadriga_lib::sos_calc_mse<double>(spatial_freq, acf, dist, p_mse_core, p_mse_all, p_acf_tail, p_test_dir, n_dir));
+    CALL_QD(mse_dB = quadriga_lib::sos_calc_mse<double>(spatial_freq, acf, dist, n_dir, p_mse_core, p_mse_all, p_acf_tail, p_test_dir));
 
     plhs[0] = qd_mex_copy2matlab(&mse_dB);
     if (nlhs > 1)

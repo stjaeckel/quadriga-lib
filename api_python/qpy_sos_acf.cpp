@@ -6,21 +6,18 @@
 #include "quadriga_lib.hpp"
 
 /*!SECTION
-Sum-of-sinusoids random number generator
+Sum-of-sinusoids random fields
 SECTION!*/
 
 /*!MD
 # sos.acf_2d
 Target ACF on a 2-D grid
 
-- Evaluates a rotationally symmetric autocorrelation function (ACF), given as a table over the
-  distance, on a square grid
-- Grid axis: from `-2·Dmax` to `2·Dmax` with the spacing of `dist`, where `Dmax` is the last sample
-  point; `n_grid = 4·n_acf - 3`, the center is at index `2·n_acf - 2`
-- Linear interpolation of the table at the radial distance; 0 at radial distances above `Dmax`
-- The result is the reference for [[sos.acf_approx]]
-- Equally spaced means that every sample point lies within 1e-4 of the step from its place on
-  the regular axis
+- Evaluates a rotationally symmetric target ACF on a square grid by linear interpolation at the radial distance.
+  Beyond the last distance $D_{max}$ of the target ACF, the value is 0.
+- The grid axis runs from $-2 D_{max}$ to $2 D_{max}$ with the spacing of `dist`. It has `n_grid = 4·n_acf - 3`
+  points, and its center is element `2·n_acf - 2` (0-based).
+- The result is the reference for [[sos.acf_approx]].
 
 ## Usage:
 ```
@@ -28,16 +25,16 @@ acf_2d, dist_2d = quadriga_lib.sos.acf_2d( acf, dist )
 ```
 
 ## Inputs:
-- **`acf`** — Target ACF; at least 2 elements; `(n_acf,)`
-- **`dist`** — Sample points of the ACF; must start at 0, be equally spaced and finite; `(n_acf,)`
+- **`acf`** — Target ACF at the distances `dist` (e.g. from [[sos.preset]]); at least 2 elements; `(n_acf,)`
+- **`dist`** — Distances of the target ACF in [m]; must start at 0, be equally spaced and finite; `(n_acf,)`
 
 ## Outputs:
-- **`acf_2d`** — ACF on the grid; `(n_grid, n_grid)`
-- **`dist_2d`** — Grid axis; `(n_grid,)`
+- **`acf_2d`** — Target ACF on the grid; `(n_grid, n_grid)`
+- **`dist_2d`** — Grid axis in [m]; `(n_grid,)`
 
 ## See also:
-- [[sos.acf_approx]] (ACF produced by a set of sinusoids on the same grid)
-- [[sos.calc_mse]] (difference between the two)
+- [[sos.acf_approx]] (ACF of the sinusoids on the same grid)
+- [[sos.calc_mse]] (mean squared error between the two)
 MD!*/
 
 py::tuple sos_acf_2d(const py::array_t<double> &acf,
@@ -60,18 +57,13 @@ py::tuple sos_acf_2d(const py::array_t<double> &acf,
 # sos.acf_approx
 ACF produced by a set of sinusoids
 
-- Autocorrelation function (ACF) of the values of [[sos.val]] over uniformly random phases:
-  `R(dx) = (1/n_sin) · sum_n cos( 2·pi · f_n·dx )`
-- Evaluated on the grid axis of [[sos.acf_2d]]: from `-2·Dmax` to `2·Dmax` with the spacing of
-  `dist`, `n_grid = 4·n_acf - 3`
-- The output is always 3-dimensional
-- `n_dim = 1`: along the axis; `(n_grid, 1, 1)`
-- `n_dim = 2`: on the x-y plane; `(n_grid, n_grid, 1)`; element `[iy, ix, 0]`
-- `n_dim = 3`: on the x-y, x-z and y-z plane (index 0, 1, 2 of the last axis); `(n_grid, n_grid, 3)`;
-  the row index belongs to the second axis of the plane, the column index to the first
-- Only the sample points `dist` are used, not the ACF values
-- `R(-dx) = R(dx)`: each plane is point-symmetric about its center, exactly
-- Equally spaced has the meaning given in [[sos.acf_2d]]
+- Evaluates the ACF $R$ of the sinusoids ([section intro](python_api.html#sec-sum-of-sinusoids-random-fields)) on the
+  grid axis of [[sos.acf_2d]]. Only the distances `dist` are used, not the ACF values.
+- For `n_dim = 1` the result lies along the axis, `(n_grid, 1, 1)`. For `n_dim = 2` it covers the x-y plane,
+  `(n_grid, n_grid, 1)`. For `n_dim = 3` it covers the x-y, x-z and y-z planes at the index 0, 1 and 2 of the last
+  axis, `(n_grid, n_grid, 3)`.
+- In a plane, the row index belongs to the second axis and the column index to the first. Each plane is exactly
+  point-symmetric about its center, since $R(-\Delta\mathbf{x}) = R(\Delta\mathbf{x})$.
 
 ## Usage:
 ```
@@ -79,17 +71,18 @@ acf_approx, dist_2d = quadriga_lib.sos.acf_approx( spatial_freq, dist )
 ```
 
 ## Inputs:
-- **`spatial_freq`** — Spatial frequencies; `n_dim` = 1, 2 or 3; `(n_sin, n_dim)`
-- **`dist`** — Sample points of the ACF; must start at 0, be equally spaced and finite; at least
-  2 elements; `(n_acf,)`
+- **`spatial_freq`** — Spatial frequencies in [1/m], one row per sinusoid (from [[sos.preset]] or [[sos.generate]]);
+  `n_dim` = 1, 2 or 3; `(n_sin, n_dim)`
+- **`dist`** — Distances of the target ACF in [m]; must start at 0, be equally spaced and finite; at least 2 elements;
+  `(n_acf,)`
 
 ## Outputs:
-- **`acf_approx`** — Approximated ACF; shape depends on `n_dim`, see above
-- **`dist_2d`** — Grid axis; `(n_grid,)`
+- **`acf_approx`** — ACF of the sinusoids; its size depends on `n_dim` as described above
+- **`dist_2d`** — Grid axis in [m]; `(n_grid,)`
 
 ## See also:
 - [[sos.acf_2d]] (target ACF on the same grid)
-- [[sos.calc_mse]] (difference between the two)
+- [[sos.calc_mse]] (mean squared error between the two)
 MD!*/
 
 py::tuple sos_acf_approx(const py::array_t<double> &spatial_freq,
@@ -112,28 +105,19 @@ py::tuple sos_acf_approx(const py::array_t<double> &spatial_freq,
 # sos.acf_estimate
 Monte-Carlo estimate of the ACF of one generator
 
-- Estimates the autocorrelation function (ACF) of one realization of a generator from its values at
-  random positions
-- Draws `2·n_pos` positions, uniformly in a cube with half edge `0.4·max(bins)` around the origin,
-  evaluates the generator there, and for each distance bin computes the mean of the product of the
-  two values of all position pairs whose distance falls into the bin. This uses the zero mean and
-  unit variance of the generator, so the estimate is not limited to [-1, 1]
-- Positions: an array `(2·n_pos, 3)` is filled column by column (all x, then all y, then all z)
-  with `( 2·u - 1 ) · 0.4·max(bins)`, where `u` comes from the random stream described in
-  [[sos.init]]
-- Bin `n` covers the distances from the midpoint between `bins[n-1]` and `bins[n]` (excluded) to
-  the midpoint between `bins[n]` and `bins[n+1]` (included). The first bin starts at 1e-5 m, the
-  last bin ends half a mean bin spacing above `bins[-1]`
-- Bins with fewer than 6 pairs return NaN in `acf_est` and `dist_est`; `acf_est_dual` applies the limit to its own pairs
-- `acf_est_dual`: the same for two devices, reciprocal as in [[sos.val]]. The first `n_pos` positions are the
-  first device, the second `n_pos` positions the second device, and the value of a link is [[sos.val]] with both
-  positions. Two links form a pair if the distances between their first devices and between their second devices
-  fall into the same bin; for the two-device generator of [[sos.val]] the estimate approximates the square of
-  the ACF
-- The estimate describes one realization and scatters around the ACF of the sinusoids, by about 0.25
-  at one decorrelation distance when `max(bins)` is 5 decorrelation distances; the mean over many
-  realizations (phases) approaches that ACF
-- Run time grows with `n_pos^2`; the result does not depend on the number of threads
+- Estimates the ACF of one realization of a generator from its values at `2·n_pos` random positions in a cube with the
+  half edge `0.4 · max(bins)` around the origin. For each distance bin, the estimate is the mean of the product of the
+  two values of all position pairs in the bin. This uses the zero mean and unit variance of the generator, so the
+  estimate is not limited to [-1, 1].
+- Bin `i` reaches from the midpoint between `bins[i-1]` and `bins[i]` (excluded) to the midpoint between `bins[i]` and
+  `bins[i+1]` (included). The first bin starts at 1e-5 m, and the last ends half a mean bin spacing above the last bin
+  center.
+- `acf_est_dual` is the same estimate for the reciprocal value of two devices ([[sos.val]]). The first `n_pos`
+  positions belong to the first device and the others to the second, and two links form a pair if the distances
+  between their first devices and between their second devices fall into the same bin. This estimate approximates the
+  square of the ACF.
+- The estimate scatters around the ACF of the sinusoids, by about 0.25 at one decorrelation distance when `max(bins)`
+  is 5 decorrelation distances. The mean over many realizations approaches that ACF.
 
 ## Usage:
 ```
@@ -142,22 +126,25 @@ acf_est, dist_est, acf_est_dual = quadriga_lib.sos.acf_estimate( spatial_freq, s
 ```
 
 ## Inputs:
-- **`spatial_freq`** — Spatial frequencies; `(n_sin, 3)`
-- **`sos_phase`** — Phases of the generator; `(n_sin,)` or `(n_sin, 1)`
-- **`bins`** — Bin centers; must be >= 0, increase strictly and be finite; at least 2
-  elements; `(n_bin,)`
+- **`spatial_freq`** — Spatial frequencies in [1/m], one row per sinusoid (from [[sos.preset]] or [[sos.generate]]);
+  `(n_sin, 3)`
+- **`sos_phase`** — SOS phases of one generator in [rad] (from [[sos.init]]); `(n_sin,)`
+- **`bins`** — Bin centers in [m]; must be >= 0, increase strictly and be finite; at least 2 elements; `(n_bin,)`
 - **`n_pos`** — Number of random positions per device; `int`; must be > 1
-- **`seed`** — Seed for the positions; `int`; must be >= -1; -1 seeds from the system random device;
-  default: -1
+- **`seed`** — Seed of the positions; `int`; must be >= -1; -1 seeds from the system random device; default: -1
 
 ## Outputs:
 - **`acf_est`** — Estimated ACF; `(n_bin,)`
-- **`dist_est`** — Mean distance of the pairs in each bin; `(n_bin,)`
+- **`dist_est`** — Mean distance of the pairs in each bin in [m]; `(n_bin,)`
 - **`acf_est_dual`** — Estimated ACF for two devices; `(n_bin,)`
+
+## Notes:
+- **Empty bins**: bins with fewer than 6 pairs give NaN in `acf_est` and `dist_est`. `acf_est_dual` counts its own
+  pairs.
+- **Cost**: one device has `2·n_pos^2` pairs. The GENERIC kernel is used, so the result does not depend on the CPU.
 
 ## See also:
 - [[sos.acf_approx]] (ACF of the sinusoids in closed form)
-- [[sos.val]] (evaluation of the generator)
 MD!*/
 
 py::tuple sos_acf_estimate(const py::array_t<double> &spatial_freq,
@@ -174,43 +161,43 @@ py::tuple sos_acf_estimate(const py::array_t<double> &spatial_freq,
     auto dist_est_py = qd_python_init_output(bins_a.n_elem, &dist_est);
     auto acf_est_dual_py = qd_python_init_output(bins_a.n_elem, &acf_est_dual);
 
-    const arma::vec acf_est = quadriga_lib::sos_acf_estimate<double>(freq_a, phase_a, bins_a, n_pos, &dist_est, &acf_est_dual, seed);
+    const arma::vec acf_est = quadriga_lib::sos_acf_estimate<double>(freq_a, phase_a, bins_a, n_pos, seed, &dist_est, &acf_est_dual);
 
     return py::make_tuple(qd_python_copy2numpy(&acf_est), dist_est_py, acf_est_dual_py);
 }
 
 /*!MD
-# sos.acfi
+# sos.acf_interp
 Target ACF at given distances
 
-- Linear interpolation of the autocorrelation function (ACF) given as a table
-- Distances beyond the last sample point return the last value of the table
+- Interpolates a target ACF linearly at the given distances. Beyond the last distance of the target ACF, the result is
+  the last value of the table.
 
 ## Usage:
 ```
-val = quadriga_lib.sos.acfi( acf, dist, d )
+acf_out = quadriga_lib.sos.acf_interp( acf, dist, dist_out )
 ```
 
 ## Inputs:
-- **`acf`** — Target ACF; at least 2 elements; `(n_acf,)`
-- **`dist`** — Sample points of the ACF; must start at 0, increase strictly and be finite; `(n_acf,)`
-- **`d`** — Distances; must be >= 0; `(n_d,)`
+- **`acf`** — Target ACF at the distances `dist` (e.g. from [[sos.preset]]); at least 2 elements; `(n_acf,)`
+- **`dist`** — Distances of the target ACF in [m]; must start at 0, increase strictly and be finite; `(n_acf,)`
+- **`dist_out`** — Distances in [m] at which the ACF is wanted; must be >= 0; `(n_out,)`
 
 ## Output:
-- **`val`** — ACF at the distances `d`; `(n_d,)`
+- **`acf_out`** — ACF at the distances `dist_out`; `(n_out,)`
 
 ## See also:
-- [[sos.preset]] (ACF tables of the predefined models)
+- [[sos.preset]] (target ACFs of the predefined models)
 MD!*/
 
-py::array_t<double> sos_acfi(const py::array_t<double> &acf,
-                             const py::array_t<double> &dist,
-                             const py::array_t<double> &d)
+py::array_t<double> sos_acf_interp(const py::array_t<double> &acf,
+                                   const py::array_t<double> &dist,
+                                   const py::array_t<double> &dist_out)
 {
     const auto acf_a = qd_python_numpy2arma_Col<double>(acf, true);
     const auto dist_a = qd_python_numpy2arma_Col<double>(dist, true);
-    const auto d_a = qd_python_numpy2arma_Col<double>(d, true);
+    const auto dist_out_a = qd_python_numpy2arma_Col<double>(dist_out, true);
 
-    const arma::vec val = quadriga_lib::sos_acfi<double>(acf_a, dist_a, d_a);
+    const arma::vec val = quadriga_lib::sos_acf_interp<double>(acf_a, dist_a, dist_out_a);
     return qd_python_copy2numpy(&val);
 }

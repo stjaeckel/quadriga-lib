@@ -18,7 +18,7 @@
 // Validate an ACF table given as (acf, dist), throws std::invalid_argument
 // Used by:
 // - sos_acf_2d.cpp (sos_acf_2d)
-// - sos_acfi.cpp (sos_acfi)
+// - sos_acf_interp.cpp (sos_acf_interp)
 // - sos_calc_mse.cpp (sos_calc_mse)
 // - sos_generate.cpp (sos_generate)
 template <typename dtype>
@@ -62,6 +62,38 @@ static inline void qd_sos_split_freq(const arma::Mat<dtype> &spatial_freq, doubl
         if (spatial_freq.n_cols > 2)
             fz[n] = scale * (double)spatial_freq.at(r, 2);
     }
+}
+
+// Optional rotation of the spatial frequencies: returns false for an empty 'sos_rotation'. Otherwise checks it (finite
+// [3, 3], 'spatial_freq' with 3 columns, throws std::invalid_argument) and, if 'freq_rot' is given, writes
+// spatial_freq * sos_rotation.t() in double to it
+// Used by:
+// - sos_map.cpp (sos_map)
+// - sos_remove_bias.cpp (sos_remove_bias)
+// - sos_val.cpp (sos_val)
+template <typename dtype>
+static inline bool qd_sos_rotate_freq(const arma::Mat<dtype> &spatial_freq, const arma::Mat<dtype> &sos_rotation,
+                                      arma::mat *freq_rot = nullptr)
+{
+    if (sos_rotation.is_empty())
+        return false;
+    if (sos_rotation.n_rows != 3 || sos_rotation.n_cols != 3 || !sos_rotation.is_finite())
+        throw std::invalid_argument("Input 'sos_rotation' must be a finite 3x3 matrix or empty.");
+    if (spatial_freq.n_cols != 3)
+        throw std::invalid_argument("Input 'sos_rotation' requires 'spatial_freq' with 3 columns.");
+    if (freq_rot != nullptr)
+    {
+        const arma::uword n_sin = spatial_freq.n_rows;
+        freq_rot->set_size(n_sin, 3);
+        for (arma::uword i = 0; i < 3; ++i)
+        {
+            const double r0 = (double)sos_rotation.at(i, 0), r1 = (double)sos_rotation.at(i, 1), r2 = (double)sos_rotation.at(i, 2);
+            for (arma::uword n = 0; n < n_sin; ++n)
+                freq_rot->at(n, i) = (double)spatial_freq.at(n, 0) * r0 + (double)spatial_freq.at(n, 1) * r1 +
+                                     (double)spatial_freq.at(n, 2) * r2;
+        }
+    }
+    return true;
 }
 
 // Fixed permutation p of the sinusoids for two devices of sos_val, sos_remove_bias and gbsm_draw: the second device uses

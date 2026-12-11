@@ -9,36 +9,21 @@
 #include <string>
 
 /*!SECTION
-Sum-of-sinusoids random number generator
+Sum-of-sinusoids random fields
 SECTION!*/
 
 /*!MD
 # SOS_RAND
 Spatially correlated Uniform distributed random numbers
 
-- Convenience function: sets up one sum-of-sinusoids generator per entry of `dist_decorr` from a
-  preset, draws its phases and evaluates it at the given positions; see [[sos_val]] for the model
-- The generators are independent of each other and may have different decorrelation distances
-- Phases: generator `g` uses column `g` of `sos_init( n_sin, n_gen, seed )`, with or without a
-  second device; the phases of a generator therefore do not depend on the number of generators
-- Spatial frequencies: the preset rotated by the second output of `sos_init`, one rotation per seed for all generators
-  of the call. The presets are isotropic, so the direction-averaged ACF does not change; beyond the fitted range, one
-  realization keeps a residual of rms `1/sqrt(2·n_sin)`, which averages out over seeds
-- A decorrelation distance of 0 is replaced by 0.1 m
-- One device (`pos_b` omitted): values of the generator at `pos`
-- Two devices (`pos_b` given): the two-device generator of [[sos_val]]; with the same decorrelation distance
-  (`dist_decorr_b` omitted, or equal to `dist_decorr` for that generator) with `'reciprocal'`, the value does
-  not change when the devices swap positions; with different ones without `'reciprocal'` and
-  `spatial_freq_scale_b = dist_decorr / dist_decorr_b`
-- The Normal distributed value `s` of the generator is mapped to `0.5 · erfc( -s / sqrt(2) )`
-- Each call with `seed = -1` gives a new realization. With a seed >= 0 the phases are the same on
-  all platforms: the same positions give the same values and nearby positions similar values,
-  also in separate calls. The kernel is chosen automatically, so values from machines with and
-  without AVX2 differ by the tolerance stated in [[sos_val]]. MATLAB's own random stream is not used
-- A seed selects the phases, not the field: calls with the same seed but other decorrelation
-  distances or another preset return related fields, equal at the coordinate origin and
-  correlated around it. Use different seeds, or several entries of `dist_decorr` in one call, for
-  quantities that must be independent
+- Sets up one generator per entry of `dist_decorr` from a preset, with the SOS phases and the rotation of [[sos_init]]
+  for `seed`, and evaluates it at the positions with [[sos_val]]
+  ([section intro](mex_api.html#sec-sum-of-sinusoids-random-fields)).
+- The generators of one call are independent and may have different decorrelation distances. Generator `g` uses column
+  `g` of the SOS phases, so its values do not depend on the number of generators.
+- With two devices (`pos_b` given), the result is the reciprocal value if both devices have the same decorrelation
+  distance. Otherwise it is the directed value with `decorr_ratio = dist_decorr / dist_decorr_b`.
+- Each Normal distributed value $s$ is mapped to $\frac{1}{2} \operatorname{erfc}( -s / \sqrt{2} )$.
 
 ## Usage:
 ```
@@ -46,27 +31,31 @@ val = quadriga_lib.sos_rand( dist_decorr, pos, pos_b, dist_decorr_b, preset, see
 ```
 
 ## Inputs:
-- **`dist_decorr`** — Decorrelation distances; one generator per entry; must be >= 0; `[n_gen]`
-- **`pos`** — Positions of the first device; one row per position; the number of columns sets the
-  number of dimensions: `[n_pos, 1]` = `{x}`, `[n_pos, 2]` = `{x, y}` or `[n_pos, 3]` = `{x, y, z}`;
-  coordinates that are not given are 0
-- **`pos_b`** *(optional)* — Positions of the second device; omitted or empty = one device;
-  `[n_pos, 1]`, `[n_pos, 2]` or `[n_pos, 3]` as for `pos`; the number of columns may differ from
-  `pos`
-- **`dist_decorr_b`** *(optional)* — Decorrelation distances of the second device; requires
-  `pos_b`; must be >= 0; omitted or empty = same as `dist_decorr`; `[n_gen]`
+- **`dist_decorr`** — Decorrelation distances in [m], one generator per entry; must be >= 0, and 0 is replaced by 0.1
+  m; `[n_gen]`
+- **`pos`** — Positions of the first device in [m]; `[n_pos, 1]`, `[n_pos, 2]` or `[n_pos, 3]`
+- **`pos_b`** *(optional)* — Positions of the second device in [m]; omitted or empty means one device; the number of
+  columns may differ from `pos`; `[n_pos, 1]`, `[n_pos, 2]` or `[n_pos, 3]`
+- **`dist_decorr_b`** *(optional)* — Decorrelation distances of the second device in [m]; requires `pos_b`; must be >=
+  0; omitted or empty means the same as `dist_decorr`; `[n_gen]`
 - **`preset`** — Name of the preset, see [[sos_preset]]; string; default: 'Comb256'
-- **`seed`** — Seed of the phases; integer from -1 to 2^63-1; -1 seeds from the system random
-  device; default: -1
+- **`seed`** — Seed of the SOS phases and the rotation; integer from -1 to 2^63-1; -1 seeds from the system random
+  device and gives a new realization on each call; default: -1
 
 ## Output:
-- **`val`** — Values, approximately Uniform distributed between 0 and 1; one row per position, one
-  column per generator; `[n_pos, n_gen]`
+- **`val`** — Values, approximately Uniform distributed between 0 and 1; one row per position, one column per
+  generator; `[n_pos, n_gen]`
+
+## Notes:
+- **Reproducibility**: with a seed >= 0, the same positions give the same values and nearby positions similar values,
+  also in separate calls. The kernel is chosen automatically, so values from machines with and without AVX2 differ by
+  the tolerance stated in [[sos_val]].
+- **Same seed, other decorrelation distance**: the fields are related, not independent
+  ([section intro](mex_api.html#sec-sum-of-sinusoids-random-fields)).
 
 ## See also:
-- [[sos_val]] (evaluation with given spatial frequencies and phases)
-- [[sos_preset]], [[sos_init]] (the two steps this function combines)
 - [[sos_randn]], [[sos_randi]] (Normal and integer values)
+- [[sos_val]] (evaluation of a kept generator)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])

@@ -16,8 +16,8 @@
 //  - scaling: dist ~ d, spatial_freq ~ 1/d
 //  - quality: the measures of sos_calc_mse (which has its own suite) against the frequency tables of the
 //    MATLAB class qd_sos of QuaDRiGa, which serve as reference. The numbers in the table below were
-//    measured on those tables with sos_calc_mse and 100 test directions. A preset
-//    has to reach the reference value minus 10·log10( N_ref / N ), because the mean squared error of a
+//    measured on those tables with sos_calc_mse and 100 test directions (dB, smaller is better). A preset
+//    has to reach the reference value plus 10·log10( N_ref / N ), because the mean squared error of a
 //    sum of N sinusoids scales with 1/N and the presets with 128 and 256 sinusoids are compared with
 //    reference tables of 150 and 300. No allowance where the preset is the larger table.
 //  - no sinusoid below the documented lower frequency limit, and a flat ACF beyond the fitted range
@@ -60,18 +60,18 @@ namespace
     };
 
     const Preset presets[12] = {
-        {"Exp128", 0, 128, 150, 27.20, 28.71, 25.35, 39},
-        {"Exp256", 0, 256, 300, 30.59, 31.74, 27.34, 3},
-        {"Exp512", 0, 512, 500, 32.80, 34.02, 27.91, 2},
-        {"Exp1024", 0, 1024, 1000, 35.53, 36.86, 31.04, 5},
-        {"Gauss128", 1, 128, 150, 29.39, 31.04, 24.37, 13},
-        {"Gauss256", 1, 256, 300, 32.02, 34.19, 27.93, 32},
-        {"Gauss512", 1, 512, 500, 34.14, 35.97, 29.70, 6},
-        {"Gauss1024", 1, 1024, 1000, 37.77, 39.52, 31.08, 21},
-        {"Comb128", 2, 128, 150, 29.33, 30.49, 24.23, 13},
-        {"Comb256", 2, 256, 300, 32.36, 33.78, 26.41, 25},
-        {"Comb512", 2, 512, 500, 34.48, 35.85, 27.69, 37},
-        {"Comb1024", 2, 1024, 1000, 37.27, 38.73, 28.54, 47}};
+        {"Exp128", 0, 128, 150, -27.20, -28.71, -25.35, 39},
+        {"Exp256", 0, 256, 300, -30.59, -31.74, -27.34, 3},
+        {"Exp512", 0, 512, 500, -32.80, -34.02, -27.91, 2},
+        {"Exp1024", 0, 1024, 1000, -35.53, -36.86, -31.04, 5},
+        {"Gauss128", 1, 128, 150, -29.39, -31.04, -24.37, 13},
+        {"Gauss256", 1, 256, 300, -32.02, -34.19, -27.93, 32},
+        {"Gauss512", 1, 512, 500, -34.14, -35.97, -29.70, 6},
+        {"Gauss1024", 1, 1024, 1000, -37.77, -39.52, -31.08, 21},
+        {"Comb128", 2, 128, 150, -29.33, -30.49, -24.23, 13},
+        {"Comb256", 2, 256, 300, -32.36, -33.78, -26.41, 25},
+        {"Comb512", 2, 512, 500, -34.48, -35.85, -27.69, 37},
+        {"Comb1024", 2, 1024, 1000, -37.27, -38.73, -28.54, 47}};
 }
 
 TEST_CASE("sos_preset - all presets return the documented sizes and the ACF formulas")
@@ -80,7 +80,7 @@ TEST_CASE("sos_preset - all presets return the documented sizes and the ACF form
     {
         arma::mat spatial_freq;
         arma::vec acf, dist;
-        spatial_freq = quadriga_lib::sos_preset(p.name, &acf, &dist);
+        spatial_freq = quadriga_lib::sos_preset(p.name, 10.0, &acf, &dist);
         INFO(p.name);
         REQUIRE(spatial_freq.n_rows == p.n_sin);
         REQUIRE(spatial_freq.n_cols == 3);
@@ -106,9 +106,9 @@ TEST_CASE("sos_preset - the decorrelation distance scales distances and frequenc
 {
     arma::mat f10, f25, f04;
     arma::vec a10, d10, a25, d25, a04, d04;
-    f10 = quadriga_lib::sos_preset("Comb256", &a10, &d10, 10.0);
-    f25 = quadriga_lib::sos_preset("Comb256", &a25, &d25, 25.0);
-    f04 = quadriga_lib::sos_preset("Comb256", &a04, &d04, 0.4);
+    f10 = quadriga_lib::sos_preset("Comb256", 10.0, &a10, &d10);
+    f25 = quadriga_lib::sos_preset("Comb256", 25.0, &a25, &d25);
+    f04 = quadriga_lib::sos_preset("Comb256", 0.4, &a04, &d04);
     REQUIRE(f25.n_rows == 256);
     REQUIRE(d25.n_elem == 200);
     CHECK(arma::abs(f10).max() > 0.01);
@@ -130,11 +130,11 @@ TEST_CASE("sos_preset - the tables reach the fit of the reference tables and hav
     {
         arma::mat spatial_freq;
         arma::vec acf, dist, tail;
-        spatial_freq = quadriga_lib::sos_preset(p.name, &acf, &dist);
+        spatial_freq = quadriga_lib::sos_preset(p.name, 10.0, &acf, &dist);
         REQUIRE(spatial_freq.n_rows == p.n_sin);
 
         double core = 0.0, all = 0.0;
-        double mse = quadriga_lib::sos_calc_mse(spatial_freq, acf, dist, &core, &all, &tail, (arma::mat *)nullptr, 100);
+        double mse = quadriga_lib::sos_calc_mse(spatial_freq, acf, dist, 100, &core, &all, &tail);
         REQUIRE(tail.n_elem == 4);
 
         double f_lo = 1e9, f_hi = 0.0;
@@ -150,9 +150,9 @@ TEST_CASE("sos_preset - the tables reach the fit of the reference tables and hav
                 all, p.ref_all, allowance, tail(0), tail(1), tail(2), tail(3), f_lo, f_hi);
 
         INFO(p.name);
-        CHECK(mse >= p.ref_dir - allowance);
-        CHECK(core >= p.ref_core - allowance);
-        CHECK(all >= p.ref_all - allowance);
+        CHECK(mse <= p.ref_dir + allowance);
+        CHECK(core <= p.ref_core + allowance);
+        CHECK(all <= p.ref_all + allowance);
 
         // Lower limit 0.05 / d and upper limit 15 / 49.75 m of the generation; the reference tables have
         // between 1 and 31 sinusoids below 0.01 / d
@@ -202,7 +202,7 @@ TEST_CASE("sos_preset - the correlation of the generated values follows the targ
                 double target = ref_acf(type, dd[j], 10.0);
                 QD_DIAG("%s,%llu,%.1f,%.4f,%.4f,%+.4f\n", name, (unsigned long long)k, dd[j], cov, target, cov - target);
 
-                // Fit error of the 256 tables: 31 to 36 dB, i.e. an rms deviation of 0.016 to 0.028, with
+                // Fit error of the 256 tables: -36 to -31 dB, i.e. an rms deviation of 0.016 to 0.028, with
                 // single directions up to about twice that; Monte-Carlo error 0.01. Limit 0.08.
                 INFO(name << ", direction " << k << ", distance " << dd[j]);
                 CHECK(std::abs(cov - target) < 0.08);
@@ -225,13 +225,13 @@ TEST_CASE("sos_preset - the documented generation gives tables of the same quali
         const Preset &p = presets[i];
         arma::mat spatial_freq, regen;
         arma::vec acf, dist;
-        spatial_freq = quadriga_lib::sos_preset(p.name, &acf, &dist);
+        spatial_freq = quadriga_lib::sos_preset(p.name, 10.0, &acf, &dist);
         REQUIRE(spatial_freq.n_rows == p.n_sin);
-        regen = quadriga_lib::sos_generate(acf, dist, p.n_sin, (arma::vec *)nullptr, (arma::mat *)nullptr, 3, 300, 0.005, 15.0 / 49.75, 0.1, p.seed);
+        regen = quadriga_lib::sos_generate(acf, dist, {p.n_sin, 3, 300}, {0.005, 15.0 / 49.75, 0.1}, {}, p.seed);
         REQUIRE(regen.n_rows == p.n_sin);
 
-        double mse_ship = quadriga_lib::sos_calc_mse(spatial_freq, acf, dist, (double *)nullptr, (double *)nullptr, (arma::vec *)nullptr, (arma::mat *)nullptr, 100);
-        double mse_regen = quadriga_lib::sos_calc_mse(regen, acf, dist, (double *)nullptr, (double *)nullptr, (arma::vec *)nullptr, (arma::mat *)nullptr, 100);
+        double mse_ship = quadriga_lib::sos_calc_mse(spatial_freq, acf, dist, 100);
+        double mse_regen = quadriga_lib::sos_calc_mse(regen, acf, dist, 100);
         double mx = arma::abs(regen - spatial_freq).max(), max_cross = 0.0;
         for (arma::uword n = 0; n < p.n_sin; ++n)
         {
@@ -253,17 +253,17 @@ TEST_CASE("sos_preset - optional outputs, pre-sized optional outputs and float")
 {
     arma::mat ref;
     arma::vec acf, dist;
-    ref = quadriga_lib::sos_preset("Gauss128", &acf, &dist, 7.0);
+    ref = quadriga_lib::sos_preset("Gauss128", 7.0, &acf, &dist);
     REQUIRE(ref.n_rows == 128);
     CHECK(arma::abs(ref).max() > 0.01);
 
     arma::mat only;
-    only = quadriga_lib::sos_preset("Gauss128", (arma::vec *)nullptr, (arma::vec *)nullptr, 7.0);
+    only = quadriga_lib::sos_preset("Gauss128", 7.0);
     CHECK(arma::approx_equal(only, ref, "absdiff", 0.0));
 
     arma::vec a2(3), d2(200);
     const double *ptr = d2.memptr();
-    const arma::mat sized = quadriga_lib::sos_preset("Gauss128", &a2, &d2, 7.0);
+    const arma::mat sized = quadriga_lib::sos_preset("Gauss128", 7.0, &a2, &d2);
     CHECK(d2.memptr() == ptr);
     CHECK(arma::approx_equal(sized, ref, "absdiff", 0.0));
     CHECK(arma::approx_equal(a2, acf, "absdiff", 0.0));
@@ -271,7 +271,7 @@ TEST_CASE("sos_preset - optional outputs, pre-sized optional outputs and float")
 
     arma::fmat ff;
     arma::fvec af, df;
-    ff = quadriga_lib::sos_preset("Gauss128", &af, &df, 7.0f);
+    ff = quadriga_lib::sos_preset("Gauss128", 7.0f, &af, &df);
     REQUIRE(ff.n_rows == 128);
     REQUIRE(af.n_elem == 200);
     CHECK(arma::abs(arma::conv_to<arma::mat>::from(ff) - ref).max() < 1e-7);
@@ -286,7 +286,7 @@ TEST_CASE("sos_preset - input validation")
     SECTION("valid baseline")
     {
         CHECK_NOTHROW(spatial_freq = quadriga_lib::sos_preset("Comb256"));
-        CHECK_NOTHROW(spatial_freq = quadriga_lib::sos_preset("Exp1024", (arma::vec *)nullptr, (arma::vec *)nullptr, 0.1));
+        CHECK_NOTHROW(spatial_freq = quadriga_lib::sos_preset("Exp1024", 0.1));
     }
     SECTION("name")
     {
@@ -298,8 +298,8 @@ TEST_CASE("sos_preset - input validation")
     }
     SECTION("dist_decorr")
     {
-        CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_preset("Comb256", (arma::vec *)nullptr, (arma::vec *)nullptr, 0.0), std::invalid_argument);
-        CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_preset("Comb256", (arma::vec *)nullptr, (arma::vec *)nullptr, -10.0), std::invalid_argument);
+        CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_preset("Comb256", 0.0), std::invalid_argument);
+        CHECK_THROWS_AS(spatial_freq = quadriga_lib::sos_preset("Comb256", -10.0), std::invalid_argument);
     }
 }
 
@@ -359,13 +359,13 @@ TEST_CASE("sos_preset - outputs that share memory with each other throw")
     // object) would overwrite it. Such calls throw before anything is written.
     arma::mat spatial_freq;
     arma::vec acf, dist;
-    spatial_freq = quadriga_lib::sos_preset<double>("Exp128", &acf, &dist);
+    spatial_freq = quadriga_lib::sos_preset<double>("Exp128", 10.0, &acf, &dist);
 
     auto message = [](arma::mat &f, arma::vec *a, arma::vec *d) -> std::string
     {
         try
         {
-            f = quadriga_lib::sos_preset<double>("Exp128", a, d);
+            f = quadriga_lib::sos_preset<double>("Exp128", 10.0, a, d);
         }
         catch (const std::invalid_argument &e)
         {
@@ -391,7 +391,7 @@ TEST_CASE("sos_preset - outputs that share memory with each other throw")
     arma::vec block4(400);
     arma::vec a4(block4.memptr(), 200, false, true), d4(block4.memptr() + 200, 200, false, true);
     arma::mat f4;
-    f4 = quadriga_lib::sos_preset<double>("Exp128", &a4, &d4);
+    f4 = quadriga_lib::sos_preset<double>("Exp128", 10.0, &a4, &d4);
     CHECK(arma::approx_equal(a4, acf, "absdiff", 0.0));
     CHECK(arma::approx_equal(d4, dist, "absdiff", 0.0));
 }

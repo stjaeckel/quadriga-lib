@@ -14,8 +14,8 @@ SECTION!*/
 Evaluate a random set at the links: spatially correlated random values
 
 - Second step of the random values of the GBSM: evaluates the SOS phases of [[gbsm.init]] at the link positions, one
-  column per generator, as [[sos.val]] with the frequencies turned by `sos_rotation`. Nearby links get similar values,
-  links far apart independent ones; the sets and their columns are listed in [[random_sets]]
+  column per generator, as [[sos.val]] with `sos_rotation`. Nearby links get similar values, links far apart
+  independent ones; the sets and their columns are listed in [[random_sets]]
 - The value of a link depends neither on the other links nor on the other columns; without the flag `"dual"` not on
   `tx_pos`
 - 2D mode (default, as in the TR): the values are correlated in the x-y plane, and links on different floors get
@@ -160,10 +160,11 @@ sos_phase, sos_rotation = quadriga_lib.gbsm.init( scenpar, set_type, *, flags, i
 - **Bias removal**: [[sos.remove_bias]] sets the sample mean of columns 0 to 8 of the `"lsf"` set over the links (in 2D
   mode all on floor 0) to 0, so the mean LSPs of a drop do not vary from drop to drop; with `"dual"`, columns 4 (ASA)
   and 6 (ESA), the ASD and ESD fields with Tx and Rx exchanged, are not corrected
-- **Rotation** (`rotate = True`): the random rotation of the spatial frequencies that [[sos.init]] draws for the seed of
-  the set, one for all generators of the set; without it, far-apart links keep a correlation residual of rms
-  `1/sqrt(2·n_sin)` that is the same in every drop (see [[sos.init]]). `False`: no rotation. The bias removal uses the
-  rotated frequencies, so pass the same `sos_rotation` to [[gbsm.draw]]
+- **Rotation** (`rotate = True`): the random rotation of the spatial frequencies that [[sos.init]] draws for the seed
+  of the set, one for all generators of the set; without it, far-apart links keep a correlation residual of rms
+  `1/sqrt(2·n_sin)` that is the same in every drop
+  ([SOS section intro](python_api.html#sec-sum-of-sinusoids-random-fields)). `False`: no rotation. The bias removal
+  uses the rotated frequencies, so pass the same `sos_rotation` to [[gbsm.draw]]
 - **Sample correlation**: within one drop, the columns of a set keep a sample cross-correlation of rms about
   `1/sqrt(2·n_sin)` (0.04 for 256 sinusoids, also with the rotation), so the inter-LSP correlations of one drop of
   3000 links differ from those of the conf file by about 0.04 rms, single pairs by up to about 0.15; this averages out

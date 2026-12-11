@@ -494,7 +494,7 @@ TEST_CASE("double_list - Real-valued list arguments accept scalars and vectors o
     quadriga_lib::freq_response(c_cx, dl, 0.0, 1.0e8, h_cx); // One carrier at fc: H = coefficient
     CHECK((h_cx.n_elem == 1 && std::abs(h_cx[0].real() - 1.0) < 1e-6 && std::abs(h_cx[0].imag()) < 1e-6));
     const arma::vec acf = {1.0, 0.5, 0.0}, dist = {0.0, 10.0, 20.0};
-    CHECK(arma::approx_equal(quadriga_lib::sos_acfi(acf, dist, 10.0), arma::vec{0.5}, "absdiff", 1e-12));
+    CHECK(arma::approx_equal(quadriga_lib::sos_acf_interp(acf, dist, 10.0), arma::vec{0.5}, "absdiff", 1e-12));
 
     // Vector form: a scalar list is passed on to every snapshot
     std::vector<arma::cx_cube> v_cx = {c_cx, c_cx}, hv_cx;

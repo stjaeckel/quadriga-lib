@@ -78,8 +78,8 @@ namespace
         }
 
         arma::mat ph = phase, v3, v6, pa = pos.rows(0, n_pos - 1), pb = pos.rows(n_pos, n2 - 1);
-        quadriga_lib::sos_val(spatial_freq, ph, pos, v3, {}, 1.0, "reciprocal", 1);
-        quadriga_lib::sos_val(spatial_freq, ph, pa, v6, pb, 1.0, "reciprocal", 1);
+        quadriga_lib::sos_val(spatial_freq, ph, pos, v3, {}, {}, {}, 1.0, 1);
+        quadriga_lib::sos_val(spatial_freq, ph, pa, v6, {}, {}, pb, 1.0, 1);
 
         auto distance = [&](arma::uword i, arma::uword j)
         { return std::sqrt(std::pow(pos(i, 0) - pos(j, 0), 2) + std::pow(pos(i, 1) - pos(j, 1), 2) + std::pow(pos(i, 2) - pos(j, 2), 2)); };
@@ -123,7 +123,7 @@ TEST_CASE("sos_acf_estimate - the estimate equals the documented procedure for o
     arma::vec phase = rnd(40, 1, -pi, pi, 2), bins = {2.0, 5.0, 10.0, 15.0, 22.0, 30.0};
 
     arma::vec est, dest, dual;
-    est = quadriga_lib::sos_acf_estimate(spatial_freq, phase, bins, 60, &dest, &dual, 5);
+    est = quadriga_lib::sos_acf_estimate(spatial_freq, phase, bins, 60, 5, &dest, &dual);
     REQUIRE(est.n_elem == 6);
     REQUIRE(dest.n_elem == 6);
     REQUIRE(dual.n_elem == 6);
@@ -158,7 +158,7 @@ TEST_CASE("sos_acf_estimate - the estimate follows the ACF of the sinusoids")
     arma::vec phase = rnd(n_sin, 1, -pi, pi, 5), bins = arma::regspace(2.0, 4.0, 62.0);
 
     arma::vec est, dest;
-    est = quadriga_lib::sos_acf_estimate(spatial_freq, phase, bins, 600, &dest, (arma::vec *)nullptr, 1);
+    est = quadriga_lib::sos_acf_estimate(spatial_freq, phase, bins, 600, 1, &dest);
     REQUIRE(est.n_elem == bins.n_elem);
 
     // One realisation in a cube of 50 m edge with a correlation length of about 7 m holds a few hundred
@@ -199,7 +199,7 @@ TEST_CASE("sos_acf_estimate - the mean over realisations equals the ACF of the s
     for (int s = 0; s < n_real; ++s)
     {
         arma::vec phase = quadriga_lib::sos_init<double>(256, 1, s);
-        arma::vec est = quadriga_lib::sos_acf_estimate(spatial_freq, phase, bins, 300, (arma::vec *)nullptr, (arma::vec *)nullptr, s);
+        arma::vec est = quadriga_lib::sos_acf_estimate(spatial_freq, phase, bins, 300, s);
         mean_10 += est(4) / n_real, mean_20 += est(8) / n_real;
     }
     QD_DIAG("\n# diag: sos_acf_estimate, mean of 100 realisations of Comb256\n10 m,%.4f,%.4f\n20 m,%.4f,%.4f\n", mean_10, acf(10.0), mean_20, acf(20.0));
@@ -216,7 +216,7 @@ TEST_CASE("sos_acf_estimate - bins with fewer than 6 pairs are NaN")
 
     // 4 positions give 6 pairs in total, spread over 8 bins; one pair of links for the two-device estimate
     arma::vec est, dest, dual;
-    est = quadriga_lib::sos_acf_estimate(spatial_freq, phase, bins, 2, &dest, &dual, 3);
+    est = quadriga_lib::sos_acf_estimate(spatial_freq, phase, bins, 2, 3, &dest, &dual);
     REQUIRE(est.n_elem == 8);
     arma::mat ref = ref_estimate(spatial_freq, phase, bins, 2, 3);
     arma::uword n_nan = 0;
@@ -236,9 +236,9 @@ TEST_CASE("sos_acf_estimate - seeds, optional outputs and float")
     arma::vec phase = rnd(40, 1, -pi, pi, 9), bins = {2.0, 5.0, 10.0, 15.0, 22.0, 30.0};
 
     arma::vec a, b, c, d1, d2, dual;
-    a = quadriga_lib::sos_acf_estimate(spatial_freq, phase, bins, 80, &d1, &dual, 1);
-    b = quadriga_lib::sos_acf_estimate(spatial_freq, phase, bins, 80, (arma::vec *)nullptr, (arma::vec *)nullptr, 1);
-    c = quadriga_lib::sos_acf_estimate(spatial_freq, phase, bins, 80, &d2, (arma::vec *)nullptr, 2);
+    a = quadriga_lib::sos_acf_estimate(spatial_freq, phase, bins, 80, 1, &d1, &dual);
+    b = quadriga_lib::sos_acf_estimate(spatial_freq, phase, bins, 80, 1);
+    c = quadriga_lib::sos_acf_estimate(spatial_freq, phase, bins, 80, 2, &d2);
     REQUIRE(a.n_elem == 6);
     CHECK(arma::abs(a).max() > 0.05);
     CHECK(arma::approx_equal(a, b, "absdiff", 0.0)); // Requesting more outputs does not change the estimate
@@ -246,7 +246,7 @@ TEST_CASE("sos_acf_estimate - seeds, optional outputs and float")
 
     arma::fmat ff = arma::conv_to<arma::fmat>::from(spatial_freq);
     arma::fvec pf = arma::conv_to<arma::fvec>::from(phase), bf = arma::conv_to<arma::fvec>::from(bins), ef, df;
-    ef = quadriga_lib::sos_acf_estimate(ff, pf, bf, 80, &df, (arma::fvec *)nullptr, 1);
+    ef = quadriga_lib::sos_acf_estimate(ff, pf, bf, 80, 1, &df);
     REQUIRE(ef.n_elem == 6);
     // Float inputs move the generator values by about 1e-5; a pair exactly on a bin limit is unlikely
     CHECK(arma::abs(arma::conv_to<arma::vec>::from(ef) - a).max() < 1e-3);
@@ -262,7 +262,7 @@ TEST_CASE("sos_acf_estimate - input validation")
     SECTION("valid baseline")
     {
         CHECK_NOTHROW(est = quadriga_lib::sos_acf_estimate(spatial_freq, phase, bins, 10));
-        CHECK_NOTHROW(est = quadriga_lib::sos_acf_estimate(spatial_freq, phase, bins, 10, no_vec, &dual, 0));
+        CHECK_NOTHROW(est = quadriga_lib::sos_acf_estimate(spatial_freq, phase, bins, 10, 0, no_vec, &dual));
     }
     SECTION("spatial_freq")
     {
@@ -293,7 +293,7 @@ TEST_CASE("sos_acf_estimate - input validation")
     }
     SECTION("seed")
     {
-        CHECK_THROWS_AS(est = quadriga_lib::sos_acf_estimate(spatial_freq, phase, bins, 10, no_vec, no_vec, -2), std::invalid_argument);
+        CHECK_THROWS_AS(est = quadriga_lib::sos_acf_estimate(spatial_freq, phase, bins, 10, -2), std::invalid_argument);
     }
 }
 
@@ -301,14 +301,14 @@ TEST_CASE("sos_acf_estimate - outputs that alias inputs")
 {
     arma::mat spatial_freq = rnd(8, 3, -0.08, 0.08, 12);
     arma::vec phase = rnd(8, 1, -pi, pi, 13), bins = {2.0, 5.0, 10.0}, est, est_dist, est_dual;
-    CHECK_NOTHROW(est = quadriga_lib::sos_acf_estimate(spatial_freq, phase, bins, 10, &est_dist, &est_dual, 1));
+    CHECK_NOTHROW(est = quadriga_lib::sos_acf_estimate(spatial_freq, phase, bins, 10, 1, &est_dist, &est_dual));
 
     arma::vec ph = phase, b = bins;
-    CHECK_THROWS_AS(est = quadriga_lib::sos_acf_estimate(spatial_freq, ph, bins, 10, &ph, &est_dual, 1), std::invalid_argument);       // dist_est is 'phase'
-    CHECK_THROWS_AS(est = quadriga_lib::sos_acf_estimate(spatial_freq, phase, b, 10, &est_dist, &b, 1), std::invalid_argument);          // acf_est_dual is 'bins'
-    CHECK_THROWS_AS(est = quadriga_lib::sos_acf_estimate(spatial_freq, phase, bins, 10, &est_dist, &est_dist, 1), std::invalid_argument); // both outputs on one vector
+    CHECK_THROWS_AS(est = quadriga_lib::sos_acf_estimate(spatial_freq, ph, bins, 10, 1, &ph, &est_dual), std::invalid_argument);       // dist_est is 'phase'
+    CHECK_THROWS_AS(est = quadriga_lib::sos_acf_estimate(spatial_freq, phase, b, 10, 1, &est_dist, &b), std::invalid_argument);          // acf_est_dual is 'bins'
+    CHECK_THROWS_AS(est = quadriga_lib::sos_acf_estimate(spatial_freq, phase, bins, 10, 1, &est_dist, &est_dist), std::invalid_argument); // both outputs on one vector
     arma::vec f(spatial_freq.memptr(), 3, false, true);
-    CHECK_THROWS_AS(est = quadriga_lib::sos_acf_estimate(spatial_freq, phase, bins, 10, &f, &est_dual, 1), std::invalid_argument); // dist_est on the memory of 'spatial_freq'
+    CHECK_THROWS_AS(est = quadriga_lib::sos_acf_estimate(spatial_freq, phase, bins, 10, 1, &f, &est_dual), std::invalid_argument); // dist_est on the memory of 'spatial_freq'
     CHECK(arma::approx_equal(ph, phase, "absdiff", 0.0));
     CHECK(arma::approx_equal(b, bins, "absdiff", 0.0));
 }
@@ -328,7 +328,7 @@ TEST_CASE("sos_acf_estimate - results do not depend on the number of threads")
         if (run == 1)
             omp_set_num_threads(1);
 #endif
-        est[run] = quadriga_lib::sos_acf_estimate(spatial_freq, phase, bins, 400, &dest[run], &dual[run], 3);
+        est[run] = quadriga_lib::sos_acf_estimate(spatial_freq, phase, bins, 400, 3, &dest[run], &dual[run]);
 #ifdef _OPENMP
         omp_set_num_threads(n_threads);
 #endif
