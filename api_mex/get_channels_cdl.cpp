@@ -41,7 +41,8 @@ Generate the channels of a CDL model of TR 38.901 or TR 38.811 with real antenna
 - **`center_freq`** — Carrier frequency in Hz, > 0; the TR models are meant for 0.5 to 100 GHz (not checked) with a
   bandwidth of up to 2 GHz; default: 3.5e9
 - **`n_drop`** — Number of independent realizations, >= 1; default: 1
-- **`seed`** — Seed of the random numbers, >= 0; realization i does not depend on `n_drop`; -1 = system random device;
+- **`seed`** — Seed of the random numbers, >= 0; realization i does not depend on `n_drop`, the arrays, their
+  orientations or the velocities, so other antennas see the same rays; -1 = system random device;
   default: -1
 - **`ds_kf`** — `[ds, kf_dB]`: RMS delay spread in s, > 0 and at most 1e-4 (100 µs), default 100 ns; K-factor in dB, the
   LOS power over the sum of all fading powers (eq. 7.7.6-2), models with a LOS path only, default the model value (CDL-D

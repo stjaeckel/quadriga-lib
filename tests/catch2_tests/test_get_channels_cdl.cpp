@@ -619,6 +619,45 @@ TEST_CASE("get_channels_cdl - Seeds and realisations")
         for (arma::uword s = 0; s < 3; ++s)
             CHECK(arma::approx_equal(serial[d].coeff[s], b[d].coeff[s], "absdiff", 1e-12));
 #endif
+
+    // The random numbers depend on the seed only: other arrays, orientations and velocities see the same rays
+    {
+        const cdl_ant iso = quadriga_lib::generate_antenna<double>("iso", 10.0);
+        REQUIRE(iso.n_elements() == 1);
+        cdl_ant two = cdl_array("iso", arma::mat({{0.0, 0.05}, {0.0, 0.03}, {0.0, -0.01}}));
+        two.e_theta.slice(1) *= 0.5; // The second element differs from the first
+
+        // (a) Two-element arrays at both ends: the first port pair is the channel of the single elements
+        const auto one = quadriga_lib::get_channels_cdl(iso, iso, "CDL-B", cdl_fc, 5, 43, {}, {2e-3});
+        const auto both = quadriga_lib::get_channels_cdl(two, two, "CDL-B", cdl_fc, 5, 43, {}, {2e-3});
+        REQUIRE(both.size() == 5);
+        for (arma::uword d = 0; d < 5; ++d)
+            for (arma::uword s = 0; s < one[d].n_snap(); ++s)
+            {
+                const arma::uword n_path = one[d].coeff[s].n_slices;
+                REQUIRE(both[d].coeff[s].n_slices == n_path);
+                CHECK(arma::abs(one[d].coeff[s]).max() > 0.0);
+                const arma::cx_cube first = both[d].coeff[s].subcube(0, 0, 0, 0, 0, n_path - 1);
+                CHECK(arma::approx_equal(first, one[d].coeff[s], "absdiff", 1e-12));
+                const arma::cube first_delay = both[d].delay[s].subcube(0, 0, 0, 0, 0, n_path - 1);
+                CHECK(arma::approx_equal(first_delay, one[d].delay[s], "absdiff", 1e-18));
+            }
+
+        // (b) Turned arrays and moving ends: the first snapshot (time 0) is that of the static, unturned call
+        const arma::vec heading_tx = {0.0, 0.0, 0.7}, heading_rx = {0.0, 0.0, 1.1};
+        const auto still = quadriga_lib::get_channels_cdl(iso, iso, "CDL-B", cdl_fc, 3, 43, {}, {4e-3, 1e-3});
+        const auto moving = quadriga_lib::get_channels_cdl(iso, iso, "CDL-B", cdl_fc, 3, 43, {}, {4e-3, 1e-3}, cdl_tx_v,
+                                                           cdl_rx_v, heading_tx, heading_rx);
+        REQUIRE(moving.size() == 3);
+        for (arma::uword d = 0; d < 3; ++d)
+        {
+            REQUIRE(moving[d].n_snap() > 1);
+            REQUIRE(moving[d].coeff[0].n_slices == still[d].coeff[0].n_slices);
+            CHECK(arma::abs(still[d].coeff[0]).max() > 0.0);
+            CHECK(arma::approx_equal(moving[d].coeff[0], still[d].coeff[0], "absdiff", 1e-12));
+            CHECK(arma::approx_equal(moving[d].delay[0], still[d].delay[0], "absdiff", 1e-18));
+        }
+    }
     const auto c = quadriga_lib::get_channels_cdl(tx, rx, "CDL-B", cdl_fc, 1, -1);
     const auto e = quadriga_lib::get_channels_cdl(tx, rx, "CDL-B", cdl_fc, 1, -1);
     CHECK(arma::abs(c[0].coeff[0] - e[0].coeff[0]).max() > 1e-3);

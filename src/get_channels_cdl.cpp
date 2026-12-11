@@ -59,8 +59,8 @@ std::vector<channel<double>> quadriga_lib::get_channels_cdl(
 - **`center_freq`** *(optional)* — Carrier frequency in Hz, > 0; the TR models are meant for 0.5 to 100 GHz (not
   checked) with a bandwidth of up to 2 GHz
 - **`n_drop`** *(optional)* — Number of independent realizations, >= 1
-- **`seed`** *(optional)* — Seed of the random numbers, >= 0; realization i does not depend on `n_drop`; -1 = system
-  random device
+- **`seed`** *(optional)* — Seed of the random numbers, >= 0; realization i does not depend on `n_drop`, the arrays,
+  their orientations or the velocities, so other antennas see the same rays; -1 = system random device
 - **`ds_kf`** *(optional)* — `{ds, kf_dB}`: RMS delay spread in s, > 0 and at most 1e-4 (100 µs), default 100 ns;
   K-factor in dB, the LOS power over the sum of all fading powers (eq. 7.7.6-2), models with a LOS path only, default
   the model value (CDL-D 8.98, CDL-E 9.27, NTN-CDL-C 10.0, NTN-CDL-D 7.0 dB); -Inf removes the LOS path (not
