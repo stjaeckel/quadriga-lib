@@ -88,10 +88,14 @@ class test_case(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "^Entry 1: The serving Tx node"):
             self.f(c, [0.0], self.B, chan_ind=ind)
         ind[1, 1], ind[4, 1] = 1, 2  # Another Rx node, served by "none" (the number of Tx nodes)
-        with self.assertRaisesRegex(ValueError, "^Entry 1: The serving Tx node"):
+        with self.assertRaisesRegex(ValueError, "^Entry 1: The serving Tx node of the Rx node of this column is unknown"):
             self.f(c, [0.0], self.B, chan_ind=ind)
         with self.assertRaises(ValueError):
             self.f(c, [0.0], self.B, chan_ind=-self.ind)
+        ind = self.ind.copy()
+        ind[0, 1] = 2  # The interferer is Tx node 2, so two powers are too few
+        with self.assertRaisesRegex(ValueError, "^Input 'tx_power_dBm' must have one value or at least one per Tx node"):
+            self.f(c, [0.0], self.B, chan_ind=ind, tx_power_dBm=[20, 15])
 
     def test_dpc(self):
         # Two single-antenna users h1 = [1, a], h2 = [a, 1] at the SNR r: the first channel is encoded first and gets

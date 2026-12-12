@@ -771,7 +771,7 @@ TEST_CASE("calc_capacity - input validation")
         CHECK_THROWS_MATCHES(calc_capacity(hm, 0.0, {}, {}, {}, {20.0}), std::invalid_argument,
                              Message("Input 'bandwidth' must be positive and finite with 'tx_power_dBm'."));
         CHECK_THROWS_MATCHES(calc_capacity(hm, 1e6, {}, cap_ind({{0, 0, 0, 0, 0}, {2, 0, 0, 0, 0}}), {}, {20.0, 17.0}),
-                             std::invalid_argument, Message("Input 'tx_power_dBm' must have one value or one per Tx node."));
+                             std::invalid_argument, Message("Input 'tx_power_dBm' must have one value or at least one per Tx node."));
         CHECK_THROWS_MATCHES(calc_capacity(ch, {0.0}, -1.0, {}), std::invalid_argument,
                              Message("Input 'bandwidth' must be finite and non-negative."));
         CHECK_THROWS_MATCHES(calc_capacity(ch, {}, 1e6, {}), std::invalid_argument,
@@ -787,11 +787,15 @@ TEST_CASE("calc_capacity - input validation")
                              Message("Input 'chan_ind' must have 5 rows and one column per channel."));
         CHECK_THROWS_MATCHES(calc_capacity(hm, NAN, {}, cap_ind({{0, 0, 0, 0, 0}, {0, 0, 0, 1, 0}})), std::invalid_argument,
                              Message("Entry 1: Input 'chan_ind' has another column with the same Tx node, Rx node and frequency."));
-        // The serving node of Rx node 1 has no channel to it; the value "none" (number of Tx nodes) likewise
-        for (const arma::uword none : {arma::uword(0), arma::uword(2)})
-            CHECK_THROWS_MATCHES(calc_capacity(hm, NAN, {}, cap_ind({{0, 0, 0, 0, 0}, {1, 1, 0, 0, none}})), std::invalid_argument,
-                                 Message("Entry 1: The serving Tx node of the Rx node of this column has no "
-                                         "channel to it at this frequency."));
+        // The serving node of Rx node 1 has no channel to it; the value "none" (number of Tx nodes), or a Tx node without
+        // channels, names no Tx node of the channels
+        CHECK_THROWS_MATCHES(calc_capacity(hm, NAN, {}, cap_ind({{0, 0, 0, 0, 0}, {1, 1, 0, 0, 0}})), std::invalid_argument,
+                             Message("Entry 1: The serving Tx node of the Rx node of this column has no "
+                                     "channel to it at this frequency."));
+        for (const arma::umat &x : {cap_ind({{0, 0, 0, 0, 0}, {1, 1, 0, 0, 2}}), cap_ind({{0, 0, 0, 0, 0}, {2, 1, 0, 0, 1}})})
+            CHECK_THROWS_MATCHES(calc_capacity(hm, NAN, {}, x), std::invalid_argument,
+                                 Message("Entry 1: The serving Tx node of the Rx node of this column is unknown or has "
+                                         "no channels."));
         // At the same frequency, channels of one Rx node name different serving nodes
         const std::vector<std::vector<arma::cx_cube>> hm3 = {hm[0], hm[1], hm[0]};
         CHECK_THROWS_MATCHES(calc_capacity(hm3, NAN, {}, cap_ind({{0, 0, 0, 0, 0}, {1, 0, 0, 0, 1}, {1, 1, 0, 0, 1}})),

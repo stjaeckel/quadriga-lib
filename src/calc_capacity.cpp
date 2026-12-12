@@ -548,8 +548,12 @@ namespace
         }
         for (const auto &f : first_of)
             if (channel_of.count(key3(serv(f.second), f.first.first, f.first.second)) == 0)
-                throw std::invalid_argument(entry(f.second) + "The serving Tx node of the Rx node of this column has no "
-                                                              "channel to it at this frequency.");
+            {
+                const std::string what = tx_ant.count(serv(f.second)) == 0 ? "is unknown or has no channels."
+                                                                           : "has no channel to it at this frequency.";
+                throw std::invalid_argument(entry(f.second) + "The serving Tx node of the Rx node of this column " +
+                                            what);
+            }
 
         // Slices: the serving channels in their order; groups by serving node and frequency
         std::map<std::pair<arma::uword, arma::uword>, arma::uword> slice_of, group_of;
@@ -580,7 +584,7 @@ namespace
         // SNR of the Tx node of each channel: fixed, or the Tx power over the thermal noise in the bandwidth with the
         // noise figure
         if (!fixed && tx_power_dBm.n_elem != 1 && n_channel != 0 && pl.tx.max() >= tx_power_dBm.n_elem)
-            throw std::invalid_argument("Input 'tx_power_dBm' must have one value or one per Tx node.");
+            throw std::invalid_argument("Input 'tx_power_dBm' must have one value or at least one per Tx node.");
         pl.rho.set_size(n_channel);
         const double noise_dBm = -174.0 + 10.0 * std::log10(bandwidth) + noise_figure_dB;
         for (arma::uword c = 0; c < n_channel; ++c)
