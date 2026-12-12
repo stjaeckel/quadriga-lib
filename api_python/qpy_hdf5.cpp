@@ -36,7 +36,7 @@ and show the paths in 3D. The channels themselves come from the functions of sec
 3. Compute the frequency response at the subcarriers with [[freq_response]], or with [[freq_response_mf]] for
    coefficients sampled at several frequencies
 4. Evaluate the channels: [[calc_delay_spread]], [[calc_angular_spread]], [[calc_k_factor]], [[calc_xpr]],
-   or their frequency responses: [[calc_eigenvalues]], [[calc_capacity]]
+   [[calc_capacity]], or their frequency responses: [[calc_eigenvalues]]
 5. Store them with [[hdf5_write_channel]], or show the paths with [[export_channel_obj]]
 
 **Terms**:

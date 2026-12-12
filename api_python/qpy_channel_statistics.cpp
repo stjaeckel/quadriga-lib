@@ -428,13 +428,14 @@ rate = quadriga_lib.channel.calc_capacity( hmat, *, bandwidth, flags, chan_ind, 
 - **`rate`** — Rate in bit/s/Hz, `(n_carrier, n_snap, n_serving)`: one slice per serving channel (the columns of
   `chan_ind` with the Tx node equal to the serving Tx node), in the order of the channels;
   in the multi-user modes the rate of the Rx node in its group; with `"dpc"`, without `"blind"`, its share of the
-  group's sum capacity
+  group's sum capacity, 0 for an Rx node that gets no power at the optimum, often a weak one
 
 ## Notes:
 - **SNR:** $\rho$ is the total Tx power over the noise power per Rx antenna.
-  - Fixed SNR: $\rho = 10^{S/10}$ with $S$ = `snr_dB` for all Tx nodes. All channels of an Rx node at one frequency
-    are divided by $\sqrt{\beta}$, with $\beta$ the mean $\lvert h \rvert^2$ of its serving channel over its antenna
-    pairs and carriers, per snapshot, so that only the spatial structure counts; $\beta = 0$ gives the rate 0
+  - Fixed SNR: $\rho = 10^{\mathrm{SNR}/10}$ with $\mathrm{SNR}$ = `snr_dB` for all Tx nodes. All channels of an Rx
+    node at one frequency are divided by $\sqrt{\beta}$, with $\beta$ the mean $\lvert h \rvert^2$ of its serving
+    channel over its antenna pairs and carriers, per snapshot, so that only the spatial structure counts;
+    $\beta = 0$ gives the rate 0
   - Actual SNR: $\rho_b = 10^{(P_b - N)/10}$ for Tx node $b$ with the power $P_b$ in dBm and the noise
     $N = -174 + 10 \log_{10} B + \mathrm{NF}$ in dBm, $B$ the bandwidth. The channels keep their link gain, so
     channels generated with `"nolinkgain"` give wrong rates here

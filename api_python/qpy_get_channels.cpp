@@ -1145,7 +1145,8 @@ Simulation settings:
   - row 2: frequency, the entry of `center_freq`
   - row 3: link, the index into the arrays of `layout["links"]` (LOS and indoor state, conf name), shared by the
     sectors of a site; [[get_link_lsp]] gives its large-scale parameters
-  - row 4: serving BS sector of the UT, the column of the highest value in its row of `gain_dB` (row 0 by default)
+  - row 4: serving BS sector of the UT, the column of the highest value in its row of `gain_dB`; without `"site"` and
+    `"all"` equal to row 0
 
 ## Example:
 ```
