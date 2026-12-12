@@ -532,13 +532,21 @@ TEST_CASE("calc_capacity - zero, -Inf and NaN cases")
         CHECK(arma::approx_equal(x, quadriga_lib::calc_capacity(alone, 1e6, f, {}, {}, {20.0}), "reldiff", 1e-14));
     }
 
-    // A serving Tx node without antennas gives 0 with DPC, also blind under interference (found by fuzzing)
+    // A serving Tx node without antennas gives 0 in all modes, also blind under interference and with a fixed SNR
     const std::vector<std::vector<arma::cx_cube>> h1 = {{arma::cx_cube(1, 0, 2)}, {arma::cx_cube(1, 1, 2, arma::fill::ones)}};
-    for (const bool blind : {false, true})
-    {
-        const quadriga_lib::flag_list f = blind ? quadriga_lib::flag_list({"dpc", "blind"}) : quadriga_lib::flag_list("dpc");
-        CHECK(arma::all(arma::vectorise(quadriga_lib::calc_capacity(h1, 1e6, f, cap_ind_two(), {}, {20.0})) == 0.0));
-    }
+    for (const std::string mode : {"", "waterfill", "dpc", "mrt", "zf", "rzf"})
+        for (const bool blind : {false, true})
+            for (const bool actual : {false, true})
+            {
+                std::vector<std::string> f;
+                if (!mode.empty())
+                    f.push_back(mode);
+                if (blind)
+                    f.push_back("blind");
+                const arma::vec P = actual ? arma::vec{20.0} : arma::vec();
+                const arma::cube x = quadriga_lib::calc_capacity(h1, 1e6, quadriga_lib::flag_list(f), cap_ind_two(), {}, P);
+                CHECK(arma::all(arma::vectorise(x) == 0.0));
+            }
 
     // snr_dB = -Inf gives 0
     r = quadriga_lib::calc_capacity(ch, {0.0}, 1e6, {}, ind, {-inf_cap});
@@ -1154,6 +1162,11 @@ TEST_CASE("calc_capacity - steered interferers transmit with their group's covar
                 }
             }
     }
+
+    // With a zero channel to its only Rx node, Tx node 1 serves nobody and interferes with equal power also when steered
+    const std::vector<chan_t> chz = {cap_flat({cap_scalar(h0)}), cap_flat({g}), cap_flat({arma::cx_mat(1, 2, arma::fill::zeros)})};
+    for (const char *mode : {"dpc", "mrt", "zf", "rzf"})
+        CHECK(cap_close(cap_rate(chz, 2, B, {mode, "steered"}, ind, {}, {30.0, 33.0}, NF)(0, 0, 0), iso, 1e-10));
 
     // Tx node 1 serves three single-antenna Rx nodes with its two antennas, so it cannot zero-force: ZF gives NaN in
     // their slices, and with "steered" the node interferes with equal power; MRT steers away from Rx node 0

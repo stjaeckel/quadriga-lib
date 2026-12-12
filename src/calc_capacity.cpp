@@ -599,7 +599,7 @@ namespace
             double a = std::sqrt(pl.rho[c]);
             if (pl.fixed)
             {
-                const double beta = power_sum[pl.slice[c]] / n_sum[pl.slice[c]];
+                const double n = n_sum[pl.slice[c]], beta = (n == 0.0) ? 0.0 : power_sum[pl.slice[c]] / n;
                 a = (beta == 0.0) ? 0.0 : (std::isfinite(beta) ? a / std::sqrt(beta) : qd_cap_nan);
             }
             amp[c] = a;
