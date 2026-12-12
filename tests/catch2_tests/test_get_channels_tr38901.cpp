@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <string>
 #include <vector>
 #include "qd_test_flags.hpp"
@@ -643,7 +644,10 @@ TEST_CASE("get_channels_tr38901 - config_dirs comes before the shipped scenario 
     quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", {3.5e9}, 1, 7, {}, {0.0}, {}, {}, {}, {0.0}, {}, "", {"nlos", "wrap"}, NAN, {}, {}, {}, {}, nullptr, &Lo);
     bool shipped = false;
     for (const std::string &fn : Lo.links.conf_files)
-        shipped = shipped || fn.find("data/config/" + name) != std::string::npos || fn.find("config/" + name) != std::string::npos;
+    {
+        const std::string g = std::filesystem::path(fn).generic_string(); // '/' as separator on all platforms
+        shipped = shipped || g.find("data/config/" + name) != std::string::npos || g.find("config/" + name) != std::string::npos;
+    }
     CHECK(shipped);
 }
 

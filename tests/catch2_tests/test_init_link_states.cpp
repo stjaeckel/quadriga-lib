@@ -492,7 +492,7 @@ TEST_CASE("init_link_states - family to conf resolution, exact names and user co
     for (const char *n : {"UMi_LOS", "UMi_NLOS", "UMi_LOS_O2I", "UMi_NLOS_O2I", "my_scen"})
         CHECK(std::count(K.conf_names.begin(), K.conf_names.end(), std::string(n)) == 1);
     const auto it = std::find(K.conf_names.begin(), K.conf_names.end(), std::string("my_scen"));
-    CHECK(K.conf_files[(size_t)(it - K.conf_names.begin())] == F.path("my_scen.conf"));
+    CHECK(std::filesystem::path(K.conf_files[(size_t)(it - K.conf_names.begin())]) == std::filesystem::path(F.path("my_scen.conf")));
     const auto it_los = std::find(K.conf_names.begin(), K.conf_names.end(), std::string("UMa_LOS"));
     REQUIRE(it_los != K.conf_names.end());
     CHECK(std::filesystem::path(K.conf_files[(size_t)(it_los - K.conf_names.begin())]).filename() == v19 + "UMa_LOS.conf");
@@ -506,7 +506,7 @@ TEST_CASE("init_link_states - family to conf resolution, exact names and user co
         quadriga_lib::init_link_states(L, "38.901", {}, {}, {}, {}, "", -1, dirs);
         std::vector<std::string> out;
         for (arma::uword l = 0; l < K.n_link(); ++l)
-            out.push_back(K.conf_names[K.i_conf[l]] + " " + K.conf_files[K.i_conf[l]] + " " + std::to_string(K.los[l]) +
+            out.push_back(K.conf_names[K.i_conf[l]] + " " + std::filesystem::path(K.conf_files[K.i_conf[l]]).generic_string() + " " + std::to_string(K.los[l]) +
                           " " + std::to_string(K.indoor[l]));
         return out;
     };
