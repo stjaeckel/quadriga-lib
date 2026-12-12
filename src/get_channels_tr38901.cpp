@@ -154,20 +154,21 @@ Simulation settings:
   - the serving sector of a UT is the column with the highest value; the SIR and SINR follow from the row of the UT
     ([[attach_terminals]], Notes)
 - **`layout_out`** *(optional)* — The simulated layout: BS and UT positions, link states, pairing; see [[layout]]
-- **`chan_ind`** *(optional)* — Indices of each channel, 0-based; `[4, n_channel]`:
+- **`chan_ind`** *(optional)* — Indices of each channel, 0-based; `[5, n_channel]`:
   - row 0: BS sector, the Tx node of `layout_out` and the column of `gain_dB`
   - row 1: UT, the Rx node of `layout_out` (`UT1` = 0) and the row of `gain_dB`
   - row 2: frequency, the entry of `center_freq`
   - row 3: link, the index into the arrays of `layout_out.links` (LOS and indoor state, conf name), shared by the
     sectors of a site; [[get_link_lsp]] gives its large-scale parameters
+  - row 4: serving BS sector of the UT, the column of the highest value in its row of `gain_dB` (row 0 by default)
 
 ## Returns:
 - Channels as [[channel]] objects; what taps and rays hold: [[gbsm_channel]]
   - by default: one channel per UT and frequency, to its serving sector; all UTs at the first frequency, then at the
     next: `chan[i_ut + i_freq * n_ut_total]`, 0-based
   - with `"site"` or `"all"`: one channel per BS sector, UT and frequency; the sectors of the first UT one after
-    the other, then those of the next UT, then the next frequency; `chan_ind` names the BS sector, UT, frequency and
-    link of each channel
+    the other, then those of the next UT, then the next frequency; `chan_ind` names the BS sector, UT, frequency,
+    link and serving sector of each channel
   - UTs in order: those of `ut_pos` in column order, then the drop (without `"global"`): the first `n_ut` were dropped
     in cell 0 (site BS1, sector 0), the next `n_ut` in cell 1, …; the serving sector is the one with the highest gain,
     often not the cell of the drop. The name says it too, e.g. `"BS5:0_UT11"` = site BS5, sector 0, UT 11
@@ -417,24 +418,9 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
         rays = generate_rays(L, sel);
     }
 
-    std::vector<channel<double>> out = get_channels_from_rays(L, rays, qd_flags({{"rays", flags.has("rays")}, {"oxygen", oxygen}, {"nolinkgain", nolinkgain}}),
-                                                              sel, all || site_links ? arma::uvec() : node, times, 0.5, chan_ind);
-    if (chan_ind != nullptr) // Row 3: the link of the site of the BS sector and the UT; each UT has one segment, so one link per pair
-    {
-        size_t n_site = 0, n_term = 0;
-        const std::vector<size_t> site_of = qd_layout::site_of_node(L.tx, &n_site), term_of = qd_layout::site_of_node(L.rx, &n_term);
-        std::vector<arma::uword> link(n_site * n_term, K.n_link());
-        for (arma::uword l = 0; l < K.n_link(); ++l)
-        {
-            if (K.i_segment[l] != 0)
-                throw std::logic_error("A UT of the scenario layout has more than one segment.");
-            link[K.i_tx[l] * n_term + K.i_rx[l]] = l;
-        }
-        arma::umat &ci = *chan_ind;
-        ci.insert_rows(3, 1);
-        for (arma::uword c = 0; c < ci.n_cols; ++c)
-            ci(3, c) = link[site_of[ci(0, c)] * n_term + term_of[ci(1, c)]];
-    }
+    // The serving sector of each UT always goes into row 4 of the index; "site" and "all" keep the other sectors
+    const flag_list ch_flags = qd_flags({{"rays", flags.has("rays")}, {"oxygen", oxygen}, {"nolinkgain", nolinkgain}, {"all", all || site_links}});
+    std::vector<channel<double>> out = get_channels_from_rays(L, rays, ch_flags, sel, node, times, 0.5, chan_ind);
     if (uplink)
         for (auto &c : out)
             channel_reverse(c);

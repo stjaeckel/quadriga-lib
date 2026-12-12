@@ -6,7 +6,8 @@
 // of get_channels_from_rays along a track, and of the rules that tie the stages together: the manual path
 // (init_link_states, generate_rays, get_channels_from_rays) as oracle of the one call, the stale-link hash, edited link
 // states, pairing, dual mobility, per-band antennas, layouts read back from CSV files, the nolinkgain switch, i_tx_node
-// (reference: the part of the call with all Tx nodes that belongs to the selected Tx nodes) and oxygen.
+// (reference: the part of the call with all Tx nodes that belongs to the selected Tx nodes), the flag all, the rows of
+// the channel index and oxygen.
 // Oracles: the manual path; the exact names of the conf files (an edited LOS state equals the state fixed by name);
 // the Doppler phase -2 pi (v_rx - v_tx) t / lambda of a LOS path between two ends that move along the LOS direction.
 // Fixtures: qd_test_layout.hpp.
@@ -20,6 +21,7 @@
 #include <omp.h>
 #endif
 
+#include <algorithm>
 #include <cmath>
 #include <complex>
 #include <string>
@@ -91,7 +93,7 @@ TEST_CASE("get_channels_layout - input validation")
     thr({}, "", -0.1, -1, "Input 'overlap' must be in [0, 1].");
     thr({}, "38.9", 0.5, -1, "Input 'method' must be '38.901', '38.901_MF', '38.901_LB', '38.901_MF_LB' or 'quadriga'.");
     CHECK(qd_layout_throws([&] { quadriga_lib::get_channels_layout(L, "bogus"); }) ==
-          "Input 'flags' has the unknown flag 'bogus'; allowed: 'rays', 'phase', 'drift', 'oxygen', 'nolinkgain'.");
+          "Input 'flags' has the unknown flag 'bogus'; allowed: 'rays', 'phase', 'drift', 'oxygen', 'nolinkgain', 'all'.");
     L.center_freq.reset();
     thr({}, "", 0.5, -1, "Member 'center_freq' of 'layout' must not be empty; set the simulation frequencies.");
     L = small();
@@ -137,7 +139,7 @@ TEST_CASE("get_channels_layout - an empty Tx or Rx side gives empty results")
         CHECK(L.is_valid().empty());
         arma::umat idx;
         CHECK(quadriga_lib::get_channels_layout(L, {}, {}, {}, 0.5, "", -1, {}, &idx).empty());
-        CHECK(idx.n_rows == 3);
+        CHECK(idx.n_rows == 5);
         CHECK(idx.n_cols == 0);
         quadriga_lib::init_link_states(L);
         CHECK(L.links.n_link() == 0);
@@ -370,7 +372,8 @@ TEST_CASE("get_channels_layout - parallel and serial runs agree")
 TEST_CASE("get_channels_layout - batches keep the segments of a track together")
 {
     // 129 terminals with a two-row track whose second row starts a segment (UMa_LOS, then UMa_NLOS), one site: 258
-    // links in groups by conf, so that a batch of 256 links would cut a pair; the one call equals the manual path
+    // links in groups by conf, so that a batch of 256 links would cut a pair; the one call equals the manual path, also in
+    // the index, whose link row is mapped back from both batches
     quadriga_lib::layout L = small();
     L.tx = qd_layout_points({"BS1"}, {0}, arma::mat(arma::vec{0.0, 0.0, 25.0}));
     L.tx.scenario = {"UMa"};
@@ -389,7 +392,9 @@ TEST_CASE("get_channels_layout - batches keep the segments of a track together")
         L.rx.scenario.push_back("UMa_LOS"), L.rx.scenario.push_back("UMa_NLOS");
     quadriga_lib::init_link_states(L);
     REQUIRE(L.links.n_link() == 258);
-    CHECK(diff(quadriga_lib::get_channels_layout(L), manual(L)) == "");
+    arma::umat idx, idx_manual;
+    CHECK(diff(quadriga_lib::get_channels_layout(L, {}, {}, {}, 0.5, "", -1, {}, &idx), manual(L, {}, "38.901", &idx_manual)) == "");
+    CHECK(qd_layout_same_int(idx, idx_manual));
 }
 
 TEST_CASE("get_channels_from_rays - the O2I loss of a car is drawn per vehicle")
@@ -526,6 +531,83 @@ TEST_CASE("get_channels_layout - i_tx_node on a track with two segments and all 
     CHECK(qd_layout_diff_channels(ch, call("rays", "drift", 0.25, true)) != "");
 }
 
+TEST_CASE("get_channels_layout - chan_ind: the serving Tx node, the flag all and the link of the first segment")
+{
+    // Row 4 is the entry of i_tx_node for the terminal of the Rx node (UT1 has two Rx nodes), the number of Tx nodes
+    // without i_tx_node; with "all", the channels and rows 0 to 3 are those of the call without i_tx_node, without it the
+    // serving channels as before. Row 3 is the link of the site of the Tx node and the terminal of the Rx node at the first
+    // segment that holds a snapshot, also with the links drawn in the call (the links of init_link_states)
+    const arma::uvec tx_node = {3, 0, 4}; // UT1: BS2:1, UT2: BS1:0, UT3: BS1:2
+    quadriga_lib::layout L = qd_layout_sectors(), K = L;
+    quadriga_lib::init_link_states(K);
+    const auto rays = quadriga_lib::generate_rays(K);
+    const qd_layout_site_list site = qd_layout_sites(K.tx), term = qd_layout_sites(K.rx);
+    auto terminal = [&](arma::uword rx)
+    { return (arma::uword)(std::find(term.name.begin(), term.name.end(), K.rx.name[rx]) - term.name.begin()); };
+    auto site_of = [&](arma::uword tx)
+    {
+        arma::uword s = 0;
+        while (std::find(site.nodes[s].begin(), site.nodes[s].end(), tx) == site.nodes[s].end())
+            ++s;
+        return s;
+    };
+    arma::umat idx_none, idx, idx_drawn;
+    const auto none = quadriga_lib::get_channels_from_rays(K, rays, {}, {}, {}, {}, 0.5, &idx_none);
+    REQUIRE(none.size() == 40); // 5 Tx nodes, 4 Rx nodes, 2 frequencies
+    REQUIRE(idx_none.n_rows == 5);
+    for (arma::uword c = 0; c < idx_none.n_cols; ++c)
+    {
+        const arma::uword l = idx_none(3, c);
+        REQUIRE(l < K.links.n_link());
+        CHECK(K.links.i_tx[l] == site_of(idx_none(0, c)));
+        CHECK(K.links.i_rx[l] == terminal(idx_none(1, c)));
+        CHECK(idx_none(4, c) == 5);
+    }
+    quadriga_lib::get_channels_layout(L, {}, {}, {}, 0.5, "", -1, {}, &idx_drawn);
+    CHECK(qd_layout_same_int(idx_drawn, idx_none));
+    for (int layout_call = 0; layout_call < 2; ++layout_call)
+    {
+        auto call = [&](const quadriga_lib::flag_list &flags)
+        {
+            return layout_call ? quadriga_lib::get_channels_layout(K, flags, tx_node, {}, 0.5, "", -1, {}, &idx)
+                               : quadriga_lib::get_channels_from_rays(K, rays, flags, {}, tx_node, {}, 0.5, &idx);
+        };
+        CHECK(qd_layout_diff_channels(call("all"), none) == "");
+        REQUIRE(idx.n_rows == 5);
+        REQUIRE(idx.n_cols == 40);
+        CHECK(qd_layout_same_int(arma::umat(idx.rows(0, 3)), arma::umat(idx_none.rows(0, 3))));
+        for (arma::uword c = 0; c < idx.n_cols; ++c)
+            CHECK(idx(4, c) == tx_node[terminal(idx(1, c))]);
+        REQUIRE(call({}).size() == 8);
+        for (arma::uword c = 0; c < idx.n_cols; ++c)
+            CHECK((idx(0, c) == tx_node[terminal(idx(1, c))] && idx(4, c) == idx(0, c)));
+    }
+
+    // Two segments (rows 0-3 and 4-7): row 3 names the link of the first one, or of the second when 'times' skip the first
+    quadriga_lib::layout T = qd_layout_sector_tracks(3.5e9);
+    quadriga_lib::init_link_states(T);
+    const auto rays_t = quadriga_lib::generate_rays(T);
+    for (int skip = 0; skip < 2; ++skip)
+    {
+        const arma::vec times = skip ? arma::regspace(4.0, 1.0, 7.0) : arma::regspace(0.0, 1.0, 7.0);
+        arma::umat idx_t, idx_r;
+        quadriga_lib::get_channels_layout(T, {}, {}, times, 0.5, "", -1, {}, &idx_t);
+        quadriga_lib::get_channels_from_rays(T, rays_t, {}, {}, {}, times, 0.5, &idx_r);
+        REQUIRE(idx_t.n_rows == 5);
+        REQUIRE(idx_t.n_cols == 10);
+        CHECK(qd_layout_same_int(idx_t, idx_r));
+        const qd_layout_site_list tt = qd_layout_sites(T.rx);
+        for (arma::uword c = 0; c < idx_t.n_cols; ++c)
+        {
+            const arma::uword l = idx_t(3, c);
+            REQUIRE(l < T.links.n_link());
+            CHECK(T.links.i_segment[l] == (arma::uword)skip);
+            CHECK(T.links.i_tx[l] == site_of(idx_t(0, c)));
+            CHECK(tt.name[T.links.i_rx[l]] == T.rx.name[idx_t(1, c)]);
+        }
+    }
+}
+
 TEST_CASE("get_channels_layout - oxygen gives the channels of the manual path, with and without the link gain")
 {
     // 3.5 GHz (no loss) and 60 GHz (15 dB/km), serving sectors: the channels with and without the loss differ at 60 GHz
@@ -583,8 +665,12 @@ TEST_CASE("get_channels_layout - errors of i_tx_node, with and without link stat
         CHECK(thr({2, 0}) == "Input 'i_tx_node' must be empty or have one entry per Rx terminal.");
         CHECK(thr({2, 0, 4, 4}) == "Input 'i_tx_node' must be empty or have one entry per Rx terminal.");
         CHECK(thr({2, 0, 5}) == "Entry 2: Input 'i_tx_node' must be the index of a Tx node.");
+        CHECK(qd_layout_throws([&] { quadriga_lib::get_channels_layout(L, "all", arma::uvec{3, 0, 4}); }) ==
+              "Terminal 'UT1': 'pairing' of the layout does not link it to the site 'BS2' of its Tx node in 'i_tx_node'."); // also with "all"
         quadriga_lib::init_link_states(L);
     }
+    CHECK(qd_layout_throws([&] { quadriga_lib::get_channels_from_rays(L, quadriga_lib::generate_rays(L), "all", {}, arma::uvec{3, 0, 4}); }) ==
+          "Terminal 'UT1': 'pairing' of the layout does not link it to the site 'BS2' of its Tx node in 'i_tx_node'.");
 }
 
 namespace

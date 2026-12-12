@@ -13,8 +13,8 @@ SECTION!*/
 Channel coefficients of a layout in one call
 
 - Computes the channels in one call from the layout: one channel per Tx node, Rx node and frequency, for the pairs in
-  `layout["pairing"]` (empty: all pairs); `i_tx_node` selects one Tx node per terminal; [[get_channels_from_rays]] is
-  the third stage alone, from given rays
+  `layout["pairing"]` (empty: all pairs); `i_tx_node` selects one Tx node per terminal or, with `"all"`, only marks
+  it in `chan_ind`; [[get_channels_from_rays]] is the third stage alone, from given rays
 - Supports tracks (with times or speeds), point drops that move with their speed, tracks of several segments, joined by
   the cross-fade of [[crossfade_segments]], and both output forms, taps and rays (flag `"rays"`)
 - Runs the stages [[init_link_states]], [[generate_rays]] and [[get_channels_from_rays]] with their default settings;
@@ -41,6 +41,7 @@ channels, chan_ind = quadriga_lib.layout.get_channels_layout( layout, *, flags, 
   - `"oxygen"`: oxygen absorption of each path over its length, TR 38.901 clause 7.6.1 (see [[ssf_models]]); applied on
     top of the link gain, so also with `"nolinkgain"`
   - `"nolinkgain"`: the link gain left out of the coefficients, as in [[get_channels_from_rays]]
+  - `"all"`: with `i_tx_node`, the channels to all Tx nodes of the pairs, as in [[get_channels_from_rays]]
 - **`i_tx_node`** — Tx node of each Rx terminal, 0-based, e.g. from [[attach_terminals]]; `None` = all Tx nodes;
   default: None; `(n_rx_terminal,)`
 - **`times`** — Times in [s] at which all nodes are sampled along their tracks, see [[sample_track]]; one time grid for
@@ -59,10 +60,12 @@ channels, chan_ind = quadriga_lib.layout.get_channels_layout( layout, *, flags, 
 ## Outputs:
 - **`channels`** — Channels, Tx node fastest, then Rx node, then frequency; list of channel dicts, see
   [[channel]]
-- **`chan_ind`** — Indices of each channel, 0-based; int64; `(3, n_channel)`:
+- **`chan_ind`** — Indices of each channel, 0-based; int64; `(5, n_channel)`:
   - row 0: Tx node, the entry of `layout["tx"]`
   - row 1: Rx node, the entry of `layout["rx"]`
   - row 2: frequency, the entry of `layout["center_freq"]`
+  - row 3: propagation link of the first segment that holds a snapshot, the entry of `layout["links"]`
+  - row 4: serving Tx node of the terminal of the Rx node, from `i_tx_node`; the number of Tx nodes without it
 
 ## Example:
 ```
@@ -79,9 +82,11 @@ channels, chan_ind = qd.layout.get_channels_layout( layout )
   an empty result
 - **Scatterers**: the path model `"drift"` (also without a path-model flag with `"quadriga"`) solves the scatterers
 - **Selected Tx nodes**: `i_tx_node` selects the channels as in [[get_channels_from_rays]]; rays are generated only for
-  the links of each terminal to the site of its Tx node. With `i_tx_node` from [[attach_terminals]], pass the same
-  layout with its link states; link states drawn in this call can differ, e.g. with another seed
-- **No link row** in `chan_ind`: see the Notes of [[get_channels_from_rays]]
+  the links of each terminal to the site of its Tx node (with `"all"`: of all pairs). With `i_tx_node` from
+  [[attach_terminals]], pass the same layout with its link states; link states drawn in this call can differ, e.g. with
+  another seed
+- **Link row** of `chan_ind`: as in [[get_channels_from_rays]]; for links drawn in this call, row 3 is the index that
+  [[init_link_states]] gives the same link of the layout; the link states are those of this call
 
 ## See also:
 - [[init_link_states]], [[generate_rays]], [[get_channels_from_rays]] (the three stages)
@@ -421,6 +426,7 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
   layout (`layout["screens"]`, see [[layout]]) act on each ray in stage 3
 - Only the channel links of the given propagation links and of the pairs in `layout["pairing"]` (empty: all) are
   computed; the sectors of a site share the rays of their propagation link; `i_tx_node` selects one Tx node per terminal
+  or, with `"all"`, only marks it in `chan_ind`
 - Tracks with several segments are joined by the cross-fade of [[crossfade_segments]], over a ramp centered on the
   first row of each new segment
 
@@ -446,6 +452,7 @@ channels, chan_ind = quadriga_lib.layout.get_channels_from_rays( layout, rays, *
   - `"absolute"`: include the LOS delay in all delays
   - `"nolinkgain"`: the link gain is left out of the coefficients (0 dB), so they have no path loss, O2I loss and
     shadow fading; the K-factor ratio stays
+  - `"all"`: with `i_tx_node`, the channels to all Tx nodes of the pairs, see Notes
 - **`i_link`** — Propagation links (each one site, one terminal and one segment) in `layout["links"]` that `rays`
   belongs to, as passed to [[generate_rays]], 0-based: `rays[k]` is link `i_link[k]`; `None` = `rays` holds all
   links; default: None; `(n_out,)`
@@ -462,16 +469,18 @@ channels, chan_ind = quadriga_lib.layout.get_channels_from_rays( layout, rays, *
 ## Outputs:
 - **`channels`** — Channels, a list (see [[channel]]), each one made by [[gbsm.channel]], which describes the taps or
   paths it holds
-- **`chan_ind`** — Indices of each channel, 0-based; int64; `(3, n_channel)`:
+- **`chan_ind`** — Indices of each channel, 0-based; int64; `(5, n_channel)`:
   - row 0: Tx node, the entry of `layout["tx"]`
   - row 1: Rx node, the entry of `layout["rx"]`
   - row 2: frequency, the entry of `layout["center_freq"]`
+  - row 3: propagation link of the first segment that holds a snapshot, the entry of `layout["links"]`
+  - row 4: serving Tx node of the terminal of the Rx node, from `i_tx_node`; the number of Tx nodes without it
 
 ## Notes:
 - **Order and names**: Tx node fastest, then Rx node, then frequency; name `<tx>:<sector>_<rx>:<sector>`, without the
   sector where all Tx nodes (or all Rx nodes) have sector 0
-- **No link row** in `chan_ind`: a terminal on a track has one propagation link per segment, so one channel can span
-  several links, those of its site and terminal in `layout["links"]`
+- **Link row** of `chan_ind`: a terminal on a track has one propagation link per segment; row 3 names the first one
+  with a snapshot, the others of its site and terminal are in `layout["links"]`
 - **Snapshots** of both ends from [[sample_track]] over `times`; a node with one snapshot is repeated to the count of
   the other; two tracks without `times` need equal row counts
 - **Link gain** $G$ of [[lsf_models]] per snapshot: the path loss PL of [[path_loss]] with the random environment height
@@ -507,6 +516,9 @@ channels, chan_ind = quadriga_lib.layout.get_channels_from_rays( layout, rays, *
   non-empty `layout["pairing"]`, or without a given propagation link to the site of its Tx node, has no channel; a
   terminal with pairs, but none with that site, raises an error. For several Tx nodes per terminal, call the function
   once for each with the same rays
+  - with `"all"`, the channels to all Tx nodes of the pairs are kept, with the same checks of `i_tx_node`, which then
+    only fills row 4 of `chan_ind`; a terminal without a given propagation link to the site of its Tx node keeps its
+    other channels, so row 4 can name a Tx node without a channel
 
 ## See also:
 - [[generate_rays]] (stage 2)
@@ -542,8 +554,8 @@ Serving Tx node of each terminal of a layout by the coupling gain or by RSRP
 - Evaluates every Tx node for each terminal and returns the one with the highest coupling gain or, with the flag
   `"rsrp"`, the highest RSRP, with its site and the gains of all nodes
 - Pass the result as `i_tx_node` to [[get_channels_layout]] or [[get_channels_from_rays]] to compute only the channels
-  of the serving Tx nodes, or link each terminal to its serving site in `layout["pairing"]` (see Example) for all its
-  sectors
+  of the serving Tx nodes, or all channels with the flag `"all"` of those functions and the serving node in row 4 of
+  `chan_ind`; or link each terminal to its serving site in `layout["pairing"]` (see Example) for all its sectors
 - One call attaches at one frequency, the band of `i_port_freq`, the first band by default; this suits networks in which
   one band decides the serving cell for all, e.g. a 3.5 GHz layer whose cells also serve the 28 GHz carriers of the same
   sites. The result is one serving Tx node per terminal

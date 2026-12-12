@@ -15,8 +15,8 @@ SECTION!*/
 Channel coefficients of a layout in one call
 
 - Computes the channels in one call from the layout: one channel per Tx node, Rx node and frequency, for the pairs in
-  `layout.pairing` (empty: all pairs); `i_tx_node` selects one Tx node per terminal; [[get_channels_from_rays]] is the
-  third stage alone, from given rays
+  `layout.pairing` (empty: all pairs); `i_tx_node` selects one Tx node per terminal or, with `'all'`, only marks it in
+  `chan_ind`; [[get_channels_from_rays]] is the third stage alone, from given rays
 - Supports tracks (with times or speeds), point drops that move with their speed, tracks of several segments, joined by
   the cross-fade of [[crossfade_segments]], and both output forms, taps and rays (flag `'rays'`)
 - Runs the stages [[init_link_states]], [[generate_rays]] and [[get_channels_from_rays]] with their default settings;
@@ -43,6 +43,7 @@ Channel coefficients of a layout in one call
   - `'oxygen'`: oxygen absorption of each path over its length, TR 38.901 clause 7.6.1 (see [[ssf_models]]); applied on
     top of the link gain, so also with `'nolinkgain'`
   - `'nolinkgain'`: the link gain left out of the coefficients, as in [[get_channels_from_rays]]
+  - `'all'`: with `i_tx_node`, the channels to all Tx nodes of the pairs, as in [[get_channels_from_rays]]
 - **`i_tx_node`** — Tx node of each Rx terminal, 1-based, e.g. from [[attach_terminals]]; `[]` = all Tx nodes; default:
   `[]`; `[n_rx_terminal]`
 - **`times`** — Times in [s] at which all nodes are sampled along their tracks, see [[sample_track]]; one time grid for
@@ -60,10 +61,12 @@ Channel coefficients of a layout in one call
 ## Outputs:
 - **`channels`** — Channels, Tx node fastest, then Rx node, then frequency; struct array, see
   [[channel]]; `[1, n_channel]`
-- **`chan_ind`** — Indices of each channel, 1-based; uint64; `[3, n_channel]`:
+- **`chan_ind`** — Indices of each channel, 1-based; uint64; `[5, n_channel]`:
   - row 1: Tx node, the entry of `layout.tx`
   - row 2: Rx node, the entry of `layout.rx`
   - row 3: frequency, the entry of `layout.center_freq`
+  - row 4: propagation link of the first segment that holds a snapshot, the entry of `layout.links`
+  - row 5: serving Tx node of the terminal of the Rx node, from `i_tx_node`; the number of Tx nodes + 1 without it
 
 ## Example:
 ```
@@ -78,9 +81,11 @@ channels = quadriga_lib.get_channels_layout( layout );
   link states, `seed` and `config_dirs` are not used. A layout without linked pairs gives an empty result
 - **Scatterers**: the path model `'drift'` (also without a path-model flag with `'quadriga'`) solves the scatterers
 - **Selected Tx nodes**: `i_tx_node` selects the channels as in [[get_channels_from_rays]]; rays are generated only for
-  the links of each terminal to the site of its Tx node. With `i_tx_node` from [[attach_terminals]], pass the same
-  layout with its link states; link states drawn in this call can differ, e.g. with another seed
-- **No link row** in `chan_ind`: see the Notes of [[get_channels_from_rays]]
+  the links of each terminal to the site of its Tx node (with `'all'`: of all pairs). With `i_tx_node` from
+  [[attach_terminals]], pass the same layout with its link states; link states drawn in this call can differ, e.g. with
+  another seed
+- **Link row** of `chan_ind`: as in [[get_channels_from_rays]]; for links drawn in this call, row 4 is the index that
+  [[init_link_states]] gives the same link of the layout; the link states are those of this call
 - The C++ output `chan_ind` is the second output; the wrapper adds the folder of the shipped conf files to `config_dirs`
 
 ## See also:

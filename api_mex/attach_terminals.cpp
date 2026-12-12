@@ -17,8 +17,8 @@ Serving Tx node of each terminal of a layout by the coupling gain or by RSRP
 - Evaluates every Tx node for each terminal and returns the one with the highest coupling gain or, with the flag
   `'rsrp'`, the highest RSRP, with its site and the gains of all nodes
 - Pass the result as `i_tx_node` to [[get_channels_layout]] or [[get_channels_from_rays]] to compute only the channels
-  of the serving Tx nodes, or link each terminal to its serving site in `layout.pairing` (see Example) for all its
-  sectors
+  of the serving Tx nodes, or all channels with the flag `'all'` of those functions and the serving node in row 5 of
+  `chan_ind`; or link each terminal to its serving site in `layout.pairing` (see Example) for all its sectors
 - One call attaches at one frequency, the band of `i_port_freq`, the first band by default; this suits networks in which
   one band decides the serving cell for all, e.g. a 3.5 GHz layer whose cells also serve the 28 GHz carriers of the same
   sites. The result is one serving Tx node per terminal

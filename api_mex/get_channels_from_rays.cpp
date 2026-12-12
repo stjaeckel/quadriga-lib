@@ -22,7 +22,8 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
   generate rays in batches, or to compute several Tx-node selections from the same rays. Blockage screens of the
   layout (`layout.screens`, see [[layout]]) act on each ray in stage 3
 - Only the channel links of the given propagation links and of the pairs in `layout.pairing` (empty: all) are computed;
-  the sectors of a site share the rays of their propagation link; `i_tx_node` selects one Tx node per terminal
+  the sectors of a site share the rays of their propagation link; `i_tx_node` selects one Tx node per terminal or,
+  with `'all'`, only marks it in `chan_ind`
 - Tracks with several segments are joined by the cross-fade of [[crossfade_segments]], over a ramp centered on the
   first row of each new segment
 
@@ -48,6 +49,7 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
   - `'absolute'`: include the LOS delay in all delays
   - `'nolinkgain'`: the link gain is left out of the coefficients (0 dB), so they have no path loss, O2I loss and
     shadow fading; the K-factor ratio stays
+  - `'all'`: with `i_tx_node`, the channels to all Tx nodes of the pairs, see Notes
 - **`i_link`** — Propagation links (each one site, one terminal and one segment) in `layout.links` that `rays`
   belongs to, as passed to [[generate_rays]], 1-based: `rays{k}` is link `i_link(k)`; `[]` = `rays` holds all
   links; default: `[]`; `[n_out]`
@@ -61,16 +63,18 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
 ## Outputs:
 - **`channels`** — Channels, a struct array (see [[channel]]), each one made by [[gbsm_channel]], which describes the
   taps or paths it holds; `[1, n_channel]`
-- **`chan_ind`** — Indices of each channel, 1-based; uint64; `[3, n_channel]`:
+- **`chan_ind`** — Indices of each channel, 1-based; uint64; `[5, n_channel]`:
   - row 1: Tx node, the entry of `layout.tx`
   - row 2: Rx node, the entry of `layout.rx`
   - row 3: frequency, the entry of `layout.center_freq`
+  - row 4: propagation link of the first segment that holds a snapshot, the entry of `layout.links`
+  - row 5: serving Tx node of the terminal of the Rx node, from `i_tx_node`; the number of Tx nodes + 1 without it
 
 ## Notes:
 - **Order and names**: Tx node fastest, then Rx node, then frequency; name `<tx>:<sector>_<rx>:<sector>`, without the
   sector where all Tx nodes (or all Rx nodes) have sector 0
-- **No link row** in `chan_ind`: a terminal on a track has one propagation link per segment, so one channel can span
-  several links, those of its site and terminal in `layout.links`
+- **Link row** of `chan_ind`: a terminal on a track has one propagation link per segment; row 4 names the first one
+  with a snapshot, the others of its site and terminal are in `layout.links`
 - **Snapshots** of both ends from [[sample_track]] over `times`; a node with one snapshot is repeated to the count of
   the other; two tracks without `times` need equal row counts
 - **Link gain** $G$ of [[lsf_models]] per snapshot: the path loss PL of [[path_loss]] with the random environment height
@@ -106,6 +110,9 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
   non-empty `layout.pairing`, or without a given propagation link to the site of its Tx node, has no channel; a terminal
   with pairs, but none with that site, raises an error. For several Tx nodes per terminal, call the function once for
   each with the same rays
+  - with `'all'`, the channels to all Tx nodes of the pairs are kept, with the same checks of `i_tx_node`, which then
+    only fills row 5 of `chan_ind`; a terminal without a given propagation link to the site of its Tx node keeps its
+    other channels, so row 5 can name a Tx node without a channel
 - The C++ output `chan_ind` is the second output
 
 ## See also:

@@ -16,13 +16,14 @@ ut = quadriga_lib.generate_antenna( 'xpol', 10 );
 assertEqual( size( chan ), [ 1, 6 ] );
 assertEqual( size( gain_dB ), [ 6, 3 ] );
 assertEqual( class( chan_ind ), 'uint64' );
-assertEqual( size( chan_ind ), [ 4, 6 ] );
+assertEqual( size( chan_ind ), [ 5, 6 ] );
 assertEqual( chan_ind(2, :), uint64( 1 : 6 ) );
 assertEqual( reshape( double( layout.links.i_rx( chan_ind(4, :) ) ), 1, [] ), 1 : 6 );     % row 4: the link, 1-based
 assertEqual( reshape( double( layout.links.i_tx( chan_ind(4, :) ) ), 1, [] ), ones( 1, 6 ) );
 assertEqual( chan_ind(3, :), uint64( ones( 1, 6 ) ) );
 [ ~, best ] = max( gain_dB, [], 2 );
 assertEqual( chan_ind(1, :), uint64( best' ) );
+assertEqual( chan_ind(5, :), chan_ind(1, :) );                                % row 5: the serving sector, 1-based
 assertEqual( size( chan(1).coeff, 1 ), 2 );                                  % 2 UT ports (xpol)
 assertEqual( size( chan(1).coeff, 2 ), 2 );                                  % 2 BS ports
 assertEqual( layout.links.method, '38.901' );

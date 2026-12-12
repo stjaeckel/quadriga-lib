@@ -1072,7 +1072,7 @@ inline mxArray *qd_mex_rays2cell(std::vector<std::vector<quadriga_lib::gbsm_rays
     return cell;
 }
 
-// Tx node, Rx node and frequency index of each channel, 0-based -> [3, n_channel], 1-based
+// Channel index of the channel functions, 0-based -> [5, n_channel], 1-based (all rows shifted)
 inline mxArray *qd_mex_layout_index_out(const arma::umat &index)
 {
     const arma::umat out = index + 1;

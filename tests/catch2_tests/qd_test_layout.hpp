@@ -487,7 +487,8 @@ static inline quadriga_lib::layout qd_layout_sector_tracks(double fc)
 }
 
 // Reference for 'i_tx_node': the channels 'ch' (with their 'index', of a call with all Tx nodes) whose Tx node is the entry
-// of 'i_tx_node' for the terminal of their Rx node, in the same order, and the columns of the index in 'index_out'
+// of 'i_tx_node' for the terminal of their Rx node, in the same order, and the columns of the index in 'index_out' with
+// that entry as the serving Tx node in row 4
 static inline std::vector<quadriga_lib::channel<double>> qd_layout_serving(const quadriga_lib::layout &L, const std::vector<quadriga_lib::channel<double>> &ch,
                                                                            const arma::umat &index, const arma::uvec &i_tx_node, arma::umat &index_out)
 {
@@ -504,6 +505,7 @@ static inline std::vector<quadriga_lib::channel<double>> qd_layout_serving(const
             out.push_back(ch.at(c)), cols.push_back(c);
     }
     index_out = index.cols(arma::uvec(cols));
+    index_out.row(4) = index_out.row(0);
     return out;
 }
 

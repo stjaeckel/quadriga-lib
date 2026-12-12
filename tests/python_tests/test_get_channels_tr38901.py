@@ -32,13 +32,17 @@ class test_case(unittest.TestCase):
         chan, gain_dB, layout, chan_ind = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", 3.5e9, n_ut=2, seed=7, grid=[0])
         self.assertEqual(len(chan), 6)
         self.assertEqual(gain_dB.shape, (6, 3))
-        self.assertEqual(chan_ind.shape, (4, 6))
+        self.assertEqual(chan_ind.shape, (5, 6))
         self.assertEqual(chan_ind.dtype, np.int64)
         npt.assert_array_equal(chan_ind[1, :], np.arange(6))
         npt.assert_array_equal(chan_ind[2, :], np.zeros(6))
         npt.assert_array_equal(chan_ind[0, :], np.argmax(gain_dB, axis=1))
         npt.assert_array_equal(layout["links"]["i_rx"][chan_ind[3]], chan_ind[1])  # row 3: the link of each channel, 0-based
         npt.assert_array_equal(layout["links"]["i_tx"][chan_ind[3]], np.zeros(6))
+        npt.assert_array_equal(chan_ind[4], chan_ind[0])  # row 4: the serving sector, the channel's own by default
+        _, gain_all, _, ind_all = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", 3.5e9, n_ut=2, seed=7, grid=[0], flags="all")
+        self.assertEqual(ind_all.shape, (5, 18))
+        npt.assert_array_equal(ind_all[4], np.argmax(gain_all, axis=1)[ind_all[1]])
         self.assertEqual(chan[0]["coeff"][0].shape[:2], (2, 2))    # 2 UT ports (xpol), 2 BS ports
         self.assertTrue(np.iscomplexobj(chan[0]["coeff"][0]))
         self.assertEqual(layout["links"]["method"], "38.901")

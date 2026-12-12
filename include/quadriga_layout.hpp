@@ -282,7 +282,7 @@ namespace quadriga_lib
         const std::string &method = "",                      // "38.901", "38.901_MF", "38.901_LB", "38.901_MF_LB" or "quadriga"; "" = method of layout.links, else "38.901"
         arma::sword seed = -1,                               // Master seed if layout.links is empty; -1 = layout.seed, else the system random device
         const std::vector<std::string> &config_dirs = {},    // Folders of user conf files, searched before the shipped folder; unused with filled links
-        arma::umat *chan_ind = nullptr);                     // Optional output: Tx node, Rx node and frequency of each channel, 0-based, [3, n_channel]
+        arma::umat *chan_ind = nullptr);                     // Optional output: Tx node, Rx node, frequency, link, serving Tx node of each channel, 0-based, [5, n_channel]
 
     // Stage 1: draw the discrete state of the propagation links (LOS, indoor state, scenario, wrap image, seeds)
     // - Writes layout.links and the master seed used into layout.seed; a failed call leaves the layout unchanged
@@ -321,7 +321,7 @@ namespace quadriga_lib
         const uint_list &i_tx_node = {},                     // Tx node per Rx terminal, 0-based, e.g. from attach_terminals, [n_rx_terminal]; empty = all
         const double_list &times = {},                       // Times in [s] at which all nodes are sampled, [n_snap]; empty = one snapshot per row
         double overlap = 0.5,                                // Ramp length as part of the shorter segment, 0 to 1
-        arma::umat *chan_ind = nullptr);                     // Optional output: Tx node, Rx node and frequency of each channel, 0-based, [3, n_channel]
+        arma::umat *chan_ind = nullptr);                     // Optional output: Tx node, Rx node, frequency, link, serving Tx node of each channel, 0-based, [5, n_channel]
 
     // Serving Tx node of each terminal by the large-scale gain or by RSRP; returns the Tx node per Rx terminal (i_tx_node), 0-based, [n_rx_terminal]
     // - Evaluates all sites at the first position of each node and ignores layout.pairing; a terminal with several nodes
@@ -371,7 +371,7 @@ namespace quadriga_lib
         const std::vector<std::string> &config_dirs = {},    // Folders of user conf files, searched before the shipped folder
         arma::mat *gain_dB = nullptr,                        // Optional output: coupling gain or RSRP in [dB], [n_ut_total, n_bs_node]
         layout *layout_out = nullptr,                        // Optional output: the layout with links and pairing
-        arma::umat *chan_ind = nullptr);                     // Optional output: BS sector, UT, frequency and link of each channel, 0-based, [4, n_channel]
+        arma::umat *chan_ind = nullptr);                     // Optional output: Tx node, Rx node, frequency, link, serving Tx node of each channel, 0-based, [5, n_channel]
 }
 
 #endif

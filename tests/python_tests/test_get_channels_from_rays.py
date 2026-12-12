@@ -86,8 +86,9 @@ class test_case(unittest.TestCase):
         ch, chan_ind = out
         self.assertEqual(len(ch), 8)  # Tx node fastest, then Rx node, then frequency
         self.assertEqual([c["name"] for c in ch], ["A_U1", "B_U1", "A_U2", "B_U2"] * 2)
-        npt.assert_array_equal(chan_ind, [[0, 1, 0, 1, 0, 1, 0, 1], [0, 0, 1, 1, 0, 0, 1, 1], [0, 0, 0, 0, 1, 1, 1, 1]])  # 0-based
-        self.assertEqual((chan_ind.shape, chan_ind.dtype), ((3, 8), np.int64))
+        npt.assert_array_equal(chan_ind, [[0, 1, 0, 1, 0, 1, 0, 1], [0, 0, 1, 1, 0, 0, 1, 1], [0, 0, 0, 0, 1, 1, 1, 1],  # 0-based
+                                          [0, 1, 2, 3, 0, 1, 2, 3], [2] * 8])  # link; no serving node: the number of Tx nodes
+        self.assertEqual((chan_ind.shape, chan_ind.dtype), ((5, 8), np.int64))
         npt.assert_array_equal(ch[0]["center_freq"], [2e9])
         npt.assert_array_equal(ch[4]["center_freq"], [3.5e9])
         npt.assert_array_equal(ch[1]["tx_pos"][:, 0], [1000, 0, 25])
@@ -111,7 +112,7 @@ class test_case(unittest.TestCase):
         self.assertTrue(same(quadriga_lib.layout.get_channels_layout(L2, flags="nolinkgain")[0], off))
         ch, chan_ind = quadriga_lib.layout.get_channels_from_rays(L2, rays[:2], i_link=[0, 1])  # terminal U1 with both sites
         self.assertEqual(len(ch), 4)
-        npt.assert_array_equal(chan_ind, [[0, 1, 0, 1], [0, 0, 0, 0], [0, 0, 1, 1]])
+        npt.assert_array_equal(chan_ind, [[0, 1, 0, 1], [0, 0, 0, 0], [0, 0, 1, 1], [0, 1, 0, 1], [2, 2, 2, 2]])
         ch, _ = quadriga_lib.layout.get_channels_from_rays(L2, [rays[2], rays[0]], i_link=[2, 0])  # another order: the channels follow the nodes
         self.assertEqual([c["name"] for c in ch], ["A_U1", "A_U2", "A_U1", "A_U2"])
         ch, _ = quadriga_lib.layout.get_channels_from_rays(L2, rays, times=[0, 1, 2])  # U1 moves 2 m/s north
@@ -137,7 +138,7 @@ class test_case(unittest.TestCase):
         Lp = dict(L2, pairing=np.array([[1], [0]]))  # only the pair (site B, terminal U1), 0-based
         ch, chan_ind = quadriga_lib.layout.get_channels_from_rays(Lp, rays)
         self.assertEqual([c["name"] for c in ch], ["B_U1", "B_U1"])
-        npt.assert_array_equal(chan_ind, [[1, 1], [0, 0], [0, 1]])
+        npt.assert_array_equal(chan_ind, [[1, 1], [0, 0], [0, 1], [1, 1], [2, 2]])
         ch, _ = quadriga_lib.layout.get_channels_from_rays(L2, rays, i_link=None, times=None, flags=None, overlap=0.5, stack=None)  # the defaults
         self.assertEqual(len(ch), 8)
 
@@ -148,7 +149,7 @@ class test_case(unittest.TestCase):
         self.assertEqual(len(full), 24)  # 4 Tx nodes, 3 Rx nodes, 2 bands
         self.assertFalse(np.allclose(np.abs(full[0]["coeff"][0]), np.abs(full[1]["coeff"][0]), rtol=1e-2, atol=0))  # the sectors differ
         ch, chan_ind = quadriga_lib.layout.get_channels_from_rays(Ls, rays, i_tx_node=np.array([3, 0]))  # U1: B:1, U2: A:0 (0-based)
-        npt.assert_array_equal(chan_ind, [[3, 3, 0, 3, 3, 0], [0, 1, 2, 0, 1, 2], [0, 0, 0, 1, 1, 1]])
+        npt.assert_array_equal(chan_ind, [[3, 3, 0, 3, 3, 0], [0, 1, 2, 0, 1, 2], [0, 0, 0, 1, 1, 1], [1, 1, 2, 1, 1, 2], [3, 3, 0, 3, 3, 0]])
         self.assertEqual(chan_ind.dtype, np.int64)
         sel = np.array([3, 0])[[0, 0, 1]][chan_ind_full[1]] == chan_ind_full[0]  # terminal of each Rx node: 0, 0, 1
         self.check_channels(ch, [full[c] for c in np.flatnonzero(sel)])
@@ -158,12 +159,17 @@ class test_case(unittest.TestCase):
             ch_all, chan_ind_all = quadriga_lib.layout.get_channels_from_rays(Ls, rays, i_tx_node=node)
             npt.assert_array_equal(chan_ind_all, chan_ind_full)
             self.check_channels(ch_all, full)
+        npt.assert_array_equal(chan_ind_full[4], np.full(24, 4))  # no serving node: the number of Tx nodes
+        ch_all, chan_ind_all = quadriga_lib.layout.get_channels_from_rays(Ls, rays, flags="all", i_tx_node=[3, 0])  # all channels, i_tx_node in row 4
+        self.check_channels(ch_all, full)
+        npt.assert_array_equal(chan_ind_all[:4], chan_ind_full[:4])
+        npt.assert_array_equal(chan_ind_all[4], np.array([3, 0])[[0, 0, 1]][chan_ind_full[1]])
         node, _, _ = quadriga_lib.layout.attach_terminals(Ls)  # the output of attach_terminals as it is
         _, chan_ind = quadriga_lib.layout.get_channels_from_rays(Ls, rays, i_tx_node=node)
         npt.assert_array_equal(chan_ind[0], np.tile(node[[0, 0, 1]], 2))
         i_link = np.flatnonzero(Ls["links"]["i_rx"] == 1)[::-1]  # only the links of U2
         _, chan_ind = quadriga_lib.layout.get_channels_from_rays(Ls, [rays[i] for i in i_link], i_link=i_link, i_tx_node=[3, 0])
-        npt.assert_array_equal(chan_ind, [[0, 0], [2, 2], [0, 1]])
+        npt.assert_array_equal(chan_ind, [[0, 0], [2, 2], [0, 1], [2, 2], [0, 0]])
         with self.assertRaisesRegex(ValueError, "Input 'i_tx_node' must be empty or have one entry per Rx terminal."):
             quadriga_lib.layout.get_channels_from_rays(Ls, rays, i_tx_node=[3, 3, 0])
         with self.assertRaisesRegex(ValueError, "Entry 1: Input 'i_tx_node' must be the index of a Tx node."):  # 0-based
@@ -173,7 +179,7 @@ class test_case(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Terminal 'U1': .* the site 'B'"):  # U1 is linked to A only
             quadriga_lib.layout.get_channels_from_rays(dict(Ls, pairing=np.array([[0], [0]])), rays, i_tx_node=[3, 0])
         _, chan_ind = quadriga_lib.layout.get_channels_from_rays(dict(Ls, pairing=np.array([[1], [0]])), rays, i_tx_node=[3, 0])
-        npt.assert_array_equal(chan_ind, [[3, 3, 3, 3], [0, 1, 0, 1], [0, 0, 1, 1]])  # U2 has no pairs
+        npt.assert_array_equal(chan_ind, [[3, 3, 3, 3], [0, 1, 0, 1], [0, 0, 1, 1], [1, 1, 1, 1], [3, 3, 3, 3]])  # U2 has no pairs
 
     def test_rays_forms_and_edits(self):
         L2, rays = self.L2, self.rays

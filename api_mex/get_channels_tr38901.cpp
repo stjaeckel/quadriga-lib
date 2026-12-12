@@ -122,8 +122,8 @@ Simulation settings:
   - by default: one channel per UT and frequency, to its serving sector; all UTs at the first frequency, then at the
     next: `chan(i_ut + (i_freq - 1) * n_ut_total)`, 1-based
   - with `'site'` or `'all'`: one channel per BS sector, UT and frequency; the sectors of the first UT one after
-    the other, then those of the next UT, then the next frequency; `chan_ind` names the BS sector, UT, frequency and
-    link of each channel
+    the other, then those of the next UT, then the next frequency; `chan_ind` names the BS sector, UT, frequency,
+    link and serving sector of each channel
   - UTs in order: those of `ut_pos` in column order, then the drop (without `'global'`): the first `n_ut` were dropped
     in cell 1 (site BS1, sector 0), the next `n_ut` in cell 2, …; the serving sector is the one with the highest gain,
     often not the cell of the drop. The name says it too, e.g. `'BS5:0_UT11'` = site BS5, sector 0, UT 11
@@ -139,12 +139,13 @@ Simulation settings:
   - the serving sector of a UT is the column with the highest value; the SIR and SINR follow from the row of the UT
     ([[attach_terminals]], Notes)
 - **`layout`** — The simulated layout: BS and UT positions, link states, pairing; see [[layout]]
-- **`chan_ind`** — Indices of each channel, 1-based; uint64; `[4, n_channel]`:
+- **`chan_ind`** — Indices of each channel, 1-based; uint64; `[5, n_channel]`:
   - row 1: BS sector, the Tx node of `layout` and the column of `gain_dB`
   - row 2: UT, the Rx node of `layout` (`UT1` = 1) and the row of `gain_dB`
   - row 3: frequency, the entry of `center_freq`
   - row 4: link, the index into the arrays of `layout.links` (LOS and indoor state, conf name), shared by the
     sectors of a site; [[get_link_lsp]] gives its large-scale parameters
+  - row 5: serving BS sector of the UT, the column of the highest value in its row of `gain_dB` (row 1 by default)
 
 ## Example:
 ```

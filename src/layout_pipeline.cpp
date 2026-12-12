@@ -1533,8 +1533,9 @@ namespace
     };
 
     // The linked pairs, 1 at [site * n_term + terminal]: those of 'pairing' (empty: all); with 'i_tx_node' (Tx node per
-    // terminal, empty = all) only the pair of each terminal with the site of its Tx node, which must be one of its pairs
-    std::vector<char> qd_pairs(const qd_pipe &P, const arma::uvec &i_tx_node)
+    // terminal, empty = all) only the pair of each terminal with the site of its Tx node, which must be one of its pairs;
+    // with 'all' the pairs stay and 'i_tx_node' is only checked
+    std::vector<char> qd_pairs(const qd_pipe &P, const arma::uvec &i_tx_node, bool all)
     {
         const quadriga_lib::layout &L = P.L;
         const size_t n_site = P.S.n_site, n_term = P.S.n_term;
@@ -1555,7 +1556,7 @@ namespace
             {
                 char &linked = pair[s * n_term + t];
                 any = any || linked;
-                linked = linked && s == s_tx;
+                linked = linked && (all || s == s_tx);
             }
             if (any && !pair[s_tx * n_term + t])
                 throw std::invalid_argument("Terminal '" + L.rx.name[P.S.term_nodes[t][0]] + "': 'pairing' of the layout does not link it to the site '" +
@@ -1564,8 +1565,8 @@ namespace
         return pair;
     }
 
-    // The channel links of the propagation links 'sel' of the pairs 'pair' (from qd_pairs, with the same 'i_tx_node'), in
-    // canonical order: Rx node, then Tx node
+    // The channel links of the propagation links 'sel' of the pairs 'pair' (from qd_pairs, with the same 'i_tx_node'; empty
+    // for "all"), in canonical order: Rx node, then Tx node
     std::vector<qd_item> qd_items(const qd_pipe &P, const std::vector<arma::uword> &sel, const std::vector<char> &pair, const arma::uvec &i_tx_node)
     {
         std::map<std::pair<arma::uword, arma::uword>, std::vector<arma::uword>> pairs; // (site, terminal) -> propagation links
@@ -1760,11 +1761,11 @@ namespace
     }
 
     // Stage 3 for the channel links 'items' of the propagation links 'sel' with their rays; channels [n_freq * n_item],
-    // frequency slowest
+    // frequency slowest; 'link0' [n_item]: the propagation link (entry of 'sel') of the first segment with snapshots
     std::vector<quadriga_lib::channel<double>> qd_channels(qd_pipe &P, const std::vector<std::vector<quadriga_lib::gbsm_rays>> &rays,
                                                            const std::vector<arma::uword> &sel, const std::vector<qd_item> &items, const arma::vec &times,
                                                            const std::string &output, const std::string &mobility, bool oxygen, bool absolute,
-                                                           double overlap, bool pathloss)
+                                                           double overlap, bool pathloss, std::vector<arma::uword> &link0)
     {
         const quadriga_lib::layout &L = P.L;
         const quadriga_lib::layout_links &K = P.K;
@@ -1847,13 +1848,17 @@ namespace
         // The segments of each channel link with snapshots: the ramp between two segments has n_r = round(overlap n) snapshots,
         // n the snapshots of the shorter one, centered on the first snapshot of the new segment (floor(n_r / 2) before it);
         // each segment also covers the ramp snapshots of its neighbors, [first, last)
-        for (const qd_item &it : items)
+        link0.assign(items.size(), 0);
+        for (size_t i = 0; i < items.size(); ++i)
         {
+            const qd_item &it = items[i];
             long long prev = -1;
             for (arma::uword j : it.j)
             {
                 if (own1[j] == own0[j])
                     continue;
+                if (prev < 0)
+                    link0[i] = sel[j];
                 first[j] = own0[j], last[j] = own1[j];
                 if (prev >= 0)
                 {
@@ -2010,15 +2015,22 @@ namespace
         return out;
     }
 
-    // Tx node, Rx node and frequency index of channels [n_freq * n_item]
-    void qd_index(const std::vector<qd_item> &items, arma::uword n_freq, arma::umat *chan_ind)
+    // Index of the channels [5, n_freq * n_item]: Tx node, Rx node, frequency, the propagation link 'link0' of the item and
+    // the Tx node of the terminal of the Rx node in 'i_tx_node' (n_tx_node where it is empty)
+    void qd_index(const qd_pipe &P, const std::vector<qd_item> &items, const std::vector<arma::uword> &link0, const arma::uvec &i_tx_node,
+                  arma::umat *chan_ind)
     {
         if (chan_ind == nullptr)
             return;
         const size_t n_item = items.size();
-        chan_ind->set_size(3, n_item * n_freq);
-        for (size_t c = 0; c < n_item * n_freq; ++c)
-            (*chan_ind)(0, c) = items[c % n_item].tx, (*chan_ind)(1, c) = items[c % n_item].rx, (*chan_ind)(2, c) = c / n_item;
+        chan_ind->set_size(5, n_item * P.n_freq);
+        for (size_t c = 0; c < n_item * P.n_freq; ++c)
+        {
+            const qd_item &it = items[c % n_item];
+            arma::uword *col = chan_ind->colptr(c);
+            col[0] = it.tx, col[1] = it.rx, col[2] = c / n_item, col[3] = link0[c % n_item];
+            col[4] = i_tx_node.is_empty() ? P.L.tx.n_node() : i_tx_node[P.S.term_of_rx[it.rx]];
+        }
     }
 
     // The links of an i_link argument: all, or the given ones without repetition
@@ -2403,7 +2415,8 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
   generate rays in batches, or to compute several Tx-node selections from the same rays. Blockage screens of the
   layout (`layout.screens`, see [[layout_screens]]) act on each ray in stage 3
 - Only the channel links of the given propagation links and of the pairs in `layout.pairing` (empty: all) are computed;
-  the sectors of a site share the rays of their propagation link; `i_tx_node` selects one Tx node per terminal
+  the sectors of a site share the rays of their propagation link; `i_tx_node` selects one Tx node per terminal or,
+  with `"all"`, only marks it in `chan_ind`
 - Tracks with several segments are joined by the cross-fade of [[crossfade_segments]], over a ramp centered on the
   first row of each new segment
 
@@ -2435,6 +2448,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_from_rays(
   - `"absolute"`: include the LOS delay in all delays
   - `"nolinkgain"`: the link gain is left out of the coefficients (0 dB), so they have no path loss, O2I loss and
     shadow fading; the K-factor ratio stays
+  - `"all"`: with `i_tx_node`, the channels to all Tx nodes of the pairs, see Notes
 - **`i_link`** *(optional)* — Propagation links (each one site, one terminal and one segment) in `layout.links` that
   `rays` belongs to, as passed to [[generate_rays]], 0-based: `rays[k]` is link `i_link[k]`; omitted = `rays` holds
   all links; `[n_out]`
@@ -2446,10 +2460,12 @@ std::vector<channel<double>> quadriga_lib::get_channels_from_rays(
   in [0, 1], centered on the first row of the new segment; 0 = a switch at that row, see [[crossfade_segments]]
 
 ## Output:
-- **`chan_ind`** *(optional)* — Indices of each channel, 0-based; `[3, n_channel]`:
+- **`chan_ind`** *(optional)* — Indices of each channel, 0-based; `[5, n_channel]`:
   - row 0: Tx node, the entry of `layout.tx`
   - row 1: Rx node, the entry of `layout.rx`
   - row 2: frequency, the entry of `layout.center_freq`
+  - row 3: propagation link of the first segment that holds a snapshot, the entry of `layout.links`
+  - row 4: serving Tx node of the terminal of the Rx node, from `i_tx_node`; the number of Tx nodes without it
 
 ## Returns:
 - Channels, see [[channel]]; each one made by [[gbsm_channel]], which describes the taps or paths it holds; `[n_channel]`
@@ -2457,8 +2473,8 @@ std::vector<channel<double>> quadriga_lib::get_channels_from_rays(
 ## Notes:
 - **Order and names**: Tx node fastest, then Rx node, then frequency; name `<tx>:<sector>_<rx>:<sector>`, without the
   sector where all Tx nodes (or all Rx nodes) have sector 0
-- **No link row** in `chan_ind`: a terminal on a track has one propagation link per segment, so one channel can span
-  several links, those of its site and terminal in `layout.links`
+- **Link row** of `chan_ind`: a terminal on a track has one propagation link per segment; row 3 names the first one
+  with a snapshot, the others of its site and terminal are in `layout.links`
 - **Snapshots** of both ends from [[sample_track]] over `times`; a node with one snapshot is repeated to the count of
   the other; two tracks without `times` need equal row counts
 - **Link gain** $G$ of [[lsf_models]] per snapshot: the path loss PL of [[path_loss]] with the random environment height
@@ -2493,6 +2509,9 @@ std::vector<channel<double>> quadriga_lib::get_channels_from_rays(
   non-empty `layout.pairing`, or without a given propagation link to the site of its Tx node, has no channel; a terminal
   with pairs, but none with that site, throws. For several Tx nodes per terminal, call the function once for each with
   the same rays
+  - with `"all"`, the channels to all Tx nodes of the pairs are kept, with the same checks of `i_tx_node`, which then
+    only fills row 4 of `chan_ind`; a terminal without a given propagation link to the site of its Tx node keeps its
+    other channels, so row 4 can name a Tx node without a channel
 
 ## See also:
 - [[generate_rays]] (stage 2)
@@ -2505,15 +2524,16 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_from_rays(
 {
     const arma::uvec &i_tx_node = i_tx_node_in.vec();
     const arma::vec &times = times_in.vec();
-    flags.check({"rays", "phase", "drift", "oxygen", "absolute", "nolinkgain"});
+    flags.check({"rays", "phase", "drift", "oxygen", "absolute", "nolinkgain", "all"});
     std::string output, mobility;
     qd_check_channel_args(flags, overlap, output, mobility);
-    const bool oxygen = flags.has("oxygen"), absolute = flags.has("absolute"), pathloss = !flags.has("nolinkgain");
+    const bool oxygen = flags.has("oxygen"), absolute = flags.has("absolute"), pathloss = !flags.has("nolinkgain"), all = flags.has("all");
     qd_pipe P(layout, layout.links, true);
     const std::vector<arma::uword> sel = qd_selection(i_link, layout.links.n_link());
-    const std::vector<qd_item> items = qd_items(P, sel, qd_pairs(P, i_tx_node), i_tx_node);
-    std::vector<channel<double>> out = qd_channels(P, rays, sel, items, times, output, mobility, oxygen, absolute, overlap, pathloss);
-    qd_index(items, P.n_freq, chan_ind);
+    const std::vector<qd_item> items = qd_items(P, sel, qd_pairs(P, i_tx_node, all), all ? arma::uvec() : i_tx_node);
+    std::vector<arma::uword> link0;
+    std::vector<channel<double>> out = qd_channels(P, rays, sel, items, times, output, mobility, oxygen, absolute, overlap, pathloss, link0);
+    qd_index(P, items, link0, i_tx_node, chan_ind);
     return out;
 }
 
@@ -2522,8 +2542,8 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_from_rays(
 Channel coefficients of a layout in one call
 
 - Computes the channels in one call from the layout: one channel per Tx node, Rx node and frequency, for the pairs in
-  `layout.pairing` (empty: all pairs); `i_tx_node` selects one Tx node per terminal; [[get_channels_from_rays]] is the
-  third stage alone, from given rays
+  `layout.pairing` (empty: all pairs); `i_tx_node` selects one Tx node per terminal or, with `"all"`, only marks it in
+  `chan_ind`; [[get_channels_from_rays]] is the third stage alone, from given rays
 - Supports tracks (with times or speeds), point drops that move with their speed, tracks of several segments, joined by
   the cross-fade of [[crossfade_segments]], and both output forms, taps and rays (flag `"rays"`)
 - Runs the stages [[init_link_states]], [[generate_rays]] and [[get_channels_from_rays]] with their default settings;
@@ -2557,6 +2577,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_layout(
   - `"oxygen"`: oxygen absorption of each path over its length, TR 38.901 clause 7.6.1 (see [[ssf_models]]); applied on
     top of the link gain, so also with `"nolinkgain"`
   - `"nolinkgain"`: the link gain left out of the coefficients, as in [[get_channels_from_rays]]
+  - `"all"`: with `i_tx_node`, the channels to all Tx nodes of the pairs, as in [[get_channels_from_rays]]
 - **`i_tx_node`** *(optional)* — Tx node of each Rx terminal, 0-based, e.g. from [[attach_terminals]]; omitted = all Tx
   nodes; `[n_rx_terminal]`
 - **`times`** *(optional)* — Times in [s] at which all nodes are sampled along their tracks, see [[sample_track]]; one
@@ -2571,10 +2592,12 @@ std::vector<channel<double>> quadriga_lib::get_channels_layout(
 
 
 ## Output:
-- **`chan_ind`** *(optional)* — Indices of each channel, 0-based; `[3, n_channel]`:
+- **`chan_ind`** *(optional)* — Indices of each channel, 0-based; `[5, n_channel]`:
   - row 0: Tx node, the entry of `layout.tx`
   - row 1: Rx node, the entry of `layout.rx`
   - row 2: frequency, the entry of `layout.center_freq`
+  - row 3: propagation link of the first segment that holds a snapshot, the entry of `layout.links`
+  - row 4: serving Tx node of the terminal of the Rx node, from `i_tx_node`; the number of Tx nodes without it
 
 ## Returns:
 - Channels, see [[channel]], Tx node fastest, then Rx node, then frequency; `[n_channel]`
@@ -2592,9 +2615,11 @@ auto channels = quadriga_lib::get_channels_layout(L);
   With link states, `seed` and `config_dirs` are not used. A layout without linked pairs gives an empty result
 - **Scatterers**: the path model `"drift"` (also without a path-model flag with `"quadriga"`) solves the scatterers
 - **Selected Tx nodes**: `i_tx_node` selects the channels as in [[get_channels_from_rays]]; rays are generated only for
-  the links of each terminal to the site of its Tx node. With `i_tx_node` from [[attach_terminals]], pass the same
-  layout with its link states; link states drawn in this call can differ, e.g. with another seed
-- **No link row** in `chan_ind`: see the Notes of [[get_channels_from_rays]]
+  the links of each terminal to the site of its Tx node (with `"all"`: of all pairs). With `i_tx_node` from
+  [[attach_terminals]], pass the same layout with its link states; link states drawn in this call can differ, e.g. with
+  another seed
+- **Link row** of `chan_ind`: as in [[get_channels_from_rays]]; for links drawn in this call, row 3 is the index that
+  [[init_link_states]] gives the same link of the layout; the link states are those of this call
 
 ## See also:
 - [[init_link_states]], [[generate_rays]], [[get_channels_from_rays]] (the three stages)
@@ -2610,10 +2635,10 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_layout(con
 {
     const arma::uvec &i_tx_node = i_tx_node_in.vec();
     const arma::vec &times = times_in.vec();
-    flags.check({"rays", "phase", "drift", "oxygen", "nolinkgain"});
+    flags.check({"rays", "phase", "drift", "oxygen", "nolinkgain", "all"});
     std::string output, mobility;
     qd_check_channel_args(flags, overlap, output, mobility);
-    const bool oxygen = flags.has("oxygen"), pathloss = !flags.has("nolinkgain");
+    const bool oxygen = flags.has("oxygen"), pathloss = !flags.has("nolinkgain"), all = flags.has("all");
     if (!method.empty())
         qd_check_method(method);
     layout_links local;
@@ -2628,7 +2653,7 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_layout(con
     else
         qd_init_links(layout, method.empty() ? "38.901" : method, {}, false, false, false, 2.0e9, 0.0, 100, {}, false, false, "", seed, config_dirs, local);
     qd_pipe P(layout, filled ? layout.links : local, filled);
-    const std::vector<char> pair = qd_pairs(P, i_tx_node);
+    const std::vector<char> pair = qd_pairs(P, i_tx_node, all);
     const bool scatterers = mobility == "drift" || (mobility == "auto" && P.qd);
 
     // The paired links ordered by the group of the first segment of their pair, the segments of a pair together, in
@@ -2651,7 +2676,7 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_layout(con
         std::sort(links.begin(), links.end(), [&](arma::uword x, arma::uword y)
                   { return key(x) < key(y); });
     }
-    const std::vector<qd_item> items = qd_items(P, links, pair, i_tx_node); // All channel links, canonical; j indexes 'links'
+    const std::vector<qd_item> items = qd_items(P, links, pair, all ? arma::uvec() : i_tx_node); // All channel links, canonical; j indexes 'links'
     const size_t batch = 256, n_item = items.size();
     std::vector<size_t> start = {0}; // First position in 'links' of each batch
     for (size_t a = 0; a < links.size();)
@@ -2669,6 +2694,7 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_layout(con
     for (size_t i = 0; i < n_item; ++i)
         of_batch[(size_t)(std::upper_bound(start.begin(), start.end(), (size_t)items[i].j[0]) - start.begin()) - 1].push_back(i);
     std::vector<channel<double>> out(n_item * P.n_freq);
+    std::vector<arma::uword> link0(n_item), lb;
     for (size_t b = 0; b < n_batch; ++b)
     {
         const size_t a = start[b];
@@ -2680,12 +2706,14 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_layout(con
             for (arma::uword &j : bi.back().j)
                 j -= (arma::uword)a;
         }
-        auto ch = qd_channels(P, P.rays(sel, scatterers), sel, bi, times, output, mobility, oxygen, false, overlap, pathloss);
+        auto ch = qd_channels(P, P.rays(sel, scatterers), sel, bi, times, output, mobility, oxygen, false, overlap, pathloss, lb);
+        for (size_t q = 0; q < bi.size(); ++q)
+            link0[of_batch[b][q]] = lb[q];
         for (arma::uword k = 0; k < P.n_freq; ++k)
             for (size_t q = 0; q < bi.size(); ++q)
                 out[k * n_item + of_batch[b][q]] = std::move(ch[k * bi.size() + q]);
     }
-    qd_index(items, P.n_freq, chan_ind);
+    qd_index(P, items, link0, i_tx_node, chan_ind);
     return out;
 }
 
@@ -2696,8 +2724,8 @@ Serving Tx node of each terminal of a layout by the coupling gain or by RSRP
 - Evaluates every Tx node for each terminal and returns the one with the highest coupling gain or, with the flag
   `"rsrp"`, the highest RSRP, with its site and the gains of all nodes
 - Pass the result as `i_tx_node` to [[get_channels_layout]] or [[get_channels_from_rays]] to compute only the channels
-  of the serving Tx nodes, or link each terminal to its serving site in `layout.pairing` (see Example) for all its
-  sectors
+  of the serving Tx nodes, or all channels with the flag `"all"` of those functions and the serving node in row 4 of
+  `chan_ind`; or link each terminal to its serving site in `layout.pairing` (see Example) for all its sectors
 - One call attaches at one frequency, the band of `i_port_freq`, the first band by default; this suits networks in which
   one band decides the serving cell for all, e.g. a 3.5 GHz layer whose cells also serve the 28 GHz carriers of the same
   sites. The result is one serving Tx node per terminal
