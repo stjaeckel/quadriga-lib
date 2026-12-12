@@ -26,6 +26,8 @@ def build_site(root, diag, release=False):
             web[pid] = prose.read_page(path, diag, root)
         else:
             diag.error("%s/%s.md" % (config.WEBSITE_CONTENT, pid), None, "content file missing")
+    if "impressum" in web:
+        assets.insert_address(root, web["impressum"], diag, release)
     tuts = tutorials.read_all(root, diag, release)
     series = tutorials.read_series(root, web["tutorials"], diag) if "tutorials" in web else []
     groups = tutorials.group(root, series, tuts, diag)

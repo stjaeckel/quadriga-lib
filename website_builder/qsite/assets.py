@@ -15,6 +15,9 @@ PANDOC_DEFAULTS = CODE_DIR / "pandoc_math.yaml"
 LANDING_FIGURES = ("coverage", "antenna")
 OG_IMAGE = "img/og-card.png"
 SKILL = "website_builder/skill/quadriga-lib/SKILL.md"
+# The postal address of the Impressum, kept out of git (see .gitignore): one line of the address per line
+ADDRESS_FILE = "website_builder/private/address.txt"
+ADDRESS_TOKEN = "%%ADDRESS%%"
 
 
 def static_files():
@@ -22,6 +25,28 @@ def static_files():
     base = STATIC_DIR
     return {p.relative_to(base).as_posix(): p.read_bytes() for p in sorted(base.rglob("*"))
             if p.is_file() and p.name != "README.md"}
+
+
+def insert_address(root, page, diag, release=False):
+    """Replace the line ADDRESS_TOKEN of page.body by the lines of ADDRESS_FILE, each ending in a hard line
+    break. A missing or empty file is an error in a release build and a warning otherwise, where the page
+    shows a gap marker in place of the address. Messages about lines after the address may name a source
+    line a few lines off."""
+    if ADDRESS_TOKEN not in page.body:
+        return
+    i = page.body.index(ADDRESS_TOKEN)
+    path = root / ADDRESS_FILE
+    lines = [ln.strip() for ln in path.read_text(encoding="utf-8").split("\n") if ln.strip()] if path.is_file() else []
+    if not lines:
+        msg = ("missing or empty: create it with the postal address of the Impressum, one address line per line "
+               "(git ignores the folder)")
+        if release:
+            diag.error(ADDRESS_FILE, None, msg + "; the release build needs it")
+            return
+        diag.warning(ADDRESS_FILE, None, msg + "; the Impressum shows a gap marker in its place", "address")
+        lines = ["%%GAP: postal address from " + ADDRESS_FILE + "%%"]
+    page.body[i:i + 1] = [ln + "\\" for ln in lines]
+    page.headings = prose.heading_ids(page.body, diag, page.path, page.body_line)  # the lines below moved
 
 
 def figure(name):

@@ -100,3 +100,28 @@ def test_website_only_page_from_pages(mini_repo, run_site, monkeypatch):
     (mini_repo / "website_builder/content/terms.md").unlink()
     code, out = run_site(mini_repo)
     assert code == 1 and "website_builder/content/terms.md: error: content file missing" in out
+
+
+def test_impressum_address_from_private_file(mini_repo, run_site):
+    from qsite import assets
+    imp = mini_repo / "website_builder/content/impressum.md"
+    imp.write_text('+++\ntitle = "Impressum"\ndescription = "Impressum"\n+++\n\nName\\\n%s\nCountry\n'
+                   % assets.ADDRESS_TOKEN, encoding="utf-8")
+    # Without the file: a warning that names the file, a gap marker on the page; a release build stops
+    code, out = run_site(mini_repo)
+    assert code == 0 and "%s: warning: missing or empty" % assets.ADDRESS_FILE in out
+    assert "postal address from %s" % assets.ADDRESS_FILE in (mini_repo / "website/impressum.html").read_text(
+        encoding="utf-8")
+    code, out = run_site(mini_repo, "--release")
+    assert code == 1 and "%s: error: missing or empty" % assets.ADDRESS_FILE in out
+    # An empty file counts as missing
+    addr = mini_repo / assets.ADDRESS_FILE
+    addr.parent.mkdir(parents=True)
+    addr.write_text("\n", encoding="utf-8")
+    assert "%s: warning: missing or empty" % assets.ADDRESS_FILE in run_site(mini_repo)[1]
+    # With the file: one hard line break per address line, no message
+    addr.write_text("Street 1\n\n12345 Town\n", encoding="utf-8")
+    code, out = run_site(mini_repo)
+    html = (mini_repo / "website/impressum.html").read_text(encoding="utf-8")
+    assert code == 0 and "<p>Name<br />\nStreet 1<br />\n12345 Town<br />\nCountry</p>" in html, out
+    assert "missing or empty" not in out

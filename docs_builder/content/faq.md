@@ -99,7 +99,7 @@ Lead development is done by [Stephan Jaeckel](https://sjc-wireless.com).
 
 ### How can I contact the developers?
 
-By email to "info \[ÄT] quadriga-lib \[DÖT] org". For bugs, feature requests and usage questions, GitHub is preferred, so that other users can find the answers.
+By email to [support@quadriga-lib.org](mailto:support@quadriga-lib.org). For bugs, feature requests and usage questions, GitHub is preferred, so that other users can find the answers.
 
 ## Distribution License {#distribution-license}
 

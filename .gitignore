@@ -25,3 +25,4 @@ test*.txt
 .ipynb_checkpoints/
 /tutorials/executed/
 view_website.py
+/website_builder/private/
