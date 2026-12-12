@@ -187,7 +187,14 @@ static void run(fz::input &in)
         auto make_ind = [&](arma::uword n)
         {
             arma::umat ind;
-            if (in.ConsumeBool())
+            const int kind = in.ConsumeIntegralInRange<int>(0, 3);
+            if (kind == 1) // Two cells: channel c from Tx node c % 2 to Rx node c / 2, served by Tx node (c / 2) % 2
+            {
+                ind.zeros(5, n);
+                for (arma::uword c = 0; c < n; ++c)
+                    ind(0, c) = c % 2, ind(1, c) = c / 2, ind(4, c) = (c / 2) % 2;
+            }
+            else if (kind >= 2)
             {
                 ind.set_size(in.ConsumeIntegralInRange<int>(0, 7) != 0 ? 5 : in.size(6), consistent ? n : in.size(6));
                 for (auto &x : ind)
@@ -202,7 +209,9 @@ static void run(fz::input &in)
                 x = in.ConsumeBool() ? double(in.ConsumeIntegralInRange<int>(-30, 60)) : in.value<double>();
             return v;
         };
-        const quadriga_lib::flag_list flags = qdt_flags({{"waterfill", in.ConsumeBool()}, {"blind", in.ConsumeBool()},
+        const int mode = in.ConsumeIntegralInRange<int>(0, 7); // 0-2: equal power, 3-4: water-filling, 5-6: DPC, 7: both
+        const quadriga_lib::flag_list flags = qdt_flags({{"waterfill", mode == 3 || mode == 4 || mode == 7},
+                                                         {"dpc", mode >= 5}, {"blind", in.ConsumeBool()},
                                                          {"steered", in.ConsumeBool()}});
         const arma::vec snr_dB = make_list(1), tx_power_dBm = make_list(3);
         const double noise_figure_dB = in.ConsumeBool() ? 9.0 : in.value<double>();

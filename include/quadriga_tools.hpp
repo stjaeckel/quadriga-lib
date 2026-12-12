@@ -109,14 +109,14 @@ namespace quadriga_lib
     template <typename dtype> class channel; // Forward declaration (quadriga_channel.hpp)
 
     // Capacity or rate of each served Rx node of a downlink in [bit/s/Hz], per carrier and snapshot
-    // - Mode by flag: equal power per Tx antenna (none), "waterfill"; same total Tx power in all
+    // - Mode by flag: equal power per Tx antenna (none), "waterfill", "dpc"; same total Tx power in all
     // - Fixed SNR from snr_dB on normalized channels, or the actual SNR from tx_power_dBm, the noise figure and the link gain
     template <typename dtype> // float or double
     arma::Cube<dtype> calc_capacity(                                           // [n_carrier, n_snap, n_serving]
         const std::vector<channel<dtype>> &chan,                               // Downlink channels (Rx = UT), [n_channel]
         const double_list &pilot_grid,                                         // Carrier positions relative to the bandwidth, 0 = center frequency; [n_carrier]
         double bandwidth,                                                      // Bandwidth in [Hz], also of the noise
-        const flag_list &flags = {},                                           // Mode "waterfill" (none: equal power); "blind" (Tx ignores the interference), "steered" (interferers use their group's strategy); default: none
+        const flag_list &flags = {},                                           // Mode "waterfill", "dpc" (none: equal power); "blind" (Tx ignores the interference), "steered" (interferers use their group's strategy); default: none
         const arma::umat &chan_ind = {},                                       // Index of each channel from the channel functions, 0-based, [5, n_channel]; empty = one Tx node serves all
         const double_list &snr_dB = {},                                        // Fixed SNR per Rx antenna in [dB], [1]; empty = 10 dB; not with tx_power_dBm
         const double_list &tx_power_dBm = {},                                  // Total Tx power in [dBm], one value or one per Tx node; empty = fixed SNR

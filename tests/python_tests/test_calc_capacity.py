@@ -93,6 +93,43 @@ class test_case(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.f(c, [0.0], self.B, chan_ind=-self.ind)
 
+    def test_dpc(self):
+        # Two single-antenna users h1 = [1, a], h2 = [a, 1] at the SNR r: the first channel is encoded first and gets
+        # log2(1 + r/2 (1 + a^2))
+        a, r = 0.7, 10.0
+        s = np.sqrt(r / rho(20.0, self.B, 9.0))
+        hm = [np.array([[1.0, a]]) * s, np.array([[a, 1.0]]) * s]
+        C = np.log2(1 + r / 2 * (1 + a) ** 2) + np.log2(1 + r / 2 * (1 - a) ** 2)
+        r1 = np.log2(1 + r / 2 * (1 + a * a))
+        self.check(self.f(hm, bandwidth=self.B, flags="dpc", tx_power_dBm=20), [r1, C - r1], (1, 1, 2), 1e-10)
+        # Users on orthogonal Tx antennas with the gains 40 and 10: their shares follow the order of the channels
+        g = np.sqrt(10.0 / rho(20.0, self.B, 9.0))
+        ho = [np.array([[2.0 * g, 0.0]]), np.array([[0.0, g]])]
+        mu = (1 + 1 / 40 + 1 / 10) / 2
+        c = [np.log2(mu * 40), np.log2(mu * 10)]
+        self.check(self.f(ho, bandwidth=self.B, flags="dpc", tx_power_dBm=20), c, (1, 1, 2), 1e-10)
+        self.check(self.f(ho[::-1], bandwidth=self.B, flags="dpc", tx_power_dBm=20), c[::-1], (1, 1, 2), 1e-10)
+        with self.assertRaisesRegex(ValueError, "only one mode flag"):
+            self.f(hm, flags=["dpc", "waterfill"])
+
+    def test_dpc_blind_steered(self):
+        # Rx node 0 (2 antennas) is served by Tx node 0 and receives Tx node 1 (2 antennas), which serves Rx node 1 on
+        # its first antenna only; Tx node 1 reaches Rx node 0 on its second antenna
+        s = 1e-6
+        H0 = np.array([[1.0, 0.3j], [0.2, -0.8]]) * s
+        G = np.array([[0.0, 1.0], [0.0, 0.6j]]) * s
+        h1 = np.array([[1.0, 0.0]]) * s
+        ind = np.array([[0, 1, 1], [0, 0, 1], [0, 0, 0], [0, 0, 0], [0, 0, 1]])
+        hm = [H0, G, h1]
+        P = [30.0, 33.0]
+        aware = self.f(hm, bandwidth=self.B, flags="dpc", chan_ind=ind, tx_power_dBm=P)
+        blind = self.f(hm, bandwidth=self.B, flags=["dpc", "blind"], chan_ind=ind, tx_power_dBm=P)
+        steered = self.f(hm, bandwidth=self.B, flags=["dpc", "steered"], chan_ind=ind, tx_power_dBm=P)
+        alone = self.f([H0], bandwidth=self.B, flags="dpc", tx_power_dBm=P[0])
+        self.assertGreater(aware[0, 0, 0], blind[0, 0, 0] + 1e-3)  # The Tx node uses the interference structure
+        self.assertLess(aware[0, 0, 0], alone[0, 0, 0] - 1e-3)
+        npt.assert_allclose(steered[0, 0, 0], alone[0, 0, 0], rtol=1e-10)  # The steered interferer misses Rx node 0
+
     def test_inputs_not_modified(self):
         c = [flat([[self.h, self.g]]), flat([[self.g, self.h]])]
         coeff = [x["coeff"][0].copy() for x in c]
@@ -113,8 +150,8 @@ class test_case(unittest.TestCase):
             self.f(c)
         with self.assertRaisesRegex(ValueError, "cannot be given together"):
             self.f(c, [0.0], self.B, snr_dB=10, tx_power_dBm=20)
-        with self.assertRaisesRegex(ValueError, "unknown flag 'dpc'"):
-            self.f(c, [0.0], self.B, flags="dpc")
+        with self.assertRaisesRegex(ValueError, "unknown flag 'dirty'"):
+            self.f(c, [0.0], self.B, flags="dirty")
         with self.assertRaisesRegex(ValueError, "cannot be empty"):
             self.f([], [0.0], self.B)
         with self.assertRaises(ValueError):

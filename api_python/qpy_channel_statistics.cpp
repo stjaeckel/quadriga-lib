@@ -400,15 +400,16 @@ rate = quadriga_lib.channel.calc_capacity( hmat, *, bandwidth, flags, chan_ind, 
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
   default: `None` = none (equal power):
   - `"waterfill"`: water-filling over the eigenmodes of the channel
-  - `"blind"`: the Tx node does not know the interference and water-fills as without it; the rate counts the
-    interference as noise. No effect with equal power
-  - `"steered"`: interfering Tx nodes transmit with the strategy of their own group in the multi-user modes; no effect
-    with equal power and `"waterfill"`
+  - `"dpc"`: dirty-paper coding (DPC), the sum capacity of each group of Rx nodes, shared by them
+  - `"blind"`: the Tx node does not know the interference and water-fills or runs DPC as without it; the rate
+    counts the interference as noise. No effect with equal power
+  - `"steered"`: with `"dpc"`, interfering Tx nodes transmit with the DPC covariance of their own Rx nodes
+    (computed without interference) instead of equal power on all antennas; no effect in the other modes
 - **`chan_ind`** — Index of each channel, 0-based, `(5, n_channel)`, as [[channel.tr38901]],
   [[get_channels_from_rays]] and [[get_channels_layout]] return it: Tx node, Rx node, frequency, link
   (unused), serving Tx node of the Rx node. The serving Tx node of an Rx node needs a channel to it at each of its
   frequencies. Default: `None` = one Tx node serves all channels, each channel to an Rx node of its own, without
-  interference
+  interference; with `"dpc"` they form one group
 - **`snr_dB`** — Fixed SNR per Rx antenna in dB, one value, not NaN or +Inf; -Inf gives the rate 0; default: `None` =
   10 dB, unless `tx_power_dBm` is given
 - **`tx_power_dBm`** — Total Tx power in dBm for the actual SNR, one value for all Tx nodes or one per Tx node (at
@@ -420,7 +421,8 @@ rate = quadriga_lib.channel.calc_capacity( hmat, *, bandwidth, flags, chan_ind, 
 
 ## Output:
 - **`rate`** — Rate in bit/s/Hz, `(n_carrier, n_snap, n_serving)`: one slice per serving channel (the columns of
-  `chan_ind` with the Tx node equal to the serving Tx node), in the order of the channels
+  `chan_ind` with the Tx node equal to the serving Tx node), in the order of the channels;
+  with `"dpc"` the rate of the Rx node in its group, without `"blind"` its share of the group's sum capacity
 
 ## Notes:
 - **SNR:** $\rho$ is the total Tx power over the noise power per Rx antenna.
@@ -435,6 +437,11 @@ rate = quadriga_lib.channel.calc_capacity( hmat, *, bandwidth, flags, chan_ind, 
 
   $$R = I + \sum_{b'} \frac{\rho_{b'}}{n_{t,b'}} G_{b'} G_{b'}^H$$
 
+  With `"dpc"` and `"steered"`, a Tx node that serves Rx nodes at that frequency transmits instead with the sum
+  $P_{b'}$ of the BC covariances $P_u$ of its group (see DPC), computed without the interference, so that its term is
+  $G_{b'} P_{b'} G_{b'}^H$ with $\operatorname{tr} P_{b'} = \rho_{b'}$; with equal power where all its Rx nodes have
+  zero channels
+
 - **Equal power** (no mode flag), for the serving channel $H$ with $n_t$ Tx antennas and the SNR $\rho$ of the
   serving Tx node:
 
@@ -446,8 +453,31 @@ rate = quadriga_lib.channel.calc_capacity( hmat, *, bandwidth, flags, chan_ind, 
 
   $$C = \log_2 \operatorname{det}(I + R^{-1} H Q H^H), \quad Q = V \mathrm{diag}(p) V^H$$
 
+- **DPC:** the Rx nodes that one Tx node serves at one frequency form a group, its users $u = 1 \ldots K$ in the
+  order of their channels.
+  - Sum capacity of the dual uplink (Vishwanath et al. 2003) on the whitened channels $\tilde H_u = L_u^{-1} H_u$,
+    $R_u = L_u L_u^H$, over positive semidefinite $Q_u$ with $\sum_u \operatorname{tr} Q_u = \rho$:
+
+    $$C = \max \log_2 \operatorname{det} \left( I + \sum_u \tilde H_u^H Q_u \tilde H_u \right)$$
+
+  - Shares: user $u$ gets its rate when the first user is encoded first; the shares add up to $C$:
+
+    $$C_u = \log_2 \operatorname{det} \left( I + \sum_{l \le u} \tilde H_l^H Q_l \tilde H_l \right) -
+    \log_2 \operatorname{det} \left( I + \sum_{l < u} \tilde H_l^H Q_l \tilde H_l \right)$$
+
+  - Iteration: sum-power iterative water-filling (Jindal et al. 2005) until the duality gap, a bound on how far $C$
+    is below the maximum, is at most $10^{-5} C + 10^{-9}$, or 300 iterations, after which the gap can be larger. The
+    gap bounds $C$ only: the shares and, with `"blind"` or `"steered"`, the rates can deviate more, most at high SNR and
+    in groups with nearly parallel channels
+  - With `"blind"`, the iteration runs on $H_u$; the Tx node sends the BC covariances $P_u$ that give these shares
+    without interference, and user $u$ gets
+
+    $$C_u = \log_2 \operatorname{det} \left( I + \left( R_u + \sum_{l > u} H_u P_l H_u^H \right)^{-1}
+    H_u P_u H_u^H \right)$$
+
 - **Non-finite values** in the channels are not checked: NaN or Inf give NaN in the slices of their Rx node and
-  frequency
+  frequency; with `"dpc"` in all slices of the group (with `"blind"`, NaN in an interfering channel only in the
+  slice of its Rx node), with `"steered"` also in the slices of the Rx nodes that the group's Tx node interferes
 - **Precision:** computed in double precision; the frequency responses of `chan` in single precision
   ([[freq_response]])
 

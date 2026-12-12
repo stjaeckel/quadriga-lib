@@ -23,7 +23,7 @@ namespace
     constexpr double qd_cap_nan = std::numeric_limits<double>::quiet_NaN();
 
     // Mode flags; a call takes at most one
-    const std::vector<std::string> qd_cap_modes = {"waterfill"};
+    const std::vector<std::string> qd_cap_modes = {"waterfill", "dpc"};
 
     // Cholesky factor of the Hermitian positive definite matrix A [n, n] in place (lower triangle, A = L L^H; the upper
     // triangle is left as it was). Returns log2 det A, or NaN if A is not positive definite or not finite.
@@ -116,6 +116,258 @@ namespace
         return p;
     }
 
+    // X = L^-H X with the lower triangular factor L [n, n] of qd_cap_chol, X [n, m]
+    void qd_cap_solve_h(const arma::cx_mat &L, arma::cx_mat &X)
+    {
+        const arma::uword n = L.n_rows;
+        for (arma::uword c = 0; c < X.n_cols; ++c)
+        {
+            qd_cxd *x = X.colptr(c);
+            for (arma::uword i = n; i-- > 0;)
+            {
+                qd_cxd s = x[i];
+                for (arma::uword k = i + 1; k < n; ++k)
+                    s -= std::conj(L.at(k, i)) * x[k];
+                x[i] = s / L.at(i, i);
+            }
+        }
+    }
+
+    // X = A^-1 X for a small square matrix A [n, n] by Gaussian elimination with partial pivoting; A is changed
+    void qd_cap_lu_solve(arma::cx_mat &A, arma::cx_mat &X)
+    {
+        const arma::uword n = A.n_rows;
+        for (arma::uword j = 0; j < n; ++j)
+        {
+            arma::uword piv = j;
+            for (arma::uword i = j + 1; i < n; ++i)
+                if (std::abs(A.at(i, j)) > std::abs(A.at(piv, j)))
+                    piv = i;
+            if (piv != j)
+                A.swap_rows(j, piv), X.swap_rows(j, piv);
+            for (arma::uword i = j + 1; i < n; ++i)
+            {
+                const qd_cxd f = A.at(i, j) / A.at(j, j);
+                for (arma::uword k = j; k < n; ++k)
+                    A.at(i, k) -= f * A.at(j, k);
+                for (arma::uword k = 0; k < X.n_cols; ++k)
+                    X.at(i, k) -= f * X.at(j, k);
+            }
+        }
+        for (arma::uword j = n; j-- > 0;)
+            for (arma::uword k = 0; k < X.n_cols; ++k)
+            {
+                qd_cxd s = X.at(j, k);
+                for (arma::uword i = j + 1; i < n; ++i)
+                    s -= A.at(j, i) * X.at(i, k);
+                X.at(j, k) = s / A.at(j, j);
+            }
+    }
+
+    // (A + A^H) / 2
+    arma::cx_mat qd_cap_herm(const arma::cx_mat &A)
+    {
+        return 0.5 * (A + A.t());
+    }
+
+    // Eigenvalues of the Hermitian positive semidefinite matrix A [n, n] with finite entries, in the order of
+    // qd_jacobi_eigenvalues; eigenvectors in V if given
+    arma::vec qd_cap_eig(arma::cx_mat A, arma::cx_mat *V = nullptr)
+    {
+        double trace = 0.0;
+        for (arma::uword i = 0; i < A.n_rows; ++i)
+            trace += std::abs(A.at(i, i).real());
+        qd_jacobi_eigenvalues(A, trace, V);
+        return arma::real(A.diag());
+    }
+
+    // A^e of the Hermitian positive semidefinite matrix A, eigenvalues up to 'floor' taken as 0 (a pseudo-inverse root
+    // for e < 0)
+    arma::cx_mat qd_cap_pow(const arma::cx_mat &A, double e, double floor = 0.0)
+    {
+        arma::cx_mat V;
+        const arma::vec d = qd_cap_eig(A, &V);
+        for (arma::uword i = 0; i < d.n_elem; ++i)
+            V.col(i) *= (d[i] > floor) ? std::sqrt(std::pow(d[i], e)) : 0.0;
+        return V * V.t();
+    }
+
+    // Sum capacity of a group of users by dirty-paper coding (DPC), from the dual uplink (Vishwanath et al. 2003):
+    // C = max log2 det(I + sum_u H_u^H Q_u H_u) over Q_u >= 0 with sum_u tr Q_u = 1, the channels H_u [n_r, n_t] with
+    // the SNR included and, interference-aware, whitened. Sum-power iterative water-filling (Jindal et al. 2005,
+    // Sec. V) from Q_u = 0, with an exact line search between the iterate and the water-filling result, until the
+    // duality gap is at most 1e-5 C + 1e-9 bit or after 300 iterations. Sets Q [K] and returns the shares of the users
+    // by the chain rule, user 0 encoded first; NaN if a value is not finite. Each user has at least one Rx antenna,
+    // n_t > 0.
+    arma::vec qd_cap_dpc(const std::vector<arma::cx_mat> &H_in, std::vector<arma::cx_mat> &Q)
+    {
+        const arma::uword K = H_in.size(), n_t = H_in[0].n_cols;
+        arma::vec share(K, arma::fill::zeros), fail(K);
+        fail.fill(qd_cap_nan);
+        arma::uword N = 0;
+        for (const auto &x : H_in)
+        {
+            if (!x.is_finite())
+                return fail;
+            N += x.n_rows;
+        }
+        Q.resize(K);
+        for (arma::uword u = 0; u < K; ++u)
+            Q[u].zeros(H_in[u].n_rows, H_in[u].n_rows);
+
+        // With fewer Rx than Tx antennas, everything depends on the stacked channel Hc [N, n_t] only through
+        // M = Hc Hc^H, so F = U diag(sqrt(l)) [N, N] from M = U diag(l) U^H replaces it: each iteration then costs
+        // O(min(n_t, N)^3)
+        std::vector<arma::cx_mat> H = H_in;
+        if (N < n_t)
+        {
+            arma::cx_mat Hc(N, n_t), M, U;
+            arma::uword i = 0;
+            for (const auto &x : H_in)
+                Hc.rows(i, i + x.n_rows - 1) = x, i += x.n_rows;
+            const double trace = qd_cap_gram(Hc, M);
+            if (!std::isfinite(trace))
+                return fail;
+            qd_jacobi_eigenvalues(M, trace, &U);
+            for (arma::uword k = 0; k < N; ++k)
+                U.col(k) *= std::sqrt(std::max(M.at(k, k).real(), 0.0));
+            i = 0;
+            for (auto &x : H)
+                x = U.rows(i, i + x.n_rows - 1), i += x.n_rows;
+        }
+        const arma::uword r = H[0].n_cols;
+        auto cov = [&](const std::vector<arma::cx_mat> &Qx) // I + sum_u H_u^H Q_u H_u
+        {
+            arma::cx_mat S(r, r, arma::fill::eye);
+            for (arma::uword u = 0; u < K; ++u)
+                S += H[u].t() * Qx[u] * H[u];
+            return S;
+        };
+
+        arma::cx_mat S(r, r, arma::fill::eye);
+        std::vector<arma::cx_mat> X(K), V(K), Qn(K);
+        for (int it = 0;; ++it)
+        {
+            arma::cx_mat L = S;
+            const double C = qd_cap_chol(L);
+            if (std::isnan(C))
+                return fail;
+
+            // Duality gap with G_u = H_u S^-1 H_u^H: (max_u lambda_max(G_u) - sum_u tr(G_u Q_u)) / ln 2
+            double l_max = 0.0, lin = 0.0;
+            for (arma::uword u = 0; u < K; ++u)
+            {
+                arma::cx_mat A = H[u].t();
+                qd_cap_solve(L, A);
+                X[u] = qd_cap_herm(A.t() * A);
+                if (!X[u].is_finite())
+                    return fail;
+                l_max = std::max(l_max, qd_cap_eig(X[u]).max());
+                lin += arma::trace(X[u] * Q[u]).real();
+            }
+            const double gap = (l_max - lin) / std::log(2.0);
+            if (!(gap > 1e-5 * C + 1e-9) || it == 300) // Also stops on NaN
+                break;
+
+            // Water-filling with the total power 1 over the eigenmodes of the effective channels of all users,
+            // H_u S_-u^-1 H_u^H = (I - G_u Q_u)^-1 G_u with S_-u the covariance without user u
+            arma::vec omega(N);
+            arma::uword i = 0;
+            for (arma::uword u = 0; u < K; ++u)
+            {
+                const arma::uword n = X[u].n_rows;
+                arma::cx_mat A = arma::eye<arma::cx_mat>(n, n) - X[u] * Q[u], Y = X[u];
+                qd_cap_lu_solve(A, Y);
+                omega.subvec(i, i + n - 1) = qd_cap_eig(qd_cap_herm(Y), &V[u]);
+                i += n;
+            }
+            const arma::vec p = qd_cap_waterfill(omega);
+            i = 0;
+            for (arma::uword u = 0; u < K; ++u)
+            {
+                const arma::uword n = X[u].n_rows;
+                Qn[u] = V[u] * arma::diagmat(arma::conv_to<arma::cx_vec>::from(p.subvec(i, i + n - 1))) * V[u].t();
+                i += n;
+            }
+
+            // Exact line search on Q + t (Qn - Q), t in [0, 1]: with the eigenvalues nu_i of L^-1 Sn L^-H,
+            // log det(S + t (Sn - S)) = log det S + sum_i log(1 + t (nu_i - 1)), concave in t. The first step is t = 1.
+            double t = 1.0;
+            if (it > 0)
+            {
+                arma::cx_mat Z = cov(Qn);
+                qd_cap_solve(L, Z);
+                Z = Z.t();
+                qd_cap_solve(L, Z);
+                const arma::vec mu = qd_cap_eig(qd_cap_herm(Z)) - 1.0;
+                auto slope = [&](double x)
+                {
+                    double d = 0.0;
+                    for (const double m : mu)
+                        d += m / (1.0 + x * m);
+                    return d;
+                };
+                if (slope(1.0) < 0.0) // The maximum is inside: bisection on the decreasing slope
+                {
+                    double a = 0.0, b = 1.0;
+                    for (int j = 0; j < 60; ++j)
+                    {
+                        const double m = 0.5 * (a + b);
+                        if (slope(m) > 0.0)
+                            a = m;
+                        else
+                            b = m;
+                    }
+                    t = 0.5 * (a + b);
+                }
+            }
+            for (arma::uword u = 0; u < K; ++u)
+                Q[u] += t * (Qn[u] - Q[u]);
+            S = cov(Q);
+        }
+
+        // Shares by the chain rule: log2 det(I + sum_{l <= u} ...) - log2 det(I + sum_{l < u} ...)
+        arma::cx_mat T(r, r, arma::fill::eye);
+        double prev = 0.0;
+        for (arma::uword u = 0; u < K; ++u)
+        {
+            T += H[u].t() * Q[u] * H[u];
+            arma::cx_mat L = T;
+            const double cur = qd_cap_chol(L);
+            share[u] = cur - prev, prev = cur;
+        }
+        return share;
+    }
+
+    // Covariances P_u [n_t, n_t] of the broadcast channel H_u [n_r, n_t] that reach the rates of the dual uplink
+    // covariances Q_u, user 0 encoded first (Vishwanath et al. 2003; Jindal et al. 2005, eqs. (34)-(35), with the users
+    // in reverse order): for u = K-1 ... 0, B = I + sum_{l < u} H_l^H Q_l H_l, A = I + H_u sum_{l > u} P_l H_u^H and
+    // P_u = T Q_u T^H with T = B^-1/2 F G^H A^1/2 from the SVD B^-1/2 H_u^H A^-1/2 = F D G^H, written without the
+    // SVD as T = B^-1 H_u^H A^-1/2 W A^1/2, W = (A^-1/2 H_u B^-1 H_u^H A^-1/2)^-1/2 (pseudo-inverse root)
+    std::vector<arma::cx_mat> qd_cap_bc(const std::vector<arma::cx_mat> &H, const std::vector<arma::cx_mat> &Q)
+    {
+        const arma::uword K = H.size(), n_t = H[0].n_cols;
+        std::vector<arma::cx_mat> B(K), P(K);
+        arma::cx_mat Bs(n_t, n_t, arma::fill::eye), Ps(n_t, n_t, arma::fill::zeros);
+        for (arma::uword u = 0; u < K; ++u)
+            B[u] = Bs, Bs += H[u].t() * Q[u] * H[u];
+        for (arma::uword u = K; u-- > 0;)
+        {
+            const arma::uword n_r = H[u].n_rows;
+            arma::cx_mat L = B[u], BiH = H[u].t();
+            qd_cap_chol(L);
+            qd_cap_solve(L, BiH);
+            qd_cap_solve_h(L, BiH);
+            const arma::cx_mat A = qd_cap_herm(arma::eye<arma::cx_mat>(n_r, n_r) + H[u] * Ps * H[u].t());
+            const arma::cx_mat Am = qd_cap_pow(A, -0.5), M = qd_cap_herm(Am * H[u] * BiH * Am);
+            const arma::cx_mat W = qd_cap_pow(M, -0.5, 1e-12 * std::abs(arma::trace(M).real()));
+            const arma::cx_mat T = BiH * Am * W * qd_cap_pow(A, 0.5);
+            P[u] = qd_cap_herm(T * Q[u] * T.t());
+            Ps += P[u];
+        }
+        return P;
+    }
+
     // Capacity of one served Rx node in [bit/s/Hz] alone with full power (single-link modes): H [n_r, n_t] is the
     // serving channel with the SNR of its Tx node included, R [n_r, n_r] the covariance of the noise and the
     // interference (empty: no interference, R = I). H is changed.
@@ -167,8 +419,9 @@ namespace
         arma::uvec serving;                                // Per slice: its serving channel
         std::vector<std::vector<arma::uword>> interferers; // Per slice: the channels of other Tx nodes
         std::vector<std::vector<arma::uword>> groups;      // Per group (serving Tx node, frequency): its slices
+        arma::uvec tx_group;                               // Per channel: group of its Tx node at its frequency or none
         arma::vec rho;                                     // Per channel: SNR of its Tx node, total Tx power over noise
-        bool fixed = true, waterfill = false, blind = false;
+        bool fixed = true, waterfill = false, dpc = false, blind = false, steered = false;
     };
 
     // Checks the inputs and builds the plan; n_rx and n_tx per channel
@@ -177,7 +430,7 @@ namespace
                                  const quadriga_lib::double_list &snr_dB_in,
                                  const quadriga_lib::double_list &tx_power_dBm_in, double noise_figure_dB)
     {
-        flags.check({"waterfill", "blind", "steered"});
+        flags.check({"waterfill", "dpc", "blind", "steered"});
         int n_mode = 0;
         for (const auto &m : qd_cap_modes)
             n_mode += flags.has(m) ? 1 : 0;
@@ -207,7 +460,8 @@ namespace
         auto entry = [](arma::uword c) { return "Entry " + std::to_string(c) + ": "; };
 
         qd_cap_plan pl;
-        pl.fixed = fixed, pl.waterfill = flags.has("waterfill"), pl.blind = flags.has("blind");
+        pl.fixed = fixed, pl.waterfill = flags.has("waterfill"), pl.dpc = flags.has("dpc");
+        pl.blind = flags.has("blind"), pl.steered = flags.has("steered");
         pl.n_rx = n_rx, pl.n_tx = n_tx;
         pl.tx = ind ? arma::uvec(chan_ind.row(0).t()) : arma::uvec(n_channel, arma::fill::zeros);
         auto rx = [&](arma::uword c) { return ind ? chan_ind(1, c) : c; };
@@ -256,8 +510,11 @@ namespace
         pl.serving = arma::uvec(serving);
         pl.interferers.resize(serving.size());
         pl.slice.set_size(n_channel);
+        pl.tx_group.set_size(n_channel);
         for (arma::uword c = 0; c < n_channel; ++c)
         {
+            const auto g = group_of.find(std::make_pair(pl.tx[c], freq(c)));
+            pl.tx_group[c] = (g == group_of.end()) ? pl.groups.size() : g->second;
             pl.slice[c] = slice_of.at(std::make_pair(rx(c), freq(c)));
             if (pl.tx[c] != serv(c))
                 pl.interferers[pl.slice[c]].push_back(c);
@@ -293,6 +550,16 @@ namespace
         return amp;
     }
 
+    // Bytes per carrier of the covariances that "steered" keeps for each group in the multi-user modes
+    double qd_cap_steer_bytes(const qd_cap_plan &pl)
+    {
+        double bytes = 0.0;
+        if (pl.dpc && pl.steered)
+            for (const auto &g : pl.groups)
+                bytes += std::pow(double(pl.n_tx[pl.serving[g[0]]]), 2.0) * double(sizeof(qd_cxd));
+        return bytes;
+    }
+
     // Rates of all slices at the carriers k = 0 ... n_k - 1 of a block, written to rate(k_out + k, i_snap, slice).
     // h[c] points to the frequency response of channel c at the first carrier of the block, [n_rx, n_tx] per carrier.
     template <typename dtype>
@@ -310,9 +577,124 @@ namespace
             return H;
         };
 
-        // Rate of one group at one carrier; each served Rx node alone (single-link modes)
+        // With "steered" in the multi-user modes: the covariance of the BC signal of each group at each carrier of the
+        // block, [n_t, n_t] with the trace 1 (the SNR is in the channels); empty: the Tx node interferes isotropically
+        const arma::uword n_group = pl.groups.size();
+        std::vector<arma::cx_mat> steer((pl.dpc && pl.steered) ? n_group * n_k : 0);
+
+        // Covariance of the noise and the interference at slice s and carrier k, R = I + sum G P G^H with P = I / n_t
+        // (isotropic) or the covariance of the interferer's group; empty if no interferer transmits
+        auto interference = [&](arma::uword s, arma::uword k)
+        {
+            arma::cx_mat R;
+            for (const arma::uword c_i : pl.interferers[s])
+            {
+                if (amp[c_i] == 0.0 || pl.n_tx[c_i] == 0) // Tx node off or without antennas
+                    continue;
+                const arma::cx_mat G = get(c_i, k);
+                if (R.is_empty())
+                    R.eye(G.n_rows, G.n_rows);
+                const arma::uword g = pl.tx_group[c_i];
+                if (!steer.empty() && g < n_group && !steer[g * n_k + k].is_empty())
+                    R += G * steer[g * n_k + k] * G.t();
+                else
+                    R += G * G.t() / double(G.n_cols);
+            }
+            return R;
+        };
+
+        // Served users of group g with a non-zero amplitude and antennas: their slices and channels at carrier k; the
+        // rate of the others is 0
+        auto users = [&](arma::uword g, arma::uword k, std::vector<arma::uword> &slices, std::vector<arma::cx_mat> &H)
+        {
+            for (const arma::uword s : pl.groups[g])
+                if (amp[pl.serving[s]] == 0.0 || pl.n_rx[pl.serving[s]] == 0 || pl.n_tx[pl.serving[s]] == 0)
+                    rate(k_out + k, i_snap, s) = 0.0; // Tx node off, rho = 0, zero channel with fixed SNR, no antennas
+                else
+                    slices.push_back(s), H.push_back(get(pl.serving[s], k));
+        };
+
+        // DPC without knowledge of the interference: the BC covariances; false if a value is not finite
+        auto dpc_bc = [&](const std::vector<arma::cx_mat> &H, std::vector<arma::cx_mat> &P)
+        {
+            std::vector<arma::cx_mat> Q;
+            if (qd_cap_dpc(H, Q).has_nan())
+                return false;
+            P = qd_cap_bc(H, Q);
+            return true;
+        };
+
+        // Pass 1 of "steered": the BC covariance of group g at carrier k
+        auto run_steer = [&](arma::uword g, arma::uword k)
+        {
+            std::vector<arma::uword> slices;
+            std::vector<arma::cx_mat> H, P;
+            users(g, k, slices, H);
+            if (H.empty())
+                return;
+            const arma::uword n_t = H[0].n_cols;
+            arma::cx_mat P_sum(n_t, n_t, arma::fill::zeros);
+            if (dpc_bc(H, P))
+                for (const auto &x : P)
+                    P_sum += x;
+            else
+                P_sum.fill(qd_cap_nan);
+            if (arma::trace(P_sum).real() != 0.0) // All channels zero: the node interferes isotropically
+                steer[g * n_k + k] = P_sum;
+        };
+
+        // DPC rates of group g at carrier k
+        auto run_dpc = [&](arma::uword g, arma::uword k)
+        {
+            std::vector<arma::uword> slices;
+            std::vector<arma::cx_mat> H, R;
+            users(g, k, slices, H);
+            const arma::uword K = slices.size();
+            bool any = false;
+            for (const arma::uword s : slices)
+                R.push_back(interference(s, k)), any = any || !R.back().is_empty();
+            arma::vec r(K);
+            if (pl.blind && any) // The BC covariances without interference, the rates with it
+            {
+                std::vector<arma::cx_mat> P;
+                const bool ok = dpc_bc(H, P);
+                r.fill(qd_cap_nan);
+                arma::cx_mat P_after(H[0].n_cols, H[0].n_cols, arma::fill::zeros);
+                for (arma::uword u = K; ok && u-- > 0;)
+                {
+                    const arma::uword n_r = H[u].n_rows;
+                    arma::cx_mat Z = R[u].is_empty() ? arma::eye<arma::cx_mat>(n_r, n_r) : R[u];
+                    Z += H[u] * P_after * H[u].t();
+                    P_after += P[u];
+                    arma::cx_mat Z2 = Z + H[u] * P[u] * H[u].t();
+                    r[u] = qd_cap_chol(Z2) - qd_cap_chol(Z);
+                }
+            }
+            else // Whitened channels L^-1 H with R = L L^H, then the shares of the sum capacity
+            {
+                bool ok = true;
+                for (arma::uword u = 0; u < K && ok; ++u)
+                    if (!R[u].is_empty())
+                    {
+                        arma::cx_mat L = R[u];
+                        ok = !std::isnan(qd_cap_chol(L));
+                        qd_cap_solve(L, H[u]);
+                    }
+                std::vector<arma::cx_mat> Q;
+                if (ok && K != 0)
+                    r = qd_cap_dpc(H, Q);
+                else
+                    r.fill(qd_cap_nan);
+            }
+            for (arma::uword u = 0; u < K; ++u)
+                rate(k_out + k, i_snap, slices[u]) = r[u];
+        };
+
+        // Rate of one group at one carrier; each served Rx node alone in the single-link modes
         auto run = [&](arma::uword g, arma::uword k)
         {
+            if (pl.dpc)
+                return run_dpc(g, k);
             for (const arma::uword s : pl.groups[g])
             {
                 const arma::uword c = pl.serving[s];
@@ -321,20 +703,8 @@ namespace
                     rate(k_out + k, i_snap, s) = 0.0;
                     continue;
                 }
-
-                // Covariance of the noise and the interference: R = I + sum G G^H / n_t (isotropic interferers)
-                arma::cx_mat R;
-                for (const arma::uword c_i : pl.interferers[s])
-                {
-                    if (amp[c_i] == 0.0) // Tx node off
-                        continue;
-                    const arma::cx_mat G = get(c_i, k);
-                    if (R.is_empty())
-                        R.eye(G.n_rows, G.n_rows);
-                    R += G * G.t() / double(G.n_cols);
-                }
                 arma::cx_mat H = get(c, k);
-                rate(k_out + k, i_snap, s) = qd_cap_single(H, R, pl.waterfill, pl.blind);
+                rate(k_out + k, i_snap, s) = qd_cap_single(H, interference(s, k), pl.waterfill, pl.blind);
             }
         };
 
@@ -347,6 +717,16 @@ namespace
         const long long n_task = (long long)(n_k * pl.groups.size());
         bool error = false;
         std::string msg;
+        if (!steer.empty()) // Pass 1 of "steered": all groups, before any interference is evaluated
+        {
+#pragma omp parallel for schedule(dynamic) if (ops > 1.0e4 && n_task > 1)
+            for (long long t = 0; t < n_task; ++t)
+            {
+                OMP_SAFE_CALL(error, msg, run_steer((arma::uword)t / n_k, (arma::uword)t % n_k));
+            }
+            if (error)
+                throw std::runtime_error(msg);
+        }
 #pragma omp parallel for schedule(dynamic) if (ops > 1.0e4 && n_task > 1)
         for (long long t = 0; t < n_task; ++t)
         {
@@ -406,14 +786,16 @@ arma::Cube<dtype> quadriga_lib::calc_capacity(
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none (equal
   power):
   - `"waterfill"`: water-filling over the eigenmodes of the channel
-  - `"blind"`: the Tx node does not know the interference and water-fills as without it; the rate counts the
-    interference as noise. No effect with equal power
-  - `"steered"`: interfering Tx nodes transmit with the strategy of their own group in the multi-user modes; no effect
-    with equal power and `"waterfill"`
+  - `"dpc"`: dirty-paper coding (DPC), the sum capacity of each group of Rx nodes, shared by them
+  - `"blind"`: the Tx node does not know the interference and water-fills or runs DPC as without it; the rate
+    counts the interference as noise. No effect with equal power
+  - `"steered"`: with `"dpc"`, interfering Tx nodes transmit with the DPC covariance of their own Rx nodes
+    (computed without interference) instead of equal power on all antennas; no effect in the other modes
 - **`chan_ind`** *(optional)* — Index of each channel, 0-based, `[5, n_channel]`, as [[get_channels_tr38901]],
   [[get_channels_from_rays]] and [[get_channels_layout]] return it: Tx node, Rx node, frequency, link (unused), serving
   Tx node of the Rx node. The serving Tx node of an Rx node needs a channel to it at each of its frequencies. Omitted:
-  one Tx node serves all channels, each channel to an Rx node of its own, without interference
+  one Tx node serves all channels, each channel to an Rx node of its own, without interference; with `"dpc"` they
+  form one group
 - **`snr_dB`** *(optional)* — Fixed SNR per Rx antenna in dB, one value, not NaN or +Inf; -Inf gives the rate 0;
   omitted: 10 dB, unless `tx_power_dBm` is given
 - **`tx_power_dBm`** *(optional)* — Total Tx power in dBm for the actual SNR, one value for all Tx nodes or one per Tx
@@ -423,7 +805,8 @@ arma::Cube<dtype> quadriga_lib::calc_capacity(
 
 ## Returns:
 - Rate in bit/s/Hz, `[n_carrier, n_snap, n_serving]`: one slice per serving channel (the columns of `chan_ind` with
-  the Tx node equal to the serving Tx node), in the order of the channels
+  the Tx node equal to the serving Tx node), in the order of the channels;
+  with `"dpc"` the rate of the Rx node in its group, without `"blind"` its share of the group's sum capacity
 
 ## Notes:
 - **SNR:** $\rho$ is the total Tx power over the noise power per Rx antenna.
@@ -438,6 +821,11 @@ arma::Cube<dtype> quadriga_lib::calc_capacity(
 
   $$R = I + \sum_{b'} \frac{\rho_{b'}}{n_{t,b'}} G_{b'} G_{b'}^H$$
 
+  With `"dpc"` and `"steered"`, a Tx node that serves Rx nodes at that frequency transmits instead with the sum
+  $P_{b'}$ of the BC covariances $P_u$ of its group (see DPC), computed without the interference, so that its term is
+  $G_{b'} P_{b'} G_{b'}^H$ with $\operatorname{tr} P_{b'} = \rho_{b'}$; with equal power where all its Rx nodes have
+  zero channels
+
 - **Equal power** (no mode flag), for the serving channel $H$ with $n_t$ Tx antennas and the SNR $\rho$ of the
   serving Tx node:
 
@@ -449,8 +837,31 @@ arma::Cube<dtype> quadriga_lib::calc_capacity(
 
   $$C = \log_2 \operatorname{det}(I + R^{-1} H Q H^H), \quad Q = V \mathrm{diag}(p) V^H$$
 
+- **DPC:** the Rx nodes that one Tx node serves at one frequency form a group, its users $u = 1 \ldots K$ in the
+  order of their channels.
+  - Sum capacity of the dual uplink (Vishwanath et al. 2003) on the whitened channels $\tilde H_u = L_u^{-1} H_u$,
+    $R_u = L_u L_u^H$, over positive semidefinite $Q_u$ with $\sum_u \operatorname{tr} Q_u = \rho$:
+
+    $$C = \max \log_2 \operatorname{det} \left( I + \sum_u \tilde H_u^H Q_u \tilde H_u \right)$$
+
+  - Shares: user $u$ gets its rate when the first user is encoded first; the shares add up to $C$:
+
+    $$C_u = \log_2 \operatorname{det} \left( I + \sum_{l \le u} \tilde H_l^H Q_l \tilde H_l \right) -
+    \log_2 \operatorname{det} \left( I + \sum_{l < u} \tilde H_l^H Q_l \tilde H_l \right)$$
+
+  - Iteration: sum-power iterative water-filling (Jindal et al. 2005) until the duality gap, a bound on how far $C$
+    is below the maximum, is at most $10^{-5} C + 10^{-9}$, or 300 iterations, after which the gap can be larger. The
+    gap bounds $C$ only: the shares and, with `"blind"` or `"steered"`, the rates can deviate more, most at high SNR and
+    in groups with nearly parallel channels
+  - With `"blind"`, the iteration runs on $H_u$; the Tx node sends the BC covariances $P_u$ that give these shares
+    without interference, and user $u$ gets
+
+    $$C_u = \log_2 \operatorname{det} \left( I + \left( R_u + \sum_{l > u} H_u P_l H_u^H \right)^{-1}
+    H_u P_u H_u^H \right)$$
+
 - **Non-finite values** in the channels are not checked: NaN or Inf give NaN in the slices of their Rx node and
-  frequency
+  frequency; with `"dpc"` in all slices of the group (with `"blind"`, NaN in an interfering channel only in the
+  slice of its Rx node), with `"steered"` also in the slices of the Rx nodes that the group's Tx node interferes
 - **Precision:** computed in double precision; [[freq_response]] computes the frequency responses of `chan` in single
   precision
 
@@ -500,8 +911,9 @@ arma::Cube<dtype> quadriga_lib::calc_capacity(const std::vector<channel<dtype>> 
     const arma::uword n_slice = pl.serving.n_elem, n_carrier = pilot_grid.n_elem;
 
     // Carrier blocks: at most 4096 carriers (all OFDM grids of 5G NR in one block) and at most about 256 MiB for the
-    // frequency responses of all channels
-    const double bytes = std::max(1.0, double(arma::accu(n_rx % n_tx))) * double(sizeof(std::complex<dtype>));
+    // frequency responses of all channels and the covariances of "steered"
+    const double bytes = std::max(1.0, double(arma::accu(n_rx % n_tx))) * double(sizeof(std::complex<dtype>)) +
+                         qd_cap_steer_bytes(pl);
     const arma::uword n_max = std::min(arma::uword(4096), arma::uword(268435456.0 / bytes));
     const arma::uword n_blk = std::max(arma::uword(1), std::min(n_carrier, n_max));
     const arma::uword n_block = (n_carrier + n_blk - 1) / n_blk;
@@ -592,8 +1004,12 @@ arma::Cube<dtype> quadriga_lib::calc_capacity(const std::vector<std::vector<arma
     const qd_cap_plan pl = qd_cap_make_plan(n_rx, n_tx, bandwidth, flags, chan_ind, snr_dB, tx_power_dBm, noise_figure_dB);
     const arma::uword n_slice = pl.serving.n_elem;
 
+    // Carrier blocks of at most about 256 MiB for the covariances of "steered"
+    const double bytes = std::max(1.0, qd_cap_steer_bytes(pl));
+    const arma::uword n_blk = std::max(arma::uword(1), std::min(n_carrier, arma::uword(268435456.0 / bytes)));
+
     arma::cube rate(n_carrier, n_snap, n_slice, arma::fill::zeros);
-    std::vector<const std::complex<dtype> *> h(n_channel);
+    std::vector<const std::complex<dtype> *> h(n_channel), hb(n_channel);
     arma::vec power_sum(n_slice), n_sum(n_slice);
     for (arma::uword i_snap = 0; i_snap < n_snap; ++i_snap)
     {
@@ -607,7 +1023,13 @@ arma::Cube<dtype> quadriga_lib::calc_capacity(const std::vector<std::vector<arma
                 sum += std::norm(std::complex<double>((double)v.real(), (double)v.imag()));
             power_sum[s] = sum, n_sum[s] = double(x.n_elem);
         }
-        qd_cap_block(pl, h, n_carrier, qd_cap_amplitudes(pl, power_sum, n_sum), rate, 0, i_snap);
+        const arma::vec amp = qd_cap_amplitudes(pl, power_sum, n_sum);
+        for (arma::uword k0 = 0; k0 < n_carrier; k0 += n_blk)
+        {
+            for (arma::uword c = 0; c < n_channel; ++c)
+                hb[c] = h[c] + k0 * n_rx[c] * n_tx[c];
+            qd_cap_block(pl, hb, std::min(n_blk, n_carrier - k0), amp, rate, k0, i_snap);
+        }
     }
     return arma::conv_to<arma::Cube<dtype>>::from(rate);
 }

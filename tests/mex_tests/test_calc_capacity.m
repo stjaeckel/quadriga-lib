@@ -49,6 +49,31 @@ assertElementsAlmostEqual( quadriga_lib.calc_capacity( ones(2, 2, 3), [], [], []
 rate = quadriga_lib.calc_capacity( { single( hm{1} ) }, [], 'waterfill', [], -Inf );
 assertEqual( rate, zeros(4, 2) );
 
+%% DPC: two single-antenna users h1 = [1, a], h2 = [a, 1] at the SNR r; the first channel is encoded first
+a = 0.7;
+r = 10;
+s = sqrt( r / rho(20, 9) );
+hd = { complex( s * [1, a] ), complex( s * [a, 1] ) };
+r1 = log2( 1 + r / 2 * (1 + a^2) );
+C = log2( 1 + r / 2 * (1 + a)^2 ) + log2( 1 + r / 2 * (1 - a)^2 );
+rate = quadriga_lib.calc_capacity( hd, B, 'dpc', [], [], 20 );
+assertElementsAlmostEqual( rate(:), [r1; C - r1], 'relative', 1e-10 );
+rate = quadriga_lib.calc_capacity( hd, B, {'dpc', 'blind'}, [], [], 20 );
+assertElementsAlmostEqual( rate(:), [r1; C - r1], 'relative', 1e-10 );
+
+% Rx node 1 (2 antennas, served by Tx node 1) receives Tx node 2, which serves Rx node 2 on its first antenna only and
+% reaches Rx node 1 on its second antenna: "blind" lowers, "steered" removes the interference
+H0 = 1e-6 * [1, 0.3j; 0.2, -0.8];
+G = 1e-6 * [0, 1; 0, 0.6j];
+h1 = complex( 1e-6 * [1, 0] );
+i3 = [1, 2, 2; 1, 1, 2; 1, 1, 1; 1, 1, 1; 1, 1, 2];
+aware = quadriga_lib.calc_capacity( {H0, G, h1}, B, 'dpc', i3, [], [30, 33] );
+blind = quadriga_lib.calc_capacity( {H0, G, h1}, B, {'dpc', 'blind'}, i3, [], [30, 33] );
+steered = quadriga_lib.calc_capacity( {H0, G, h1}, B, {'dpc', 'steered'}, i3, [], [30, 33] );
+alone = quadriga_lib.calc_capacity( {H0}, B, 'dpc', [], [], 30 );
+assertTrue( aware(1) > blind(1) + 1e-3 && aware(1) < alone - 1e-3 );
+assertElementsAlmostEqual( steered(1), alone, 'relative', 1e-10 );
+
 %% Outputs: none
 quadriga_lib.calc_capacity( hm{1} );
 assertElementsAlmostEqual( ans, log2(11) * ones(4, 2), 'relative', 1e-10 ); %#ok<NOANS>
@@ -72,7 +97,7 @@ ind3(5, 2) = 3;                                                                %
 assert_throws( @() quadriga_lib.calc_capacity( c, 0, B, [], ind3 ), ...
     'Entry 2: The serving Tx node of the Rx node of this column has no channel to it' );                     % C++
 assert_throws( @() quadriga_lib.calc_capacity( {c(1)}, 0, B ), 'Input ''chan'' must be a struct array, not a cell array.' );
-assert_throws( @() quadriga_lib.calc_capacity( hm, B, 'dpc' ), 'unknown flag ''dpc''' );                     % C++
+assert_throws( @() quadriga_lib.calc_capacity( hm, B, 'dirty' ), 'unknown flag ''dirty''' );                 % C++
 assert_throws( @() quadriga_lib.calc_capacity( hm, B, [], [], 10, 20 ), ...
     'Inputs ''snr_dB'' and ''tx_power_dBm'' cannot be given together.' );                                    % C++
 

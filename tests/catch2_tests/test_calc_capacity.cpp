@@ -2,20 +2,27 @@
 // Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
-// Verification suite for quadriga_lib::calc_capacity (equal power and water-filling).
+// Verification suite for quadriga_lib::calc_capacity (equal power, water-filling and DPC).
 //
 // Pins down: the SNR conventions (fixed SNR on channels normalized per Rx node and snapshot, actual SNR from the Tx
 // power, the bandwidth and the noise figure), the factor 1/n_tx of equal power, the side of the channel matrix, water-
 // filling, the interference of other Tx nodes (isotropic, interference-aware and "blind"), the slices and groups of
-// the five-row channel index, the two overloads and both precisions, parallel and serial runs, and the input validation.
+// the five-row channel index, the two overloads and both precisions, parallel and serial runs, and the input validation;
+// DPC: the sum capacity, the shares in the encoding order, "blind" (BC covariances) and "steered" (the interferer's
+// DPC covariance).
 // Oracles, independent of the function:
 //  - one-path (frequency-flat) channels, so that the normalization over the carriers is the plain mean of |h|^2
 //  - SISO: log2(1 + rho |h|^2 / (1 + sum rho' |g|^2)); orthogonal rows or columns (DFT): min(n_r, n_t) streams of
 //    equal gain; rank one a b^H: log2(1 + rho n_r) with unit-modulus a, b
 //  - water-filling over two eigenvalues in closed form; 2x2 log-determinants and eigenvalues in closed form
 //  - rho = 10^((P - N) / 10) with N = -174 + 10 log10(B) + NF in dBm, written out here
+//  - DPC: two single-antenna users in closed form (checked by brute force), the scalar broadcast channel, users with
+//    orthogonal channels (joint water-filling), single-user and cooperative water-filling as bounds, one user equals
+//    water-filling, a fixed overloaded group against an independent numpy reference run
 // Tolerances: closed forms 1e-10 relative (double, only rounding enters); comparisons through freq_response, which
-// computes in single precision, 1e-5 relative; float against double 1e-4 relative.
+// computes in single precision, 1e-5 relative; float against double 1e-4 relative; DPC sums by its stop rule (below
+// the optimum by at most 1e-5 of it plus 1e-9 bit), DPC that converges in its first step (one user, orthogonal users,
+// two users with as many Tx antennas) 1e-10.
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_exception.hpp>
@@ -508,6 +515,25 @@ TEST_CASE("calc_capacity - zero, -Inf and NaN cases")
     const std::vector<std::vector<arma::cx_cube>> h0 = {{arma::cx_cube(0, 2, 3)}};
     CHECK(arma::all(arma::vectorise(quadriga_lib::calc_capacity(h0, NAN, {"waterfill"})) == 0.0));
     CHECK(arma::all(arma::vectorise(quadriga_lib::calc_capacity(h0, NAN)) == 0.0));
+    CHECK(arma::all(arma::vectorise(quadriga_lib::calc_capacity(h0, NAN, {"dpc"})) == 0.0));
+
+    // An interferer without Tx antennas sends nothing
+    const std::vector<std::vector<arma::cx_cube>> hi = {{arma::cx_cube(1, 1, 2, arma::fill::ones)}, {arma::cx_cube(1, 0, 2)}};
+    for (const std::string mode : {"", "waterfill", "dpc"})
+    {
+        const quadriga_lib::flag_list f = mode.empty() ? quadriga_lib::flag_list() : quadriga_lib::flag_list(mode);
+        const arma::cube x = quadriga_lib::calc_capacity(hi, 1e6, f, cap_ind_two(), {}, {20.0});
+        const std::vector<std::vector<arma::cx_cube>> alone = {hi[0]};
+        CHECK(arma::approx_equal(x, quadriga_lib::calc_capacity(alone, 1e6, f, {}, {}, {20.0}), "reldiff", 1e-14));
+    }
+
+    // A serving Tx node without antennas gives 0 with DPC, also blind under interference (found by fuzzing)
+    const std::vector<std::vector<arma::cx_cube>> h1 = {{arma::cx_cube(1, 0, 2)}, {arma::cx_cube(1, 1, 2, arma::fill::ones)}};
+    for (const bool blind : {false, true})
+    {
+        const quadriga_lib::flag_list f = blind ? quadriga_lib::flag_list({"dpc", "blind"}) : quadriga_lib::flag_list("dpc");
+        CHECK(arma::all(arma::vectorise(quadriga_lib::calc_capacity(h1, 1e6, f, cap_ind_two(), {}, {20.0})) == 0.0));
+    }
 
     // snr_dB = -Inf gives 0
     r = quadriga_lib::calc_capacity(ch, {0.0}, 1e6, {}, ind, {-inf_cap});
@@ -627,20 +653,27 @@ TEST_CASE("calc_capacity - parallel and serial runs agree")
             cols.push_back({b, u, 0, 0, u % 2});
         }
     const arma::umat ind = cap_ind(cols);
-    for (const std::string mode : {"", "waterfill"})
+    // DPC (also with the covariances of "steered") on the first 12 Rx nodes: two groups of 6
+    const std::vector<std::vector<arma::cx_cube>> hm_dpc(hm.begin(), hm.begin() + 24);
+    const std::vector<std::vector<std::string>> modes = {{}, {"waterfill"}, {"dpc", "steered"}, {"dpc", "blind", "steered"}};
+    for (const auto &m : modes)
     {
-        const quadriga_lib::flag_list f = mode.empty() ? quadriga_lib::flag_list() : quadriga_lib::flag_list(mode);
-        const arma::cube par = quadriga_lib::calc_capacity(hm, NAN, f, ind, {15.0});
+        const quadriga_lib::flag_list f(m);
+        const bool dpc = !m.empty() && m[0] == "dpc";
+        const auto &h = dpc ? hm_dpc : hm;
+        const arma::umat ix = dpc ? arma::umat(ind.cols(0, 23)) : ind;
+        const arma::cube par = quadriga_lib::calc_capacity(h, NAN, f, ix, {15.0});
 #ifdef _OPENMP
         const int n_threads = omp_get_max_threads();
         omp_set_num_threads(1);
 #endif
-        const arma::cube ser = quadriga_lib::calc_capacity(hm, NAN, f, ind, {15.0});
+        const arma::cube ser = quadriga_lib::calc_capacity(h, NAN, f, ix, {15.0});
 #ifdef _OPENMP
         omp_set_num_threads(n_threads);
 #endif
-        REQUIRE(arma::size(par) == arma::size(32, 1, 60));
-        CHECK(par.min() > 1.0);
+        REQUIRE(arma::size(par) == arma::size(32, 1, dpc ? 12 : 60));
+        CHECK(par.is_finite());
+        CHECK(par.min() > (dpc ? -1e-12 : 1.0));
         CHECK(arma::approx_equal(par, ser, "reldiff", 1e-12));
     }
 }
@@ -687,13 +720,16 @@ TEST_CASE("calc_capacity - input validation")
     SECTION("valid baseline")
     {
         CHECK_NOTHROW(calc_capacity(ch, {0.0}, 1e6, {"waterfill", "blind", "steered"}, ind, {3.0}));
+        CHECK_NOTHROW(calc_capacity(ch, {0.0}, 1e6, {"dpc", "blind", "steered"}, ind, {3.0}));
         CHECK_NOTHROW(calc_capacity(hm, NAN, {}, ind, {-inf_cap}));
         CHECK_NOTHROW(calc_capacity(hm, 1e6, {}, ind, {}, {20.0, -inf_cap}, -3.0));
         CHECK_NOTHROW(calc_capacity(ch, {0.0}, 0.0, {}, {}, {}));
     }
     SECTION("flags")
     {
-        CHECK_THROWS_AS(calc_capacity(hm, NAN, {"dpc"}), std::invalid_argument);
+        CHECK_THROWS_MATCHES(calc_capacity(hm, NAN, {"waterfill", "dpc"}), std::invalid_argument,
+                             Message("Input 'flags' can hold only one mode flag."));
+        CHECK_THROWS_AS(calc_capacity(hm, NAN, {"dirty"}), std::invalid_argument);
         CHECK_THROWS_AS(calc_capacity(hm, NAN, {"waterfill", "waterfill"}), std::invalid_argument);
     }
     SECTION("SNR and powers")
@@ -775,5 +811,334 @@ TEST_CASE("calc_capacity - input validation")
         const std::vector<std::vector<arma::cx_cube>> ht = {hm[0], cap_flat_h({arma::cx_mat(1, 2, arma::fill::ones)}, 2)};
         CHECK_THROWS_MATCHES(calc_capacity(ht, NAN, {}, cap_ind({{0, 0, 0, 0, 0}, {0, 1, 0, 0, 0}})), std::invalid_argument,
                              Message("Entry 1: The channel has another number of Tx antennas than an earlier channel of its Tx node."));
+    }
+}
+
+
+namespace
+{
+    // Water-filling with the total power P over the stream gains lambda: p_i = max(mu - 1/lambda_i, 0), sum p_i = P;
+    // mu from the k strongest streams, k as large as possible
+    arma::vec cap_wf(const arma::vec &lambda, double P)
+    {
+        const arma::vec l = arma::sort(lambda, "descend");
+        double mu = 0.0;
+        for (arma::uword k = l.n_elem; k > 0; --k)
+        {
+            mu = (P + arma::accu(1.0 / l.head(k))) / double(k);
+            if (mu > 1.0 / l[k - 1])
+                break;
+        }
+        arma::vec p(lambda.n_elem);
+        for (arma::uword i = 0; i < p.n_elem; ++i)
+            p[i] = std::max(mu - 1.0 / lambda[i], 0.0);
+        return p;
+    }
+
+    // Stop rule of DPC: the computed sum is below the optimum by at most 1e-5 of it plus 1e-9 bit
+    bool cap_dpc_close(double C, double C_opt)
+    {
+        return C <= C_opt * (1.0 + 1e-12) + 1e-12 && C >= C_opt * (1.0 - 1e-5) - 2e-9;
+    }
+
+    // Fixed overloaded group: 16 Rx nodes with 2 antennas at 4 Tx antennas,
+    // H_u(i, j) = (1 + 0.5 cos(u + 2 i + 3 j)) exp(j 0.41 (7 u + 3 i + 5 j)^2), one carrier
+    std::vector<std::vector<arma::cx_cube>> cap_overloaded()
+    {
+        std::vector<std::vector<arma::cx_cube>> hm;
+        for (int u = 0; u < 16; ++u)
+        {
+            arma::cx_cube h(2, 4, 1);
+            for (int i = 0; i < 2; ++i)
+                for (int j = 0; j < 4; ++j)
+                {
+                    const double a = 1.0 + 0.5 * std::cos(double(u + 2 * i + 3 * j)), q = double(7 * u + 3 * i + 5 * j);
+                    h(i, j, 0) = std::polar(a, 0.41 * q * q);
+                }
+            hm.push_back({h});
+        }
+        return hm;
+    }
+} // namespace
+
+TEST_CASE("calc_capacity - DPC of two single-antenna users in closed form")
+{
+    // h1 = [1, a], h2 = [a, 1] with the SNR rho: C = log2(1 + rho/2 (1+a)^2) + log2(1 + rho/2 (1-a)^2); the first
+    // channel is encoded first and gets log2(1 + rho/2 (1 + a^2)) (both checked by brute force over the power split)
+    const double B = 1e6, NF = 9.0, rho0 = cap_rho(20.0, B, NF);
+    for (const double a : {0.3, 0.7})
+        for (const double rho : {1.0, 10.0, 100.0})
+        {
+            const double s = std::sqrt(rho / rho0);
+            const arma::cx_mat h1 = s * arma::cx_mat({{cx(1.0), cx(a)}}), h2 = s * arma::cx_mat({{cx(a), cx(1.0)}});
+            const double C = std::log2(1.0 + rho / 2.0 * (1.0 + a) * (1.0 + a)) + std::log2(1.0 + rho / 2.0 * (1.0 - a) * (1.0 - a));
+            const double r1 = std::log2(1.0 + rho / 2.0 * (1.0 + a * a));
+            for (const bool blind : {false, true}) // No interference: blind is the same
+            {
+                const quadriga_lib::flag_list f = blind ? quadriga_lib::flag_list({"dpc", "blind"}) : quadriga_lib::flag_list("dpc");
+                const arma::cube r = cap_rate({cap_flat({h1}), cap_flat({h2})}, 3, B, f, {}, {}, {20.0}, NF);
+                REQUIRE(arma::size(r) == arma::size(3, 1, 2));
+                for (arma::uword k = 0; k < 3; ++k)
+                {
+                    CHECK(cap_close(r(k, 0, 0), r1, 1e-10));
+                    CHECK(cap_close(r(k, 0, 1), C - r1, 1e-10));
+                }
+            }
+        }
+}
+
+TEST_CASE("calc_capacity - DPC with one Tx antenna serves the strongest user")
+{
+    // Scalar broadcast channel: C = log2(1 + rho max |h_u|^2)
+    const double B = 1e6, NF = 9.0, rho = cap_rho(10.0, B, NF);
+    const std::vector<chan_t> ch = {cap_flat({cap_scalar(std::polar(0.5e-6, 0.1))}), cap_flat({cap_scalar(std::polar(2e-6, 2.0))}),
+                                    cap_flat({cap_scalar(std::polar(1e-6, -1.0))})};
+    const arma::cube r = cap_rate(ch, 2, B, {"dpc"}, {}, {}, {10.0}, NF);
+    const double C = std::log2(1.0 + rho * 4e-12);
+    for (arma::uword k = 0; k < 2; ++k)
+        CHECK(cap_dpc_close(r(k, 0, 0) + r(k, 0, 1) + r(k, 0, 2), C));
+}
+
+TEST_CASE("calc_capacity - DPC of users with orthogonal channels water-fills over all their streams")
+{
+    // User 0 has the gains 9 and 1 on two Tx antennas, user 1 the gains 4 and 0.25 on two others; each user's share is
+    // the rate of its own streams. With 6 Tx antennas, the group has fewer Rx than Tx antennas.
+    const double B = 1e6, NF = 9.0, rho0 = cap_rho(10.0, B, NF);
+    for (const arma::uword n_t : {4, 6})
+    {
+        const arma::uvec col = (n_t == 4) ? arma::uvec{2, 0, 3, 1} : arma::uvec{5, 1, 0, 3};
+        const double s = std::sqrt(30.0 / rho0); // rho |h|^2 = 30 for a unit coefficient
+        arma::cx_mat H1(2, n_t, arma::fill::zeros), H2(2, n_t, arma::fill::zeros);
+        H1(0, col[0]) = std::polar(3.0 * s, 0.4), H1(1, col[1]) = std::polar(s, -1.2);
+        H2(0, col[2]) = std::polar(2.0 * s, 2.2), H2(1, col[3]) = std::polar(0.5 * s, 0.7);
+        const arma::vec lambda = {270.0, 30.0, 120.0, 7.5};
+        const arma::vec p = cap_wf(lambda, 1.0);
+        CHECK(p.min() > 0.0); // All four streams get power
+        const arma::vec c = arma::log2(1.0 + p % lambda);
+        const arma::cube r = cap_rate({cap_flat({H1}), cap_flat({H2})}, 2, B, {"dpc"}, {}, {}, {10.0}, NF);
+        for (arma::uword k = 0; k < 2; ++k)
+        {
+            CHECK(cap_close(r(k, 0, 0), c[0] + c[1], 1e-10));
+            CHECK(cap_close(r(k, 0, 1), c[2] + c[3], 1e-10));
+        }
+    }
+}
+
+TEST_CASE("calc_capacity - DPC lies between single-user and cooperative water-filling")
+{
+    // Without interference: max over users of their water-filling capacity <= DPC sum <= water-filling of one receiver
+    // with all antennas of the group; random draws with more and with fewer Rx than Tx antennas
+    std::mt19937 gen(11);
+    const double NF = 9.0;
+    for (const arma::uword n_t : {3, 8})
+        for (const double P : {0.0, 20.0})
+        {
+            std::vector<std::vector<arma::cx_cube>> hm;
+            arma::cx_mat Hc;
+            for (int u = 0; u < 3; ++u)
+            {
+                const arma::cx_mat H = cap_rand(2, n_t, gen, 3e-6);
+                hm.push_back({cap_flat_h({H}, 1)});
+                Hc = arma::join_cols(Hc, H);
+            }
+            const arma::cube single = quadriga_lib::calc_capacity(hm, 1e6, {"waterfill"}, {}, {}, {P}, NF);
+            const arma::cube dpc = quadriga_lib::calc_capacity(hm, 1e6, {"dpc"}, {}, {}, {P}, NF);
+            const double coop = quadriga_lib::calc_capacity(std::vector<std::vector<arma::cx_cube>>{{cap_flat_h({Hc}, 1)}}, 1e6,
+                                                            {"waterfill"}, {}, {}, {P}, NF)(0, 0, 0);
+            const double C = arma::accu(dpc);
+            CHECK(dpc.min() >= 0.0);
+            CHECK(C >= single.max() * (1.0 - 1e-5) - 2e-9);
+            CHECK(C <= coop * (1.0 + 1e-12));
+        }
+}
+
+TEST_CASE("calc_capacity - DPC of an overloaded group against a reference run")
+{
+    // 16 Rx nodes with 2 antennas at 4 Tx antennas at 10 dB (cap_overloaded), 66 iterations. Reference: an independent
+    // numpy run of the original algorithm of Jindal et al. (2005), Sec. V, to the duality gap 1.7e-13 bit. The gap does
+    // not bound the shares: at the stop rule they differ from the reference by up to 4.95e-5 C (measured, numpy and this
+    // code); the bound is 5 times that.
+    const arma::vec ref = {3.6995091774055813, 0.0, 2.159911780481234, 3.4250367204810885, 0.0, 0.0, 2.582894075809687, 0.0,
+                           0.0, 0.0, 0.0, 2.2643458750893615, 0.9765726091702387, 0.0, 0.37449425096970756, 1.6693461900139912};
+    const double C_ref = 17.152110679420886;
+    const arma::cube r = quadriga_lib::calc_capacity(cap_overloaded(), NAN, {"dpc"}, {}, {10.0});
+    REQUIRE(arma::size(r) == arma::size(1, 1, 16));
+    const arma::vec s = arma::vectorise(r);
+    CHECK(cap_dpc_close(arma::accu(s), C_ref));
+    CHECK(arma::abs(s - ref).max() <= 2.5e-4 * C_ref);
+    CHECK(s.min() >= -1e-12);
+}
+
+TEST_CASE("calc_capacity - DPC of one user is water-filling")
+{
+    // The first step of the iteration water-fills the channel of the only user; also with interference, aware and blind
+    std::mt19937 gen(4);
+    for (const arma::uword n_r : {3, 4})
+    {
+        const arma::cx_mat H = cap_rand(n_r, 7 - n_r, gen);
+        const std::vector<std::vector<arma::cx_cube>> hm = {cap_flat_h({H}, 2)};
+        CHECK(arma::approx_equal(quadriga_lib::calc_capacity(hm, NAN, {"dpc"}, {}, {12.0}),
+                                 quadriga_lib::calc_capacity(hm, NAN, {"waterfill"}, {}, {12.0}), "reldiff", 1e-10));
+    }
+    const std::vector<chan_t> cm = {cap_flat({cap_H23()}), cap_flat({cap_G22()})};
+    for (const bool blind : {false, true})
+    {
+        const quadriga_lib::flag_list fd = blind ? quadriga_lib::flag_list({"dpc", "blind"}) : quadriga_lib::flag_list("dpc");
+        const quadriga_lib::flag_list fw = blind ? quadriga_lib::flag_list({"waterfill", "blind"}) : quadriga_lib::flag_list("waterfill");
+        const double d = cap_rate(cm, 1, 20e6, fd, cap_ind_two(), {}, {40.0, 35.0})(0, 0, 0);
+        const double w = cap_rate(cm, 1, 20e6, fw, cap_ind_two(), {}, {40.0, 35.0})(0, 0, 0);
+        CHECK(cap_close(d, w, 1e-10));
+    }
+
+    // A weak second mode (singular values 1 and 0.02) at a high SNR, where it gets power, also blind
+    const arma::cx_mat Hw = 1e-6 * arma::cx_mat({{cx(0.6, 0.0), cx(0.0, 0.8)}, {cx(0.8, 0.0), cx(0.0, -0.6)}}) *
+                            arma::diagmat(arma::cx_vec({cx(1.0), cx(0.02)}));
+    const std::vector<chan_t> cw = {cap_flat({Hw}), cap_flat({cap_G22()})};
+    for (const bool blind : {false, true})
+    {
+        const quadriga_lib::flag_list fd = blind ? quadriga_lib::flag_list({"dpc", "blind"}) : quadriga_lib::flag_list("dpc");
+        const quadriga_lib::flag_list fw = blind ? quadriga_lib::flag_list({"waterfill", "blind"}) : quadriga_lib::flag_list("waterfill");
+        CHECK(cap_close(cap_rate(cw, 1, 20e6, fd, cap_ind_two(), {}, {70.0, 35.0})(0, 0, 0),
+                        cap_rate(cw, 1, 20e6, fw, cap_ind_two(), {}, {70.0, 35.0})(0, 0, 0), 1e-10));
+    }
+}
+
+TEST_CASE("calc_capacity - DPC under interference, aware and blind")
+{
+    // Two cells with two Rx nodes each (2 antennas, 3 Tx antennas); every Rx node also has a channel to the other cell
+    std::mt19937 gen(8);
+    std::vector<std::vector<arma::cx_cube>> hm;
+    std::vector<std::vector<arma::uword>> cols;
+    for (arma::uword u = 0; u < 4; ++u)
+        for (arma::uword b = 0; b < 2; ++b)
+        {
+            hm.push_back({cap_flat_h({cap_rand(2, 3, gen, (b == u / 2) ? 2e-6 : 1e-6)}, 1)});
+            cols.push_back({b, u, 0, 0, u / 2});
+        }
+    const arma::umat ind = cap_ind(cols);
+    // Users with more Rx than Tx antennas: without noticeable interference, blind equals aware also here
+    {
+        std::vector<std::vector<arma::cx_cube>> h32;
+        for (int c = 0; c < 3; ++c)
+            h32.push_back({cap_flat_h({cap_rand(3, 2, gen, 1e-6)}, 1)});
+        const arma::umat i32 = cap_ind({{0, 0, 0, 0, 0}, {0, 1, 0, 0, 0}, {1, 0, 0, 0, 0}});
+        CHECK(arma::approx_equal(quadriga_lib::calc_capacity(h32, 1e6, {"dpc", "blind"}, i32, {}, {30.0, -250.0}),
+                                 quadriga_lib::calc_capacity(h32, 1e6, {"dpc"}, i32, {}, {30.0, -250.0}), "reldiff", 1e-11));    }
+    for (const double P_i : {30.0, -250.0}) // Interferers at a power that matters and one that does not
+    {
+        const arma::vec P = {30.0, P_i};
+        const arma::cube aware = quadriga_lib::calc_capacity(hm, 1e6, {"dpc"}, ind, {}, P);
+        const arma::cube blind = quadriga_lib::calc_capacity(hm, 1e6, {"dpc", "blind"}, ind, {}, P);
+        REQUIRE(arma::size(aware) == arma::size(1, 1, 4));
+        for (arma::uword g = 0; g < 2; ++g)
+        {
+            const double a = aware(0, 0, 2 * g) + aware(0, 0, 2 * g + 1), b = blind(0, 0, 2 * g) + blind(0, 0, 2 * g + 1);
+            CHECK(a >= b * (1.0 - 1e-5) - 2e-9);
+        }
+        // Without noticeable interference, the blind rates by the BC covariances equal the aware shares
+        if (P_i < 0.0)
+            CHECK(arma::approx_equal(blind, aware, "reldiff", 1e-9));
+    }
+
+    // NaN in the serving channel of Rx node 0 gives NaN in all slices of its group; with "steered" also in the other
+    // cell, which receives the NaN covariance of Tx node 0 as interference
+    hm[0][0](0, 0, 0) = cx(nan_cap, 0.0);
+    for (const bool blind : {false, true})
+        for (const bool steered : {false, true})
+        {
+            std::vector<std::string> f = {"dpc"};
+            if (blind)
+                f.push_back("blind");
+            if (steered)
+                f.push_back("steered");
+            const arma::cube r = quadriga_lib::calc_capacity(hm, 1e6, quadriga_lib::flag_list(f), ind, {}, {30.0});
+            CHECK(std::isnan(r(0, 0, 0)));
+            CHECK(std::isnan(r(0, 0, 1)));
+            CHECK(std::isnan(r(0, 0, 2)) == steered);
+            CHECK(std::isnan(r(0, 0, 3)) == steered);
+        }
+}
+
+TEST_CASE("calc_capacity - DPC groups by frequency and steered covariances of several users")
+{
+    // Two frequencies with the same Tx and Rx nodes are separate groups: the result equals two separate calls
+    std::mt19937 gen(21);
+    std::vector<std::vector<arma::cx_cube>> hm;
+    std::vector<std::vector<arma::uword>> cols;
+    for (arma::uword f = 0; f < 2; ++f)
+        for (arma::uword u = 0; u < 4; ++u)
+            for (arma::uword b = 0; b < 2; ++b)
+            {
+                hm.push_back({cap_flat_h({cap_rand(2, 3, gen, (b == u / 2) ? 2e-6 : 1e-6)}, 1)});
+                cols.push_back({b, u, f, 0, u / 2});
+            }
+    const arma::umat ind = cap_ind(cols);
+    for (const auto &m : std::vector<std::vector<std::string>>{{"dpc"}, {"dpc", "blind", "steered"}})
+    {
+        const arma::cube both = quadriga_lib::calc_capacity(hm, 1e6, quadriga_lib::flag_list(m), ind, {}, {30.0});
+        REQUIRE(arma::size(both) == arma::size(1, 1, 8));
+        for (arma::uword f = 0; f < 2; ++f)
+        {
+            const std::vector<std::vector<arma::cx_cube>> one(hm.begin() + 8 * f, hm.begin() + 8 * f + 8);
+            arma::umat ind1 = ind.cols(8 * f, 8 * f + 7);
+            ind1.row(2).zeros();
+            const arma::cube r = quadriga_lib::calc_capacity(one, 1e6, quadriga_lib::flag_list(m), ind1, {}, {30.0});
+            CHECK(arma::approx_equal(r, both.slices(4 * f, 4 * f + 3), "reldiff", 1e-12));
+        }
+    }
+
+    // Tx node 1 (2 antennas) serves two single-antenna users on orthogonal antennas with the gains 40 and 10 (SNR
+    // included): its DPC water-fills p_a = mu - 1/40, p_b = mu - 1/10, mu = (1 + 1/40 + 1/10) / 2, and its covariance is
+    // diag(p_a, p_b) at carrier 0 and diag(p_b, p_a) at carrier 1, where the users swap antennas. At carrier 2 its users
+    // have zero channels and it interferes with equal power. Rx node 0 receives Tx node 1 by g = [t, 0].
+    const double B = 1e6, NF = 9.0, rho0 = cap_rho(30.0, B, NF), rho1 = cap_rho(33.0, B, NF);
+    const double s = std::sqrt(10.0 / rho1), t = 0.5e-6;
+    const cx h0 = std::polar(1e-6, 0.5);
+    arma::cx_cube Ha(1, 2, 3, arma::fill::zeros), Hb(1, 2, 3, arma::fill::zeros), G(1, 2, 3, arma::fill::zeros);
+    Ha(0, 0, 0) = 2.0 * s, Hb(0, 1, 0) = s;
+    Ha(0, 1, 1) = std::polar(2.0 * s, 1.0), Hb(0, 0, 1) = std::polar(s, -0.4);
+    for (arma::uword k = 0; k < 3; ++k)
+        G(0, 0, k) = t;
+    const std::vector<std::vector<arma::cx_cube>> hs = {{arma::cx_cube(1, 1, 3, arma::fill::value(h0))}, {G}, {Ha}, {Hb}};
+    const arma::umat ind2 = cap_ind({{0, 0, 0, 0, 0}, {1, 0, 0, 0, 0}, {1, 1, 0, 0, 1}, {1, 2, 0, 0, 1}});
+    const double mu = (1.0 + 1.0 / 40.0 + 1.0 / 10.0) / 2.0, p_a = mu - 1.0 / 40.0, p_b = mu - 1.0 / 10.0;
+    const arma::cube r = quadriga_lib::calc_capacity(hs, B, {"dpc", "steered"}, ind2, {}, {30.0, 33.0}, NF);
+    REQUIRE(arma::size(r) == arma::size(3, 1, 3));
+    const double pw[3] = {p_a, p_b, 0.5};
+    for (arma::uword k = 0; k < 3; ++k)
+        CHECK(cap_close(r(k, 0, 0), std::log2(1.0 + rho0 * std::norm(h0) / (1.0 + rho1 * t * t * pw[k])), 1e-10));
+}
+
+TEST_CASE("calc_capacity - steered interferers transmit with their DPC covariance")
+{
+    // Tx node 1 (2 antennas) serves Rx node 1 on its first antenna only, h = [s, 0]; its channel to Rx node 0, served by
+    // Tx node 0, is g = [0, s]. With "steered", node 1 puts all power on antenna 0, which Rx node 0 does not receive;
+    // isotropic, it puts half its power on antenna 1. With h = [0, s], the steered beam hits Rx node 0 fully.
+    const double B = 1e6, NF = 9.0, rho0 = cap_rho(30.0, B, NF), rho1 = cap_rho(33.0, B, NF);
+    const cx h0 = std::polar(1e-6, 0.5), s = std::polar(0.8e-6, -0.3);
+    const arma::umat ind = cap_ind({{0, 0, 0, 0, 0}, {1, 0, 0, 0, 0}, {1, 1, 0, 0, 1}});
+    const arma::cx_mat g = arma::cx_mat({{cx(0.0), s}});
+    for (const bool aligned : {false, true})
+    {
+        const arma::cx_mat h1 = aligned ? arma::cx_mat({{cx(0.0), s}}) : arma::cx_mat({{s, cx(0.0)}});
+        const std::vector<chan_t> ch = {cap_flat({cap_scalar(h0)}), cap_flat({g}), cap_flat({h1})};
+        const double alone = std::log2(1.0 + rho0 * std::norm(h0));
+        const double iso = std::log2(1.0 + rho0 * std::norm(h0) / (1.0 + rho1 * std::norm(s) / 2.0));
+        const double full = std::log2(1.0 + rho0 * std::norm(h0) / (1.0 + rho1 * std::norm(s)));
+        for (const bool blind : {false, true})
+        {
+            std::vector<std::string> f = {"dpc"};
+            if (blind)
+                f.push_back("blind");
+            const arma::cube r_iso = cap_rate(ch, 2, B, quadriga_lib::flag_list(f), ind, {}, {30.0, 33.0}, NF);
+            f.push_back("steered");
+            const arma::cube r_st = cap_rate(ch, 2, B, quadriga_lib::flag_list(f), ind, {}, {30.0, 33.0}, NF);
+            for (arma::uword k = 0; k < 2; ++k)
+            {
+                CHECK(cap_close(r_iso(k, 0, 0), iso, 1e-10));
+                CHECK(cap_close(r_st(k, 0, 0), aligned ? full : alone, 1e-10));
+                CHECK(cap_close(r_st(k, 0, 1), std::log2(1.0 + rho1 * std::norm(s)), 1e-10));
+            }
+        }
     }
 }
