@@ -2268,12 +2268,13 @@ TEST_CASE("init_link_states - blockage model A: stored state and input validatio
     CHECK(L.links.blockage.is_empty());
     CHECK(!L.links.selfblock);
 
-    auto thr = [](const arma::vec &b, const quadriga_lib::flag_list &flags = quadriga_lib::flag_list{"blockage"})
+    auto thr_flags = [](const arma::vec &b, const quadriga_lib::flag_list &flags)
     {
         quadriga_lib::layout M = two_sites(four_uts());
         return qd_layout_throws([&] { quadriga_lib::init_link_states(M, "38.901", flags, {}, {}, b); });
     };
-    CHECK(thr({4.0}, quadriga_lib::flag_list{}) == "Input 'blockage' needs the flag 'blockage'.");
+    auto thr = [&](const arma::vec &b) { return thr_flags(b, quadriga_lib::flag_list{"blockage"}); };
+    CHECK(thr_flags({4.0}, quadriga_lib::flag_list{}) == "Input 'blockage' needs the flag 'blockage'.");
     CHECK(thr({4.5}) == "Input 'blockage' is not valid: entry 'n_blocker' must be an integer from 0 to 100.");
     CHECK(thr({101.0}) == "Input 'blockage' is not valid: entry 'n_blocker' must be an integer from 0 to 100.");
     CHECK(thr({4.0, 0.0}) == "Input 'blockage' is not valid: the spans (entries 'width_min' to 'height_max') must be > 0 and < 60 degrees.");
