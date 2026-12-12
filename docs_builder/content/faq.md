@@ -1,16 +1,15 @@
 +++
 title = "Questions"
-description = "%%GAP: meta description of the FAQ page%%"
-llms_summary = "%%GAP: Open-source library built on the 3GPP TR 38.901 and IEEE 802.11 channel models. A fast C++ core with MATLAB, Octave and Python interfaces, from the developer of QuaDRiGa.%%"
+description = "Questions about Quadriga-Lib: its relation to QuaDRiGa, citing, compilers, AI agents, bug reports, the license and how to support the project."
+lead = "Short answers to common questions about the library, its documentation for AI agents, bug reports and contact, the Apache 2.0 license, and how to support the project."
+llms_summary = "Open-source C++ library with MATLAB, Octave and Python interfaces for radio channel modeling and simulation. It covers the 3GPP TR 38.901 models (layouts, parameters, path loss, CDL and TDL), the IEEE 802.11 TGn, TGac, TGax and TGah models, array antennas with the QDANT file format, channel coefficients and frequency responses, geometry tools for site-specific simulation (meshes, ray intersection, diffraction gain), and HDF5 channel files."
 +++
-
-%%GAP: text converted from the old page; check it against the new layout (headings for the index)%%
 
 ## About the Library {#about-the-library}
 
 ### How is Quadriga-Lib related to QuaDRiGa?
 
-[QuaDRiGa](https://quadriga-channel-model.de) is a geometry-based stochastic channel model written in MATLAB. Quadriga-Lib is its C++ successor by the same lead developer: the model components are being rewritten in C++ for speed, with thin interfaces to MATLAB, Octave and Python. It is not a drop-in replacement for the MATLAB toolbox; functions, names and file formats follow their own API. [QuaDRiGa-NG](https://github.com/stjaeckel/QuaDRiGa-NG) is a fork of the MATLAB QuaDRiGa toolbox that uses Quadriga-Lib in its backend.
+[QuaDRiGa](https://quadriga-channel-model.de) is a geometry-based stochastic channel model written in MATLAB. Quadriga-Lib is its C++ successor by the same lead developer: the model components are being rewritten in C++ for speed, with thin interfaces to MATLAB, Octave and Python. It is not a drop-in replacement for the MATLAB toolbox; functions, names and file formats follow their own API.
 
 ### How do I cite Quadriga-Lib? {#cite}
 
@@ -19,7 +18,7 @@ If you use Quadriga-Lib in published work, please cite the software and the vers
 ```
 @software{quadriga_lib,
   author  = {Jaeckel, Stephan},
-  title   = {Quadriga-Lib: C++/MATLAB/Python library for radio channel modelling and simulation},
+  title   = {Quadriga-Lib: C++/MATLAB/Python library for radio channel modeling and simulation},
   url     = {https://github.com/stjaeckel/quadriga-lib},
   version = {<version>},
   year    = {<year>}
@@ -30,21 +29,34 @@ If you use Quadriga-Lib in published work, please cite the software and the vers
 
 Quadriga-Lib is under active development. Breaking changes are avoided where possible, but they do happen between releases. For reproducible results, use a release version and note it, or check out a release tag of the [GitHub repository](https://github.com/stjaeckel/quadriga-lib). The `main` branch may be ahead of the latest release. The API documentation on this site is generated from the source code of the latest release.
 
+### Which platforms and versions are supported?
+
+Quadriga-Lib runs on Linux (x86_64) and Windows (x64). There are no packages for macOS, and it is not tested there.
+
+- Python 3.10 to 3.14, with wheels on PyPI for Linux (x86_64 and aarch64) and Windows.
+- MATLAB on Linux and Windows. The MEX files must be built with a GCC version that your MATLAB release supports (see the GLIBCXX question below).
+- Octave 8.4 or later, on Linux only.
+- C++17, see the next question.
+
+[Get started](download.html) lists the packages for each platform.
+
+### Do I need a GPU?
+
+No. Everything runs on the CPU, in parallel with OpenMP, and some functions use AVX2 kernels when the CPU has them. CUDA is optional and speeds up three functions: `calc_diffraction_gain`, `ray_triangle_intersect` and `ray_point_intersect`. It needs a build from source with `make cuda=ON`; the packages and wheels are built without it.
+
 ### Which compilers are supported?
 
-Quadriga-Lib needs C++17. It is built and tested with GCC 11 or newer (GCC 12 by default on Linux) and with MSVC 2022 on Windows.
+Quadriga-Lib needs C++17. It is built and tested with GCC 11 or newer on Linux and with MSVC 2022 on Windows.
 
 ### MATLAB reports a "GLIBCXX ... not found" error when loading the MEX files. What can I do?
 
-MATLAB ships its own, older C++ runtime (`libstdc++`). MEX files built with a newer GCC than your MATLAB release supports fail to load with this error. The build uses GCC 12 by default. If your MATLAB release needs a different version, install it (e.g. `sudo apt install g++-11`) and build with `make gcc_version=11`. The compilers supported by each MATLAB release are listed by MathWorks.
+MATLAB ships its own, older C++ runtime (`libstdc++`). MEX files built with a newer GCC than your MATLAB release supports fail to load with this error. When it builds the MATLAB interface, the Makefile uses GCC 12. If your MATLAB release needs a different version, install it (e.g. `sudo apt install g++-11`) and build with `make gcc_version=11`. The compilers supported by each MATLAB release are listed by MathWorks.
 
 ### Can Quadriga-Lib be used together with other C++ libraries?
 
 Yes. Quadriga-Lib uses [Armadillo](https://arma.sourceforge.net) for its matrices and cubes. To exchange data with other libraries, create Armadillo objects that use auxiliary memory, use their STL-style iterators, or get a pointer to the matrix memory with `.memptr()`.
 
 ## Using AI Agents {#ai-agents}
-
-%%GAP: section text is a draft, moved from the former AI agents page%%
 
 ### Which files can an AI agent read?
 
@@ -60,16 +72,11 @@ Yes. Quadriga-Lib uses [Armadillo](https://arma.sourceforge.net) for its matrice
 Give your agent the address of `llms.txt` and ask it to fetch only the sections it needs:
 
 ```text
-Read {{ site_base_url }}/llms.txt, then use the Python API section files to write a script that generates a 3GPP antenna and prints its directivity.
+Read {{ site_base_url }}/llms.txt, then use the Python API section files
+to write a script that generates a 3GPP antenna and prints its directivity.
 ```
 
-In a clone of the GitHub repository, `make docs` writes the same Markdown files into `docs/` in about a second, so an agent can read them without network access.
-
-### Is there an agent skill?
-
-> [!WARNING]
-> **Placeholder**
-> An agent skill with recipes and conventions for Quadriga-Lib is in preparation. Until it exists, the [skill file](skill/SKILL.md) is a placeholder that points to `llms.txt`.
+In a clone of the GitHub repository, `make docs` writes the same Markdown files into `docs/` within seconds, so an agent can read them without network access.
 
 ## Bug Reports and Contact {#bug-reports-and-contact}
 
@@ -83,7 +90,7 @@ Use the [feature request form](https://github.com/stjaeckel/quadriga-lib/issues/
 
 ### Where can I ask how to use the library?
 
-Ask in [GitHub Discussions](https://github.com/stjaeckel/quadriga-lib/discussions). You can also share your results there.
+By email to [support@quadriga-lib.org](mailto:support@quadriga-lib.org). Many questions are answered in the API references and the [tutorials](tutorials.html).
 
 ### How do I report a security problem?
 
@@ -99,13 +106,13 @@ Lead development is done by [Stephan Jaeckel](https://sjc-wireless.com).
 
 ### How can I contact the developers?
 
-By email to [support@quadriga-lib.org](mailto:support@quadriga-lib.org). For bugs, feature requests and usage questions, GitHub is preferred, so that other users can find the answers.
+By email to [support@quadriga-lib.org](mailto:support@quadriga-lib.org). For bugs and feature requests, GitHub is preferred, so that other users can find the answers.
 
 ## Distribution License {#distribution-license}
 
 ### What is the distribution license for Quadriga-Lib?
 
-Quadriga-Lib is licensed under the [Apache License 2.0](https://opensource.org/license/apache-2-0), a permissive license. See also a [quick summary](https://www.tldrlegal.com/license/apache-license-2-0-apache-2-0) of the license.
+Quadriga-Lib is licensed under the [Apache License 2.0](https://opensource.org/license/apache-2.0), a permissive license. See also a [quick summary](https://www.tldrlegal.com/license/apache-license-2-0-apache-2-0) of the license.
 
 ### Can I use Quadriga-Lib in commercial products without releasing the source code?
 
@@ -130,4 +137,4 @@ If Quadriga-Lib is useful to you, you can support its development with a donatio
 
 ### Other ways to help
 
-Report bugs with a small example, answer questions in [Discussions](https://github.com/stjaeckel/quadriga-lib/discussions), and cite the library in your publications.
+Report bugs with a small example, and cite the library in your publications.

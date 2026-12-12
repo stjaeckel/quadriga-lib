@@ -29,11 +29,9 @@ def test_website_writes_docs_and_site(mini_repo, run_site):
     assert (mini_repo / "docs/quadriga_lib_api_cpp.md").is_file()
     assert not (mini_repo / "website/README.md").exists()
     for rel in ("index.html", "cpp_api.html", "quadriga_lib_api_cpp.md", "api/cpp/miscellaneous-tools.md",
-                "llms.txt", "skill/SKILL.md", "tutorials.md", "tutorials/mini_demo.html", ".htaccess",
+                "llms.txt", "tutorials.md", "tutorials/mini_demo.html", ".htaccess",
                 "css/site.css", "js/site.js", "favicon.ico", "img/favicon.svg"):
         assert (mini_repo / "website" / rel).is_file(), rel
-    skill = (mini_repo / "website/skill/SKILL.md").read_text(encoding="utf-8")
-    assert "http://quadriga-lib.org/llms.txt" in skill and "{{" not in skill
     # A second run writes nothing
     code, out = run_site(mini_repo)
     assert code == 0 and "website: 0 files written, 0 deleted" in out

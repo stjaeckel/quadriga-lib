@@ -368,7 +368,7 @@ DOC_LIST = (("Get started", "download.html", "installation and quick start"),
             ("Data formats", "formats.html", "index of the file formats, one Markdown file per format"),
             ("Questions", "faq.html", "FAQ, how to cite"),
             ("Publications", "publications.html", "papers and IEEE 802.11 contributions"),
-            ("Using AI agents", "faq.html#ai-agents", "how to use these files and the agent skill"),
+            ("Using AI agents", "faq.html#ai-agents", "how to use these files"),
             ("Tutorials", "tutorials.html", "worked examples as Jupyter notebooks"))
 
 
@@ -398,7 +398,6 @@ def index_file(model, location):
             n = len(sec.functions)
             out.append("- [%s: %s](%s): %d function%s" % (name, sec.title, u("%s_api.html#sec-%s" % (lang, sec.slug)),
                                                           n, "" if n == 1 else "s"))
-    out += ["", "## Optional", "- [Agent skill (placeholder)](%s)" % u("skill/SKILL.md")]
     return _text(out)
 
 

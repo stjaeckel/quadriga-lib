@@ -6,7 +6,7 @@
 
 **Feature requests.** Use the [feature request form](https://github.com/stjaeckel/quadriga-lib/issues/new?template=feature_request.yml). Describe the task you want to solve, not only the function you have in mind.
 
-**Questions.** Ask in [Discussions](https://github.com/stjaeckel/quadriga-lib/discussions). The API reference is on [quadriga-lib.org](http://quadriga-lib.org).
+**Questions.** Ask by email to [support@quadriga-lib.org](mailto:support@quadriga-lib.org). The API reference is on [quadriga-lib.org](http://quadriga-lib.org).
 
 **Security problems.** Report them privately, see [SECURITY.md](SECURITY.md).
 
@@ -108,7 +108,7 @@ New issues from the forms carry `needs-triage`. List them with `gh issue list --
 
 1. Try to reproduce it. If information is missing, ask in a comment and keep `needs-triage`.
 2. If it is confirmed or accepted, set the area labels and remove `needs-triage`: `gh issue edit <N> --add-label area:python --remove-label needs-triage`.
-3. If it is a usage question, answer it, or move it to Discussions with **Convert to discussion** on the issue page.
+3. If it is a usage question, answer it and close the issue.
 4. If it is declined, close it as in section 3, with the reason.
 
 Reply to each new issue, even when the answer is "not planned".

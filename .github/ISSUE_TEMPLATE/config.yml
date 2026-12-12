@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Usage questions
-    url: https://github.com/stjaeckel/quadriga-lib/discussions
-    about: Ask how to use the library and share results in Discussions.
+    url: http://quadriga-lib.org/faq.html#where-can-i-ask-how-to-use-the-library
+    about: Ask how to use the library by email to support@quadriga-lib.org.
   - name: Documentation
     url: http://quadriga-lib.org
     about: API reference and guides for C++, MATLAB / Octave and Python.

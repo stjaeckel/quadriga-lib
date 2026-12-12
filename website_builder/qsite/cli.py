@@ -32,7 +32,6 @@ def build_site(root, diag, release=False):
     series = tutorials.read_series(root, web["tutorials"], diag) if "tutorials" in web else []
     groups = tutorials.group(root, series, tuts, diag)
     files = assets.static_files()
-    files.update(assets.skill(root, diag))
     for t in tuts:
         files.update(t.files)
     diag.gaps.extend(prose.gap_scan(root, [config.WEBSITE_CONTENT], diag))

@@ -402,7 +402,7 @@ def render_site(model, diag):
 
     model: the qdocs model ("api", "pages", "publications") plus "docs" (the docs/ mapping),
     "website" ({page id: prose.Page} of website_builder/content/), "tutorials" (tutorials.Tutorial list),
-    "files" (further files: static parts, skill, tutorial twins, notebooks and figures).
+    "files" (further files: static parts, tutorial twins, notebooks and figures).
     """
     ctx, env = Context(diag), environment()
     figures, og = assets.landing_figures(diag), assets.og_image(diag)

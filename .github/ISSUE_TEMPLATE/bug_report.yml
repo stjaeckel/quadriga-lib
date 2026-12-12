@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thank you for taking the time to report a problem. A small example that shows it is the most useful part of a report. For usage questions, please use [Discussions](https://github.com/stjaeckel/quadriga-lib/discussions) instead.
+        Thank you for taking the time to report a problem. A small example that shows it is the most useful part of a report. For usage questions, please write to [support@quadriga-lib.org](mailto:support@quadriga-lib.org) instead.
   - type: input
     id: version
     attributes:

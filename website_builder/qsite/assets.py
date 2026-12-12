@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 # Part of quadriga-lib — see LICENSE for terms.
-"""Static files, landing figures and the skill copy."""
+"""Static files, landing figures and the Impressum address."""
 
 from pathlib import Path
 
@@ -14,7 +14,6 @@ TEMPLATES_DIR = CODE_DIR / "templates"
 PANDOC_DEFAULTS = CODE_DIR / "pandoc_math.yaml"
 LANDING_FIGURES = ("coverage", "antenna")
 OG_IMAGE = "img/og-card.png"
-SKILL = "website_builder/skill/quadriga-lib/SKILL.md"
 # The postal address of the Impressum, kept out of git (see .gitignore): one line of the address per line
 ADDRESS_FILE = "website_builder/private/address.txt"
 ADDRESS_TOKEN = "%%ADDRESS%%"
@@ -71,12 +70,3 @@ def og_image(diag):
         return True
     diag.gap("website_builder/static/" + OG_IMAGE, None, "preview image missing")
     return False
-
-
-def skill(root, diag):
-    """skill/SKILL.md of the site: the stub with build variables substituted."""
-    path = root / SKILL
-    if not path.is_file():
-        diag.error(SKILL, None, "content file missing")
-        return {}
-    return {"skill/SKILL.md": prose.substitute(path.read_text(encoding="utf-8"), diag, SKILL).encode("utf-8")}

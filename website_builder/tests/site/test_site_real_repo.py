@@ -32,7 +32,7 @@ def site(tmp_path_factory):
     (root / "include").mkdir()
     shutil.copy2(str(REPO / "include" / "quadriga_lib.hpp"), str(root / "include"))
     shutil.copy2(str(REPO / "CMakeLists.txt"), str(root))
-    for folder in ("docs_builder/content", "website_builder/content", "website_builder/skill", "tutorials"):
+    for folder in ("docs_builder/content", "website_builder/content", "tutorials"):
         shutil.copytree(str(REPO / folder), str(root / folder))
     out = io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):

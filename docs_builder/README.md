@@ -390,12 +390,13 @@ Errors stop the build; nothing is written. Warnings are printed and do not stop 
 | `output-type` | warning | website | A notebook output has no SVG, PNG or plain-text representation; it is left out. | Change the cell so that it produces one of these. |
 | `figure-alt` | warning | website | A notebook image has no alt text. | Set the cell metadata `quadriga_tutorial.alt`. |
 | `series-empty` | warning | website | A series file in `website_builder/content/tutorials/` is named by no notebook (`metadata.quadriga_tutorial.series`); the series is shown with its introduction and no tutorials. | Add the series to the notebooks, or delete the file. |
+| `address` | warning | website | The Impressum address file `website_builder/private/address.txt` is missing or empty; the page shows a gap marker in place of the address. With `--release` it is an error. | Create the file, one address line per line (see "Legal pages and 404" in the website README). |
 
 Errors without an id name the file and, where possible, the line or key:
 
 | Message | Cause and fix |
 |---------|---------------|
-| `content file missing` | A file of `docs_builder/content/` (or `website_builder/content/`, the skill stub) that the page list needs is not there. |
+| `content file missing` | A file of `docs_builder/content/` (or `website_builder/content/`) that the page list needs is not there. |
 | `file not found`, `no match for ...` | The version could not be read from `include/quadriga_lib.hpp` or `CMakeLists.txt`. |
 | `the file must start with TOML front matter ...`, `TOML: ...`, `front matter: <key>: ...` | Front matter missing, not valid TOML, or a key missing, unknown or of the wrong type (`not a string`, `not an integer`). |
 | `unknown build variable '{{ x }}'` | See [build variables](#file-format). |
@@ -443,7 +444,7 @@ Every page of the website that has a Markdown version (a twin) links to it in th
 - Anchors: every function, section and heading gets an explicit `<a id="..."></a>` line before it, with the same ids as the HTML page (for a section `<a id="sec-<slug>"></a>`). So `#generate_antenna`, `#sec-channel-functions` and `faq.md#cite` work in both formats, and links between twins use these ids. When you change how anchors are written, check in a Markdown viewer such as GitHub's that a function link with a `.` (such as `#.is_valid`) still resolves.
 - Every function and named section description has the line "Also in: [C++](...) · [Python](...)" or "Not in: C++, Python" with the same information as the buttons on the website. "Not in" names a language without a counterpart; the line is never left out.
 - `quadriga_lib_api_<lang>.md` has YAML front matter (title with the version, author, language), the general usage notes, a "Function Index" table (Function, Section, Summary) and then every section and function. Agents should read the index and then fetch only the section file `api/<lang>/<slug>.md`.
-- Links to website pages without a twin (the landing page, the Impressum) and to site files outside `docs/` (publications, the skill, the material model, the tutorials) are absolute `http://quadriga-lib.org/...` links in `docs/`.
+- Links to website pages without a twin (the landing page, the Impressum) and to site files outside `docs/` (publications, the material model, the tutorials) are absolute `http://quadriga-lib.org/...` links in `docs/`.
 - `llms.txt` (format of llmstxt.org) lists the content pages, every data format, the three full API files and every API section with its number of functions, with absolute links; it is served at `http://quadriga-lib.org/llms.txt`. `docs/README.md` is the same list with relative links and a note that the files are generated.
 
 ## License

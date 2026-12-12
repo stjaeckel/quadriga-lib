@@ -58,7 +58,7 @@ Exit codes, the diagnostics format and the build-in-memory rule are those of the
 | `qsite/render_html.py` | HTML output: pages from the templates, code colouring, the formula step (pandoc), the gap pass. | every `.html` file |
 | `qsite/checks.py` | Link and anchor check of the whole site, HTML well-formedness, size budgets. | — |
 | `qsite/tutorials.py` | Notebook reading, the series and their groups, tutorial pages and their twins. | `tutorials/` |
-| `qsite/assets.py` | Static files, landing figures, the preview image, the skill copy; the constants `STATIC_DIR`, `TEMPLATES_DIR`, `LANDING_FIGURES`. | — |
+| `qsite/assets.py` | Static files, landing figures, the preview image, the Impressum address; the constants `STATIC_DIR`, `TEMPLATES_DIR`, `LANDING_FIGURES`. | — |
 | `templates/base.html` | Page frame: head, skip link, header, `<main id="content">`, footer. | — |
 | `templates/_header.html`, `_github.svg` | One bar: menu (grouped, narrow screens), logo and name, the tabs from `PAGES` (wide screens), the GitHub mark. | — |
 | `templates/_footer.html` | Four link columns, version line, Impressum and Privacy; "This page as Markdown" on pages with a twin. | — |
@@ -83,7 +83,6 @@ Exit codes, the diagnostics format and the build-in-memory rule are those of the
 | `content/404.md` | Title and sentence of the not-found page. | `404.html` |
 | `content/tutorials.md` | Title, lead and the common text (e.g. the setup) of the tutorial index; see [The tutorial index page](#the-tutorial-index-page). | `tutorials.html`, `tutorials.md` |
 | `content/tutorials/<series>.md` | One file per tutorial series: title, position and introduction; see [Tutorial series](#tutorial-series). | sections of `tutorials.html` and `tutorials.md` |
-| `skill/quadriga-lib/SKILL.md` | The agent skill (a placeholder for now); build variables are filled in. | `skill/SKILL.md` |
 | `pandoc_math.yaml` | pandoc defaults file of the formula step. | — |
 | `logo/` | Logo sources (SVG and PNG); not deployed. | — |
 | `pytest.ini`, `tests/` | Tests of both builders (see [Tests](#tests)). | — |

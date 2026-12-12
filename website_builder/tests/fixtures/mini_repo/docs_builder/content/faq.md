@@ -23,12 +23,6 @@ C++, MATLAB / Octave and Python; see the [tutorials](tutorials.html).
 | [llms.txt](llms.txt) | Entry point |
 | [quadriga_lib_api_cpp.md](quadriga_lib_api_cpp.md) | Full C++ API |
 
-### The skill
-
-> [!WARNING]
-> **Placeholder**
-> The [skill](skill/SKILL.md) is a placeholder.
-
 ## Bug Reports and Contact {#bug-reports-and-contact}
 
 Open an issue on GitHub.
