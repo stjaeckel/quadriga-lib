@@ -10,24 +10,38 @@
 Math functions
 SECTION!*/
 
+/*!SECTION_DESC
+Helper functions for rotations and coordinates, fast trigonometry, interpolation and statistics. The library uses them
+internally; they are also useful in own code.
+
+- **Rotations and coordinates**: [[calc_rotation_matrix]] turns orientations into rotation matrices; [[fast_geo2cart]]
+  and [[fast_cart2geo]] convert between Cartesian vectors and azimuth, elevation and length.
+- **Fast trigonometry** for very large arrays: [[fast_sincos]].
+- **Interpolation**: [[interp]] interpolates several data sets on one grid at once, in 1D or 2D.
+- **Statistics**: [[acdf]] gives the empirical CDFs of several data sets and their average.
+
+**Conventions**:
+
+- Angles: azimuth in $[-\pi, \pi]$, counted from the x-axis toward the y-axis; elevation in $[-\pi/2, \pi/2]$,
+  counted from the x-y plane, $\pi/2$ points to the zenith.
+- Elementwise functions: all inputs have the same size, the outputs too; empty inputs give empty outputs.
+- Fast functions (`fast_*`): each has an AVX2 kernel and a GENERIC kernel (plain C++), both within the error stated per
+  function; `use_kernel = 0` picks AVX2 where the CPU has it. [[fast_sincos]] computes in single precision and returns
+  it also for double input: it is meant for very large arrays, where a double output would double the memory;
+  double-precision callers use `sin` and `cos`. [[fast_geo2cart]] and [[fast_cart2geo]] return double; their GENERIC
+  kernel computes in double, so `use_kernel = 1` gives full double precision.
+SECTION_DESC!*/
+
 /*!MD
 # ACDF
 Empirical cumulative distribution functions (CDF) of several data sets, their average and quantile statistics
 
-- The CDF of each data set (column of `data`) at the bin centers: each finite value counts for the nearest bin (values
-  outside the bins for the first or last one), and the CDF is the cumulative count divided by the number of finite
-  values of the set
-- Average `cdf_avg` in quantile space: for the probabilities $P = 0, 0.001, \dots, 1$, the bins at which the CDFs
-  of the sets reach $P$ are averaged over the sets; `cdf_avg` at a bin is the largest $P$ whose averaged quantile
-  lies below the midpoint to the next bin (last bin: 1). This averages the position of the distributions instead
-  of their CDF values; for identical sets it equals their CDF to within 0.001
-- `mu` and `sig`: mean and standard deviation (normalized by $N - 1$) of the quantiles at
-  $P = 0.1, 0.2, \dots, 0.9$ over the sets, each taken over the 11 probabilities within $\pm 0.005$; for one set its
-  quantiles and 0
-- Non-finite values are left out; a set without finite values gets a NaN CDF and is left out of `cdf_avg`, `mu` and
-  `sig`, which are NaN if no set has finite values (possible only with given bins)
-- Generated bins: `n_bins` equally spaced bins from the smallest to the largest finite value of `data` (±10 % of the
-  value, or ±1 for 0, if all are equal); `data` without finite values then throws
+- Computes the empirical cumulative distribution function (CDF) of each of several data sets on common bins, e.g.
+  of a channel parameter in several simulation runs.
+- Averages the CDFs over the sets in quantile space: the average CDF lies between the CDFs of the sets, while
+  averaging the CDF values of well-separated sets gives a CDF with steps.
+- Returns the mean and standard deviation of the quantiles at 0.1, 0.2, ..., 0.9 over the sets, which show how much
+  the distribution varies between them.
 
 ## Usage:
 ```
@@ -40,11 +54,25 @@ Empirical cumulative distribution functions (CDF) of several data sets, their av
 - **`n_bins`** — Number of generated bins, >= 2; not used with `bins_in`; default: 201
 
 ## Outputs:
-- **`cdf_per_set`** — CDF of each set; `[n_bins_out, n_sets]`
+- **`cdf_per_set`** — CDF of each set at the bin centers; `[n_bins_out, n_sets]`
 - **`bins_out`** — Bin centers, `bins_in` or the generated ones; `[n_bins_out, 1]`
-- **`cdf_avg`** — Average CDF; `[n_bins_out, 1]`
-- **`mu`** — Mean of the quantiles at 0.1, ..., 0.9; `[9, 1]`
-- **`sig`** — Standard deviation of these quantiles; `[9, 1]`
+- **`cdf_avg`** — Average CDF of the sets, in quantile space; `[n_bins_out, 1]`
+- **`mu`** — Mean over the sets of the quantiles at 0.1, ..., 0.9; `[9, 1]`
+- **`sig`** — Standard deviation over the sets of these quantiles; `[9, 1]`
+
+## Notes:
+- **Bins**: each finite value counts for the nearest bin center (values outside the bins for the first or last one);
+  the CDF is the cumulative count divided by the number of finite values of the set. Generated bins are equally
+  spaced from the smallest to the largest finite value of `data` (±10 % of the value, or ±1 for 0, if all values are
+  equal).
+- **Average CDF**: for the probabilities $P = 0, 0.001, \dots, 1$, the bins at which the CDFs of the sets reach $P$
+  are averaged over the sets; the average CDF at a bin is the largest $P$ whose averaged quantile lies below the
+  midpoint to the next bin (last bin: 1). For identical sets it equals their CDF to within 0.001.
+- **Quantile statistics**: each quantile is the mean of the bins at the 11 probabilities within $\pm 0.005$ of it;
+  the standard deviation is normalized by $N - 1$, with $N$ sets; one set gives its quantiles and 0.
+- **Non-finite values** are left out. A set without finite values gets a NaN CDF and is left out of the average CDF
+  and the quantile statistics, which are NaN if no set has finite values (possible only with `bins_in`); with
+  generated bins, `data` without finite values throws.
 
 ## See also:
 - [[calc_delay_spread]] (delay spreads of many CIRs, a typical input)

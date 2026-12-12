@@ -11,16 +11,12 @@ SECTION!*/
 
 /*!MD
 # fast_cart2geo
-Convert elementwise Cartesian coordinates to azimuth/elevation angles and vector length
+Azimuth, elevation and length of Cartesian vectors
 
-- Computes: length = sqrt(x² + y² + z²), az = atan2(y, x), el = asin(clamp(z / length, -1, 1))
-- Inputs are arbitrary 3D vectors (not required to be unit length); length returns the Euclidean norm
-- z / length is clamped to [-1, 1] before asin to guard against length == 0 and rounding artifacts
-- Azimuth is in [-pi, pi], elevation in [-pi/2, pi/2]; elevation pi/2 points to the zenith, 0 to the horizon
-- Special values of atan2 as in numpy (e.g. atan2(0, -0) = pi); NaN input gives NaN in az, el and length
-- `x`, `y` and `z` have the same shape (up to 3 dimensions); the outputs have that shape; empty input gives empty outputs
-- The AVX2 kernel computes the angles in single precision (length and z / length in double precision); use
-  `use_kernel = 1` for full double precision
+- Converts Cartesian vectors into azimuth, elevation and length: $\text{len} = \sqrt{x^2 + y^2 + z^2}$,
+  $\text{az} = \operatorname{atan2}(y, x)$ and $\text{el} = \operatorname{asin}(z / \text{len})$. The vectors may have
+  any length.
+- It is meant for many vectors: the AVX2 kernel computes the angles in single precision.
 
 ## Usage:
 ```
@@ -31,12 +27,23 @@ az, el, length = quadriga_lib.tools.fast_cart2geo( x, y, z, *, use_kernel )
 - **`x`** — X-coordinates; up to 3 dimensions
 - **`y`** — Y-coordinates; shape of `x`
 - **`z`** — Z-coordinates; shape of `x`
-- **`use_kernel`** — Kernel: 0 = auto (AVX2 if available, else GENERIC), 1 = GENERIC, 2 = AVX2 (throws if unavailable); other values raise; default: 0
+- **`use_kernel`** — Compute kernel ([usage notes](python_api.html#sec-general-usage-notes)): 0 = auto, 1 = GENERIC,
+  2 = AVX2; default: 0
 
 ## Outputs:
-- **`az`** — Azimuth angles; shape of `x`
-- **`el`** — Elevation angles; shape of `x`
-- **`length`** — Vector length; shape of `x`
+- **`az`** — Azimuth angles in [rad]; shape of `x`
+- **`el`** — Elevation angles in [rad]; shape of `x`
+- **`length`** — Vector lengths; shape of `x`
+
+## Notes:
+- **Special values**: $z / \text{len}$ is clamped to [-1, 1] against rounding; a zero vector gives el = 0. Special
+  values of az as in `numpy.arctan2` (e.g. atan2(0, -0) = π); NaN gives NaN in the outputs that depend on it.
+- **Precision**: the AVX2 kernel computes the angles in single precision, the length and $z / \text{len}$ in double
+  precision for double input, so very short or very long vectors keep their direction. The GENERIC kernel computes in
+  the precision of the inputs.
+
+## See also:
+- [[fast_geo2cart]] (inverse conversion)
 MD!*/
 
 py::tuple fast_cart2geo(const py::array_t<double> &x,
@@ -70,15 +77,12 @@ py::tuple fast_cart2geo(const py::array_t<double> &x,
 
 /*!MD
 # fast_geo2cart
-Convert elementwise azimuth/elevation angles to Cartesian coordinates
+Cartesian vectors from azimuth, elevation and length
 
-- Conversion: x = cos(el)·cos(az)·len, y = cos(el)·sin(az)·len, z = sin(el)·len
-- `el` and `len` have the same shape as `az` (up to 3 dimensions); the outputs have that shape; omit `len` for unit
-  length; empty input gives empty outputs
-- Inverse of `fast_cart2geo`
-- The AVX2 kernel computes sine and cosine in single precision (angles reduced in double precision first; max. error
-  about 1.3e-7 for angles up to 1e10); `len` is also rounded to single precision (relative error below 1e-6
-  for about 1e-38 to 3e38); use `use_kernel = 1` for full double precision
+- Converts azimuth, elevation and length into Cartesian vectors:
+  $x = \text{len} \cos(\text{el}) \cos(\text{az})$, $y = \text{len} \cos(\text{el}) \sin(\text{az})$ and
+  $z = \text{len} \sin(\text{el})$.
+- It is meant for many vectors: the AVX2 kernel computes sine and cosine in single precision.
 
 ## Usage:
 ```
@@ -86,16 +90,24 @@ x, y, z = quadriga_lib.tools.fast_geo2cart( az, el, len, *, use_kernel )
 ```
 
 ## Inputs:
-- **`az`** — Azimuth angles; up to 3 dimensions
-- **`el`** — Elevation angles; shape of `az`
-- **`len`** — Vector length; shape of `az`; default: None (unit length)
-- **`use_kernel`** — Kernel: 0 = auto (AVX2 if available, else GENERIC), 1 = GENERIC, 2 = AVX2 (throws
-  if unavailable); other values raise; default: 0
+- **`az`** — Azimuth angles in [rad]; up to 3 dimensions
+- **`el`** — Elevation angles in [rad]; shape of `az`
+- **`len`** — Vector lengths; shape of `az`; default: `None` (unit vectors)
+- **`use_kernel`** — Compute kernel ([usage notes](python_api.html#sec-general-usage-notes)): 0 = auto, 1 = GENERIC,
+  2 = AVX2; default: 0
 
 ## Outputs:
 - **`x`** — X-coordinates; shape of `az`
 - **`y`** — Y-coordinates; shape of `az`
 - **`z`** — Z-coordinates; shape of `az`
+
+## Notes:
+- **Precision**: the AVX2 kernel computes sine and cosine in single precision (max. error about 1.3e-7 for angles up
+  to 1e10; angles are reduced in double precision first) and rounds the length to single precision (relative error
+  below 1e-6 for about 1e-38 to 3e38). The GENERIC kernel computes in the precision of the inputs.
+
+## See also:
+- [[fast_cart2geo]] (inverse conversion)
 MD!*/
 
 py::tuple fast_geo2cart(const py::array_t<double> &az,
@@ -132,13 +144,10 @@ py::tuple fast_geo2cart(const py::array_t<double> &az,
 
 /*!MD
 # fast_sincos
-Compute elementwise approximate sine and cosine of a vector
+Fast approximate sine and cosine
 
-- Max absolute error about 1.3e-7 (2^-22.9) against the exact sine / cosine of the input value for |x| <= 1e10
-  (the argument is reduced in double precision where single precision is not enough)
-- Results stay in [-1, 1] for finite x; the GENERIC kernel can give NaN above about 1e54; inf and NaN give NaN
-- Outputs are single precision: the fast_* functions are meant for very large arrays; double-precision callers use
-  `numpy.sin` / `numpy.cos`
+- Computes the sine and cosine of many angles at once, with an absolute error of about 1.3e-7. It is meant for large
+  arrays: it computes in single precision, with AVX2 vector instructions where the CPU has them.
 
 ## Usage:
 ```
@@ -146,13 +155,19 @@ sin_x, cos_x = quadriga_lib.tools.fast_sincos( x, *, use_kernel )
 ```
 
 ## Inputs:
-- **`x`** — Input angles in rad; up to 3 dimensions
-- **`use_kernel`** — Kernel: `0` = auto (AVX2 if available, else GENERIC), `1` = GENERIC, `2` = AVX2; throws if
-  unavailable; default: `0`
+- **`x`** — Angles in [rad]; up to 3 dimensions
+- **`use_kernel`** — Compute kernel ([usage notes](python_api.html#sec-general-usage-notes)): 0 = auto, 1 = GENERIC,
+  2 = AVX2; default: 0
 
 ## Outputs:
 - **`sin_x`** — sin(x); float32; shape of `x`
 - **`cos_x`** — cos(x); float32; shape of `x`
+
+## Notes:
+- **Accuracy**: max absolute error about 1.3e-7 ($2^{-22.9}$) for $\lvert x \rvert \le 10^{10}$, both kernels; the
+  argument is reduced in double precision where single precision is not enough.
+- **Large and special values**: finite inputs give results in [-1, 1]; inf and NaN give NaN. The GENERIC kernel gives
+  NaN above about 1e54.
 MD!*/
 
 py::tuple fast_sincos(const py::array_t<double> &x,

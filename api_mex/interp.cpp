@@ -12,17 +12,12 @@ SECTION!*/
 
 /*!MD
 # INTERP
-Perform linear interpolation (1D or 2D) on single or multiple data sets
+Linear interpolation (1D or 2D) of several data sets
 
-- Interpolates given input data at specified output points.
-- Outside the range of the data sampling points, the nearest end value is returned (constant extrapolation);
-  output sampling points that are NaN give NaN.
-- The data sampling points need not be sorted; repeated values are allowed; they must be finite.
-- Supports single and multiple data sets.
-- Data types: `single` or `double`
+- Interpolates data given on a grid at other points: bilinear in 2D, linear in 1D. Several data sets on the same grid
+  take one call.
 
 ## Usage:
-
 ```
 output = quadriga_lib.interp( x, y, input, x_new, y_new );    % 2D case
 
@@ -30,17 +25,20 @@ output = quadriga_lib.interp( x, [], input, x_new );           % 1D case
 ```
 
 ## Inputs:
-- **`x`** — Data x-axis sampling points; Length: `[nx]`
-- **`y`** — Data y-axis sampling points; Length: `[ny]`
-- **`input`** — Input data array/matrix; `[ny, nx, ne]` or `[1, nx, ne]` for 1D case; 3rd dimension
-  enables interpolation for multiple datasets simultaneously.
-- **`x_new`** — Output x-axis sampling points; Length: `[nx_new]`
-- **`y_new`** — Output y-axis sampling points; Length: `[ny_new]`; required when `y` is not empty, empty or omitted
-  when `y` is empty
+- **`x`** — Sample points of `input` along x; `[nx]`
+- **`y`** — Sample points of `input` along y; `[ny]`; `[]` for 1D
+- **`input`** — Data, one slice per data set; 2D: `[ny, nx, n_sets]`; 1D: `[1, nx, n_sets]`
+- **`x_new`** — Output sample points along x; `[nx_new]`
+- **`y_new`** — Output sample points along y, required in 2D; `[ny_new]`; empty or omitted in 1D
 
 ## Output:
-- **`output`**  —  Interpolated data; class of `x` (single or double, the other inputs are cast to it);
-  `[ny_new, nx_new, ne]` or `[1, nx_new, ne]` for 1D case
+- **`output`** — Interpolated data; class of `x` (single or double, the other inputs are cast to it);
+  2D: `[ny_new, nx_new, n_sets]`; 1D: `[1, nx_new, n_sets]`
+
+## Notes:
+- **Outside the grid**, the nearest end value is used (constant extrapolation); NaN in the new sample points gives
+  NaN.
+- **Grids**: the sample points must be finite; they need not be sorted, and repeated values are allowed.
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])

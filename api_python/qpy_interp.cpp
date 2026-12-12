@@ -11,13 +11,10 @@ SECTION!*/
 
 /*!MD
 # interp
-Perform linear interpolation (1D or 2D) on multiple data sets
+Linear interpolation (1D or 2D) of several data sets
 
-- Interpolates given input data at specified output points.
-- Outside the range of the input sample points, the nearest end value is returned (constant extrapolation);
-  output sample points that are NaN give NaN.
-- The input sample points need not be sorted; repeated values are allowed; they must be finite.
-- `y = None` (or empty) selects the 1D case.
+- Interpolates data given on a grid at other points: bilinear in 2D, linear in 1D. Several data sets on the same grid
+  take one call.
 
 ## Usage:
 ```
@@ -29,15 +26,21 @@ output = quadriga_lib.tools.interp( x, None, input, x_new )
 ```
 
 ## Inputs:
-- **`x`** — Input x-axis sample points; `(nx,)`
-- **`y`** — Input y-axis sample points; `(ny,)`; `None` for 1D
-- **`input`** — Input data; 2D: `(ny, nx)` or `(ny, nx, ne)`; 1D: `(nx,)` or `(nx, ne)`; `ne` = number of data sets
-- **`x_new`** — Output x-axis sample points; `(nx_new,)`
-- **`y_new`** — Output y-axis sample points, required in 2D, `None` or empty in 1D; `(ny_new,)`; default: `None`
+- **`x`** — Sample points of `input` along x; `(nx,)`
+- **`y`** — Sample points of `input` along y; `(ny,)`; `None` for 1D
+- **`input`** — Data, one slice (2D) or column (1D) per data set; 2D: `(ny, nx)` or `(ny, nx, n_sets)`; 1D:
+  `(nx,)` or `(nx, n_sets)`
+- **`x_new`** — Output sample points along x; `(nx_new,)`
+- **`y_new`** — Output sample points along y, required in 2D; `(ny_new,)`; default: `None` (1D)
 
 ## Output:
-- **`output`** — Interpolated data, same rank as `input`; 2D: `(ny_new, nx_new)` or `(ny_new, nx_new, ne)`;
-  1D: `(nx_new,)` or `(nx_new, ne)`
+- **`output`** — Interpolated data, same rank as `input`; 2D: `(ny_new, nx_new)` or `(ny_new, nx_new, n_sets)`;
+  1D: `(nx_new,)` or `(nx_new, n_sets)`
+
+## Notes:
+- **Outside the grid**, the nearest end value is used (constant extrapolation); NaN in the new sample points gives
+  NaN.
+- **Grids**: the sample points must be finite; they need not be sorted, and repeated values are allowed.
 MD!*/
 
 py::array_t<double> interp(const py::array_t<double> &x,

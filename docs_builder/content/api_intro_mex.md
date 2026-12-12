@@ -11,6 +11,7 @@ lead = "The functions of the MATLAB / Octave interface, version {{ version }}, b
 - Numeric inputs of any class are converted. Inputs with a default can be omitted or passed as `[]`.
 - Text inputs are char arrays or string scalars.
 - `flags`: a char array (one flag) or a cell array of char arrays; omitted, `[]` or `''` = the default list, `{}` = none.
+- `use_kernel`: 0 = auto, 1 = GENERIC, 2 = AVX2, 3 = CUDA; an error if the kernel is unavailable.
 - Complex data is one complex array; Octave returns a complex result without imaginary parts as a real array.
 - Unknown fields in the structs of arrayants, channels, rays and layouts are an error. A struct with the field `strict = false` keeps its own fields; they are ignored and not returned.
 - Errors have the identifier `quadriga_lib:CPPerror`.

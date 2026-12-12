@@ -12,34 +12,34 @@ SECTION!*/
 
 /*!MD
 # FAST_SINCOS
-Compute elementwise approximate sine and/or cosine of a vector
+Fast approximate sine and cosine
 
-- Max absolute error about 1.3e-7 (2^-22.9) against the exact sine / cosine of the input value for
-  abs(x) <= 1e10 (the argument is reduced in double precision where single precision is not enough)
-- Results stay in [-1, 1] for finite x; with double input the GENERIC kernel can give NaN above
-  about 1e54; Inf and NaN give NaN
-- Works on vectors, matrices, and 3-D arrays
-- Accepts any numeric input class; best performance with single precision
-- Outputs are always single precision, also for double input
-- Request one or two outputs to control which results are returned
-- With one output, set the optional `cos_only` flag to `true` to return cosine instead of sine
+- Computes the sine and cosine of many angles at once, with an absolute error of about 1.3e-7. It is meant for large
+  arrays: it computes in single precision, with AVX2 vector instructions where the CPU has them.
 
 ## Usage:
 ```
-[sin_x, cos_x] = quadriga_lib.fast_sincos(x);
-sin_x = quadriga_lib.fast_sincos(x);
-cos_x = quadriga_lib.fast_sincos(x, true);
-[sin_x, cos_x] = quadriga_lib.fast_sincos(x, [], use_kernel);
+[ sin_x, cos_x ] = quadriga_lib.fast_sincos( x, [], use_kernel );
+cos_x = quadriga_lib.fast_sincos( x, true );
 ```
 
 ## Inputs:
-- **`x`** — Input angles; radians; vector, matrix or 3-D array
-- **`cos_only`** — For a single output: `true` returns `cos(x)`; `false` or `[]` returns `sin(x)`; default: false
-- **`use_kernel`** — Kernel: 0 = auto (AVX2 if available, else GENERIC), 1 = GENERIC, 2 = AVX2 (error if unavailable); default: 0
+- **`x`** — Angles in [rad]; vector, matrix or 3-D array
+- **`cos_only`** — With one output: `true` returns `cos(x)`; default: `false` (`sin(x)`)
+- **`use_kernel`** — Compute kernel ([usage notes](mex_api.html#sec-general-usage-notes)): 0 = auto, 1 = GENERIC,
+  2 = AVX2; default: 0
 
 ## Outputs:
 - **`sin_x`** — sin(x); single; size of `x`
 - **`cos_x`** — cos(x); single; size of `x`
+
+## Notes:
+- **Accuracy**: max absolute error about 1.3e-7 ($2^{-22.9}$) for $\lvert x \rvert \le 10^{10}$, both kernels; the
+  argument is reduced in double precision where single precision is not enough.
+- **Large and special values**: finite inputs give results in [-1, 1]; Inf and NaN give NaN. With double input, the
+  GENERIC kernel gives NaN above about 1e54.
+- **Outputs**: one output returns the sine, or the cosine with `cos_only = true`; two outputs return both.
+- **Input classes**: classes other than double and single are converted to single.
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])

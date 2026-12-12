@@ -11,6 +11,7 @@ lead = "The functions of the Python package `quadriga_lib`, version {{ version }
 - Shapes are numpy shapes, e.g. `(n_rx, n_tx, n_path)`; `(n,)` is a 1D array.
 - Array inputs take numpy arrays, lists or scalars of any dtype; outputs are float64 or complex128 arrays unless stated. Several outputs are returned as a tuple.
 - `flags`: a `str` (one flag) or a list of `str`; `None` = the default list, `[]` = none.
+- `use_kernel`: 0 = auto, 1 = GENERIC, 2 = AVX2, 3 = CUDA; `ValueError` if the kernel is unavailable.
 - Data structures (arrayants, channels, layouts, ...) are dicts. Unknown keys raise `ValueError`; a dict with `strict = False` keeps its own keys, which are ignored and not returned.
 - Errors: `ValueError` for invalid inputs, `RuntimeError` for problems with a file, `TypeError` for a call that does not match the signature.
 - `help(quadriga_lib.channel.tdl)` and Shift-Tab in Jupyter show the documentation of a function.

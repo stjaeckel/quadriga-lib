@@ -10,12 +10,13 @@ SECTION!*/
 
 /*!MD
 # calc_rotation_matrix
-Calculate rotation matrices from Euler angles
+Rotation matrices from orientations (bank, tilt, heading)
 
-- Computes 3×3 rotation matrices from Euler angles (bank, tilt, head) in column-major order (9 elements per orientation)
-- R = Rz(heading)·Ry(tilt)·Rx(bank), right-handed; (bank, tilt, heading) are the angles (γ, β, α) of 3GPP TR 38.901
-  (slant, downtilt, bearing there). A positive heading turns the x-axis (boresight) toward y, a positive tilt turns it
-  down (the aviation pitch is -tilt), a positive bank turns the y-axis toward z
+- Computes the rotation matrix $R = R_z(\text{heading})\, R_y(\text{tilt})\, R_x(\text{bank})$ of each orientation
+  (bank, tilt, heading), the right-handed rotation of 3GPP TR 38.901 with the angles (γ, β, α) (slant, downtilt,
+  bearing there).
+- $R$ maps local (object) coordinates to global ones, its transpose global to local. The library uses it for the
+  orientation of antennas.
 
 ## Usage:
 ```
@@ -23,7 +24,7 @@ rotation = quadriga_lib.tools.calc_rotation_matrix( orientation, *, flags )
 ```
 
 ## Inputs:
-- **`orientation`** — Euler angles (bank, tilt, head) in rad; `(3,)`, `(3, n)` or `(3, n_row, n_col)`
+- **`orientation`** — Orientations (bank, tilt, heading) in [rad]; `(3,)`, `(3, n)` or `(3, n_row, n_col)`
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
   `None` = none
   - `"transpose"`: return the transpose of the rotation matrix
@@ -31,6 +32,12 @@ rotation = quadriga_lib.tools.calc_rotation_matrix( orientation, *, flags )
 ## Output:
 - **`rotation`** — Rotation matrices in column-major order; same rank as `orientation`: `(9,)`, `(9, n)` or
   `(9, n_row, n_col)`
+
+## Notes:
+- **Signs**: a positive heading turns the x-axis (boresight) toward y, a positive tilt turns it down (the aviation
+  pitch is -tilt), a positive bank turns the y-axis toward z.
+- **Storage**: each matrix is stored as 9 values in column-major order: `rotation[:, i].reshape(3, 3, order="F")`
+  gives it back.
 MD!*/
 
 py::array_t<double> calc_rotation_matrix(const py::array_t<double> &orientation,

@@ -15,15 +15,10 @@ SECTION!*/
 
 /*!MD
 # interp_2D
-Perform linear interpolation (1D or 2D) on multiple data sets
+Linear interpolation (1D or 2D) of several data sets
 
-- Interpolates given input data at specified output points.
-- Outside the range of the input sample points, the nearest end value is returned (constant extrapolation);
-  output sample points that are NaN give NaN.
-- The input sample points need not be sorted (they are sorted internally); repeated values are allowed;
-  they must be finite.
-- `interp_1D` interpolates the columns of a matrix; a single data set is a matrix with one column.
-- Data types (`dtype`): `float` or `double`
+- Interpolates data given on a grid at other points: bilinear in 2D (`interp_2D`), linear in 1D (`interp_1D`). Several
+  data sets on the same grid take one call.
 
 ## Declaration:
 ```
@@ -43,36 +38,19 @@ void quadriga_lib::interp_1D(
 ```
 
 ## Inputs:
-- **`x`** — Input x-axis sample points; `[nx]`
-- **`y`** — Input y-axis sample points (2D only); `[ny]`
-- **`input`** — Input data; 2D: `[ny, nx, ne]`; 1D: `[nx, ne]`; `ne` = number of data sets
-- **`x_new`** — Output x-axis sample points; `[nx_new]`
-- **`y_new`** — Output y-axis sample points (2D only); `[ny_new]`
+- **`x`** — Sample points of `input` along x; `[nx]`
+- **`y`** — Sample points of `input` along y (2D only); `[ny]`
+- **`input`** — Data, one slice (2D) or column (1D) per data set; 2D: `[ny, nx, n_sets]`; 1D: `[nx, n_sets]`
+- **`x_new`** — Output sample points along x; `[nx_new]`
+- **`y_new`** — Output sample points along y (2D only); `[ny_new]`
 
 ## Output:
-- **`output`** — Interpolated data; 2D: `[ny_new, nx_new, ne]`; 1D: `[nx_new, ne]`
+- **`output`** — Interpolated data; 2D: `[ny_new, nx_new, n_sets]`; 1D: `[nx_new, n_sets]`
 
-## Examples:
-- 2D interpolation example:
-```
-arma::cube input(5, 5, 2, arma::fill::randu); // example input data
-arma::vec x = arma::linspace(0, 4, 5);
-arma::vec y = arma::linspace(0, 4, 5);
-arma::vec x_new = arma::linspace(0, 4, 10);
-arma::vec y_new = arma::linspace(0, 4, 10);
-
-arma::cube output;
-quadriga_lib::interp_2D(x, y, input, x_new, y_new, output);
-```
-- 1D interpolation example:
-```
-arma::vec input = arma::linspace(0, 1, 5);
-arma::vec x = arma::linspace(0, 4, 5);
-arma::vec x_new = arma::linspace(0, 4, 10);
-
-arma::mat output;
-quadriga_lib::interp_1D(x, input, x_new, output);
-```
+## Notes:
+- **Outside the grid**, the nearest end value is used (constant extrapolation); NaN in the new sample points gives
+  NaN.
+- **Grids**: the sample points must be finite; they need not be sorted, and repeated values are allowed.
 MD!*/
 
 // 2D linear interpolation

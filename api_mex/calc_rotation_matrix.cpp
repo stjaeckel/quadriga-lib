@@ -12,14 +12,13 @@ SECTION!*/
 
 /*!MD
 # CALC_ROTATION_MATRIX
-Calculate rotation matrices from Euler angles
+Rotation matrices from orientations (bank, tilt, heading)
 
-- Computes 3×3 rotation matrices from Euler angles (bank, tilt, heading) in column-major order (9 elements
-  per orientation)
-- R = Rz(heading)·Ry(tilt)·Rx(bank), right-handed; (bank, tilt, heading) are the angles (γ, β, α) of 3GPP TR 38.901
-  (slant, downtilt, bearing there). A positive heading turns the x-axis (boresight) toward y, a positive tilt turns it
-  down (the aviation pitch is -tilt), a positive bank turns the y-axis toward z
-- Single-precision input is cast to double; output is always double
+- Computes the rotation matrix $R = R_z(\text{heading})\, R_y(\text{tilt})\, R_x(\text{bank})$ of each orientation
+  (bank, tilt, heading), the right-handed rotation of 3GPP TR 38.901 with the angles (γ, β, α) (slant, downtilt,
+  bearing there).
+- $R$ maps local (object) coordinates to global ones, its transpose global to local. The library uses it for the
+  orientation of antennas.
 
 ## Usage:
 ```
@@ -27,13 +26,19 @@ rotation = quadriga_lib.calc_rotation_matrix( orientation, flags );
 ```
 
 ## Inputs:
-- **`orientation`** — Euler angles (bank, tilt, heading); `[3, n_row, n_col]` or `[3, n_mat]` or `[3]`
+- **`orientation`** — Orientations (bank, tilt, heading) in [rad]; `[3, n_row, n_col]`, `[3, n]` or `[3, 1]`
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'transpose'`: return the transpose of the rotation matrix
 
 ## Output:
-- **`rotation`** — Rotation matrices in column-major order; `[9, n_row, n_col]` or `[9, n_mat]` or `[9, 1]`
+- **`rotation`** — Rotation matrices in column-major order; `[9, n_row, n_col]`, `[9, n]` or `[9, 1]`
+
+## Notes:
+- **Signs**: a positive heading turns the x-axis (boresight) toward y, a positive tilt turns it down (the aviation
+  pitch is -tilt), a positive bank turns the y-axis toward z.
+- **Storage**: each matrix is stored as 9 values in column-major order; `reshape(rotation(:, i), 3, 3)` gives it back.
+- **Types**: single-precision input is cast to double; the output is double.
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])

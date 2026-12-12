@@ -12,16 +12,12 @@ SECTION!*/
 
 /*!MD
 # FAST_CART2GEO
-Convert elementwise Cartesian coordinates to azimuth/elevation angles and vector length
+Azimuth, elevation and length of Cartesian vectors
 
-- Computes: `len = sqrt(x² + y² + z²)`, `az = atan2(y, x)`, `el = asin(clamp(z / len, -1, 1))`
-- Inputs are arbitrary 3D vectors (not required to be unit-length); `len` returns the Euclidean norm
-- `z/len` is clamped to [-1, 1] before `asin` to guard against `len == 0` and rounding artifacts
-  pushing `abs(z/len)` slightly above 1
-- Azimuth in [-pi, pi], with the special values of `atan2` (e.g. `atan2(0, -0) = pi`); NaN input gives NaN
-  in `az`, `el` and `len`
-- The AVX2 kernel computes the angles in single precision; `len` and `z/len` in double precision
-- `x`, `y` and `z` have the same size; the outputs have that size; empty input gives empty outputs
+- Converts Cartesian vectors into azimuth, elevation and length: $\text{len} = \sqrt{x^2 + y^2 + z^2}$,
+  $\text{az} = \operatorname{atan2}(y, x)$ and $\text{el} = \operatorname{asin}(z / \text{len})$. The vectors may have
+  any length.
+- It is meant for many vectors: the AVX2 kernel computes the angles in single precision.
 
 ## Usage:
 ```
@@ -32,13 +28,23 @@ Convert elementwise Cartesian coordinates to azimuth/elevation angles and vector
 - **`x`** — X-coordinates; up to 4 dimensions
 - **`y`** — Y-coordinates; size of `x`
 - **`z`** — Z-coordinates; size of `x`
-- **`use_kernel`** — Kernel selection: 0 = auto (AVX2 if available, else GENERIC), 1 = GENERIC, 2 = AVX2 
-  (throws if AVX2 unavailable); other values throw; default: 0
+- **`use_kernel`** — Compute kernel ([usage notes](mex_api.html#sec-general-usage-notes)): 0 = auto, 1 = GENERIC,
+  2 = AVX2; default: 0
 
 ## Outputs:
-- **`az`** — Azimuth angles in radians; size of `x`
-- **`el`** — Elevation angles in radians; size of `x`
-- **`len`** — Euclidean vector length `sqrt(x² + y² + z²)`; size of `x`
+- **`az`** — Azimuth angles in [rad]; size of `x`
+- **`el`** — Elevation angles in [rad]; size of `x`
+- **`len`** — Vector lengths; size of `x`
+
+## Notes:
+- **Special values**: $z / \text{len}$ is clamped to [-1, 1] against rounding; a zero vector gives el = 0. Special
+  values of az as in MATLAB `atan2` (e.g. `atan2(0, -0) = pi`); NaN gives NaN in the outputs that depend on it.
+- **Precision**: the AVX2 kernel computes the angles in single precision, the length and $z / \text{len}$ in double
+  precision for double input, so very short or very long vectors keep their direction. The GENERIC kernel computes in
+  the precision of the inputs.
+
+## See also:
+- [[fast_geo2cart]] (inverse conversion)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])

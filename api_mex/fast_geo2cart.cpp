@@ -12,16 +12,13 @@ SECTION!*/
 
 /*!MD
 # FAST_GEO2CART
-Convert elementwise azimuth/elevation angles to Cartesian coordinates
+Cartesian vectors from azimuth, elevation and length
 
-- Conversion: `x = cos(el) cos(az) len`, `y = cos(el) sin(az) len`, `z = sin(el) len`
-- Optional outputs `sin_az`, `cos_az`, `sin_el`, `cos_el` return intermediate sin/cos values; omit from the
-  output list to skip their computation
-- The AVX2 kernel (selected by `use_kernel=0` where available, forced by `use_kernel=2`) computes sine and
-  cosine in single precision (angles reduced in double precision first; max. error about 1.3e-7 for angles up
-  to 1e10), results widened back; `len` is also rounded to single precision (relative error below
-  1e-6 for about 1e-38 to 3e38); `use_kernel=1` keeps full double precision
-- `el` and `len` have the same size as `az`; the outputs have that size; empty input gives empty outputs
+- Converts azimuth, elevation and length into Cartesian vectors:
+  $x = \text{len} \cos(\text{el}) \cos(\text{az})$, $y = \text{len} \cos(\text{el}) \sin(\text{az})$ and
+  $z = \text{len} \sin(\text{el})$. It can also return the sines and cosines of the angles; they
+  are computed only when requested.
+- It is meant for many vectors: the AVX2 kernel computes sine and cosine in single precision.
 
 ## Usage:
 ```
@@ -29,11 +26,11 @@ Convert elementwise azimuth/elevation angles to Cartesian coordinates
 ```
 
 ## Inputs:
-- **`az`** — Azimuth angles in radians; up to 4 dimensions
-- **`el`** — Elevation angles in radians; size of `az`
-- **`len`** — Euclidean vector length sqrt(x^2 + y^2 + z^2); size of `az`; default: 1
-- **`use_kernel`** — Kernel selection: 0 = auto (AVX2 if available, else GENERIC),
-  1 = GENERIC, 2 = AVX2 (throws if AVX2 unavailable); other values throw; default: 0
+- **`az`** — Azimuth angles in [rad]; up to 4 dimensions
+- **`el`** — Elevation angles in [rad]; size of `az`
+- **`len`** — Vector lengths; size of `az`; default: `[]` (unit vectors)
+- **`use_kernel`** — Compute kernel ([usage notes](mex_api.html#sec-general-usage-notes)): 0 = auto, 1 = GENERIC,
+  2 = AVX2; default: 0
 
 ## Outputs:
 - **`x`** — X-coordinates; size of `az`
@@ -43,6 +40,14 @@ Convert elementwise azimuth/elevation angles to Cartesian coordinates
 - **`cos_az`** — cos(az); size of `az`
 - **`sin_el`** — sin(el); size of `az`
 - **`cos_el`** — cos(el); size of `az`
+
+## Notes:
+- **Precision**: the AVX2 kernel computes sine and cosine in single precision (max. error about 1.3e-7 for angles up
+  to 1e10; angles are reduced in double precision first) and rounds the length to single precision (relative error
+  below 1e-6 for about 1e-38 to 3e38). The GENERIC kernel computes in the precision of the inputs.
+
+## See also:
+- [[fast_cart2geo]] (inverse conversion)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
