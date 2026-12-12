@@ -2773,7 +2773,7 @@ quadriga_lib::layout L = quadriga_lib::generate_layout("UMa", 1, {3.5e9});
 quadriga_lib::init_link_states(L);
 arma::uvec i_site;
 arma::uvec i_tx_node = quadriga_lib::attach_terminals(L, {}, {}, {}, &i_site);
-auto chan = quadriga_lib::get_channels_layout(L, i_tx_node);   // serving sectors
+auto chan = quadriga_lib::get_channels_layout(L, {}, i_tx_node);   // serving sectors
 L.pairing = arma::join_cols(i_site.t(), arma::regspace<arma::urowvec>(0, i_site.n_elem - 1));
 auto chan_site = quadriga_lib::get_channels_layout(L);   // all sectors of the serving sites
 ```
