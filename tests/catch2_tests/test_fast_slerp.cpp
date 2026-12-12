@@ -26,7 +26,8 @@ static cdouble slerp_ref(cdouble A, cdouble B, double w)
     double R0 = eps * eps * eps;
     double R1 = eps;
 
-    bool tinyA = ampA < R1, tinyB = ampB < R1;
+    double R_tiny = std::max(R1 * std::max(ampA, ampB), std::sqrt(std::numeric_limits<double>::min()));
+    bool tinyA = ampA < R_tiny, tinyB = ampB < R_tiny;
     if (tinyA && tinyB)
         return 0.0;
 
@@ -300,4 +301,54 @@ TEST_CASE("fast_slerp - GENERIC and AVX2 meet the documented error, auto is AVX2
     }
     arma::cx_fvec X;
     CHECK_THROWS_AS(quadriga_lib::fast_slerp(A, B, w, X, 3), std::invalid_argument);
+}
+
+TEST_CASE("fast_slerp - The result scales with the inputs, also for small amplitudes")
+{
+    // Interpolation is homogeneous: SLERP(s A, s B) = s SLERP(A, B) for a real scale s > 0. Amplitudes far below 1
+    // (channel coefficients of weak paths) keep their phase and size; only exact zeros give 0
+    const bool avx2 = quadriga_lib::quadriga_lib_has_AVX2();
+    const arma::uword n = 11; // one AVX2 vector and a tail of 3
+    arma::cx_vec A(n), B(n);
+    arma::vec w = arma::linspace<arma::vec>(0.05, 0.95, n);
+    for (arma::uword i = 0; i < n; ++i)
+        A[i] = std::polar(1.0 + 0.1 * (double)i, 0.3 * (double)i), B[i] = std::polar(0.9, 0.3 * (double)i + 0.5);
+    for (int k : {1, 2})
+    {
+        if (k == 2 && !avx2)
+            continue;
+        arma::cx_fvec X1;
+        quadriga_lib::fast_slerp(A, B, w, X1, k);
+        for (double s : {1e-8, 1e-15, 1e-18, 1e15})
+        {
+            arma::cx_fvec Xs;
+            quadriga_lib::fast_slerp(arma::cx_vec(s * A), arma::cx_vec(s * B), w, Xs, k);
+            const arma::cx_vec Xs_d = arma::conv_to<arma::cx_vec>::from(Xs) / s, X1_d = arma::conv_to<arma::cx_vec>::from(X1);
+            CHECK(arma::max(arma::abs(Xs_d - X1_d) / arma::abs(X1_d)) < 1e-5);
+        }
+
+        // One amplitude zero: linear interpolation, also when the other one is small
+        arma::cx_vec Z(n, arma::fill::zeros);
+        arma::cx_fvec Xz;
+        quadriga_lib::fast_slerp(Z, arma::cx_vec(1e-9 * B), w, Xz, k);
+        CHECK(arma::max(arma::abs(arma::conv_to<arma::cx_vec>::from(Xz) - 1e-9 * (w % B))) < 1e-15);
+
+        // Amplitude ratio below epsilon: linear interpolation; above it: SLERP
+        {
+            const arma::cx_vec Bu(n, arma::fill::value(cdouble(0.0, 1.0)));
+            const arma::vec wh(n, arma::fill::value(0.5));
+            arma::cx_fvec Xr;
+            quadriga_lib::fast_slerp(arma::cx_vec(Bu * cdouble(0.0, -1e-8)), Bu, wh, Xr, k); // A = 1e-8, B = j
+            CHECK(arma::max(arma::abs(arma::conv_to<arma::cx_vec>::from(Xr) - (0.5 * Bu + 0.5e-8))) < 1e-7);
+            quadriga_lib::fast_slerp(arma::cx_vec(Bu * cdouble(0.0, -1e-6)), Bu, wh, Xr, k); // A = 1e-6, B = j
+            const cdouble ref = std::polar(0.5 * (1.0 + 1e-6), 0.25 * arma::datum::pi);
+            CHECK(arma::max(arma::abs(arma::conv_to<arma::cx_vec>::from(Xr) - ref)) < 1e-6);
+        }
+
+        // Both zero, or both below about 1e-19 (squares not normal in float): 0
+        quadriga_lib::fast_slerp(Z, Z, w, Xz, k);
+        CHECK(arma::all(arma::abs(Xz) == 0.0f));
+        quadriga_lib::fast_slerp(arma::cx_vec(1e-21 * A), arma::cx_vec(1e-21 * B), w, Xz, k);
+        CHECK(arma::all(arma::abs(Xz) == 0.0f));
+    }
 }

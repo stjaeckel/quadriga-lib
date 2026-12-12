@@ -917,6 +917,35 @@ TEST_CASE("interpolate_pattern - GENERIC and AVX2 agree on a 3GPP panel")
     }
 }
 
+TEST_CASE("interpolate_pattern - weak patterns scale with their field values in both kernels")
+{
+    // The interpolation is homogeneous in the field values: a pattern scaled by 1e-9 (fields far below float epsilon)
+    // gives the unscaled result times 1e-9 with GENERIC and AVX2, in float and double
+    const bool avx2 = quadriga_lib::quadriga_lib_has_AVX2();
+    auto check = [avx2](auto dtype_tag)
+    {
+        using dtype = decltype(dtype_tag);
+        const auto ant = smooth_ant<dtype>(); // phases change by up to 0.7 rad between grid points
+        auto weak = ant;
+        weak.e_theta *= dtype(1e-9), weak.e_phi *= dtype(1e-9);
+        qd_uniform rnd(17);
+        const arma::Mat<dtype> az = arma::conv_to<arma::Mat<dtype>>::from(random_angles<double>(rnd, 1, 100, -pi, pi));
+        const arma::Mat<dtype> el = arma::conv_to<arma::Mat<dtype>>::from(random_angles<double>(rnd, 1, 100, -1.5, 1.5));
+        const arma::uvec i_element = {0, 1, 2, 2, 1, 0, 0, 2, 1, 1, 0};
+        for (int k : {1, 2})
+        {
+            if (k == 2 && !avx2)
+                continue;
+            const auto r1 = run(ant, az, el, i_element, {}, {}, k), rw = run(weak, az, el, i_element, {}, {}, k);
+            const double M = std::max(arma::abs(r1.V).max(), arma::abs(r1.H).max());
+            const arma::cx_mat dV = arma::conv_to<arma::cx_mat>::from(rw.V) / 1e-9 - arma::conv_to<arma::cx_mat>::from(r1.V);
+            const arma::cx_mat dH = arma::conv_to<arma::cx_mat>::from(rw.H) / 1e-9 - arma::conv_to<arma::cx_mat>::from(r1.H);
+            CHECK(std::max(arma::abs(dV).max(), arma::abs(dH).max()) < 1e-5 * M);
+        }
+    };
+    check(0.0f), check(0.0);
+}
+
 TEST_CASE("interpolate_pattern - AVX2 accuracy at fixed directions and at the poles")
 {
     // Fixed directions where single-precision arithmetic is weakest: the poles of the global frame (zenith, nadir),

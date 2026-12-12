@@ -764,6 +764,34 @@ TEST_CASE("freq_response_mf - GENERIC and AVX2 agree, auto is AVX2 if available"
     CHECK_THROWS_AS(quadriga_lib::freq_response_mf<double>(cc, dl, freq, freq_new, h_gen, {}, 3), std::invalid_argument);
 }
 
+TEST_CASE("freq_response_mf - Weak paths scale with their coefficients")
+{
+    // The frequency response is linear in the coefficients: coefficients of weak paths (path gain far below -100 dB)
+    // give the response of the unscaled coefficients times the scale, with both kernels
+    const bool avx2 = quadriga_lib::quadriga_lib_has_AVX2();
+    const arma::vec freq = {1.0e9, 2.0e9}, freq_new = {1.2e9, 1.5e9, 1.9e9};
+    std::vector<arma::cx_cube> cc(2, arma::cx_cube(1, 1, 2));
+    cc[0](0, 0, 0) = {1.0, 0.0}, cc[0](0, 0, 1) = std::polar(0.5, 1.0);
+    cc[1](0, 0, 0) = std::polar(0.9, 0.5), cc[1](0, 0, 1) = std::polar(0.4, 2.0);
+    const std::vector<arma::cube> dl = build_planar_delays(2, 2, arma::vec{10e-9, 35e-9});
+    for (int k : {1, 2})
+    {
+        if (k == 2 && !avx2)
+            continue;
+        arma::cx_cube H1;
+        quadriga_lib::freq_response_mf(cc, dl, freq, freq_new, H1, {}, k);
+        for (double s : {1e-8, 1e-12})
+        {
+            std::vector<arma::cx_cube> cs = cc;
+            for (auto &c : cs)
+                c *= s;
+            arma::cx_cube Hs;
+            quadriga_lib::freq_response_mf(cs, dl, freq, freq_new, Hs, {}, k);
+            CHECK(arma::max(arma::abs(arma::vectorise(Hs) / s - arma::vectorise(H1)) / arma::abs(arma::vectorise(H1))) < 1e-5);
+        }
+    }
+}
+
 TEST_CASE("freq_response_mf (vector form) - Equals a loop of freq_response_mf")
 {
     // Three snapshots at three input frequencies: different path counts (one without paths), planar and spherical

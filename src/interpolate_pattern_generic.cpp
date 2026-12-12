@@ -38,6 +38,15 @@ void qd_interpolate_pattern_GENERIC(const dtype *e_theta, const dtype *e_phi,
     const dtype pi_half = dtype(1.57079632679489661923132169163975144);
     const dtype R1 = std::numeric_limits<dtype>::epsilon();
     const dtype R0 = R1 * R1 * R1, R_pole = dtype(64.0) * R1 * R1;
+    const dtype R_min = std::sqrt(std::numeric_limits<dtype>::min()); // Smallest amplitude whose square is normal
+
+    // An amplitude below epsilon times the larger one has no usable phase: linear interpolation (relative limit, so
+    // the result scales with the pattern)
+    auto no_phase = [R1, R_min](dtype a, dtype b)
+    {
+        const dtype r = std::max(R1 * std::max(a, b), R_min);
+        return !(a >= r && b >= r);
+    };
     constexpr dtype one = dtype(1.0), neg_one = dtype(-1.0), zero = dtype(0.0),
                     tL = dtype(-0.999), tS = dtype(-0.99), dT = one / (tS - tL);
 
@@ -223,7 +232,7 @@ void qd_interpolate_pattern_GENERIC(const dtype *e_theta, const dtype *e_phi,
                 dtype gAi = fAi * gAr, gBi = fBi * gBr, gCi = fCi * gCr, gDi = fDi * gDr;
                 gAr = fAr * gAr, gBr = fBr * gBr, gCr = fCr * gCr, gDr = fDr * gDr;
 
-                dtype cPhase = (ampA < R1 || ampB < R1) ? neg_one : gAr * gBr + gAi * gBi; // Cosine of phase
+                dtype cPhase = no_phase(ampA, ampB) ? neg_one : gAr * gBr + gAi * gBi; // Cosine of phase
                 bool linear_int = cPhase < tS;
 
                 // Interpolation for point E
@@ -250,7 +259,7 @@ void qd_interpolate_pattern_GENERIC(const dtype *e_theta, const dtype *e_phi,
 
                 // Interpolation for point F
                 dtype fFr = zero, fFi = zero, gFr = zero, gFi = zero, ampF = zero;
-                cPhase = (ampC < R1 || ampD < R1) ? neg_one : gCr * gDr + gCi * gDi;
+                cPhase = no_phase(ampC, ampD) ? neg_one : gCr * gDr + gCi * gDi;
                 linear_int = cPhase < tS;
                 if (linear_int)
                     fFr = un * fCr + up * fDr, fFi = un * fCi + up * fDi;
@@ -274,7 +283,7 @@ void qd_interpolate_pattern_GENERIC(const dtype *e_theta, const dtype *e_phi,
 
                 // Interpolation for point X
                 dtype fXr = zero, fXi = zero;
-                cPhase = (ampE < R1 || ampF < R1) ? neg_one : gEr * gFr + gEi * gFi;
+                cPhase = no_phase(ampE, ampF) ? neg_one : gEr * gFr + gEi * gFi;
                 linear_int = cPhase < tS;
                 if (linear_int)
                     fXr = vn * fEr + vp * fFr, fXi = vn * fEi + vp * fFi;

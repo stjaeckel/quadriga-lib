@@ -522,7 +522,9 @@ static inline double qd_interp_linear(const double *y, const double *x, size_t n
 }
 
 // Spherical interpolation X between the complex values A (w = 0) and B (w = 1): the phase is interpolated on the
-// unit circle and the amplitude linearly; near-opposite phases fall back to linear interpolation
+// unit circle and the amplitude linearly; near-opposite phases fall back to linear interpolation. An amplitude below
+// epsilon times the larger one has no usable phase (linear interpolation); the limit is relative, so the result scales
+// with the inputs. Only amplitudes whose squares underflow (below about 1e-19 in float) count as zero.
 // Used by:
 // - apply_port_weights.cpp (apply_port_weights)
 // - get_channels_multifreq.cpp (qd_interpolate_complex_matrix, get_channels_multifreq)
@@ -533,14 +535,16 @@ static inline void qd_slerp_complex(dtype Ar, dtype Ai, dtype Br, dtype Bi, dtyp
     constexpr dtype one = dtype(1.0), zero = dtype(0.0), neg_one = dtype(-1.0);
     const dtype R0 = std::numeric_limits<dtype>::epsilon() * std::numeric_limits<dtype>::epsilon() * std::numeric_limits<dtype>::epsilon();
     const dtype R1 = std::numeric_limits<dtype>::epsilon();
+    const dtype R_min = std::sqrt(std::numeric_limits<dtype>::min()); // Smallest amplitude whose square is normal
     constexpr dtype tL = dtype(-0.999), tS = dtype(-0.99), dT = one / (tS - tL);
 
     dtype wB = w, wA = one - w;
     dtype ampA = std::sqrt(Ar * Ar + Ai * Ai);
     dtype ampB = std::sqrt(Br * Br + Bi * Bi);
 
-    const bool tinyA = ampA < R1;
-    const bool tinyB = ampB < R1;
+    const dtype R_tiny = std::max(R1 * std::max(ampA, ampB), R_min);
+    const bool tinyA = ampA < R_tiny;
+    const bool tinyB = ampB < R_tiny;
 
     if (tinyA && tinyB)
     {
@@ -554,7 +558,7 @@ static inline void qd_slerp_complex(dtype Ar, dtype Ai, dtype Br, dtype Bi, dtyp
     dtype gBr = tinyB ? zero : Br / ampB;
     dtype gBi = tinyB ? zero : Bi / ampB;
     dtype cPhase = (tinyA || tinyB) ? neg_one : gAr * gBr + gAi * gBi;
-    bool linear_int = cPhase < tS;
+    bool linear_int = !(cPhase >= tS); // NaN takes the linear branch and passes through
 
     dtype fXr = zero, fXi = zero;
     if (linear_int)

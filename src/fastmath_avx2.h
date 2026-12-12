@@ -689,7 +689,9 @@ static inline void _fm256_absarg_ps(__m256 re, __m256 im, __m256 * abs, __m256 *
 //   - Spherical interpolation of normalized direction
 //   - Linear interpolation of amplitude
 //   - Smooth transition to linear fallback for near-antipodal directions
-//   - Zero output when both input amplitudes are negligible (zero_if_both_tiny = true, as qd_slerp_complex)
+//   - Amplitudes below epsilon times the larger one count as tiny (relative limit, so the result scales with the
+//     inputs); zero output when both are tiny, i.e. both squares below the smallest normal float (zero_if_both_tiny =
+//     true, as qd_slerp_complex)
 // The result of a lane depends only on the inputs of that lane.
 //
 // Parameters (all __m256, i.e. 8 lanes of float):
@@ -697,7 +699,7 @@ static inline void _fm256_absarg_ps(__m256 re, __m256 im, __m256 * abs, __m256 *
 //   Br, Bi  – real/imag parts of source B
 //   w       – interpolation weight per lane  (0 → A, 1 → B)
 //   Xr, Xi  – output real/imag parts (written via restrict pointer)
-//   zero_if_both_tiny – true: zero where both amplitudes are below 1.19e-7; false: linear interpolation there (as the
+//   zero_if_both_tiny – true: zero where both amplitudes are below about 1e-19; false: linear interpolation there (as the
 //                       generic antenna interpolation)
 static inline void _fm256_slerp_complex_ps(__m256 Ar, __m256 Ai, __m256 Br, __m256 Bi, __m256 w,
                                            __m256 * Xr, __m256 * Xi, const bool zero_if_both_tiny = true)
@@ -711,10 +713,12 @@ static inline void _fm256_slerp_complex_ps(__m256 Ar, __m256 Ai, __m256 Br, __m2
     //   ratio sin(w*Phase)/sin(Phase) well-defined as Phase → 0.
     //   When Phase ≈ 0 (A ≈ B), both numerator and denominator approach R0,
     //   giving the correct limit wp → w, wn → 1-w.
-    // R1 = eps   ≈ 1.192093e-7   – amplitude threshold for "tiny" vectors
+    // R1 = eps   ≈ 1.192093e-7   – relative amplitude threshold for "tiny" vectors (times the larger amplitude)
     //   R1_sq = R1² ≈ 1.421085e-14 – squared threshold for mag_sq comparison
+    // Rmin_sq = FLT_MIN          – absolute floor: squares below it are not normal floats
     const __m256 R0 = _mm256_set1_ps(1.6940659e-21f);
     const __m256 R1_sq = _mm256_set1_ps(1.1920929e-7f * 1.1920929e-7f);
+    const __m256 Rmin_sq = _mm256_set1_ps(1.17549435e-38f);
 
     // Transition-zone boundaries: pure-linear below tL, spherical above tS
     const __m256 tL = _mm256_set1_ps(-0.999f);
@@ -730,8 +734,9 @@ static inline void _fm256_slerp_complex_ps(__m256 Ar, __m256 Ai, __m256 Br, __m2
     __m256 mag_sq_B = _mm256_fmadd_ps(Br, Br, _mm256_mul_ps(Bi, Bi));
 
     // ---- Tiny-amplitude masks (on squared magnitude to avoid sqrt before test) ----
-    __m256 tinyA = _mm256_cmp_ps(mag_sq_A, R1_sq, _CMP_LT_OQ);
-    __m256 tinyB = _mm256_cmp_ps(mag_sq_B, R1_sq, _CMP_LT_OQ);
+    __m256 tiny_sq = _mm256_max_ps(_mm256_mul_ps(R1_sq, _mm256_max_ps(mag_sq_A, mag_sq_B)), Rmin_sq);
+    __m256 tinyA = _mm256_cmp_ps(mag_sq_A, tiny_sq, _CMP_LT_OQ);
+    __m256 tinyB = _mm256_cmp_ps(mag_sq_B, tiny_sq, _CMP_LT_OQ);
     __m256 both_tiny = _mm256_and_ps(tinyA, tinyB);
     __m256 either_tiny = _mm256_or_ps(tinyA, tinyB);
 

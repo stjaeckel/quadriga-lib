@@ -292,8 +292,8 @@ void quadriga_lib::fast_slerp(const arma::cx_vec &A, const arma::cx_vec &B, cons
 ## Notes:
 - **Phase differences near π** have no defined shorter arc: above about 172° the result blends into the linear
   interpolation $(1 - w) A + w B$, which is used alone above about 177°.
-- **Small amplitudes**: the linear interpolation is also used when one amplitude is below 1.19e-7; both below give 0.
-  The limit is absolute, not relative to the data.
+- **Small amplitudes**: the linear interpolation is also used when one amplitude is below 1.19e-7 times the other.
+  The result scales with the inputs down to amplitudes of about 1e-19; below that, both amplitudes give 0.
 - **Accuracy**: max relative error against a double-precision reference about 5e-7 for phase differences up to 2 rad
   and 1.2e-5 up to 3 rad, both kernels; larger in the blending range.
 - **Range**: inputs are rounded to single precision; amplitudes above about 1.8e19 give NaN or wrong values.
