@@ -17,8 +17,10 @@ Calculate the capacity or rate of each served Rx node of a downlink per carrier 
 - For each Rx node (a UT) that a Tx node serves, the function computes how many bit/s/Hz the MIMO downlink can carry at
   each carrier and snapshot, in the chosen mode. The inputs are downlink channels with their index, as the
   channel functions return them, or frequency responses, e.g. measured ones. The index names the serving Tx node of
-  each Rx node; the channels of the other Tx nodes to that Rx node at the same frequency are interference. The mean
-  over the carriers and snapshots is the ergodic capacity, a percentile of it an outage capacity.
+  each Rx node; the channels of the other Tx nodes to that Rx node at the same frequency are interference. The
+  single-link modes (equal power, water-filling) give each Rx node the capacity of its own link; the multi-user modes
+  (DPC, linear precoders) serve the Rx nodes of one Tx node at one frequency together, as a group. The mean over the
+  carriers and snapshots is the ergodic capacity, a percentile of it an outage capacity.
 
 ## Usage:
 ```
@@ -41,18 +43,21 @@ rate = quadriga_lib.calc_capacity( hmat, bandwidth, flags, chan_ind, snr_dB, tx_
 - **`bandwidth`** — Bandwidth in Hz, finite and >= 0; with `tx_power_dBm` also the noise bandwidth, then positive;
   with `hmat` unused for a fixed SNR and may be `[]`
 - **`flags`** — Options, a char array or a cell array of char arrays
-  ([usage notes](mex_api.html#sec-general-usage-notes)); default: none (equal power):
+  ([usage notes](mex_api.html#sec-general-usage-notes)); at most one mode flag; default: none (equal power):
   - `'waterfill'`: water-filling over the eigenmodes of the channel
   - `'dpc'`: dirty-paper coding (DPC), the sum capacity of each group of Rx nodes, shared by them
+  - `'mrt'`, `'zf'`, `'rzf'`: linear precoding of each group by maximum ratio transmission, zero forcing or
+    regularized zero forcing; each Rx node gets the rate of its own streams
   - `'blind'`: the Tx node does not know the interference and water-fills or runs DPC as without it; the rate
-    counts the interference as noise. No effect with equal power
-  - `'steered'`: with `'dpc'`, interfering Tx nodes transmit with the DPC covariance of their own Rx nodes
-    (computed without interference) instead of equal power on all antennas; no effect in the other modes
+    counts the interference as noise. No effect with equal power and the linear precoders
+  - `'steered'`: in the multi-user modes, interfering Tx nodes transmit with the covariance of their own group (DPC
+    computed without interference, or the precoder) instead of equal power on all antennas; no effect in the other
+    modes
 - **`chan_ind`** — Index of each channel, 1-based, `[5, n_channel]`, as [[get_channels_tr38901]],
   [[get_channels_from_rays]] and [[get_channels_layout]] return it: Tx node, Rx node, frequency, link (unused), serving
   Tx node of the Rx node. The serving Tx node of an Rx node needs a channel to it at each of its frequencies. Default:
-  one Tx node serves all channels, each channel to an Rx node of its own, without interference; with `'dpc'` they
-  form one group
+  one Tx node serves all channels, each channel to an Rx node of its own, without interference; in the
+  multi-user modes they form one group
 - **`snr_dB`** — Fixed SNR per Rx antenna in dB, one value, not NaN or +Inf; -Inf gives the rate 0; default: 10 dB,
   unless `tx_power_dBm` is given
 - **`tx_power_dBm`** — Total Tx power in dBm for the actual SNR, one value for all Tx nodes or one per Tx node (at
@@ -63,7 +68,8 @@ rate = quadriga_lib.calc_capacity( hmat, bandwidth, flags, chan_ind, snr_dB, tx_
 ## Output:
 - **`rate`** — Rate in bit/s/Hz, `[n_carrier, n_snap, n_serving]`: one slice per serving channel (the columns of
   `chan_ind` with the Tx node equal to the serving Tx node), in the order of the channels;
-  with `'dpc'` the rate of the Rx node in its group, without `'blind'` its share of the group's sum capacity;
+  in the multi-user modes the rate of the Rx node in its group; with `'dpc'`, without `'blind'`, its share of the
+  group's sum capacity;
   MATLAB drops trailing dimensions of 1
 
 ## Notes:
@@ -75,28 +81,27 @@ rate = quadriga_lib.calc_capacity( hmat, bandwidth, flags, chan_ind, snr_dB, tx_
     $N = -174 + 10 \log_{10} B + \mathrm{NF}$ in dBm, $B$ the bandwidth. The channels keep their link gain, so
     channels generated with `'nolinkgain'` give wrong rates here
 - **Interference:** the other Tx nodes $b'$ transmit with equal power on their $n_{t,b'}$ antennas. With their
-  channels $G_{b'}$ to the Rx node, the noise and the interference have the covariance
+  channels $G_{b'}$ to Rx node $u$, the noise and the interference there have the covariance
 
-  $$R = I + \sum_{b'} \frac{\rho_{b'}}{n_{t,b'}} G_{b'} G_{b'}^H$$
+  $$R_u = I + \sum_{b'} \frac{\rho_{b'}}{n_{t,b'}} G_{b'} G_{b'}^H$$
 
-  With `'dpc'` and `'steered'`, a Tx node that serves Rx nodes at that frequency transmits instead with the sum
-  $P_{b'}$ of the BC covariances $P_u$ of its group (see DPC), computed without the interference, so that its term is
-  $G_{b'} P_{b'} G_{b'}^H$ with $\operatorname{tr} P_{b'} = \rho_{b'}$; with equal power where all its Rx nodes have
-  zero channels
+  - With `'steered'`, a Tx node $b'$ that serves Rx nodes at that frequency contributes $G_{b'} P_{b'} G_{b'}^H$
+    instead, with the covariance $P_{b'}$ of its group's signal: the sum of the BC covariances $P_u$ of its users (DPC,
+    computed without the interference) or $\frac{\rho_{b'}}{S_{b'}} W_{b'} W_{b'}^H$ (linear precoders); with equal
+    power where all its Rx nodes have zero channels or its ZF cannot zero-force
 
 - **Equal power** (no mode flag), for the serving channel $H$ with $n_t$ Tx antennas and the SNR $\rho$ of the
   serving Tx node:
 
-  $$C = \log_2 \operatorname{det} \left( I + \frac{\rho}{n_t} R^{-1} H H^H \right)$$
+  $$C = \log_2 \operatorname{det} \left( I + \frac{\rho}{n_t} R_u^{-1} H H^H \right)$$
 
-- **Water-filling:** $C = \sum_i \log_2 (1 + p_i \lambda_i)$ over the eigenvalues $\lambda_i$ of $H^H R^{-1} H$, with
+- **Water-filling:** $C = \sum_i \log_2 (1 + p_i \lambda_i)$ over the eigenvalues $\lambda_i$ of $H^H R_u^{-1} H$, with
   the stream powers $p_i = \max(\mu - 1/\lambda_i, 0)$ and $\sum_i p_i = \rho$. With `'blind'`, the powers and the
   eigenvectors $V$ come from $H^H H$, and the rate is
 
-  $$C = \log_2 \operatorname{det}(I + R^{-1} H Q H^H), \quad Q = V \mathrm{diag}(p) V^H$$
+  $$C = \log_2 \operatorname{det}(I + R_u^{-1} H Q H^H), \quad Q = V \mathrm{diag}(p) V^H$$
 
-- **DPC:** the Rx nodes that one Tx node serves at one frequency form a group, its users $u = 1 \ldots K$ in the
-  order of their channels.
+- **DPC:** the users $u = 1 \ldots K$ of a group, numbered in the order of their channels.
   - Sum capacity of the dual uplink (Vishwanath et al. 2003) on the whitened channels $\tilde H_u = L_u^{-1} H_u$,
     $R_u = L_u L_u^H$, over positive semidefinite $Q_u$ with $\sum_u \operatorname{tr} Q_u = \rho$:
 
@@ -117,9 +122,29 @@ rate = quadriga_lib.calc_capacity( hmat, bandwidth, flags, chan_ind, snr_dB, tx_
     $$C_u = \log_2 \operatorname{det} \left( I + \left( R_u + \sum_{l > u} H_u P_l H_u^H \right)^{-1}
     H_u P_u H_u^H \right)$$
 
-- **Non-finite values** in the channels are not checked: NaN or Inf give NaN in the slices of their Rx node and
-  frequency; with `'dpc'` in all slices of the group (with `'blind'`, NaN in an interfering channel only in the
-  slice of its Rx node), with `'steered'` also in the slices of the Rx nodes that the group's Tx node interferes
+- **Linear precoders:** the $S = \sum_u n_{r,u}$ Rx antennas of a group are its streams. With the channels $H_u$ of its
+  users stacked to $H$ `[S, n_t]` and the SNR $\rho$ of its Tx node, the precoders are
+
+  $$W_\mathrm{MRT} = H^H, \quad W_\mathrm{ZF} = H^H \left( H H^H \right)^{-1}, \quad
+  W_\mathrm{RZF} = H^H \left( H H^H + \frac{S}{\rho} I \right)^{-1}$$
+
+  - Each column of $W$ is scaled to unit norm and gets the power $\rho/S$ (with MRT and RZF, a zero column from an Rx
+    antenna with a zero channel gets none). User $u$ decodes its streams $W_u$ jointly, with the streams $W_{\bar u}$
+    of the other users as interference:
+
+    $$C_u = \log_2 \operatorname{det} \left( I + \frac{\rho}{S} \left( R_u + \frac{\rho}{S} H_u W_{\bar u}
+    W_{\bar u}^H H_u^H \right)^{-1} H_u W_u W_u^H H_u^H \right)$$
+
+  - ZF needs $S \le n_t$ and linearly independent rows of $H$ (with the rows scaled to unit norm, the smallest
+    eigenvalue of $H H^H$ above $10^{-12} S$); otherwise the slices of the group are NaN at that carrier, also where an
+    Rx antenna has a zero channel
+  - RZF also suppresses the interference between the streams of one Rx node, which decodes them jointly anyway; with
+    several Rx antennas per node, MRT can therefore give more at a low SNR
+  - An Rx node whose serving channel is zero at a carrier is left out there and gets the rate 0
+
+- **Non-finite values** in the channels are not checked; they give NaN in every rate that depends on them: in the
+  multi-user modes usually in all slices of the group, with `'steered'` also in those of the Rx nodes that its Tx node
+  interferes
 - **Precision:** computed in double precision; the frequency responses of `chan` in single precision
   ([[freq_response]])
 

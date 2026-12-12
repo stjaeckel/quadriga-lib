@@ -130,6 +130,20 @@ class test_case(unittest.TestCase):
         self.assertLess(aware[0, 0, 0], alone[0, 0, 0] - 1e-3)
         npt.assert_allclose(steered[0, 0, 0], alone[0, 0, 0], rtol=1e-10)  # The steered interferer misses Rx node 0
 
+    def test_linear(self):
+        # A user with two antennas and one with one antenna on a scaled identity: each stream gets rho / 3
+        a = 0.7e-6
+        hm = [np.array([[a, 0, 0], [0, a, 0]], dtype=complex), np.array([[0, 0, a]], dtype=complex)]
+        c1 = np.log2(1 + rho(30.0, self.B, 9.0) * a * a / 3)
+        for m in ("mrt", "zf", "rzf"):
+            self.check(self.f(hm, bandwidth=self.B, flags=m, tx_power_dBm=30), [2 * c1, c1], (1, 1, 2), 1e-10)
+        # Three single-antenna users at two Tx antennas: ZF cannot zero-force (NaN), MRT can be computed
+        ho = [np.array([[1.0, 0.2j]]), np.array([[0.3, 1.0]]), np.array([[1.0, -1.0]])]
+        self.assertTrue(np.all(np.isnan(self.f(ho, flags="zf"))))
+        self.assertTrue(np.all(np.isfinite(self.f(ho, flags="mrt"))))
+        with self.assertRaisesRegex(ValueError, "only one mode flag"):
+            self.f(hm, flags=["zf", "rzf"])
+
     def test_inputs_not_modified(self):
         c = [flat([[self.h, self.g]]), flat([[self.g, self.h]])]
         coeff = [x["coeff"][0].copy() for x in c]

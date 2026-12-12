@@ -74,6 +74,18 @@ alone = quadriga_lib.calc_capacity( {H0}, B, 'dpc', [], [], 30 );
 assertTrue( aware(1) > blind(1) + 1e-3 && aware(1) < alone - 1e-3 );
 assertElementsAlmostEqual( steered(1), alone, 'relative', 1e-10 );
 
+%% Linear precoders: a user with two antennas and one with one antenna on a scaled identity, rho / 3 per stream
+a = 0.7e-6;
+hl = { complex( a * [1, 0, 0; 0, 1, 0] ), complex( a * [0, 0, 1] ) };
+c1 = log2( 1 + rho(30, 9) * a^2 / 3 );
+rate = quadriga_lib.calc_capacity( hl, B, 'zf', [], [], 30 );
+assertElementsAlmostEqual( rate(:), [2 * c1; c1], 'relative', 1e-10 );
+rate = quadriga_lib.calc_capacity( hl, B, {'rzf', 'blind'}, [], [], 30 );
+assertElementsAlmostEqual( rate(:), [2 * c1; c1], 'relative', 1e-10 );
+ho = { complex( [1, 0.2j] ), complex( [0.3, 1] ), complex( [1, -1] ) };            % 3 streams at 2 Tx antennas
+assertTrue( all( isnan( quadriga_lib.calc_capacity( ho, [], 'zf' ) ) ) );
+assertTrue( all( isfinite( quadriga_lib.calc_capacity( ho, [], 'mrt' ) ) ) );
+
 %% Outputs: none
 quadriga_lib.calc_capacity( hm{1} );
 assertElementsAlmostEqual( ans, log2(11) * ones(4, 2), 'relative', 1e-10 ); %#ok<NOANS>

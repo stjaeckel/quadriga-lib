@@ -2,14 +2,15 @@
 // Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
-// Verification suite for quadriga_lib::calc_capacity (equal power, water-filling and DPC).
+// Verification suite for quadriga_lib::calc_capacity (equal power, water-filling, DPC and the linear precoders).
 //
 // Pins down: the SNR conventions (fixed SNR on channels normalized per Rx node and snapshot, actual SNR from the Tx
 // power, the bandwidth and the noise figure), the factor 1/n_tx of equal power, the side of the channel matrix, water-
 // filling, the interference of other Tx nodes (isotropic, interference-aware and "blind"), the slices and groups of
 // the five-row channel index, the two overloads and both precisions, parallel and serial runs, and the input validation;
 // DPC: the sum capacity, the shares in the encoding order, "blind" (BC covariances) and "steered" (the interferer's
-// DPC covariance).
+// DPC covariance); MRT, ZF and RZF: the precoders, the power per stream, joint decoding of the streams of an Rx node,
+// ZF that cannot zero-force (NaN), users with a zero channel, "steered" with the precoder covariance.
 // Oracles, independent of the function:
 //  - one-path (frequency-flat) channels, so that the normalization over the carriers is the plain mean of |h|^2
 //  - SISO: log2(1 + rho |h|^2 / (1 + sum rho' |g|^2)); orthogonal rows or columns (DFT): min(n_r, n_t) streams of
@@ -19,6 +20,10 @@
 //  - DPC: two single-antenna users in closed form (checked by brute force), the scalar broadcast channel, users with
 //    orthogonal channels (joint water-filling), single-user and cooperative water-filling as bounds, one user equals
 //    water-filling, a fixed overloaded group against an independent numpy reference run
+//  - linear precoders: orthogonal users (all modes equal DPC), one user (all equal MRT), ZF on a scaled identity, a
+//    draw of users with two antennas under interference against an independent numpy evaluation; the orderings
+//    ZF, MRT <= RZF on fixed draws from raw std::mt19937 output, which the numpy evaluation confirmed (they are not
+//    theorems), and linear <= DPC
 // Tolerances: closed forms 1e-10 relative (double, only rounding enters); comparisons through freq_response, which
 // computes in single precision, 1e-5 relative; float against double 1e-4 relative; DPC sums by its stop rule (below
 // the optimum by at most 1e-5 of it plus 1e-9 bit), DPC that converges in its first step (one user, orthogonal users,
@@ -721,6 +726,8 @@ TEST_CASE("calc_capacity - input validation")
     {
         CHECK_NOTHROW(calc_capacity(ch, {0.0}, 1e6, {"waterfill", "blind", "steered"}, ind, {3.0}));
         CHECK_NOTHROW(calc_capacity(ch, {0.0}, 1e6, {"dpc", "blind", "steered"}, ind, {3.0}));
+        for (const char *m : {"mrt", "zf", "rzf"})
+            CHECK_NOTHROW(calc_capacity(hm, 1e6, {m, "blind", "steered"}, ind, {3.0}));
         CHECK_NOTHROW(calc_capacity(hm, NAN, {}, ind, {-inf_cap}));
         CHECK_NOTHROW(calc_capacity(hm, 1e6, {}, ind, {}, {20.0, -inf_cap}, -3.0));
         CHECK_NOTHROW(calc_capacity(ch, {0.0}, 0.0, {}, {}, {}));
@@ -728,6 +735,10 @@ TEST_CASE("calc_capacity - input validation")
     SECTION("flags")
     {
         CHECK_THROWS_MATCHES(calc_capacity(hm, NAN, {"waterfill", "dpc"}), std::invalid_argument,
+                             Message("Input 'flags' can hold only one mode flag."));
+        CHECK_THROWS_MATCHES(calc_capacity(hm, NAN, {"zf", "rzf"}), std::invalid_argument,
+                             Message("Input 'flags' can hold only one mode flag."));
+        CHECK_THROWS_MATCHES(calc_capacity(hm, NAN, {"dpc", "mrt"}), std::invalid_argument,
                              Message("Input 'flags' can hold only one mode flag."));
         CHECK_THROWS_AS(calc_capacity(hm, NAN, {"dirty"}), std::invalid_argument);
         CHECK_THROWS_AS(calc_capacity(hm, NAN, {"waterfill", "waterfill"}), std::invalid_argument);
@@ -1109,36 +1120,313 @@ TEST_CASE("calc_capacity - DPC groups by frequency and steered covariances of se
         CHECK(cap_close(r(k, 0, 0), std::log2(1.0 + rho0 * std::norm(h0) / (1.0 + rho1 * t * t * pw[k])), 1e-10));
 }
 
-TEST_CASE("calc_capacity - steered interferers transmit with their DPC covariance")
+TEST_CASE("calc_capacity - steered interferers transmit with their group's covariance")
 {
     // Tx node 1 (2 antennas) serves Rx node 1 on its first antenna only, h = [s, 0]; its channel to Rx node 0, served by
     // Tx node 0, is g = [0, s]. With "steered", node 1 puts all power on antenna 0, which Rx node 0 does not receive;
-    // isotropic, it puts half its power on antenna 1. With h = [0, s], the steered beam hits Rx node 0 fully.
+    // isotropic, it puts half its power on antenna 1. With h = [0, s], the steered beam hits Rx node 0 fully. The same
+    // holds for DPC and the three linear precoders, which all beam to the single user.
     const double B = 1e6, NF = 9.0, rho0 = cap_rho(30.0, B, NF), rho1 = cap_rho(33.0, B, NF);
     const cx h0 = std::polar(1e-6, 0.5), s = std::polar(0.8e-6, -0.3);
     const arma::umat ind = cap_ind({{0, 0, 0, 0, 0}, {1, 0, 0, 0, 0}, {1, 1, 0, 0, 1}});
     const arma::cx_mat g = arma::cx_mat({{cx(0.0), s}});
+    const double alone = std::log2(1.0 + rho0 * std::norm(h0));
+    const double iso = std::log2(1.0 + rho0 * std::norm(h0) / (1.0 + rho1 * std::norm(s) / 2.0));
+    const double full = std::log2(1.0 + rho0 * std::norm(h0) / (1.0 + rho1 * std::norm(s)));
     for (const bool aligned : {false, true})
     {
         const arma::cx_mat h1 = aligned ? arma::cx_mat({{cx(0.0), s}}) : arma::cx_mat({{s, cx(0.0)}});
         const std::vector<chan_t> ch = {cap_flat({cap_scalar(h0)}), cap_flat({g}), cap_flat({h1})};
-        const double alone = std::log2(1.0 + rho0 * std::norm(h0));
-        const double iso = std::log2(1.0 + rho0 * std::norm(h0) / (1.0 + rho1 * std::norm(s) / 2.0));
-        const double full = std::log2(1.0 + rho0 * std::norm(h0) / (1.0 + rho1 * std::norm(s)));
-        for (const bool blind : {false, true})
-        {
-            std::vector<std::string> f = {"dpc"};
-            if (blind)
-                f.push_back("blind");
-            const arma::cube r_iso = cap_rate(ch, 2, B, quadriga_lib::flag_list(f), ind, {}, {30.0, 33.0}, NF);
-            f.push_back("steered");
-            const arma::cube r_st = cap_rate(ch, 2, B, quadriga_lib::flag_list(f), ind, {}, {30.0, 33.0}, NF);
-            for (arma::uword k = 0; k < 2; ++k)
+        for (const char *mode : {"dpc", "mrt", "zf", "rzf"})
+            for (const bool blind : {false, true})
             {
-                CHECK(cap_close(r_iso(k, 0, 0), iso, 1e-10));
-                CHECK(cap_close(r_st(k, 0, 0), aligned ? full : alone, 1e-10));
-                CHECK(cap_close(r_st(k, 0, 1), std::log2(1.0 + rho1 * std::norm(s)), 1e-10));
+                std::vector<std::string> f = {mode};
+                if (blind)
+                    f.push_back("blind");
+                const arma::cube r_iso = cap_rate(ch, 2, B, quadriga_lib::flag_list(f), ind, {}, {30.0, 33.0}, NF);
+                f.push_back("steered");
+                const arma::cube r_st = cap_rate(ch, 2, B, quadriga_lib::flag_list(f), ind, {}, {30.0, 33.0}, NF);
+                for (arma::uword k = 0; k < 2; ++k)
+                {
+                    CHECK(cap_close(r_iso(k, 0, 0), iso, 1e-10));
+                    CHECK(cap_close(r_st(k, 0, 0), aligned ? full : alone, 1e-10));
+                    CHECK(cap_close(r_st(k, 0, 1), std::log2(1.0 + rho1 * std::norm(s)), 1e-10));
+                }
+            }
+    }
+
+    // Tx node 1 serves three single-antenna Rx nodes with its two antennas, so it cannot zero-force: ZF gives NaN in
+    // their slices, and with "steered" the node interferes with equal power; MRT steers away from Rx node 0
+    const std::vector<chan_t> ch3 = {cap_flat({cap_scalar(h0)}), cap_flat({g}), cap_flat({arma::cx_mat({{s, cx(0.0)}})}),
+                                     cap_flat({arma::cx_mat({{s, cx(0.0)}})}), cap_flat({arma::cx_mat({{s, cx(0.0)}})})};
+    const arma::umat ind3 = cap_ind({{0, 0, 0, 0, 0}, {1, 0, 0, 0, 0}, {1, 1, 0, 0, 1}, {1, 2, 0, 0, 1}, {1, 3, 0, 0, 1}});
+    const arma::cube zf = quadriga_lib::calc_capacity(cap_hm(ch3, 1), B, {"zf", "steered"}, ind3, {}, {30.0, 33.0}, NF);
+    REQUIRE(arma::size(zf) == arma::size(1, 1, 4));
+    CHECK(cap_close(zf(0, 0, 0), iso, 1e-10));
+    for (arma::uword i = 1; i < 4; ++i)
+        CHECK(std::isnan(zf(0, 0, i)));
+    const arma::cube mrt = quadriga_lib::calc_capacity(cap_hm(ch3, 1), B, {"mrt", "steered"}, ind3, {}, {30.0, 33.0}, NF);
+    CHECK(cap_close(mrt(0, 0, 0), alone, 1e-10));
+
+    // Tx node 1 with 3 antennas serves two Rx nodes on its antennas 0 and 1 with equal gains: steered, it puts half its
+    // power on each of them (all modes), and Rx node 0 receives antenna 1 by g = [0, s, 0]; isotropic, a third
+    const arma::cx_mat g3 = arma::cx_mat({{cx(0.0), s, cx(0.0)}});
+    const std::vector<chan_t> ch2 = {cap_flat({cap_scalar(h0)}), cap_flat({g3}), cap_flat({arma::cx_mat({{s, cx(0.0), cx(0.0)}})}),
+                                     cap_flat({arma::cx_mat({{cx(0.0), s, cx(0.0)}})})};
+    const arma::umat ind2 = cap_ind({{0, 0, 0, 0, 0}, {1, 0, 0, 0, 0}, {1, 1, 0, 0, 1}, {1, 2, 0, 0, 1}});
+    const double half = std::log2(1.0 + rho0 * std::norm(h0) / (1.0 + rho1 * std::norm(s) / 2.0));
+    const double third = std::log2(1.0 + rho0 * std::norm(h0) / (1.0 + rho1 * std::norm(s) / 3.0));
+    std::vector<std::vector<arma::cx_cube>> hn = cap_hm(ch2, 1);
+    hn[3][0](0, 1, 0) = cx(nan_cap, 0.0); // NaN in a serving channel of Tx node 1
+    for (const char *mode : {"dpc", "mrt", "zf", "rzf"})
+    {
+        CHECK(cap_close(quadriga_lib::calc_capacity(cap_hm(ch2, 1), B, {mode, "steered"}, ind2, {}, {30.0, 33.0}, NF)(0, 0, 0), half, 1e-10));
+        CHECK(cap_close(quadriga_lib::calc_capacity(cap_hm(ch2, 1), B, {mode}, ind2, {}, {30.0, 33.0}, NF)(0, 0, 0), third, 1e-10));
+        // The NaN reaches Rx node 0 only through the steered covariance of Tx node 1
+        CHECK(std::isnan(quadriga_lib::calc_capacity(hn, B, {mode, "steered"}, ind2, {}, {30.0, 33.0}, NF)(0, 0, 0)));
+        CHECK(cap_close(quadriga_lib::calc_capacity(hn, B, {mode}, ind2, {}, {30.0, 33.0}, NF)(0, 0, 0), third, 1e-10));
+    }
+}
+
+namespace
+{
+    // Matrix [n_r, n_t] with entries uniform in [-0.5, 0.5) + j [-0.5, 0.5) times 'scale', from raw std::mt19937 output
+    // in the order of the elements (the same draws on all platforms, so that an independent evaluation can check them)
+    arma::cx_mat cap_raw(arma::uword n_r, arma::uword n_t, std::mt19937 &gen, double scale = 1.0)
+    {
+        arma::cx_mat H(n_r, n_t);
+        for (auto &x : H)
+        {
+            const double re = double(gen()) / 4294967296.0 - 0.5;
+            const double im = double(gen()) / 4294967296.0 - 0.5;
+            x = scale * cx(re, im);
+        }
+        return H;
+    }
+
+    // Users with one carrier each, as frequency responses
+    std::vector<std::vector<arma::cx_cube>> cap_users(const std::vector<arma::cx_mat> &H)
+    {
+        std::vector<std::vector<arma::cx_cube>> hm;
+        for (const auto &x : H)
+            hm.push_back({cap_flat_h({x}, 1)});
+        return hm;
+    }
+} // namespace
+
+TEST_CASE("calc_capacity - linear precoders in closed form")
+{
+    // Orthogonal single-antenna users at a fixed SNR (each normalized to |h|^2 = n_t): every mode sends each user its
+    // own beam with the power rho / K, as DPC does: log2(1 + rho n_t / K)
+    const double r7 = std::pow(10.0, 0.7);
+    const std::vector<chan_t> orth = {cap_flat({arma::cx_mat({{cx(2.0), cx(2.0), cx(0.0), cx(0.0)}})}),
+                                      cap_flat({arma::cx_mat({{cx(0.0, 0.5), cx(0.0, -0.5), cx(0.0), cx(0.0)}})}),
+                                      cap_flat({arma::cx_mat({{cx(0.0), cx(0.0), cx(0.3, 0.4), cx(-0.3, -0.4)}})})};
+    for (const char *mode : {"dpc", "mrt", "zf", "rzf"})
+    {
+        const arma::cube r = cap_rate(orth, 3, 1e6, {mode}, {}, {7.0}, {});
+        REQUIRE(arma::size(r) == arma::size(3, 1, 3));
+        CHECK(arma::approx_equal(r, arma::cube(3, 1, 3, arma::fill::value(std::log2(1.0 + r7 * 4.0 / 3.0))), "reldiff", 1e-10));
+    }
+
+    // One single-antenna user in actual mode: all precoders beam to it with the full power, log2(1 + rho |h|^2)
+    const double B = 1e6, NF = 9.0, rho = cap_rho(30.0, B, NF);
+    const arma::cx_mat h = 1e-6 * arma::cx_mat({{cx(0.3, -0.4), cx(-0.8, 0.1), cx(0.5, 0.6)}});
+    for (const char *mode : {"mrt", "zf", "rzf"})
+        CHECK(cap_close(cap_rate({cap_flat({h})}, 2, B, {mode}, {}, {}, {30.0}, NF)(1, 0, 0),
+                        std::log2(1.0 + rho * arma::accu(arma::square(arma::abs(h)))), 1e-10));
+
+    // A user with two antennas and one with one antenna on the scaled identity a I [3, 3] in actual mode: each of the
+    // S = 3 streams reaches its antenna only, with the power rho / S: 2 log2(1 + rho a^2 / 3) and log2(1 + rho a^2 / 3)
+    const double a = 0.7e-6, c1 = std::log2(1.0 + rho * a * a / 3.0);
+    const std::vector<chan_t> id = {cap_flat({arma::cx_mat({{cx(a), cx(0.0), cx(0.0)}, {cx(0.0), cx(a), cx(0.0)}})}),
+                                    cap_flat({arma::cx_mat({{cx(0.0), cx(0.0), cx(a)}})})};
+    for (const char *mode : {"mrt", "zf", "rzf"})
+    {
+        const arma::cube r = cap_rate(id, 2, B, {mode}, {}, {}, {30.0}, NF);
+        REQUIRE(arma::size(r) == arma::size(2, 1, 2));
+        for (arma::uword k = 0; k < 2; ++k)
+        {
+            CHECK(cap_close(r(k, 0, 0), 2.0 * c1, 1e-10));
+            CHECK(cap_close(r(k, 0, 1), c1, 1e-10));
+        }
+    }
+}
+
+TEST_CASE("calc_capacity - linear precoders of two cells against a reference run")
+{
+    // Tx node 0 (6 antennas) serves Rx nodes 0 and 1 (2 antennas each), Tx node 1 (2 antennas) Rx nodes 2 and 3 (2 and
+    // 1 antennas: 3 streams, so ZF gives NaN there and RZF takes its form with fewer Tx antennas than streams); each Rx
+    // node also receives the other Tx node; actual mode. In a second draw, Rx node 2 has one antenna, so that both cells
+    // can zero-force. Reference: an independent numpy evaluation (ZF by the pseudo-inverse, RZF with S / rho), with
+    // isotropic interferers and with "steered" ones that transmit (rho / S) W W^H, or isotropically where ZF fails.
+    // "blind" has no effect on the linear precoders.
+    const double nan = nan_cap;
+    const double ref_a[3][2][4] = {{{2.3309182847915064, 2.51234249023827, 2.770721938813683, 1.1727061095382165},
+                                    {2.2086251163877115, 2.5933056304802253, 2.696061947276874, 1.315739576017}},
+                                   {{3.6264594995755406, 3.2581700474330493, nan, nan},
+                                    {3.6264594995755406, 3.2581700474330493, nan, nan}},
+                                   {{3.7273791843226567, 3.4239855013480023, 3.5410707599996583, 1.2858283495927298},
+                                    {3.795020707651644, 3.611370606847146, 3.7796895969996163, 1.4845314295537833}}};
+    const double ref_b[3][2][4] = {{{4.0959431226952, 2.567764153995344, 1.0921028933775334, 1.0627634820394176},
+                                    {3.939841851403818, 2.965429569104572, 1.0993237638161144, 0.980254106224776}},
+                                   {{5.099658133839474, 2.9175373939601816, 1.3628660659957195, 1.228011135091458},
+                                    {5.678697118349946, 3.0039861150897584, 1.139765219972909, 1.2744718546047915}},
+                                   {{5.316297024912708, 3.532091723012545, 1.4682400917509422, 1.3191744257212483},
+                                    {5.816223020685793, 3.589231718792626, 1.2508735480151127, 1.35420206277171}}};
+    const char *modes[3] = {"mrt", "zf", "rzf"};
+    for (const bool second : {false, true})
+    {
+        std::mt19937 gen(second ? 72 : 71);
+        const arma::uword n_t[2] = {6, 2}, n_r[4] = {2, 2, second ? 1u : 2u, 1}, serv[4] = {0, 0, 1, 1};
+        std::vector<std::vector<arma::cx_cube>> hm;
+        std::vector<std::vector<arma::uword>> cols;
+        for (arma::uword u = 0; u < 4; ++u)
+            for (arma::uword b = 0; b < 2; ++b)
+            {
+                hm.push_back({cap_flat_h({cap_raw(n_r[u], n_t[b], gen, serv[u] == b ? 2e-6 : 1e-6)}, 2)});
+                cols.push_back({b, u, 0, 0, serv[u]});
+            }
+        const arma::umat ind = cap_ind(cols);
+        for (int m = 0; m < 3; ++m)
+            for (const bool steered : {false, true})
+            {
+                const quadriga_lib::flag_list f = steered ? quadriga_lib::flag_list({modes[m], "steered"}) : quadriga_lib::flag_list(modes[m]);
+                const arma::cube r = quadriga_lib::calc_capacity(hm, 1e6, f, ind, {}, {30.0, 33.0}, 9.0);
+                REQUIRE(arma::size(r) == arma::size(2, 1, 4));
+                for (arma::uword k = 0; k < 2; ++k)
+                    for (arma::uword u = 0; u < 4; ++u)
+                    {
+                        const double x = second ? ref_b[m][steered][u] : ref_a[m][steered][u];
+                        CHECK((std::isnan(x) ? std::isnan(r(k, 0, u)) : cap_close(r(k, 0, u), x, 1e-9)));
+                    }
+                const quadriga_lib::flag_list fb = steered ? quadriga_lib::flag_list({modes[m], "steered", "blind"}) : quadriga_lib::flag_list({modes[m], "blind"});
+                arma::cube rb = quadriga_lib::calc_capacity(hm, 1e6, fb, ind, {}, {30.0, 33.0}, 9.0), rn = r;
+                rb.replace(arma::datum::nan, -1.0), rn.replace(arma::datum::nan, -1.0);
+                CHECK(arma::approx_equal(rb, rn, "reldiff", 1e-14));
+            }
+    }
+}
+
+TEST_CASE("calc_capacity - linear precoders against each other and against DPC")
+{
+    // Single-antenna users at a fixed SNR: RZF >= ZF and RZF >= MRT on these draws (no theorem; the independent numpy
+    // evaluation gives the smallest margin, 5e-6 of the RZF rate, for ZF at 30 dB)
+    std::mt19937 gen(31);
+    for (const auto &kt : std::vector<std::pair<arma::uword, arma::uword>>{{4, 4}, {4, 8}, {3, 6}})
+        for (int d = 0; d < 2; ++d)
+        {
+            std::vector<arma::cx_mat> H;
+            for (arma::uword u = 0; u < kt.first; ++u)
+                H.push_back(cap_raw(1, kt.second, gen));
+            for (const double snr : {-10.0, 0.0, 10.0, 20.0, 30.0})
+            {
+                const double mrt = arma::accu(quadriga_lib::calc_capacity(cap_users(H), NAN, {"mrt"}, {}, {snr}));
+                const double zf = arma::accu(quadriga_lib::calc_capacity(cap_users(H), NAN, {"zf"}, {}, {snr}));
+                const double rzf = arma::accu(quadriga_lib::calc_capacity(cap_users(H), NAN, {"rzf"}, {}, {snr}));
+                CHECK(zf <= rzf * (1.0 + 1e-10));
+                CHECK(mrt <= rzf * (1.0 + 1e-10));
+            }
+        }
+
+    // No linear precoder exceeds the DPC sum capacity, which its stop rule puts at most 1e-5 C + 1e-9 bit below the
+    // optimum; users with one and two antennas, also more streams than Tx antennas (ZF gives NaN there)
+    std::mt19937 gen2(32);
+    for (const auto &s : std::vector<std::vector<arma::uword>>{{2, 2, 4}, {3, 2, 8}, {4, 1, 4}, {3, 2, 3}})
+    {
+        std::vector<arma::cx_mat> H;
+        for (arma::uword u = 0; u < s[0]; ++u)
+            H.push_back(cap_raw(s[1], s[2], gen2));
+        for (const double snr : {0.0, 20.0})
+        {
+            const double C = arma::accu(quadriga_lib::calc_capacity(cap_users(H), NAN, {"dpc"}, {}, {snr}));
+            for (const char *mode : {"mrt", "zf", "rzf"})
+            {
+                const double r = arma::accu(quadriga_lib::calc_capacity(cap_users(H), NAN, {mode}, {}, {snr}));
+                if (std::string(mode) == "zf" && s[0] * s[1] > s[2])
+                    CHECK(std::isnan(r));
+                else
+                    CHECK(r <= (C + 1e-9) / (1.0 - 1e-5));
             }
         }
     }
+
+    // RZF approaches ZF at a high and MRT at a low SNR: within 1 % at 40 dB and -30 dB on a well-conditioned draw of 4
+    // single-antenna users at 8 Tx antennas (numpy: 5.9e-6 and 8.2e-7)
+    std::mt19937 gen3(41);
+    std::vector<arma::cx_mat> H;
+    for (int u = 0; u < 4; ++u)
+        H.push_back(cap_raw(1, 8, gen3));
+    auto sum = [&](const char *mode, double snr)
+    { return arma::accu(quadriga_lib::calc_capacity(cap_users(H), NAN, {mode}, {}, {snr})); };
+    CHECK(std::abs(sum("rzf", 40.0) / sum("zf", 40.0) - 1.0) <= 0.01);
+    CHECK(std::abs(sum("rzf", -30.0) / sum("mrt", -30.0) - 1.0) <= 0.01);
+}
+
+TEST_CASE("calc_capacity - linear precoders with too many streams, equal users and zero channels")
+{
+    // ZF cannot zero-force 3 streams with 2 Tx antennas, nor two users with the same channel: NaN for ZF only
+    std::mt19937 gen(61);
+    const std::vector<arma::cx_mat> over = {cap_raw(1, 2, gen), cap_raw(1, 2, gen), cap_raw(1, 2, gen)};
+    const arma::cx_mat h = cap_raw(1, 4, gen);
+    const std::vector<arma::cx_mat> same = {h, cap_raw(1, 4, gen), h};
+    for (const auto &H : {over, same})
+        for (const char *mode : {"mrt", "zf", "rzf"})
+        {
+            const arma::cube r = quadriga_lib::calc_capacity(cap_users(H), NAN, {mode}, {}, {10.0});
+            REQUIRE(r.n_elem == 3);
+            for (arma::uword u = 0; u < 3; ++u)
+                CHECK(std::isnan(r[u]) == (std::string(mode) == "zf"));
+        }
+
+    // A user whose channel is zero at carrier 1 is left out there with rate 0; the others get what they get without it
+    std::vector<std::vector<arma::cx_cube>> hm;
+    for (int u = 0; u < 3; ++u)
+    {
+        arma::cx_cube c(1, 4, 2);
+        c.slice(0) = cap_raw(1, 4, gen, 1e-6), c.slice(1) = cap_raw(1, 4, gen, 1e-6);
+        hm.push_back({c});
+    }
+    hm[1][0].slice(1).zeros();
+    const std::vector<std::vector<arma::cx_cube>> two = {hm[0], hm[2]};
+    for (const char *mode : {"mrt", "zf", "rzf"})
+    {
+        const arma::cube r = quadriga_lib::calc_capacity(hm, 1e6, {mode}, {}, {}, {30.0});
+        const arma::cube r2 = quadriga_lib::calc_capacity(two, 1e6, {mode}, {}, {}, {30.0});
+        CHECK(r(1, 0, 1) == 0.0);
+        CHECK(r(0, 0, 1) > 0.0);
+        CHECK(cap_close(r(1, 0, 0), r2(1, 0, 0), 1e-12));
+        CHECK(cap_close(r(1, 0, 2), r2(1, 0, 1), 1e-12));
+    }
+
+    // An Rx antenna with a zero channel: its MRT or RZF column is zero and keeps its power rho / S unused, so the rates
+    // equal those without that antenna at the power (S - 1) / S (no interference: the antenna receives nothing);
+    // ZF cannot zero-force
+    const arma::cx_mat Hz = arma::join_cols(cap_raw(1, 4, gen, 1e-6), arma::cx_mat(1, 4, arma::fill::zeros));
+    const std::vector<arma::cx_mat> with = {cap_raw(2, 4, gen, 1e-6), Hz}, without = {with[0], arma::cx_mat(Hz.row(0))};
+    for (const char *mode : {"mrt", "zf", "rzf"})
+    {
+        const arma::cube r = quadriga_lib::calc_capacity(cap_users(with), 1e6, {mode}, {}, {}, {30.0});
+        const arma::cube r2 = quadriga_lib::calc_capacity(cap_users(without), 1e6, {mode}, {}, {}, {30.0 + 10.0 * std::log10(0.75)});
+        if (std::string(mode) == "zf")
+            CHECK(r.has_nan());
+        else
+            CHECK(arma::approx_equal(r, r2, "reldiff", 1e-10));
+    }
+
+    // ZF on two single-antenna users h_1 = [1, 0] and h_2 = [1, e] / g (unit-norm rows: smallest eigenvalue of H H^H
+    // about e^2 / 4 of its trace, 1e-10 and 1e-14 here): zero-forcing at e = 2e-5, NaN at e = 2e-7, also when user 2 is
+    // 125 dB weaker. The bound 1e-4 allows for the rounding of a solve with the condition number 4e10.
+    for (const double e : {2e-5, 2e-7})
+        for (const double g : {1.0, std::pow(10.0, 6.25)})
+        {
+            const std::vector<arma::cx_mat> H2 = {1e-6 * arma::cx_mat({{cx(1.0), cx(0.0)}}), 1e-6 / g * arma::cx_mat({{cx(1.0), cx(e)}})};
+            const arma::cube r = quadriga_lib::calc_capacity(cap_users(H2), 1e6, {"zf"}, {}, {}, {46.0});
+            CHECK(r.has_nan() == (e < 1e-6));
+            if (e > 1e-6) // Zero-forcing costs the factor e^2 / (1 + e^2) in power at user 1
+            {
+                const double rho = cap_rho(46.0, 1e6, 9.0);
+                CHECK(std::abs(r[0] / std::log2(1.0 + rho * 1e-12 / 2.0 * e * e / (1.0 + e * e)) - 1.0) <= 1e-4);
+            }
+        }
 }

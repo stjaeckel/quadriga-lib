@@ -23,7 +23,7 @@ namespace
     constexpr double qd_cap_nan = std::numeric_limits<double>::quiet_NaN();
 
     // Mode flags; a call takes at most one
-    const std::vector<std::string> qd_cap_modes = {"waterfill", "dpc"};
+    const std::vector<std::string> qd_cap_modes = {"waterfill", "dpc", "mrt", "zf", "rzf"};
 
     // Cholesky factor of the Hermitian positive definite matrix A [n, n] in place (lower triangle, A = L L^H; the upper
     // triangle is left as it was). Returns log2 det A, or NaN if A is not positive definite or not finite.
@@ -368,6 +368,61 @@ namespace
         return P;
     }
 
+    // Linear precoder of a group: the users' channels H_u [n_r,u, n_t] with the SNR included, stacked to H [S, n_t]
+    // with S = sum n_r,u streams. MRT: W = H^H; ZF: W = H^H (H H^H)^-1; RZF: W = H^H (H H^H + S I)^-1 (Bjoernson et
+    // al. 2017, eq. (4.9), with the SNR in H). The columns are scaled to the norm 1 / sqrt(S), the power 1/S per
+    // stream; zero columns stay zero. ZF works on the rows of H scaled to unit norm, which leaves its scaled columns
+    // as they are and makes the test independent of the path gains. Returns W [n_t, S]: NaN if H is not finite or the
+    // solve fails, empty where ZF cannot zero-force (S > n_t or the smallest eigenvalue of H H^H at most 1e-12 times
+    // its trace). mode: 1 = MRT, 2 = ZF, 3 = RZF
+    arma::cx_mat qd_cap_precoder(const std::vector<arma::cx_mat> &H_in, int mode)
+    {
+        arma::cx_mat H;
+        for (const auto &x : H_in)
+            H = arma::join_cols(H, x);
+        const arma::uword S = H.n_rows, n_t = H.n_cols;
+        if (!H.is_finite())
+            return arma::cx_mat(n_t, S, arma::fill::value(qd_cxd(qd_cap_nan)));
+        if (mode == 2 && S > n_t)
+            return arma::cx_mat();
+        if (mode == 2)
+            for (arma::uword i = 0; i < S; ++i)
+            {
+                const double n = arma::norm(H.row(i));
+                if (n > 0.0)
+                    H.row(i) /= n;
+            }
+        arma::cx_mat W = H.t();
+        if (mode != 1) // Solve with the smaller Gram matrix: H^H (H H^H + a I)^-1 = (H^H H + a I)^-1 H^H
+        {
+            arma::cx_mat A;
+            const double trace = qd_cap_gram(H, A);
+            if (mode == 2 && !(qd_cap_eig(A).min() > 1e-12 * trace))
+                return arma::cx_mat();
+            if (mode == 3)
+                A.diag() += double(S);
+            if (std::isnan(qd_cap_chol(A))) // Rounding, e.g. RZF of nearly equal channels at an extreme SNR
+                return W.fill(qd_cap_nan);
+            if (S <= n_t)
+            {
+                qd_cap_solve(A, H);
+                qd_cap_solve_h(A, H);
+                W = H.t();
+            }
+            else
+            {
+                qd_cap_solve(A, W);
+                qd_cap_solve_h(A, W);
+            }
+        }
+        for (arma::uword j = 0; j < S; ++j)
+        {
+            const double n = arma::norm(W.col(j));
+            W.col(j) *= (n > 0.0) ? 1.0 / (n * std::sqrt(double(S))) : 0.0;
+        }
+        return W;
+    }
+
     // Capacity of one served Rx node in [bit/s/Hz] alone with full power (single-link modes): H [n_r, n_t] is the
     // serving channel with the SNR of its Tx node included, R [n_r, n_r] the covariance of the noise and the
     // interference (empty: no interference, R = I). H is changed.
@@ -422,6 +477,7 @@ namespace
         arma::uvec tx_group;                               // Per channel: group of its Tx node at its frequency or none
         arma::vec rho;                                     // Per channel: SNR of its Tx node, total Tx power over noise
         bool fixed = true, waterfill = false, dpc = false, blind = false, steered = false;
+        int linear = 0; // Linear precoder: 0 = none, 1 = "mrt", 2 = "zf", 3 = "rzf"
     };
 
     // Checks the inputs and builds the plan; n_rx and n_tx per channel
@@ -430,7 +486,7 @@ namespace
                                  const quadriga_lib::double_list &snr_dB_in,
                                  const quadriga_lib::double_list &tx_power_dBm_in, double noise_figure_dB)
     {
-        flags.check({"waterfill", "dpc", "blind", "steered"});
+        flags.check({"waterfill", "dpc", "mrt", "zf", "rzf", "blind", "steered"});
         int n_mode = 0;
         for (const auto &m : qd_cap_modes)
             n_mode += flags.has(m) ? 1 : 0;
@@ -462,6 +518,7 @@ namespace
         qd_cap_plan pl;
         pl.fixed = fixed, pl.waterfill = flags.has("waterfill"), pl.dpc = flags.has("dpc");
         pl.blind = flags.has("blind"), pl.steered = flags.has("steered");
+        pl.linear = flags.has("mrt") ? 1 : (flags.has("zf") ? 2 : (flags.has("rzf") ? 3 : 0));
         pl.n_rx = n_rx, pl.n_tx = n_tx;
         pl.tx = ind ? arma::uvec(chan_ind.row(0).t()) : arma::uvec(n_channel, arma::fill::zeros);
         auto rx = [&](arma::uword c) { return ind ? chan_ind(1, c) : c; };
@@ -554,7 +611,7 @@ namespace
     double qd_cap_steer_bytes(const qd_cap_plan &pl)
     {
         double bytes = 0.0;
-        if (pl.dpc && pl.steered)
+        if ((pl.dpc || pl.linear != 0) && pl.steered)
             for (const auto &g : pl.groups)
                 bytes += std::pow(double(pl.n_tx[pl.serving[g[0]]]), 2.0) * double(sizeof(qd_cxd));
         return bytes;
@@ -577,10 +634,11 @@ namespace
             return H;
         };
 
-        // With "steered" in the multi-user modes: the covariance of the BC signal of each group at each carrier of the
-        // block, [n_t, n_t] with the trace 1 (the SNR is in the channels); empty: the Tx node interferes isotropically
+        // With "steered" in the multi-user modes: the covariance of the signal of each group at each carrier of the
+        // block, [n_t, n_t] with the trace 1 or less (the SNR is in the channels); empty: the Tx node interferes
+        // isotropically
         const arma::uword n_group = pl.groups.size();
-        std::vector<arma::cx_mat> steer((pl.dpc && pl.steered) ? n_group * n_k : 0);
+        std::vector<arma::cx_mat> steer(((pl.dpc || pl.linear != 0) && pl.steered) ? n_group * n_k : 0);
 
         // Covariance of the noise and the interference at slice s and carrier k, R = I + sum G P G^H with P = I / n_t
         // (isotropic) or the covariance of the interferer's group; empty if no interferer transmits
@@ -603,15 +661,21 @@ namespace
             return R;
         };
 
-        // Served users of group g with a non-zero amplitude and antennas: their slices and channels at carrier k; the
-        // rate of the others is 0
+        // Served users of group g with a non-zero amplitude, antennas and a non-zero channel at carrier k: their slices
+        // and channels; the rate of the others is 0
         auto users = [&](arma::uword g, arma::uword k, std::vector<arma::uword> &slices, std::vector<arma::cx_mat> &H)
         {
             for (const arma::uword s : pl.groups[g])
-                if (amp[pl.serving[s]] == 0.0 || pl.n_rx[pl.serving[s]] == 0 || pl.n_tx[pl.serving[s]] == 0)
-                    rate(k_out + k, i_snap, s) = 0.0; // Tx node off, rho = 0, zero channel with fixed SNR, no antennas
+            {
+                // Tx node off, rho = 0, zero channel with fixed SNR, no antennas, zero channel at this carrier
+                arma::cx_mat x;
+                if (amp[pl.serving[s]] != 0.0 && pl.n_rx[pl.serving[s]] != 0 && pl.n_tx[pl.serving[s]] != 0)
+                    x = get(pl.serving[s], k);
+                if (x.is_empty() || x.is_zero())
+                    rate(k_out + k, i_snap, s) = 0.0;
                 else
-                    slices.push_back(s), H.push_back(get(pl.serving[s], k));
+                    slices.push_back(s), H.push_back(x);
+            }
         };
 
         // DPC without knowledge of the interference: the BC covariances; false if a value is not finite
@@ -624,7 +688,7 @@ namespace
             return true;
         };
 
-        // Pass 1 of "steered": the BC covariance of group g at carrier k
+        // Pass 1 of "steered": the covariance of group g at carrier k, BC (DPC) or W W^H (linear precoders)
         auto run_steer = [&](arma::uword g, arma::uword k)
         {
             std::vector<arma::uword> slices;
@@ -634,7 +698,14 @@ namespace
                 return;
             const arma::uword n_t = H[0].n_cols;
             arma::cx_mat P_sum(n_t, n_t, arma::fill::zeros);
-            if (dpc_bc(H, P))
+            if (pl.linear != 0)
+            {
+                const arma::cx_mat W = qd_cap_precoder(H, pl.linear);
+                if (W.is_empty()) // ZF cannot zero-force: the node interferes with equal power
+                    return;
+                P_sum = W * W.t();
+            }
+            else if (dpc_bc(H, P))
                 for (const auto &x : P)
                     P_sum += x;
             else
@@ -690,11 +761,44 @@ namespace
                 rate(k_out + k, i_snap, slices[u]) = r[u];
         };
 
+        // Linear precoder rates of group g at carrier k: user u receives B = H_u W and decodes its own streams jointly,
+        // log2 det(Z + B_own B_own^H) - log2 det Z with Z = R_u + B_other B_other^H
+        auto run_linear = [&](arma::uword g, arma::uword k)
+        {
+            std::vector<arma::uword> slices;
+            std::vector<arma::cx_mat> H;
+            users(g, k, slices, H);
+            if (H.empty())
+                return;
+            const arma::cx_mat W = qd_cap_precoder(H, pl.linear);
+            arma::uword i = 0; // First stream of user u
+            for (arma::uword u = 0; u < H.size(); ++u)
+            {
+                const arma::uword n_r = H[u].n_rows;
+                double r = qd_cap_nan; // ZF cannot zero-force
+                if (!W.is_empty())
+                {
+                    arma::cx_mat B = H[u] * W, Z = interference(slices[u], k);
+                    if (Z.is_empty())
+                        Z.eye(n_r, n_r);
+                    const arma::cx_mat own = B.cols(i, i + n_r - 1);
+                    B.cols(i, i + n_r - 1).zeros();
+                    Z += B * B.t();
+                    arma::cx_mat Z2 = Z + own * own.t();
+                    r = qd_cap_chol(Z2) - qd_cap_chol(Z);
+                }
+                rate(k_out + k, i_snap, slices[u]) = r;
+                i += n_r;
+            }
+        };
+
         // Rate of one group at one carrier; each served Rx node alone in the single-link modes
         auto run = [&](arma::uword g, arma::uword k)
         {
             if (pl.dpc)
                 return run_dpc(g, k);
+            if (pl.linear != 0)
+                return run_linear(g, k);
             for (const arma::uword s : pl.groups[g])
             {
                 const arma::uword c = pl.serving[s];
@@ -748,8 +852,10 @@ Calculate the capacity or rate of each served Rx node of a downlink per carrier 
 - For each Rx node (a UT) that a Tx node serves, the function computes how many bit/s/Hz the MIMO downlink can carry at
   each carrier and snapshot, in the chosen mode. The inputs are downlink channels with their index, as the
   channel functions return them, or frequency responses, e.g. measured ones. The index names the serving Tx node of
-  each Rx node; the channels of the other Tx nodes to that Rx node at the same frequency are interference. The mean
-  over the carriers and snapshots is the ergodic capacity, a percentile of it an outage capacity.
+  each Rx node; the channels of the other Tx nodes to that Rx node at the same frequency are interference. The
+  single-link modes (equal power, water-filling) give each Rx node the capacity of its own link; the multi-user modes
+  (DPC, linear precoders) serve the Rx nodes of one Tx node at one frequency together, as a group. The mean over the
+  carriers and snapshots is the ergodic capacity, a percentile of it an outage capacity.
 
 ## Declarations:
 ```
@@ -783,19 +889,22 @@ arma::Cube<dtype> quadriga_lib::calc_capacity(
   [[freq_response]]; `[n_carrier]`
 - **`bandwidth`** — Bandwidth in Hz, finite and >= 0; with `tx_power_dBm` also the noise bandwidth, then positive;
   with `hmat`, unused for a fixed SNR
-- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none (equal
-  power):
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); at most one mode flag;
+  default: none (equal power):
   - `"waterfill"`: water-filling over the eigenmodes of the channel
   - `"dpc"`: dirty-paper coding (DPC), the sum capacity of each group of Rx nodes, shared by them
+  - `"mrt"`, `"zf"`, `"rzf"`: linear precoding of each group by maximum ratio transmission, zero forcing or
+    regularized zero forcing; each Rx node gets the rate of its own streams
   - `"blind"`: the Tx node does not know the interference and water-fills or runs DPC as without it; the rate
-    counts the interference as noise. No effect with equal power
-  - `"steered"`: with `"dpc"`, interfering Tx nodes transmit with the DPC covariance of their own Rx nodes
-    (computed without interference) instead of equal power on all antennas; no effect in the other modes
+    counts the interference as noise. No effect with equal power and the linear precoders
+  - `"steered"`: in the multi-user modes, interfering Tx nodes transmit with the covariance of their own group (DPC
+    computed without interference, or the precoder) instead of equal power on all antennas; no effect in the other
+    modes
 - **`chan_ind`** *(optional)* — Index of each channel, 0-based, `[5, n_channel]`, as [[get_channels_tr38901]],
   [[get_channels_from_rays]] and [[get_channels_layout]] return it: Tx node, Rx node, frequency, link (unused), serving
   Tx node of the Rx node. The serving Tx node of an Rx node needs a channel to it at each of its frequencies. Omitted:
-  one Tx node serves all channels, each channel to an Rx node of its own, without interference; with `"dpc"` they
-  form one group
+  one Tx node serves all channels, each channel to an Rx node of its own, without interference; in the
+  multi-user modes they form one group
 - **`snr_dB`** *(optional)* — Fixed SNR per Rx antenna in dB, one value, not NaN or +Inf; -Inf gives the rate 0;
   omitted: 10 dB, unless `tx_power_dBm` is given
 - **`tx_power_dBm`** *(optional)* — Total Tx power in dBm for the actual SNR, one value for all Tx nodes or one per Tx
@@ -806,7 +915,8 @@ arma::Cube<dtype> quadriga_lib::calc_capacity(
 ## Returns:
 - Rate in bit/s/Hz, `[n_carrier, n_snap, n_serving]`: one slice per serving channel (the columns of `chan_ind` with
   the Tx node equal to the serving Tx node), in the order of the channels;
-  with `"dpc"` the rate of the Rx node in its group, without `"blind"` its share of the group's sum capacity
+  in the multi-user modes the rate of the Rx node in its group; with `"dpc"`, without `"blind"`, its share of the
+  group's sum capacity
 
 ## Notes:
 - **SNR:** $\rho$ is the total Tx power over the noise power per Rx antenna.
@@ -817,28 +927,27 @@ arma::Cube<dtype> quadriga_lib::calc_capacity(
     $N = -174 + 10 \log_{10} B + \mathrm{NF}$ in dBm, $B$ the bandwidth. The channels keep their link gain, so
     channels generated with `"nolinkgain"` give wrong rates here
 - **Interference:** the other Tx nodes $b'$ transmit with equal power on their $n_{t,b'}$ antennas. With their
-  channels $G_{b'}$ to the Rx node, the noise and the interference have the covariance
+  channels $G_{b'}$ to Rx node $u$, the noise and the interference there have the covariance
 
-  $$R = I + \sum_{b'} \frac{\rho_{b'}}{n_{t,b'}} G_{b'} G_{b'}^H$$
+  $$R_u = I + \sum_{b'} \frac{\rho_{b'}}{n_{t,b'}} G_{b'} G_{b'}^H$$
 
-  With `"dpc"` and `"steered"`, a Tx node that serves Rx nodes at that frequency transmits instead with the sum
-  $P_{b'}$ of the BC covariances $P_u$ of its group (see DPC), computed without the interference, so that its term is
-  $G_{b'} P_{b'} G_{b'}^H$ with $\operatorname{tr} P_{b'} = \rho_{b'}$; with equal power where all its Rx nodes have
-  zero channels
+  - With `"steered"`, a Tx node $b'$ that serves Rx nodes at that frequency contributes $G_{b'} P_{b'} G_{b'}^H$
+    instead, with the covariance $P_{b'}$ of its group's signal: the sum of the BC covariances $P_u$ of its users (DPC,
+    computed without the interference) or $\frac{\rho_{b'}}{S_{b'}} W_{b'} W_{b'}^H$ (linear precoders); with equal
+    power where all its Rx nodes have zero channels or its ZF cannot zero-force
 
 - **Equal power** (no mode flag), for the serving channel $H$ with $n_t$ Tx antennas and the SNR $\rho$ of the
   serving Tx node:
 
-  $$C = \log_2 \operatorname{det} \left( I + \frac{\rho}{n_t} R^{-1} H H^H \right)$$
+  $$C = \log_2 \operatorname{det} \left( I + \frac{\rho}{n_t} R_u^{-1} H H^H \right)$$
 
-- **Water-filling:** $C = \sum_i \log_2 (1 + p_i \lambda_i)$ over the eigenvalues $\lambda_i$ of $H^H R^{-1} H$, with
+- **Water-filling:** $C = \sum_i \log_2 (1 + p_i \lambda_i)$ over the eigenvalues $\lambda_i$ of $H^H R_u^{-1} H$, with
   the stream powers $p_i = \max(\mu - 1/\lambda_i, 0)$ and $\sum_i p_i = \rho$. With `"blind"`, the powers and the
   eigenvectors $V$ come from $H^H H$, and the rate is
 
-  $$C = \log_2 \operatorname{det}(I + R^{-1} H Q H^H), \quad Q = V \mathrm{diag}(p) V^H$$
+  $$C = \log_2 \operatorname{det}(I + R_u^{-1} H Q H^H), \quad Q = V \mathrm{diag}(p) V^H$$
 
-- **DPC:** the Rx nodes that one Tx node serves at one frequency form a group, its users $u = 1 \ldots K$ in the
-  order of their channels.
+- **DPC:** the users $u = 1 \ldots K$ of a group, numbered in the order of their channels.
   - Sum capacity of the dual uplink (Vishwanath et al. 2003) on the whitened channels $\tilde H_u = L_u^{-1} H_u$,
     $R_u = L_u L_u^H$, over positive semidefinite $Q_u$ with $\sum_u \operatorname{tr} Q_u = \rho$:
 
@@ -859,9 +968,29 @@ arma::Cube<dtype> quadriga_lib::calc_capacity(
     $$C_u = \log_2 \operatorname{det} \left( I + \left( R_u + \sum_{l > u} H_u P_l H_u^H \right)^{-1}
     H_u P_u H_u^H \right)$$
 
-- **Non-finite values** in the channels are not checked: NaN or Inf give NaN in the slices of their Rx node and
-  frequency; with `"dpc"` in all slices of the group (with `"blind"`, NaN in an interfering channel only in the
-  slice of its Rx node), with `"steered"` also in the slices of the Rx nodes that the group's Tx node interferes
+- **Linear precoders:** the $S = \sum_u n_{r,u}$ Rx antennas of a group are its streams. With the channels $H_u$ of its
+  users stacked to $H$ `[S, n_t]` and the SNR $\rho$ of its Tx node, the precoders are
+
+  $$W_\mathrm{MRT} = H^H, \quad W_\mathrm{ZF} = H^H \left( H H^H \right)^{-1}, \quad
+  W_\mathrm{RZF} = H^H \left( H H^H + \frac{S}{\rho} I \right)^{-1}$$
+
+  - Each column of $W$ is scaled to unit norm and gets the power $\rho/S$ (with MRT and RZF, a zero column from an Rx
+    antenna with a zero channel gets none). User $u$ decodes its streams $W_u$ jointly, with the streams $W_{\bar u}$
+    of the other users as interference:
+
+    $$C_u = \log_2 \operatorname{det} \left( I + \frac{\rho}{S} \left( R_u + \frac{\rho}{S} H_u W_{\bar u}
+    W_{\bar u}^H H_u^H \right)^{-1} H_u W_u W_u^H H_u^H \right)$$
+
+  - ZF needs $S \le n_t$ and linearly independent rows of $H$ (with the rows scaled to unit norm, the smallest
+    eigenvalue of $H H^H$ above $10^{-12} S$); otherwise the slices of the group are NaN at that carrier, also where an
+    Rx antenna has a zero channel
+  - RZF also suppresses the interference between the streams of one Rx node, which decodes them jointly anyway; with
+    several Rx antennas per node, MRT can therefore give more at a low SNR
+  - An Rx node whose serving channel is zero at a carrier is left out there and gets the rate 0
+
+- **Non-finite values** in the channels are not checked; they give NaN in every rate that depends on them: in the
+  multi-user modes usually in all slices of the group, with `"steered"` also in those of the Rx nodes that its Tx node
+  interferes
 - **Precision:** computed in double precision; [[freq_response]] computes the frequency responses of `chan` in single
   precision
 
