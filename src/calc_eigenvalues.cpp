@@ -68,6 +68,7 @@ arma::Cube<dtype> quadriga_lib::calc_eigenvalues(
 
 ## See also:
 - [[freq_response]], [[freq_response_mf]] (frequency response)
+- [[calc_capacity]] (MIMO capacity from the frequency response)
 - [[get_channels_tr38901]] (channels of the TR 38.901 scenarios)
 MD!*/
 

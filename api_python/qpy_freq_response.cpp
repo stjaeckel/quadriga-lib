@@ -110,6 +110,7 @@ hmat = quadriga_lib.channel.freq_response( coeff, delay, pilot_grid, bandwidth, 
 ## See also:
 - [[freq_response_mf]] (multi-frequency channel, absolute carrier frequencies)
 - [[calc_eigenvalues]] (eigenvalues of the channel covariance)
+- [[calc_capacity]] (MIMO capacity of the channels)
 - [[channel.spherical]] (coefficients and delays)
 - [[quantize_delays]] (delays on a tap grid, for time-domain processing)
 MD!*/

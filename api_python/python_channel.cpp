@@ -410,4 +410,17 @@ void quadriga_lib_channel(py::module_ &m)
           py::arg("group_size") = 12,
           py::arg("flags") = py::none(),
           qd_python_doc("channel.calc_eigenvalues"));
+
+    m.def("calc_capacity", &calc_capacity,
+          py::arg("chan").none(false),
+          py::arg("pilot_grid") = py::none(),
+          py::arg("bandwidth") = py::none(),
+          py::kw_only(),
+          py::arg("flags") = py::none(),
+          py::arg("chan_ind") = py::none(),
+          py::arg("snr_dB") = py::none(),
+          py::arg("tx_power_dBm") = py::none(),
+          py::arg("noise_figure_dB") = 9.0,
+          py::arg("strict") = py::none(),
+          qd_python_doc("channel.calc_capacity"));
 }

@@ -354,6 +354,7 @@ ev = quadriga_lib.channel.calc_eigenvalues( hmat, *, group_size, flags )
 
 ## See also:
 - [[freq_response]], [[freq_response_mf]] (frequency response)
+- [[calc_capacity]] (MIMO capacity from the frequency response)
 - [[channel.tr38901]] (channels of the TR 38.901 scenarios)
 MD!*/
 
@@ -364,4 +365,141 @@ py::array_t<double> calc_eigenvalues(const py::array_t<std::complex<double>> &hm
     const auto hmat_a = qd_python_numpy2arma_vecCube(hmat, true);
     const arma::cube ev = quadriga_lib::calc_eigenvalues<double>(hmat_a, group_size, qd_python_flags(flags, {}, "flags"));
     return qd_python_copy2numpy(&ev);
+}
+
+/*!MD
+# calc_capacity
+Calculate the capacity or rate of each served Rx node of a downlink per carrier and snapshot
+
+- For each Rx node (a UT) that a Tx node serves, the function computes how many bit/s/Hz the MIMO downlink can carry at
+  each carrier and snapshot, in the chosen mode. The inputs are downlink channels with their index, as the
+  channel functions return them, or frequency responses, e.g. measured ones. The index names the serving Tx node of
+  each Rx node; the channels of the other Tx nodes to that Rx node at the same frequency are interference. The mean
+  over the carriers and snapshots is the ergodic capacity, a percentile of it an outage capacity.
+
+## Usage:
+```
+rate = quadriga_lib.channel.calc_capacity( chan, pilot_grid, bandwidth, *, flags, chan_ind, snr_dB, \
+    tx_power_dBm, noise_figure_dB, strict )
+
+rate = quadriga_lib.channel.calc_capacity( hmat, *, bandwidth, flags, chan_ind, snr_dB, tx_power_dBm, \
+    noise_figure_dB )
+```
+
+## Inputs:
+- **`chan`** — Downlink channels (Rx = UT, as all channel functions return them without `"uplink"`), a list of
+  `n_channel` dicts (keys in [[channel]]) or one dict; the channels of one Tx node have the same number of Tx
+  antennas, those of one Rx node the same number of Rx antennas, all the same number of snapshots
+- **`hmat`** — Frequency responses instead of `chan`, e.g. from [[freq_response]]: a list of `n_channel`
+  complex arrays `(n_rx, n_tx, n_carrier, n_snap)` or one such array; missing trailing dimensions are 1; sizes as for
+  `chan`, all with the same `n_carrier`. The form is chosen by the type of the first input
+- **`pilot_grid`** — With `chan`: carrier positions relative to the bandwidth, finite, 0 = center frequency, as in
+  [[freq_response]]; `(n_carrier,)`
+- **`bandwidth`** — Bandwidth in Hz, finite and >= 0; with `tx_power_dBm` also the noise bandwidth, then positive;
+  with `hmat` a keyword argument, unused for a fixed SNR; default with `hmat`: `None`
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
+  default: `None` = none (equal power):
+  - `"waterfill"`: water-filling over the eigenmodes of the channel
+  - `"blind"`: the Tx node does not know the interference and water-fills as without it; the rate counts the
+    interference as noise. No effect with equal power
+  - `"steered"`: interfering Tx nodes transmit with the strategy of their own group in the multi-user modes; no effect
+    with equal power and `"waterfill"`
+- **`chan_ind`** — Index of each channel, 0-based, `(5, n_channel)`, as [[channel.tr38901]],
+  [[get_channels_from_rays]] and [[get_channels_layout]] return it: Tx node, Rx node, frequency, link
+  (unused), serving Tx node of the Rx node. The serving Tx node of an Rx node needs a channel to it at each of its
+  frequencies. Default: `None` = one Tx node serves all channels, each channel to an Rx node of its own, without
+  interference
+- **`snr_dB`** — Fixed SNR per Rx antenna in dB, one value, not NaN or +Inf; -Inf gives the rate 0; default: `None` =
+  10 dB, unless `tx_power_dBm` is given
+- **`tx_power_dBm`** — Total Tx power in dBm for the actual SNR, one value for all Tx nodes or one per Tx node (at
+  least the largest Tx node in `chan_ind` + 1 values), not NaN or +Inf; -Inf switches a node off; default: `None` =
+  fixed SNR
+- **`noise_figure_dB`** — Noise figure of all Rx in dB, finite; used with `tx_power_dBm`; default: 9
+- **`strict`** — With `chan`: `True` raises on unknown dict keys, `False` ignores them; default: `None` (as in
+  [[channel]])
+
+## Output:
+- **`rate`** — Rate in bit/s/Hz, `(n_carrier, n_snap, n_serving)`: one slice per serving channel (the columns of
+  `chan_ind` with the Tx node equal to the serving Tx node), in the order of the channels
+
+## Notes:
+- **SNR:** $\rho$ is the total Tx power over the noise power per Rx antenna.
+  - Fixed SNR: $\rho = 10^{S/10}$ with $S$ = `snr_dB` for all Tx nodes. All channels of an Rx node at one frequency
+    are divided by $\sqrt{\beta}$, with $\beta$ the mean $\lvert h \rvert^2$ of its serving channel over its antenna
+    pairs and carriers, per snapshot, so that only the spatial structure counts; $\beta = 0$ gives the rate 0
+  - Actual SNR: $\rho_b = 10^{(P_b - N)/10}$ for Tx node $b$ with the power $P_b$ in dBm and the noise
+    $N = -174 + 10 \log_{10} B + \mathrm{NF}$ in dBm, $B$ the bandwidth. The channels keep their link gain, so
+    channels generated with `"nolinkgain"` give wrong rates here
+- **Interference:** the other Tx nodes $b'$ transmit with equal power on their $n_{t,b'}$ antennas. With their
+  channels $G_{b'}$ to the Rx node, the noise and the interference have the covariance
+
+  $$R = I + \sum_{b'} \frac{\rho_{b'}}{n_{t,b'}} G_{b'} G_{b'}^H$$
+
+- **Equal power** (no mode flag), for the serving channel $H$ with $n_t$ Tx antennas and the SNR $\rho$ of the
+  serving Tx node:
+
+  $$C = \log_2 \operatorname{det} \left( I + \frac{\rho}{n_t} R^{-1} H H^H \right)$$
+
+- **Water-filling:** $C = \sum_i \log_2 (1 + p_i \lambda_i)$ over the eigenvalues $\lambda_i$ of $H^H R^{-1} H$, with
+  the stream powers $p_i = \max(\mu - 1/\lambda_i, 0)$ and $\sum_i p_i = \rho$. With `"blind"`, the powers and the
+  eigenvectors $V$ come from $H^H H$, and the rate is
+
+  $$C = \log_2 \operatorname{det}(I + R^{-1} H Q H^H), \quad Q = V \mathrm{diag}(p) V^H$$
+
+- **Non-finite values** in the channels are not checked: NaN or Inf give NaN in the slices of their Rx node and
+  frequency
+- **Precision:** computed in double precision; the frequency responses of `chan` in single precision
+  ([[freq_response]])
+
+## See also:
+- [[freq_response]] (frequency response)
+- [[calc_eigenvalues]] (eigenvalues of the channel covariance)
+- [[channel.tr38901]] (channels of the TR 38.901 scenarios with their index)
+MD!*/
+
+py::array_t<double> calc_capacity(const py::handle &chan,
+                                  const py::handle &pilot_grid,
+                                  const py::handle &bandwidth,
+                                  const py::handle &flags,
+                                  const py::handle &chan_ind,
+                                  const py::handle &snr_dB,
+                                  const py::handle &tx_power_dBm,
+                                  double noise_figure_dB,
+                                  const py::handle &strict)
+{
+    // The form follows the first input: a dict or a list or tuple of dicts (also an empty one) are channels, else
+    // frequency responses
+    const bool is_seq = py::isinstance<py::list>(chan) || py::isinstance<py::tuple>(chan);
+    const bool is_chan = py::isinstance<py::dict>(chan) ||
+                         (is_seq && (py::len(chan) == 0 || py::isinstance<py::dict>(chan[py::int_(0)])));
+    const auto flags_l = qd_python_flags(flags, {}, "flags");
+    const arma::umat ind = qd_python_numpy2arma_Mat<arma::uword>(chan_ind, true, false, "chan_ind");
+    const arma::vec snr = qd_python_numpy2arma_Col<double>(snr_dB, true, false, "snr_dB");
+    const arma::vec power = qd_python_numpy2arma_Col<double>(tx_power_dBm, true, false, "tx_power_dBm");
+
+    arma::cube rate;
+    if (is_chan)
+    {
+        if (pilot_grid.is_none() || bandwidth.is_none())
+            throw std::invalid_argument("Inputs 'pilot_grid' and 'bandwidth' are required with channels.");
+        const py::object chan_o = py::isinstance<py::tuple>(chan) ? py::object(py::list(py::reinterpret_borrow<py::object>(chan))) : py::reinterpret_borrow<py::object>(chan);
+        const auto chan_l = qd_python_list2channel(chan_o, "chan", strict);
+        const arma::vec grid = qd_python_numpy2arma_Col<double>(pilot_grid, true, false, "pilot_grid");
+        rate = quadriga_lib::calc_capacity<double>(chan_l, grid, py::cast<double>(bandwidth), flags_l, ind, snr, power,
+                                                   noise_figure_dB);
+    }
+    else
+    {
+        if (!pilot_grid.is_none())
+            throw std::invalid_argument("Input 'pilot_grid' is not used with frequency responses; give the bandwidth as 'bandwidth='.");
+        std::vector<std::vector<arma::cx_cube>> hmat;
+        if (is_seq)
+            for (py::handle h : chan)
+                hmat.push_back(qd_python_numpy2arma_vecCube<std::complex<double>>(h, true));
+        else
+            hmat.push_back(qd_python_numpy2arma_vecCube<std::complex<double>>(chan, true));
+        const double bw = bandwidth.is_none() ? std::numeric_limits<double>::quiet_NaN() : py::cast<double>(bandwidth);
+        rate = quadriga_lib::calc_capacity<double>(hmat, bw, flags_l, ind, snr, power, noise_figure_dB);
+    }
+    return qd_python_copy2numpy(&rate);
 }

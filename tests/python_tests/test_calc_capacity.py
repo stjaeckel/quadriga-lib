@@ -1,0 +1,129 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
+# Part of quadriga-lib — see LICENSE for terms.
+
+# Python interface test for quadriga_lib.channel.calc_capacity.
+# Scope: the two input forms, argument passing by position and keyword, the 0-based index, flags, output shape and
+# dtype, unchanged inputs, error paths. The rates themselves are tested in the Catch2 suite (test_calc_capacity.cpp).
+
+import sys
+import os
+import unittest
+import numpy as np
+import numpy.testing as npt
+
+# Append the directory containing the package to sys.path
+current_dir = os.path.dirname(os.path.abspath(__file__))
+package_path = os.path.join(current_dir, "../../lib")
+if package_path not in sys.path:
+    sys.path.append(package_path)
+
+import quadriga_lib
+
+
+def flat(H, n_snap=1):
+    # Channel dict with one path of delay 0 and the matrix H (n_rx, n_tx) in each snapshot
+    H = np.asarray(H, dtype=complex)
+    return {"coeff": [H[:, :, None].copy() for _ in range(n_snap)], "delay": [np.zeros((1, 1, 1)) for _ in range(n_snap)]}
+
+
+def rho(P_dBm, B, NF):
+    return 10.0 ** ((P_dBm - (-174.0 + 10.0 * np.log10(B) + NF)) / 10.0)
+
+
+class test_case(unittest.TestCase):
+
+    def setUp(self):
+        self.h = 3e-6 - 4e-6j  # |h|^2 = 2.5e-11
+        self.g = 1e-6 + 0.5e-6j
+        self.grid = np.array([-0.4, 0.0, 0.3])
+        self.B = 1e6
+        # Rx node 0 served by Tx node 0, interfered by Tx node 1
+        self.ind = np.array([[0, 1], [0, 0], [0, 0], [0, 0], [0, 0]])
+        self.f = quadriga_lib.channel.calc_capacity
+
+    def check(self, rate, ref, shape, rtol=1e-6):
+        # 1e-6 through freq_response (channel form, single precision), 1e-12 for the frequency-response form
+        self.assertEqual(rate.shape, shape)
+        self.assertEqual(rate.dtype, np.float64)
+        npt.assert_allclose(rate, np.broadcast_to(ref, shape), rtol=rtol, atol=0)
+
+    def test_channel_form(self):
+        c = flat([[self.h]])
+        self.check(self.f(c, self.grid, self.B), np.log2(11.0), (3, 1, 1))
+        self.check(self.f([c], self.grid, self.B, snr_dB=7.0), np.log2(1 + 10 ** 0.7), (3, 1, 1))
+        self.check(self.f(chan=[c, c], pilot_grid=[0.0], bandwidth=self.B, flags="waterfill", snr_dB=[3]),
+                   np.log2(1 + 10 ** 0.3), (1, 1, 2))
+        self.check(self.f((c, c), [0.0], self.B), np.log2(11.0), (1, 1, 2))  # A tuple of dicts
+        self.check(self.f(dict(c, foo=1), [0.0], self.B, strict=False), np.log2(11.0), (1, 1, 1))
+        ref = np.log2(1 + rho(20.0, self.B, 7.0) * abs(self.h) ** 2)
+        self.check(self.f(c, self.grid, self.B, tx_power_dBm=20, noise_figure_dB=7), ref, (3, 1, 1))
+        self.check(self.f(flat([[self.h]], 2), [0.0], self.B, tx_power_dBm=[20.0], noise_figure_dB=7.0), ref, (1, 2, 1))
+
+    def test_hmat_form(self):
+        # One array (n_rx, n_tx, n_carrier, n_snap), a list of them, a 3D array (one snapshot), real input
+        hm = np.full((1, 1, 4, 2), self.h)
+        ref = np.log2(1 + rho(20.0, self.B, 9.0) * abs(self.h) ** 2)
+        self.check(self.f(hm, bandwidth=self.B, tx_power_dBm=20), ref, (4, 2, 1), 1e-12)
+        self.check(self.f([hm, hm], bandwidth=self.B, tx_power_dBm=20), ref, (4, 2, 2), 1e-12)
+        self.check(self.f((hm,), bandwidth=self.B, tx_power_dBm=20, noise_figure_dB=7),
+                   np.log2(1 + rho(20.0, self.B, 7.0) * abs(self.h) ** 2), (4, 2, 1), 1e-12)
+        self.check(self.f(hm[..., 0]), np.log2(11.0), (4, 1, 1), 1e-12)
+        self.check(self.f(np.ones((2, 2, 3)), snr_dB=0.0), np.log2(1 + 2.0), (3, 1, 1), 1e-12)  # rank one, 2 Rx
+        self.check(self.f(hm, bandwidth=None, flags=["waterfill"], snr_dB=-np.inf), 0.0, (4, 2, 1))
+        with self.assertRaisesRegex(ValueError, "bandwidth="):
+            self.f(hm, self.B, tx_power_dBm=20)
+
+    def test_chan_ind(self):
+        # 0-based index; the interferer of Tx node 1 adds to the noise
+        c = [flat([[self.h]]), flat([[self.g]])]
+        r0, r1 = rho(20.0, self.B, 9.0), rho(15.0, self.B, 9.0)
+        ref = np.log2(1 + r0 * abs(self.h) ** 2 / (1 + r1 * abs(self.g) ** 2))
+        self.check(self.f(c, [0.0], self.B, chan_ind=self.ind, tx_power_dBm=[20, 15]), ref, (1, 1, 1))
+        self.check(self.f(c, [0.0], self.B, chan_ind=self.ind.tolist(), tx_power_dBm=np.array([20.0, 15.0])), ref, (1, 1, 1))
+        hm = [np.full((1, 1, 1, 1), self.h), np.full((1, 1, 1, 1), self.g)]
+        self.check(self.f(hm, bandwidth=self.B, chan_ind=self.ind.astype(np.uint64), tx_power_dBm=[20, 15]), ref, (1, 1, 1))
+        ind = self.ind.copy()
+        ind[4, 1] = 1  # The serving node of the second column differs
+        with self.assertRaisesRegex(ValueError, "^Entry 1: The serving Tx node"):
+            self.f(c, [0.0], self.B, chan_ind=ind)
+        ind[1, 1], ind[4, 1] = 1, 2  # Another Rx node, served by "none" (the number of Tx nodes)
+        with self.assertRaisesRegex(ValueError, "^Entry 1: The serving Tx node"):
+            self.f(c, [0.0], self.B, chan_ind=ind)
+        with self.assertRaises(ValueError):
+            self.f(c, [0.0], self.B, chan_ind=-self.ind)
+
+    def test_inputs_not_modified(self):
+        c = [flat([[self.h, self.g]]), flat([[self.g, self.h]])]
+        coeff = [x["coeff"][0].copy() for x in c]
+        ind = np.array([[0, 1], [0, 0], [0, 0], [0, 0], [0, 0]], dtype=np.uint64)
+        ind0 = ind.copy()
+        hm = np.full((1, 2, 3, 1), self.h)
+        hm0 = hm.copy()
+        self.f(c, self.grid, self.B, flags="waterfill", chan_ind=ind)
+        self.f(hm, flags="waterfill", snr_dB=5.0)
+        for x, x0 in zip(c, coeff):
+            npt.assert_array_equal(x["coeff"][0], x0)
+        npt.assert_array_equal(ind, ind0)
+        npt.assert_array_equal(hm, hm0)
+
+    def test_errors(self):
+        c = flat([[self.h]])
+        with self.assertRaisesRegex(ValueError, "'pilot_grid' and 'bandwidth' are required"):
+            self.f(c)
+        with self.assertRaisesRegex(ValueError, "cannot be given together"):
+            self.f(c, [0.0], self.B, snr_dB=10, tx_power_dBm=20)
+        with self.assertRaisesRegex(ValueError, "unknown flag 'dpc'"):
+            self.f(c, [0.0], self.B, flags="dpc")
+        with self.assertRaisesRegex(ValueError, "cannot be empty"):
+            self.f([], [0.0], self.B)
+        with self.assertRaises(ValueError):
+            self.f(dict(c, foo=1), [0.0], self.B, strict=True)
+        with self.assertRaises(TypeError):
+            self.f(c, [0.0], self.B, "waterfill")  # Optional inputs are keyword-only
+        with self.assertRaises(TypeError):
+            self.f(None)
+
+
+if __name__ == "__main__":
+    unittest.main()

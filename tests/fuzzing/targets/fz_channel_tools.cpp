@@ -5,7 +5,8 @@
 // Channel coefficient tools on fuzzed coefficient and delay cubes (consistent or mismatched sizes): quantize_delays
 // (also with outputs that alias inputs), freq_response and freq_response_mf (single and vector forms), with the
 // available kernels; calc_eigenvalues on cubes of equal or different sizes, with any group size, on both sides;
-// channel_reverse on a channel of these cubes with fuzzed interaction counts and per-end par_data entries: a valid
+// calc_capacity on small frequency responses and on channels of these cubes, with a fuzzed channel index, SNR, Tx
+// powers and flags; channel_reverse on a channel of these cubes with fuzzed interaction counts and per-end par_data entries: a valid
 // channel must not throw, and reversing it twice must give it back
 
 #include "fuzz_target.hpp"
@@ -167,6 +168,48 @@ static void run(fz::input &in)
         const arma::uword group_size = in.PickValueInArray({arma::uword(0), arma::uword(1), arma::uword(2), arma::uword(12), n_carrier, any, largest});
         for (const bool tx_side : {false, true})
             fz::clean([&] { quadriga_lib::calc_eigenvalues(hmat, group_size, qdt_flags({{"tx", tx_side}})); });
+    }
+
+    // calc_capacity on small frequency responses and on channels of the coefficient cubes, with a fuzzed channel index
+    // (sizes and entries also out of range), SNR, Tx powers, noise figure and flags
+    {
+        const arma::uword n_ch = in.size(5), n_carrier = in.size(4), n_s = in.size(3);
+        std::vector<std::vector<arma::Cube<std::complex<T>>>> hm(n_ch);
+        for (auto &h : hm)
+        {
+            const arma::uword n_r = in.size(3), n_t = in.size(3), n_ss = consistent ? n_s : in.size(3);
+            for (arma::uword s = 0; s < n_ss; ++s)
+                h.push_back(in.cx_cube<T>(n_r, n_t, consistent ? n_carrier : in.size(4)));
+        }
+        std::vector<quadriga_lib::channel<T>> ch(in.size(3));
+        for (auto &c : ch)
+            c.coeff = cf, c.delay = dl;
+        auto make_ind = [&](arma::uword n)
+        {
+            arma::umat ind;
+            if (in.ConsumeBool())
+            {
+                ind.set_size(in.ConsumeIntegralInRange<int>(0, 7) != 0 ? 5 : in.size(6), consistent ? n : in.size(6));
+                for (auto &x : ind)
+                    x = in.index(4);
+            }
+            return ind;
+        };
+        auto make_list = [&](arma::uword n_max)
+        {
+            arma::vec v(in.size(n_max));
+            for (auto &x : v)
+                x = in.ConsumeBool() ? double(in.ConsumeIntegralInRange<int>(-30, 60)) : in.value<double>();
+            return v;
+        };
+        const quadriga_lib::flag_list flags = qdt_flags({{"waterfill", in.ConsumeBool()}, {"blind", in.ConsumeBool()},
+                                                         {"steered", in.ConsumeBool()}});
+        const arma::vec snr_dB = make_list(1), tx_power_dBm = make_list(3);
+        const double noise_figure_dB = in.ConsumeBool() ? 9.0 : in.value<double>();
+        const double bw = in.ConsumeBool() ? 20.0e6 : bandwidth;
+        const arma::umat ind_h = make_ind(n_ch), ind_c = make_ind(ch.size());
+        fz::clean([&] { quadriga_lib::calc_capacity(hm, bw, flags, ind_h, snr_dB, tx_power_dBm, noise_figure_dB); });
+        fz::clean([&] { quadriga_lib::calc_capacity(ch, pilot, bw, flags, ind_c, snr_dB, tx_power_dBm, noise_figure_dB); });
     }
 }
 

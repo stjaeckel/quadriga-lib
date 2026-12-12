@@ -1,0 +1,96 @@
+% SPDX-License-Identifier: Apache-2.0
+% Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
+% Part of quadriga-lib — see LICENSE for terms.
+
+function test_calc_capacity
+% MEX interface test for quadriga_lib.calc_capacity.
+% Scope: the two input forms, argument and output handling, the 1-based index, flags, sizes, error paths.
+% The rates themselves are tested in the Catch2 suite (test_calc_capacity.cpp).
+
+%% Setup: SISO channels with one path; Rx node 1 served by Tx node 1, interfered by Tx node 2
+h = 3e-6 - 4e-6j;                                                               % |h|^2 = 2.5e-11
+g = 1e-6 + 0.5e-6j;
+B = 1e6;
+rho = @( P, NF ) 10 .^ ( ( P - ( -174 + 10 * log10(B) + NF ) ) / 10 );
+c = struct( 'coeff', { complex(h), complex(g) }, 'delay', { 0, 0 } );          % 1x2 struct array
+ind = uint64( [ 1, 2; 1, 1; 1, 1; 1, 1; 1, 1 ] );                               % 1-based
+c_in = c;
+grid = [ -0.4, 0, 0.3 ];
+
+%% Channel form: defaults as omitted and []
+rate = quadriga_lib.calc_capacity( c(1), grid, B );
+assertEqual( size(rate), [3, 1] );
+assertTrue( isa(rate, 'double') && isreal(rate) );
+assertElementsAlmostEqual( rate, log2(11) * ones(3, 1), 'relative', 1e-6 );
+assertEqual( quadriga_lib.calc_capacity( c(1), grid, B, [], [], [], [], [] ), rate );
+assertEqual( quadriga_lib.calc_capacity( c(1), grid, B, {}, [], 10, [], 9 ), rate );
+assertEqual( c, c_in );
+
+%% Optional inputs reach their arguments
+ref = log2( 1 + rho(20, 7) * abs(h)^2 / ( 1 + rho(15, 7) * abs(g)^2 ) );
+rate = quadriga_lib.calc_capacity( c, 0, B, 'waterfill', ind, [], [20, 15], 7 );
+assertElementsAlmostEqual( rate, ref, 'relative', 1e-6 );
+rate = quadriga_lib.calc_capacity( c, 0, B, {'waterfill', 'blind'}, double(ind), [], [20; 15], 7 );
+assertElementsAlmostEqual( rate, ref, 'relative', 1e-6 );
+assertElementsAlmostEqual( quadriga_lib.calc_capacity( c(1), 0, B, [], [], 7 ), log2( 1 + 10^0.7 ), 'relative', 1e-6 );
+assertEqual( quadriga_lib.calc_capacity( c(1), 0, B, [], [], [], 20, [] ), ...                       % NF [] = 9 dB
+    quadriga_lib.calc_capacity( c(1), 0, B, [], [], [], 20, 9 ) );
+rate = quadriga_lib.calc_capacity( c, 0, B, [], [], [], 20 );                   % Two Rx nodes, no interference
+assertEqual( size(rate), [1, 1, 2] );
+assertElementsAlmostEqual( rate(:), log2( 1 + rho(20, 9) * abs( [h; g] ).^2 ), 'relative', 1e-6 );
+
+%% Frequency-response form: a cell array, one numeric array, real input
+hm = { repmat( complex(h), [1, 1, 4, 2] ), repmat( complex(g), [1, 1, 4, 2] ) };
+rate = quadriga_lib.calc_capacity( hm, B, [], ind, [], [20, 15], 7 );
+assertEqual( size(rate), [4, 2] );
+assertElementsAlmostEqual( rate, ref * ones(4, 2), 'relative', 1e-10 );
+assertElementsAlmostEqual( quadriga_lib.calc_capacity( hm{1} ), log2(11) * ones(4, 2), 'relative', 1e-10 );
+assertElementsAlmostEqual( quadriga_lib.calc_capacity( ones(2, 2, 3), [], [], [], 0 ), log2(3) * ones(3, 1), 'relative', 1e-10 );
+rate = quadriga_lib.calc_capacity( { single( hm{1} ) }, [], 'waterfill', [], -Inf );
+assertEqual( rate, zeros(4, 2) );
+
+%% Outputs: none
+quadriga_lib.calc_capacity( hm{1} );
+assertElementsAlmostEqual( ans, log2(11) * ones(4, 2), 'relative', 1e-10 ); %#ok<NOANS>
+
+%% Errors
+assert_throws( @() quadriga_lib.calc_capacity(), 'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.calc_capacity( c, grid ), 'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.calc_capacity( c, grid, B, [], [], [], [], 9, 1 ), 'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.calc_capacity( hm, B, [], [], [], [], 9, 1 ), 'Wrong number of input arguments.' );
+assert_throws( @() out2( hm ), 'Wrong number of output arguments.' );
+assert_throws( @() quadriga_lib.calc_capacity( hm, B, [], ind - 1 ), 'cannot be 0 (1-based index)' );
+ind2 = ind;
+ind2(5, 2) = 2;                                                                % Another serving node in column 2
+assert_throws( @() quadriga_lib.calc_capacity( hm, B, [], ind2 ), ...
+    'Entry 2: The serving Tx node of the Rx node of this column differs' );                                  % C++
+assert_throws( @() quadriga_lib.calc_capacity( c, 0, B, [], ind2 ), ...
+    'Entry 2: The serving Tx node of the Rx node of this column differs' );                                  % C++
+ind3 = ind;
+ind3(2, 2) = 2;                                                                % Rx node 2 ...
+ind3(5, 2) = 3;                                                                % ... served by "none" (n_tx + 1)
+assert_throws( @() quadriga_lib.calc_capacity( c, 0, B, [], ind3 ), ...
+    'Entry 2: The serving Tx node of the Rx node of this column has no channel to it' );                     % C++
+assert_throws( @() quadriga_lib.calc_capacity( {c(1)}, 0, B ), 'Input ''chan'' must be a struct array, not a cell array.' );
+assert_throws( @() quadriga_lib.calc_capacity( hm, B, 'dpc' ), 'unknown flag ''dpc''' );                     % C++
+assert_throws( @() quadriga_lib.calc_capacity( hm, B, [], [], 10, 20 ), ...
+    'Inputs ''snr_dB'' and ''tx_power_dBm'' cannot be given together.' );                                    % C++
+
+end
+
+% Request 2 outputs so that the output-count guard fires
+function out2(varargin)
+[~, ~] = quadriga_lib.calc_capacity( varargin{:} ); %#ok<ASGLU>
+end
+
+% Assert that fn() raises an error whose message contains expected (substring).
+function assert_throws(fn, expected)
+try
+    fn();
+    error('moxunit:exceptionNotRaised', 'Expected an error!');
+catch ME
+    if strcmp(ME.identifier, 'moxunit:exceptionNotRaised') || isempty(strfind(ME.message, expected)) %#ok<STREMP>
+        error('moxunit:exceptionNotRaised', ['EXPECTED: "', expected, '", GOT: "', ME.message, '"']);
+    end
+end
+end
