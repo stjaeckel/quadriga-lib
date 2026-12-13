@@ -191,7 +191,7 @@ chan = quadriga_lib.get_channels_tr38901( bs, hh, 'UMi', 7e9, 10, 1, [], [], [],
   | Serving sector | rsrp | Chooses the serving sector by the RSRP of the rays instead of the coupling gain (Notes). |  |
   | Gain | nolinkgain | Leaves path loss, building loss and shadow fading out of the channel coefficients; `gain_dB` and the choice of the serving sector still use them. |  |
   | TR 38.901 features | oxygen | Attenuates each path by oxygen absorption over its length: in the channels at each frequency, in `gain_dB` and the serving sector at the first one; also with `'nolinkgain'`. | 7.6.1 |
-  |  | blockage | Adds four blockers around each UT (blockage model A) to the channels and, with `'rsrp'`, to the choice of the serving sector. | 7.6.4.1 |
+  |  | blockage | Adds random blockers around each UT (blockage model A) to the channels and, with `'rsrp'`, to the choice of the serving sector. It uses the defaults of [[init_link_states]] (four blockers); to change them, use the layout functions with the input `blockage` of [[init_link_states]]. | 7.6.4.1 |
   |  | selfblock | Adds the self-blocking region of each UT, like `'blockage'`; its mode follows the grip of the UT (with `'grip'` the drawn one, else that of `ut_array`; no grip: landscape). | 7.6.4.1 |
   |  | nearfield | Curves the wavefronts at the BS arrays (near field) in the channels and, with `'rsrp'`, in the choice of the serving sector; TR methods only. | 7.6.13 |
   |  | sns | Adds visibility regions at the BS arrays (spatial non-stationarity) to the channels and, with `'rsrp'`, to the choice of the serving sector. | 7.6.14.1.3 |

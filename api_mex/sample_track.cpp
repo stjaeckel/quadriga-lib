@@ -12,12 +12,10 @@ SECTION!*/
 
 /*!MD
 # SAMPLE_TRACK
-Positions and orientations of a node at snapshot times
+Sample the position and orientation of a node at given times
 
-- Returns the position and the orientation of one node at each snapshot time, for point drops and tracks;
-  [[get_channels_from_rays]] samples both ends of each link this way
-- Without `times`, each row of the node is one snapshot
-- The orientation includes the rotation of mounted antennas (`relative = 1`), so it is the orientation in the GCS
+- Returns the position and the orientation of one node at each snapshot time, for point drops and tracks.
+- The orientation includes the rotation of mounted antennas, so it is the orientation in global coordinates.
 
 ## Usage:
 ```
@@ -27,14 +25,13 @@ Positions and orientations of a node at snapshot times
 ## Inputs:
 - **`nodes`** — The Tx nodes or the Rx nodes of a layout (`layout.tx` or `layout.rx`), see [[layout]]
 - **`i_node`** — Node index, 1-based
-- **`times`** — Snapshot times in [s], finite; `[]` = one snapshot per row; `[n_snap]`
+- **`times`** — Snapshot times in [s]; `[]` = one snapshot per row; `[n_snap]`
 
 ## Outputs:
 - **`pos`** — Positions in [m]; `[3, n_snap]`
-- **`orientation`** — Orientations (bank, tilt, heading) in [rad] in the GCS, including the mounting rotation;
-  `[3, n_snap]`
-- **`i_row`** — Row at or before each snapshot, 1-based, index into the arrays of `nodes` (not into the rows of the
-  node); uint64; `[n_snap, 1]`
+- **`orientation`** — Orientations (bank, tilt, heading) in [rad]; `[3, n_snap]`
+- **`i_row`** — Row at or before each snapshot, 1-based index into all rows of `nodes`, not into the rows of node
+  `i_node`; uint64; `[n_snap, 1]`
 
 ## Example:
 ```
@@ -43,23 +40,12 @@ layout = quadriga_lib.layout_csv_read( 'tx.csv', 'rx.csv' );
 ```
 
 ## Notes:
-- **Point drop** (one row): $p(t) = p_0 + v t \hat{d}$ with the speed $v$ of the row and the unit vector $\hat{d}$ of
-  its direction (azimuth, elevation; an elevation of NaN is 0). Without a direction (NaN azimuth),
-  $\hat{d} = (\cos\beta \cos\alpha, \cos\beta \sin\alpha, -\sin\beta)$ with the tilt $\beta$ and the heading $\alpha$ of
-  the orientation; the bank has no effect. The orientation is constant
-- **Track** (several rows): the time of row $i$ is `time`, else it follows from the speed $v_i$ of the row, $t_1 = 0$,
-  $t_{i+1} = t_i + \lvert p_{i+1} - p_i \rvert / v_i$; a step of zero length with speed 0 takes no time. The position is
-  interpolated linearly in time, bank and heading along the shorter way and the tilt linearly; before the first and
-  after the last time, the first and the last row hold. If several rows have the same time, the later row holds at that
-  time. The times in `times` need not increase. A track with neither `time` nor a speed raises an error if `times` is
-  given; a moving step with speed 0 raises an error
-- **Mounted antennas** (`relative = 1`): the orientation is relative to the direction of motion, and the output is
-  $R_\mathrm{motion} R_\mathrm{orientation}$, with bank 0 in $R_\mathrm{motion}$. For a point drop, the motion is its
-  direction, which must be given. For a track, it is the direction of the step from the row at or before the snapshot to
-  the next row (the last step repeated at the end); a step of zero length takes the previous direction, at the start the
-  next one that exists. The stored orientation is interpolated first, then rotated by the motion
-- **Checks**: fields of `nodes` with sizes that do not fit, and a `direction` on a track, raise an error; the other
-  rules of a valid layout ([[layout]]) are not checked
+- **Point drop** (one row): the node moves from its position with the speed of the row along its `direction`, or
+  along its heading and tilt if `direction` is NaN. The orientation is constant.
+- **Track** (several rows): the time of each row is its `time`, else it follows from the speeds of the rows. Position
+  and orientation are interpolated linearly in time; before the first and after the last row, that row holds.
+- **Mounted antennas** (`relative` = 1): the orientation of the row is relative to the direction of motion at the
+  snapshot.
 
 ## See also:
 - [[generate_track]] (creates tracks)

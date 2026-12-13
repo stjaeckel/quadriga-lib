@@ -10,17 +10,13 @@ SECTION!*/
 
 /*!MD
 # get_channels_layout
-Channel coefficients of a layout in one call
+Compute the channels of a layout in one call
 
-- Computes the channels in one call from the layout: one channel per Tx node, Rx node and frequency, for the pairs in
-  `layout["pairing"]` (empty: all pairs); `i_tx_node` selects one Tx node per terminal or, with `"all"`, only marks
-  it in `chan_ind`; [[get_channels_from_rays]] is the third stage alone, from given rays
-- Supports tracks (with times or speeds), point drops that move with their speed, tracks of several segments, joined by
-  the cross-fade of [[crossfade_segments]], and both output forms, taps and rays (flag `"rays"`)
-- Runs the stages [[init_link_states]], [[generate_rays]] and [[get_channels_from_rays]] with their default settings;
-  the results are those of the stages called one by one
-- Without link states in `layout["links"]`, draws them for this call only and leaves the layout unchanged; with link
-  states, uses them, also when they were edited
+- Runs the three stages that compute the channels of a layout (see the
+  [section description](python_api.html#sec-network-layouts-and-mobility)) with their default settings and returns
+  one channel per Tx node, Rx node and frequency. The results equal those of the stages called one by one.
+- Link states in the layout are used as they are, also when they were edited. A layout without link states gets them
+  for this call only; the layout itself does not change.
 
 ## Usage:
 ```
@@ -29,43 +25,27 @@ channels, chan_ind = quadriga_lib.layout.get_channels_layout( layout, *, flags, 
 ```
 
 ## Inputs:
-- **`layout`** — Layout with `center_freq`, see [[layout]]; antennas as evaluated in `layout["antenna"]`, nodes without
-  one use the generic antenna (see [[get_channels_from_rays]])
-- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
-  default: none
-  - `"rays"`: one path per ray; without it, the rays summed per tap, see [[gbsm.channel]]
-  - `"phase"`: path model with plane waves ([[ssf_models]]), as in [[get_channels_from_rays]]; the default for the TR
-    methods
-  - `"drift"`: path model with spherical waves ([[ssf_models]]), as in [[get_channels_from_rays]]; the default for
-    `"quadriga"`; not together with `"phase"`
-  - `"oxygen"`: oxygen absorption of each path over its length, TR 38.901 clause 7.6.1 (see [[ssf_models]]); applied on
-    top of the link gain, so also with `"nolinkgain"`
-  - `"nolinkgain"`: the link gain left out of the coefficients, as in [[get_channels_from_rays]]
-  - `"all"`: with `i_tx_node`, the channels to all Tx nodes of the pairs, as in [[get_channels_from_rays]]
-- **`i_tx_node`** — Tx node of each Rx terminal, 0-based, e.g. from [[attach_terminals]]; `None` = all Tx nodes;
-  default: None; `(n_rx_terminal,)`
-- **`times`** — Times in [s] at which all nodes are sampled along their tracks, see [[sample_track]]; one time grid for
-  all nodes; `None` = each row of a node's positions is one snapshot; default: None; `(n_snap,)`
-- **`overlap`** — Length of the cross-fade ramp between consecutive segments as a part of the shorter one, in [0, 1],
-  centered on the first row of the new segment; 0 = a switch at that row, see [[crossfade_segments]]; default: 0.5
-- **`method`** — `"38.901"`, `"38.901_MF"`, `"38.901_LB"`, `"38.901_MF_LB"` or `"quadriga"`; `""` = the method of filled
-  links, else `"38.901"`; another method than that of filled links raises an error; default: `""`
-- **`seed`** — Master seed for empty links, as in [[init_link_states]]; with filled links only -1; default: -1
-- **`config_dirs`** — Folders of user conf files for empty links, searched before the shipped folder; str or list of
-  str; default: None
+- **`layout`** — Layout with `center_freq`, see [[layout]]
+- **`flags`** — Options as in [[get_channels_from_rays]]: `"rays"`, `"phase"`, `"drift"`, `"oxygen"`,
+  `"nolinkgain"`, `"all"`; a `str` or a list of `str`; default: none
+- **`i_tx_node`** — Serving Tx node of each Rx terminal, as in [[get_channels_from_rays]]; `None` = all Tx nodes;
+  default: `None`; `(n_rx_terminal,)`
+- **`times`** — Times in [s] at which all nodes are sampled, see [[sample_track]]; `None` = each row of a node is one
+  snapshot; default: None; `(n_snap,)`
+- **`overlap`** — Length of the cross-fade between consecutive segments, as in [[get_channels_from_rays]]; default: 0.5
+- **`method`** — Method for links drawn in this call, as in [[init_link_states]]; `""` = the method of the link states
+  in the layout, else `"38.901"`; default: `""`
+- **`seed`** — Master seed for links drawn in this call, as in [[init_link_states]]; default: -1
+- **`config_dirs`** — Folders of user conf files for links drawn in this call, searched before the shipped folder; str
+  or list of str; default: None
 - **`stack`** — Snapshot layout of the channels as in [[channel]]; default: `False`
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 
 ## Outputs:
-- **`channels`** — Channels, Tx node fastest, then Rx node, then frequency; list of channel dicts, see
-  [[channel]]
-- **`chan_ind`** — Indices of each channel, 0-based; int64; `(5, n_channel)`:
-  - row 0: Tx node, the entry of `layout["tx"]`
-  - row 1: Rx node, the entry of `layout["rx"]`
-  - row 2: frequency, the entry of `layout["center_freq"]`
-  - row 3: propagation link of the first segment that holds a snapshot, the entry of `layout["links"]`
-  - row 4: serving Tx node of the terminal of the Rx node, from `i_tx_node`; the number of Tx nodes without it
+- **`channels`** — Channels, a list, see [[channel]], ordered by Tx node, then Rx node, then frequency
+- **`chan_ind`** — Index of each channel, as in [[get_channels_from_rays]]; for links drawn in this call, row 3 is the
+  index that [[init_link_states]] would give; int64; `(5, n_channel)`
 
 ## Example:
 ```
@@ -75,24 +55,12 @@ channels, chan_ind = qd.layout.get_channels_layout( layout )
 ```
 
 ## Notes:
-- **Memory**: the links are processed in batches of at most 256 propagation links (the segments of a track in one
-  batch), so that the rays of one batch bound the memory; the results do not depend on the batches
-- **Link states**: `layout["links"]` holds none when `layout["links"]["method"]` is empty, e.g. after
-  `layout["links"] = {}`. With link states, `seed` and `config_dirs` are not used. A layout without linked pairs gives
-  an empty result
-- **Scatterers**: the path model `"drift"` (also without a path-model flag with `"quadriga"`) solves the scatterers
-- **Selected Tx nodes**: `i_tx_node` selects the channels as in [[get_channels_from_rays]]; rays are generated only for
-  the links of each terminal to the site of its Tx node (with `"all"`: of all pairs). With `i_tx_node` from
-  [[attach_terminals]], pass the same layout with its link states; link states drawn in this call can differ, e.g. with
-  another seed
-- **Link row** of `chan_ind`: as in [[get_channels_from_rays]]; for links drawn in this call, row 3 is the index that
-  [[init_link_states]] gives the same link of the layout; the link states are those of this call
+- With `i_tx_node` from [[attach_terminals]], pass the same layout with its link states; link states drawn in this
+  call can differ.
 
 ## See also:
 - [[init_link_states]], [[generate_rays]], [[get_channels_from_rays]] (the three stages)
 - [[generate_layout]] (layouts of the TR scenario families)
-- [[get_link_lsp]] (large-scale parameters of the links; it needs the link states, so call [[init_link_states]] first
-  and pass that layout to both functions)
 MD!*/
 py::tuple get_channels_layout(const py::dict &layout,
                               py::handle flags,
@@ -120,12 +88,13 @@ py::tuple get_channels_layout(const py::dict &layout,
 
 /*!MD
 # init_link_states
-Draw the discrete state of the propagation links of a layout (stage 1 of the channel pipeline)
+Draw the link states of a layout: LOS and indoor state, scenario and seeds
 
-- Draws for each propagation link (one site, one terminal, one segment) the state that the later stages need: the wrap
-  image, the scenario (conf file), the LOS and indoor state and the seeds, stored in `layout["links"]` ([[layout]])
-- The states follow from the seeds and the positions, so adding a terminal does not change the states of the others
-- `layout["pairing"]` does not limit the links; it selects at the output of the channel functions
+- This is the first of the three stages that compute the channels of a layout (see the
+  [section description](python_api.html#sec-network-layouts-and-mobility)). It draws the state of each propagation
+  link (one site, one terminal, one segment) and stores it in the layout (`layout["links"]`, see [[layout]]).
+- The states depend only on the seeds and the positions, so adding a terminal does not change the states of the
+  others.
 
 ## Usage:
 ```
@@ -134,48 +103,43 @@ layout_out = quadriga_lib.layout.init_link_states( layout_in, *, method, flags, 
 ```
 
 ## Inputs:
-- **`layout_in`** — Layout, valid, with `center_freq`, see [[layout]]
-- **`method`** — `"38.901"`, `"38.901_MF"` (TR 38.901 clause 7.6.5.1), `"38.901_LB"`, `"38.901_MF_LB"` (clause 7.6.2.2)
-  or `"quadriga"`, see [[ssf_models]] and [[generate_rays]]; default: `"38.901"`
-- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
-  `None` = none
-  - `"polvar"`: polarization power variability of TR 38.901 clause 7.6.16; TR methods only
-  - `"sns"`: visibility regions at the Tx arrays (spatial non-stationarity, TR 38.901 clause 7.6.14.1.3, see
-    [[ssf_models]]); stored in the links as `sns`; [[generate_rays]] draws them, and the channels and the `"rsrp"` rule
-    of [[attach_terminals]] apply them
-  - `"nearfield"`: curved wavefronts at the Tx arrays (near field, TR 38.901 clause 7.6.13, see [[ssf_models]]); stored
-    in the links as `nearfield`; [[generate_rays]] draws them, and the channels and the `"rsrp"` rule of
-    [[attach_terminals]] apply them
-  - `"blockage"`: blockers around each terminal (TR 38.901 clause 7.6.4.1, blockage model A; [[ssf_models]]), stored in the
-    links as `blockage`
-  - `"selfblock"`: the self-blocking region of each terminal ([[ssf_models]]); the mode comes from the grip of its antenna, so
-    call [[set_grip]] before [[attach_terminals]] and the channels; a terminal without a grip gets landscape
-- **`anchor`** — Ray models of the `_MF` and `_LB` methods; `[anchor_freq, bandwidth, n_ray_max]`; default: None:
-  - `anchor_freq`: anchor frequency of `"38.901_MF"` and `"38.901_MF_LB"` in Hz; default: 2 GHz
-  - `bandwidth`: in Hz, for the number of rays per cluster of the `_LB` methods (Notes); default: 0, only the array
-    size counts
-  - `n_ray_max`: upper limit of the rays per cluster of the `_LB` methods (M_max of TR 38.901 eq. (7.6-8)), 1 to
-    1000; default: 100, the only value of the other methods
-- **`o2i_low`** — Share of the low-loss model among the building UTs of UMa and UMi, in [0, 1], `(1,)`; the other
-  families have one building model; `None` = the share of TR 38.901 Table 7.8-1 (0.5); default: None
-- **`blockage`** — The blockers of `"blockage"` (see [[ssf_models]]); the span of each blocker is uniform
-  between its minimum and maximum; NaN or a missing entry: the default; default: None (all defaults);
-  `[n_blocker, width_min, width_max, height_min, height_max, distance, d_corr, speed]`:
-  - `n_blocker`: number of blockers per terminal, 0 to 100; default: 4
-  - `width_min`: smallest azimuth span in degrees, > 0; default: UMi, UMa, SMa, RMa: 5°; InH, InF: 15°
-  - `width_max`: largest azimuth span in degrees, at least `width_min` and < 60°; default: UMi, UMa, SMa, RMa: 15°;
-    InH, InF: 45°
-  - `height_min`: smallest elevation span in degrees, > 0; default: 5°
-  - `height_max`: largest elevation span in degrees, at least `height_min` and < 60°; default: UMi, UMa, SMa, RMa: 5°;
-    InH, InF: 15°
-  - `distance`: of the blockers from the terminal in m; default: UMi, UMa, SMa, RMa: 10 m; InH, InF: 2 m
-  - `d_corr`: correlation distance of the blocker centers in m; default: UMi, UMa, SMa, RMa: 10 m outdoors and in cars,
-    5 m in buildings; InH, InF: 5 m
-  - `speed`: of the blockers in m/s, for the correlation time `d_corr / speed`; default: 0, static
-- **`sos_preset`** — SOS preset of the GBSM random sets, see [[sos.preset]]; `""` = `Exp256` (TR methods), `Comb256`
+- **`layout_in`** — Layout with `center_freq`, see [[layout]]
+- **`method`** — `"38.901"`, `"38.901_MF"`, `"38.901_LB"`, `"38.901_MF_LB"` or `"quadriga"`, see [[ssf_models]];
+  default: `"38.901"`
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
+  default: none
+  - `"polvar"`: random power of each polarization component of the rays (polarization power variability, TR 38.901
+    clause 7.6.16); TR methods only
+  - `"sns"`: each cluster is seen by only a part of a large Tx array (visibility regions, spatial non-stationarity,
+    see [[ssf_models]])
+  - `"nearfield"`: curved instead of plane wavefronts at the Tx arrays, for large arrays at short distances (near
+    field, see [[ssf_models]])
+  - `"blockage"`: random blockers around each terminal, e.g. people, that attenuate the rays from some directions
+    (blockage model A, see [[ssf_models]]); set by `blockage`
+  - `"selfblock"`: the region that the user's own body blocks, from the grip of the terminal ([[set_grip]]); a
+    terminal without a grip is held in landscape mode
+- **`anchor`** — Settings of the `_MF` and `_LB` methods; `[anchor_freq, bandwidth, n_ray_max]`; default: None:
+  - `anchor_freq`: anchor frequency of the `_MF` methods in [Hz]; default: 2 GHz
+  - `bandwidth`: bandwidth in [Hz] for the number of rays per cluster of the `_LB` methods (see Notes); default: 0,
+    only the array size counts
+  - `n_ray_max`: largest number of rays per cluster of the `_LB` methods, 1 to 1000; default: 100
+- **`o2i_low`** — Share of the low-loss O2I model among the building UTs of UMa and UMi, in [0, 1]; `None` = 0.5
+  (TR 38.901 Table 7.8-1); default: None
+- **`blockage`** — Blockers of the flag `"blockage"`; NaN or a missing entry takes the default;
+  `[n_blocker, width_min, width_max, height_min, height_max, distance, d_corr, speed]`; default: None:
+  - `n_blocker`: blockers per terminal, 0 to 100; default: 4
+  - `width_min`, `width_max`: range of the azimuth span in degrees, in (0, 60); default: 5° to 15° (UMi, UMa, SMa,
+    RMa), 15° to 45° (InH, InF)
+  - `height_min`, `height_max`: range of the elevation span in degrees, in (0, 60); default: 5° (UMi, UMa, SMa, RMa),
+    5° to 15° (InH, InF)
+  - `distance`: distance of the blockers from the terminal in [m]; default: 10 m (UMi, UMa, SMa, RMa), 2 m (InH, InF)
+  - `d_corr`: correlation distance of the blockers in [m]; default: 10 m for terminals outdoors and in cars, 5 m in
+    buildings and in InH and InF
+  - `speed`: speed of the blockers in [m/s]; default: 0, static
+- **`sos_preset`** — SOS preset of the random sets, see [[sos.preset]]; `""` = `Exp256` (TR methods), `Comb256`
   (`"quadriga"`); default: `""`
-- **`seed`** — Master seed, >= -1; -1 = `layout_in["seed"]`, if that is -1 one draw of the system random device. The
-  seed used is written to `layout_out["seed"]`; default: -1
+- **`seed`** — Master seed; -1 = `layout_in["seed"]`, and if that is -1, a random seed. The seed in use is written to
+  `layout_out["seed"]`; default: -1
 - **`config_dirs`** — Folders of user conf files, searched before the shipped folder; str or list of str; default: None
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
@@ -184,77 +148,37 @@ layout_out = quadriga_lib.layout.init_link_states( layout_in, *, method, flags, 
 - **`layout_out`** — The layout with `links` and `seed` set; the rest is unchanged
 
 ## Notes:
-- **Links**: one per site, terminal and segment, for pairs farther apart than 1e-4 m at the first row, terminal-major
-  (all sites of terminal 0 first). Co-located pairs have no link; a later segment that starts at the site raises an
-  error. A layout without any pair farther apart gives links without entries, and the later stages return empty results
-- **Scenario** of a link: the `scenario` value of the terminal, else that of the site. A scenario family (e.g. `UMa`)
-  draws the LOS and indoor state, a conf name of the family table (e.g. `UMa_NLOS_O2I`, also with the prefix
-  `3GPP_38.901_v19_`) fixes them, and any other name is a user conf file, used in either state without O2I loss. A conf
-  that several families list (`InH_LOS`, `InF_LOS`) belongs to the family of the site if that lists it, else to the
-  first. Conf files are found by name as in [[conf_file_read]], the folders of `config_dirs` first, so a file
-  `UMa_NLOS.conf` there replaces the shipped file of that conf, as does a copy under the full name of the shipped file
-  (e.g. `3GPP_38.901_v19_UMa_NLOS.conf`)
-- **Wrap image** (`layout["links"]["image"]`): the lattice image $m a_1 + n a_2$ of the site (`layout["wrap"]`; one
-  vector: $m a_1$) nearest in 2D to the first position of the terminal; all distances of the link use this virtual site
-  position, the `tx_pos` of its rays and channels
-  - Ties go to the lower index
-  - Indices 0-6: 0, $+a_1$, $-a_1$, $+a_2$, $-a_2$, $+(a_1 - a_2)$, $-(a_1 - a_2)$
-  - Then ring by ring: ring $k = \max(|m|, |n|, |m + n|)$ starts at index $1 + 3k(k - 1)$ and lists the points
-    $(m, n) = (k - j, j)$ for $j = 0 \ldots k - 1$, $(-j, k)$ for $j = 0 \ldots k - 1$ and $(k, -j)$ for
-    $j = 1 \ldots k$, each followed by its negative
-  - One vector: $2k - 1$ is $+k a_1$, $2k$ is $-k a_1$
-- **O2I state** per terminal ([[lsf_models]]), from spatially correlated fields at its first position (TR 38.901 clause
-  7.6.3.3): building UTs with the share of TR 38.901 Table 7.2-1 (0.8 in UMa and UMi), Table 7.2-3 (0.5 in RMa) and
-  Table 7.8-1A (0.8 in SMa), the other UTs outdoors or, in RMa and SMa, in cars; residential or commercial building in
-  SMa (0.9); the O2I model and `d2d_in` as in [[o2i_loss]]. The values `indoor`, `floor` and `d2d_in` of the Rx nodes
-  fix them; an exact conf name that contradicts a fixed `indoor` raises an error
-- **One O2I state per terminal** (TR 38.901: all the links from a UT have the same indoor/outdoor state): a terminal
-  linked to sites of several families has the state of the first family with O2I in site order, and an exact name on a
-  site fixes it for the links to all sites; InH and InF have none
-- **LOS state** per link ([[lsf_models]]): a uniform field per site, image and family at the first position of the
-  segment, at the `LOS_state_lambda` of the NLOS conf (InF with `d_clutter`: `d_clutter / 2`), below [[los_probability]]
-  at $d_\mathrm{2D,out} = \max(d_\mathrm{2D} - d_\mathrm{2D,in}, 0)$; InF-HH is always LOS
-- **Segments**: on the Rx nodes, a row whose `scenario` or `indoor` differs from the row before it starts a segment (an
-  empty `scenario` differs from an explicit one). A segment has its own propagation links (order: terminal, site,
-  segment), LOS state, indoor state, conf and seed, drawn at its first row, with the distances to a moving site at the
-  time of the segment start. The wrap image and the O2I random values (`o2i_rnd`, `o2i_model`, a drawn indoor state) are
-  those of the first row of the track; a fixed `d2d_in` must be equal at all segment starts. A segment keeps its LOS
-  state and its ray data along its length; the ray data are valid only up to the validity limit of the path model
-  ([[ssf_models]]), which the layout functions do not check, so long tracks must be split into explicit segments by the
-  user
-- **Random values**: [[sos.rand]] with the preset `Exp256`; each field has its own seed, hashed from the site seed (else
-  the layout seed) and a key of its purpose, site, image and family or conf. `gbsm_seed` is the seed of
-  [[gbsm.init]]
-- **Rays per cluster** of the `_LB` methods follow TR 38.901 eq. (7.6-8), per site, scenario and
-  frequency:
-  $$ M = \min\left(\max\left(M_t M_\mathrm{AOD}, M_\mathrm{min}\right), M_\mathrm{max}\right), \quad
-  M_t = \lceil 2 c_\mathrm{DS} B \rceil, \quad M_\mathrm{AOD} = \lceil 2 c_\mathrm{ASD} D_h / \lambda \rceil $$
-  - $c_\mathrm{DS}$ in s and $c_\mathrm{ASD}$ in rad from the scenario (Table 7.5-6), $B$ = `bandwidth` in Hz,
-    sparseness 0.5; each factor at least 1
-  - $D_h$: the largest horizontal size ([[calc_aperture]]) of the arrays of the site's nodes; an antenna spaced in
-    wavelengths must be evaluated first (`eval_antennas`), nodes without an array count as 0
-  - $M_\mathrm{min}$ = `NumSubPaths`, $M_\mathrm{max}$ = `n_ray_max`
-  - $M_\mathrm{ZOD}$ is taken as 1: it depends on the link (its ZSD), and in the TR calibration setups it was 1 or did
-    not change $M$; so the count does not depend on the other terminals
-- **Memory** of the ray generation grows with the links per group, $M$ and the number of frequencies: one UMi site with
-  450 links at three frequencies took about 0.7 GB on one thread at $M$ = 100 and 2.2 GB at $M$ = 400
-- **Frequencies**: the TR methods draw the cluster and ray sets of frequency `k` with the index `k` into
-  `layout["center_freq"]`, so a frequency inserted below another changes the rays of the higher bands
-- **Layout hash**: covers the positions, names, sectors, frequencies, site seeds, `scenario` values, the O2I columns,
-  clutter, scenario overrides, wrap vectors and whether a site moves. The later stages raise an error when it no longer
-  matches the layout; `layout["links"] = {}` discards the links. Orientations, antennas and `pairing` may change without
-  new links
-- **Forced states**: editing `los` or `indoor` of `layout["links"]` before [[generate_rays]] forces that state; the conf
-  and its seed follow from it. `floor_id` and `d2d_in` stay those of the drawn state; the later stages derive the values
-  of the forced state from `indoor`
-- **Restoring**: the links hold the master seed they were drawn with, so a copy of `layout["links"]` can be restored
-  after another realization
-- **`layout_in` / `layout_out`**: the C++ in/out argument `layout` is split, so that the input stays unchanged
+- **Links**: there is one link per site, terminal and segment, terminal by terminal. A site and a terminal at the same
+  position have no link. `layout["pairing"]` does not limit the links; it only selects the channels.
+- **Scenario**: the `scenario` value of the terminal, else that of the site, selects the conf. A scenario family (e.g.
+  `UMa`) draws the LOS and indoor state, a conf name of the family (e.g. `UMa_NLOS_O2I`) fixes them, and any other
+  name is a user conf file, used in every state without O2I loss. A conf file in `config_dirs` replaces the shipped
+  conf of the same name (see [[conf_file_read]]).
+- **Wrap image**: with `layout["wrap"]`, each link uses the image of its site nearest to the first position of the
+  terminal, for the whole track. The rays and channels have the position of that image as `tx_pos`;
+  `layout["links"]["image"]` stores its index (0 = the real site).
+- **Indoor state**: each terminal has one indoor state for all its links, drawn with the indoor shares of the TR (e.g.
+  80 % in UMa and UMi). The `indoor`, `floor` and `d2d_in` values of the Rx nodes fix it.
+- **LOS state**: each link draws its LOS state from a spatially correlated field, with the probability of
+  [[los_probability]].
+- **Segments**: a row of an Rx node whose `scenario` or `indoor` differs from the row before starts a new segment with
+  its own links. The LOS state and the rays of a segment are drawn at its first row and kept along it. The ray data of
+  a segment are valid only up to the validity limit of the path model ([[ssf_models]]); the layout functions do not
+  check it, so split long tracks into segments.
+- **Rays per cluster** of the `_LB` methods (TR 38.901 eq. (7.6-8)), per site, scenario and frequency:
+  $$ M = \min\left(\max\left(M_t M_\mathrm{AOD}, M_\mathrm{min}\right), M_\mathrm{max}\right) $$
+  - $M_t = \lceil 2 c_\mathrm{DS} B \rceil$ and $M_\mathrm{AOD} = \lceil 2 c_\mathrm{ASD} D_h / \lambda \rceil$;
+    $c_\mathrm{DS}$ and $c_\mathrm{ASD}$ come from the scenario, $B$ is `bandwidth`, $D_h$ the largest horizontal size
+    of the site's arrays ([[calc_aperture]]; arrays not yet evaluated count as 0), $M_\mathrm{min}$ the `NumSubPaths`
+    of the conf and $M_\mathrm{max}$ = `n_ray_max`.
+- **Frequencies**: the TR methods draw the rays of each frequency with its index in `layout["center_freq"]`, so
+  inserting a lower frequency changes the rays of the higher ones.
+- **`layout_in` / `layout_out`**: the C++ in/out argument `layout` is split, so that the input stays unchanged.
 
 ## See also:
+- [[layout]] (the keys of `layout["links"]`)
 - [[generate_rays]], [[get_channels_from_rays]] (stages 2 and 3)
 - [[get_channels_layout]] (all stages in one call)
-- [[layout]] (the keys of `layout["links"]`)
 MD!*/
 py::dict init_link_states(const py::dict &layout_in,
                           const std::string &method,
@@ -280,14 +204,14 @@ py::dict init_link_states(const py::dict &layout_in,
 
 /*!MD
 # generate_rays
-Rays of the propagation links of a layout (stage 2 of the channel pipeline)
+Generate the rays of the propagation links of a layout
 
-- Runs the chain of the section [Geometry-based stochastic model](python_api.html#sec-geometry-based-stochastic-model)
-  for the chosen links, from the link states of [[init_link_states]]: large-scale parameters, clusters, rays and, on
-  request, the scatterers
-- The rays have no antennas; [[get_channels_from_rays]] applies them. Edit the rays in between to study a change of the
-  propagation, or pass them to [[attach_terminals]] and [[export_rays_qrt]]
-- The rays of a link do not depend on the other requested links
+- This is the second of the three stages that compute the channels of a layout (see the
+  [section description](python_api.html#sec-network-layouts-and-mobility)). For each requested link, it runs the
+  [geometry-based stochastic model](python_api.html#sec-geometry-based-stochastic-model) with the link states of
+  [[init_link_states]].
+- The rays have no antennas, so they can be edited before [[get_channels_from_rays]] applies the antennas. The rays of
+  a link do not depend on the other requested links.
 
 ## Usage:
 ```
@@ -295,47 +219,31 @@ rays = quadriga_lib.layout.generate_rays( layout, *, i_link, flags, strict )
 ```
 
 ## Inputs:
-- **`layout`** — Layout with links from [[init_link_states]], see [[layout]]; raises an error if a key that determines
-  the links changed since then, or if the sizes of its keys do not match
-- **`i_link`** — Propagation links, 0-based, without repetition; `None` = all (none for links without entries); default:
-  None; `(n_out,)`
-- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
-  `None` = none
-  - `"scatterers"`: solve the first- and last-bounce scatterers, needed for the path model `"drift"`
+- **`layout`** — Layout with links from [[init_link_states]], see [[layout]]
+- **`i_link`** — Propagation links, 0-based, without repetition; `None` = all; default: None; `(n_out,)`
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
+  default: none
+  - `"scatterers"`: compute the first- and last-bounce scatterers, needed for the path model `"drift"`
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 
 ## Outputs:
-- **`rays`** — Rays per link and frequency, a list of `n_out` lists of `N` dicts (see [[gbsm_rays]]), `N = n_freq` with
-  one frequency each for the TR methods, `N = 1` with all frequencies for `"quadriga"` (used by
-  [[get_channels_from_rays]], [[attach_terminals]], [[export_rays_qrt]])
+- **`rays`** — Rays per link and frequency, a list of `n_out` lists of dicts (see [[gbsm_rays]]), one per frequency for
+  the TR methods, one with all frequencies for `"quadriga"` (used by [[get_channels_from_rays]], [[attach_terminals]],
+  [[export_rays_qrt]])
 
 ## Notes:
-- **Chain**: [[gbsm.init]] and [[gbsm.draw]] of the random sets, [[path_loss]] (for `rnd_he` and the SF standard
-  deviation), [[lsp_generate]], [[ssf_clusters]], [[ssf_rays]] and, with the flag `"scatterers"`, [[ssf_scatterers]],
-  once for the links of one site, image, conf and seed
-- **Visibility regions and near field**: with the flags `"sns"` and `"nearfield"` of [[init_link_states]] (stored in
-  the links of the layout), generate_rays draws both for each link, from the `"cluster"` set of [[random_sets]] and with the same flags
-  of [[ssf_rays]]; the rays then hold `vis_region` and `nf_scale`
-- **Position**: the first row of the segment of the terminal and the site (moved by its wrap image) at the same time; a
-  moving site is sampled at the time of the row, without times on the Rx track at the row of the same index. A site with
-  more than one row or a speed moves with both ends of its links (flag `"dual"` of [[gbsm.draw]]); the other sites are
-  not affected
-- **TR methods**: the sum-of-sinusoids (SOS) preset of the links (default `Exp256`), no bias removal, path loss at the
-  geometric distance, one set of clusters and rays per frequency (`"38.901_MF"`, `"38.901_MF_LB"`: clusters at the
-  anchor frequency, rays per frequency)
-- **`"quadriga"`**: bias removal over the positions of all links of the group, the outdoor part of the distances in the
-  path loss (the `d2d_in` of the links passed to [[path_loss]], see its Notes; the TR methods use the geometric
-  distances), the angle and polarization models of the method `"quadriga"` ([[ssf_models]]), one ray set for all
-  frequencies, always with scatterers
-- **Edited link states**: the conf and the seed of a link follow from its `scenario` value and the `los` and `indoor` of
-  `layout["links"]`; a changed conf uses its hashed seed, an edited `gbsm_seed` is used while the conf is unchanged.
-  Building UTs are on the floor of the Rx nodes (else from z) at the distance of the stored O2I inputs, the others on
-  floor 0 at 0 m
+- **Position**: the rays are drawn at the first row of the segment, with the site at its wrap image.
+- **Methods**: the TR methods draw one set of clusters and rays per frequency (`_MF`: the clusters at the anchor
+  frequency). `"quadriga"` draws one set for all frequencies, always with scatterers, and uses the outdoor part of the
+  distance in the path loss.
+- **Memory** grows with the rays per cluster of the `_LB` methods: one UMi site with 450 links at three frequencies
+  needs about 2 GB at 400 rays per cluster.
+- **Edited link states**: an edited `los` or `indoor` in `layout["links"]` selects the matching conf and its seed; an
+  edited `gbsm_seed` is used while the conf is unchanged.
 
 ## See also:
 - [[init_link_states]] (stage 1), [[get_channels_from_rays]] (stage 3)
-- [[ssf_rays]] (the ray data)
 - [[get_link_lsp]] (the large-scale parameters the rays are drawn from)
 MD!*/
 py::list generate_rays(const py::dict &layout,
@@ -351,14 +259,12 @@ py::list generate_rays(const py::dict &layout,
 
 /*!MD
 # get_link_lsp
-Large-scale parameters of the propagation links of a layout, as drawn for their rays
+Return the large-scale parameters that generate_rays draws for the links of a layout
 
-- The delay spread, K-factor, shadow fading, angular spreads and cross-polarization ratio that [[generate_rays]] draws
-  for each link from its conf file before it draws the clusters and rays, without drawing the rays: the output of
-  [[lsp_generate]] for the random values ([[gbsm.draw]], `"lsf"`) and the SF standard deviation ([[path_loss]]) of each
-  link
-- The values at the segment start: the first row of the segment of the terminal and the site at its wrap image, as in
-  [[generate_rays]]; the values of a link do not depend on the other requested links
+- Returns the delay spread, K-factor, shadow fading, angular spreads and cross-polarization ratio that
+  [[generate_rays]] draws for each link, without drawing the rays. The values hold at the first row of each segment.
+- Use it to relate channels to their large-scale parameters, e.g. through the link row of the channel index (see
+  Example).
 
 ## Usage:
 ```
@@ -366,16 +272,15 @@ lsp = quadriga_lib.layout.get_link_lsp( layout, *, i_link, strict )
 ```
 
 ## Inputs:
-- **`layout`** — Layout with links from [[init_link_states]], see [[layout]]; raises an error if a key that determines
-  the links changed since then, or if the sizes of its keys do not match
+- **`layout`** — Layout with links from [[init_link_states]], see [[layout]]
 - **`i_link`** — Propagation links, 0-based, without repetition; `None` = all; default: None; `(n_out,)`
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 
 ## Outputs:
-- **`lsp`** — LSPs per link (in the order of `i_link`) and frequency, the last axis as in [[lsp_generate]]: delay spread
-  DS in [s], K-factor KF and shadow fading SF as power ratios, azimuth spreads of departure and arrival ASD, ASA and
-  elevation spreads ESD, ESA in [deg], cross-polarization ratio XPR (power ratio); `(n_out, n_freq, 8)`
+- **`lsp`** — Large-scale parameters per link and frequency, in the order of [[lsp_generate]]: delay spread DS in [s],
+  K-factor KF and shadow fading SF as power ratios, the spreads ASD, ASA, ESD and ESA in [deg], and the
+  cross-polarization ratio XPR as a power ratio; `(n_out, n_freq, 8)`
 
 ## Example:
 ```
@@ -388,19 +293,13 @@ los = layout["links"]["los"][chan_ind[3]]                       # LOS state per 
 ```
 
 ## Notes:
-- **KF**: the power of the LOS ray over that of the other rays; 1e-10 for links whose conf file has no LOS ray
-  (`KF_mu` = -100 dB: NLOS and O2I). **SF**: the shadow fading of the link gain at the segment start,
-  $10 \log_{10} \mathrm{SF}$ in dB
-- **Drawn and measured**: how the rays reproduce these values
-  - `"quadriga"`: the drawn KF and DS, at one frequency (several frequencies share the delays)
-  - TR methods: random cluster delays and powers; the DS is 0.75 to 1.2 times the drawn value for 80 % of the UMa NLOS
-    links, their KF slightly higher where clusters 25 dB below the strongest are dropped; the `_MF` methods shape the
-    clusters with the LSPs at the anchor frequency
-  - The angular spreads agree only statistically
+- **KF** is 1e-10 for links without a LOS ray (NLOS and O2I).
+- **Agreement with the rays**: the rays reproduce these values only statistically. With the TR methods, the delay
+  spread of the rays lies between 0.75 and 1.2 times the drawn value for 80 % of the UMa NLOS links; `"quadriga"`
+  reproduces the drawn DS and KF.
 
 ## See also:
 - [[generate_rays]] (the rays drawn from these values)
-- [[channel.tr38901]] (`chan_ind` names the link of each channel)
 - [[lsp_generate]] (the model of the values)
 MD!*/
 py::array_t<double> get_link_lsp(const py::dict &layout,
@@ -415,20 +314,13 @@ py::array_t<double> get_link_lsp(const py::dict &layout,
 
 /*!MD
 # get_channels_from_rays
-Channel coefficients of a layout from given rays (stage 3 of the channel pipeline)
+Compute the channels of a layout from given rays
 
-- The channels of a layout are computed in three stages: [[init_link_states]] draws the state of each propagation link
-  (LOS, indoor state, seeds), [[generate_rays]] draws its rays, and this function turns the rays into channel
-  coefficients with the antennas and the motion of the nodes and the link gain; one channel per Tx node, Rx node and
-  frequency
-- [[get_channels_layout]] runs all three stages in one call. Use the stages one by one to inspect or edit rays, to
-  generate rays in batches, or to compute several Tx-node selections from the same rays. Blockage screens of the
-  layout (`layout["screens"]`, see [[layout]]) act on each ray in stage 3
-- Only the channel links of the given propagation links and of the pairs in `layout["pairing"]` (empty: all) are
-  computed; the sectors of a site share the rays of their propagation link; `i_tx_node` selects one Tx node per terminal
-  or, with `"all"`, only marks it in `chan_ind`
-- Tracks with several segments are joined by the cross-fade of [[crossfade_segments]], over a ramp centered on the
-  first row of each new segment
+- This is the last of the three stages that compute the channels of a layout (see the
+  [section description](python_api.html#sec-network-layouts-and-mobility)). It applies the antennas, the motion of the
+  nodes and the link gain to the rays and returns one channel per Tx node, Rx node and frequency.
+- Running the stages one by one lets you edit the rays, generate them in batches, or compute several selections of Tx
+  nodes from the same rays; [[get_channels_layout]] runs all three in one call.
 
 ## Usage:
 ```
@@ -437,91 +329,62 @@ channels, chan_ind = quadriga_lib.layout.get_channels_from_rays( layout, rays, *
 ```
 
 ## Inputs:
-- **`layout`** — Layout with links from [[init_link_states]], see [[layout]]; raises an error if a key that determines
-  the links changed since then
-- **`rays`** — Rays of the links from [[generate_rays]], possibly edited, with the frequencies of the layout; list of
-  `n_out` lists of `N` ray dicts (a ray dict alone for a link with one), `N = 1` or `n_freq`
+- **`layout`** — Layout with links from [[init_link_states]], see [[layout]]
+- **`rays`** — Rays of the links from [[generate_rays]], possibly edited; list of `n_out` lists of 1 or `n_freq` ray
+  dicts (a ray dict alone for a link with one)
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
   default: none
-  - `"rays"`: one path per ray; without it, the rays summed per tap, see [[gbsm.channel]]
-  - `"phase"`: path model with plane waves ([[ssf_models]]), delays and angles fixed over a segment; the default for the
-    TR methods
-  - `"drift"`: path model with spherical waves ([[ssf_models]]), delays and angles follow the node, needs rays with
-    scatterers; the default for `"quadriga"`; not together with `"phase"`
-  - `"oxygen"`: oxygen absorption of each path over its length, TR 38.901 clause 7.6.1 (see [[ssf_models]])
+  - `"rays"`: one path per ray; without it, the rays are summed per tap, see [[gbsm.channel]]
+  - `"phase"`: path model with plane waves, see [[ssf_models]]; the default for the TR methods
+  - `"drift"`: path model with spherical waves, see [[ssf_models]]; needs rays with scatterers; the default for
+    `"quadriga"`
+  - `"oxygen"`: oxygen absorption of each path, see [[ssf_models]]
   - `"absolute"`: include the LOS delay in all delays
-  - `"nolinkgain"`: the link gain is left out of the coefficients (0 dB), so they have no path loss, O2I loss and
-    shadow fading; the K-factor ratio stays
-  - `"all"`: with `i_tx_node`, the channels to all Tx nodes of the pairs, see Notes
-- **`i_link`** — Propagation links (each one site, one terminal and one segment) in `layout["links"]` that `rays`
-  belongs to, as passed to [[generate_rays]], 0-based: `rays[k]` is link `i_link[k]`; `None` = `rays` holds all
+  - `"nolinkgain"`: leave the link gain (path loss, shadow fading, O2I loss) out of the coefficients; the K-factor
+    ratio and the oxygen absorption stay
+  - `"all"`: compute the channels to all Tx nodes of the pairs also when `i_tx_node` is given; it then only fills row
+    4 of `chan_ind`
+- **`i_link`** — Propagation links that `rays` belongs to, as passed to [[generate_rays]], 0-based; `None` = all
   links; default: None; `(n_out,)`
-- **`i_tx_node`** — Tx node of each Rx terminal, 0-based, e.g. from [[attach_terminals]]; `None` = all Tx nodes;
-  default: None; `(n_rx_terminal,)`
-- **`times`** — Times in [s] at which all nodes are sampled along their tracks, see [[sample_track]]; one time grid for
-  all nodes; `None` = each row of a node's positions is one snapshot; default: None; `(n_snap,)`
-- **`overlap`** — Length of the cross-fade ramp between consecutive segments as a part of the shorter one, in [0, 1],
-  centered on the first row of the new segment; 0 = a switch at that row, see [[crossfade_segments]]; default: 0.5
+- **`i_tx_node`** — Serving Tx node of each Rx terminal, 0-based, e.g. from [[attach_terminals]]; only the channels to
+  it are computed (see `"all"`); `None` = all Tx nodes; default: None; `(n_rx_terminal,)`
+- **`times`** — Times in [s] at which all nodes are sampled, see [[sample_track]]; `None` = each row of a node is one
+  snapshot; default: None; `(n_snap,)`
+- **`overlap`** — Length of the cross-fade between consecutive segments, as a part of the shorter one, in [0, 1], see
+  [[crossfade_segments]]; default: 0.5
 - **`stack`** — Snapshot layout of the channels as in [[channel]]; default: `False`
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 
 ## Outputs:
-- **`channels`** — Channels, a list (see [[channel]]), each one made by [[gbsm.channel]], which describes the taps or
-  paths it holds
-- **`chan_ind`** — Indices of each channel, 0-based; int64; `(5, n_channel)`:
+- **`channels`** — Channels, a list, see [[channel]] and [[gbsm.channel]]
+- **`chan_ind`** — Index of each channel, 0-based; int64; `(5, n_channel)`:
   - row 0: Tx node, the entry of `layout["tx"]`
   - row 1: Rx node, the entry of `layout["rx"]`
   - row 2: frequency, the entry of `layout["center_freq"]`
-  - row 3: propagation link of the first segment that holds a snapshot, the entry of `layout["links"]`
-  - row 4: serving Tx node of the terminal of the Rx node, from `i_tx_node`; the number of Tx nodes without it
+  - row 3: propagation link, the entry of `layout["links"]`; on a track of several segments, the first segment that
+    the channel covers
+  - row 4: serving Tx node from `i_tx_node`; the number of Tx nodes if `i_tx_node` is None
 
 ## Notes:
-- **Order and names**: Tx node fastest, then Rx node, then frequency; name `<tx>:<sector>_<rx>:<sector>`, without the
-  sector where all Tx nodes (or all Rx nodes) have sector 0
-- **Link row** of `chan_ind`: a terminal on a track has one propagation link per segment; row 3 names the first one
-  with a snapshot, the others of its site and terminal are in `layout["links"]`
-- **Snapshots** of both ends from [[sample_track]] over `times`; a node with one snapshot is repeated to the count of
-  the other; two tracks without `times` need equal row counts
-- **Link gain** $G$ of [[lsf_models]] per snapshot: the path loss PL of [[path_loss]] with the random environment height
-  `rnd_he` held at the start of the segment, the shadow fading SF and the K-factor ratio of [[lsp_generate]] from
-  [[gbsm.draw]] of the `"lsf"` set at the snapshot, and the O2I loss of [[o2i_loss]] for building and car UTs with the
-  model of the link state (the deviation of a building UT at the snapshot, that of a car UT at the first row of the
-  terminal for its whole track, TR 38.901 eq. (7.4-4)). A link whose ends do not move is evaluated once
-- **Antennas**: [[gbsm.channel]] with the node antennas at the frequency (entry `i_freq` of the list of bands of the
-  antenna in `layout["antenna"]`, or entry 0 for all bands) and the Tx positions moved by the wrap image of the link.
-  Nodes without an antenna use the generic antenna, as do antennas that are not evaluated, except the antennas listed
-  under **Evaluation** in [[eval_antennas]]. Rays with `vis_region` apply the visibility regions at the Tx array of each
-  node in its own orientation, so the sectors of a site share the regions of their link; rays with `nf_scale` the near
-  field ([[ssf_models]])
-- **Screens** (`layout["screens"]`, see [[layout]]): each path loses the loss of [[screen_loss]] at its snapshot, with
-  the screens at the snapshot time, also in the cross-fade ramps
-- **Blockers** (flags `"blockage"` and `"selfblock"` of [[init_link_states]]): the loss of [[blocker_loss]] attenuates each
-  path at its snapshot, also in the cross-fade ramps
-- **Frequencies**: rays with `n_freq` entries are used as entry `i_freq` (TR methods), rays with one entry at frequency
-  `i_freq` (`"quadriga"`)
-- **Segments**: the snapshots of a segment are those whose row (see [[sample_track]]) is in it; each segment is also
-  evaluated over the cross-fade ramps into its neighbors, with its own rays, link gain and K-factor ratio, referred to
-  its first row. The selected segments of a channel link must be consecutive (segments without snapshots are skipped),
-  with increasing `times`
-- **Segment length**: the ray data of a segment are valid only up to the validity limit of the path model
-  ([[ssf_models]]: about 0.1 to 1 m with `"phase"`, 1.5 to 12 m with `"drift"`). The layout functions start a new
-  segment only where the `scenario` value or the indoor state changes ([[init_link_states]]) and do not check the limit,
-  so long tracks must be split into segments by the user. The channels do not hold the output `par` of [[gbsm.channel]]
-  with `limit`, `ratio` and `ratio_total`; to check a segment, call [[gbsm.channel]] with its rays
-- **Relative delays**: in `"phase"` the paths of each segment relative to its own LOS, in `"drift"` relative to the LOS
-  at the snapshot
-- **Selected Tx nodes**: `i_tx_node` keeps only the channels between the Tx node of each terminal and all its Rx nodes,
-  for the whole track (no handover), and combines with `i_link` and `layout["pairing"]`. A terminal without pairs in a
-  non-empty `layout["pairing"]`, or without a given propagation link to the site of its Tx node, has no channel; a
-  terminal with pairs, but none with that site, raises an error. For several Tx nodes per terminal, call the function
-  once for each with the same rays
-  - with `"all"`, the channels to all Tx nodes of the pairs are kept, with the same checks of `i_tx_node`, which then
-    only fills row 4 of `chan_ind`; a terminal without a given propagation link to the site of its Tx node keeps its
-    other channels, so row 4 can name a Tx node without a channel
+- **Order and names**: the channels are ordered by Tx node, then Rx node, then frequency, and named
+  `<tx>:<sector>_<rx>:<sector>`.
+- **Selection**: only the channels of the given links and of the pairs in `layout["pairing"]` (empty: all pairs) are
+  computed. With `i_tx_node`, each terminal keeps the channels to its Tx node for the whole track (no handover); a
+  terminal without a given link to the site of that node gets no channel, or with `"all"` only its other channels.
+- **Link gain**: the path loss, shadow fading and O2I loss of [[lsf_models]] are evaluated at each snapshot. Screens
+  (`screens` in [[layout]]) and the blockers of [[init_link_states]] attenuate each path at its snapshot.
+- **Antennas**: each node uses its antenna at the frequency of the channel; a node without an antenna uses the generic
+  antenna (see [[layout]]). With wrap-around, `tx_pos` of the channels is the position of the site's image.
+- **Segments**: each segment uses its own rays, and consecutive segments are joined by the cross-fade of
+  [[crossfade_segments]]. The ray data of a segment are valid only up to the validity limit of the path model, about
+  0.1 to 1 m with `"phase"` and 1.5 to 12 m with `"drift"` ([[gbsm.channel]]); the layout functions do not check it,
+  so split long tracks into segments.
+- **Delays**: with `"phase"`, the delays of each segment are relative to its own LOS delay; with `"drift"`, relative
+  to the LOS delay at each snapshot.
 
 ## See also:
-- [[generate_rays]] (stage 2)
+- [[init_link_states]], [[generate_rays]] (stages 1 and 2)
 - [[get_channels_layout]] (all stages in one call)
 MD!*/
 py::tuple get_channels_from_rays(const py::dict &layout,
@@ -549,16 +412,12 @@ py::tuple get_channels_from_rays(const py::dict &layout,
 
 /*!MD
 # attach_terminals
-Serving Tx node of each terminal of a layout by the coupling gain or by RSRP
+Select the serving Tx node of each terminal by coupling gain or RSRP
 
-- Evaluates every Tx node for each terminal and returns the one with the highest coupling gain or, with the flag
-  `"rsrp"`, the highest RSRP, with its site and the gains of all nodes
-- Pass the result as `i_tx_node` to [[get_channels_layout]] or [[get_channels_from_rays]] to compute only the channels
-  of the serving Tx nodes, or all channels with the flag `"all"` of those functions and the serving node in row 4 of
-  `chan_ind`; or link each terminal to its serving site in `layout["pairing"]` (see Example) for all its sectors
-- One call attaches at one frequency, the band of `i_port_freq`, the first band by default; this suits networks in which
-  one band decides the serving cell for all, e.g. a 3.5 GHz layer whose cells also serve the 28 GHz carriers of the same
-  sites. The result is one serving Tx node per terminal
+- Evaluates every Tx node for each terminal and returns the one with the highest coupling gain or the highest RSRP.
+- The result selects the channels of the serving nodes in [[get_channels_layout]] and [[get_channels_from_rays]], or
+  links each terminal to its serving site in the pairing of the layout (see Example).
+- One call attaches at one frequency. This suits networks in which one band decides the serving cell for all bands.
 
 ## Usage:
 ```
@@ -567,31 +426,25 @@ i_tx_node, i_site, gain_dB = quadriga_lib.layout.attach_terminals( layout, *, fl
 ```
 
 ## Inputs:
-- **`layout`** — Layout with links from [[init_link_states]], Tx nodes required if there are terminals, see [[layout]]
+- **`layout`** — Layout with links from [[init_link_states]], see [[layout]]
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
   default: none
-  - `"rsrp"`: the RSRP of the rays decides (Notes); without it, the coupling gain
-  - `"oxygen"`: oxygen absorption of each path over its length, TR 38.901 clause 7.6.1 (see [[ssf_models]]); also in the
-    gains and the choice of the node (Notes)
-- **`i_port_freq`** — `(i_tx_port, i_freq)`: port of the Tx antennas and frequency index into `layout["center_freq"]`,
-  both 0-based; default: None (`(0, 0)`)
-- **`rays`** — `"rsrp"`: rays of all links from [[generate_rays]], possibly edited; `None` or `[]` = generated (Notes);
-  list of `n_link` lists of `N` ray dicts (a ray dict alone for a link with one), `N = 1` or `n_freq`; default: None
+  - `"rsrp"`: choose by the RSRP of the rays instead of the coupling gain
+  - `"oxygen"`: include the oxygen absorption, see [[ssf_models]] and Notes
+- **`i_port_freq`** — `(i_tx_port, i_freq)`: port of the Tx antennas and index of the frequency in
+  `layout["center_freq"]`, 0-based; default: None (`(0, 0)`)
+- **`rays`** — Rays of all links from [[generate_rays]], for `"rsrp"`; `None` = generated; list of `n_link` lists of 1
+  or `n_freq` ray dicts (a ray dict alone for a link with one); default: None
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 
 ## Outputs:
-- **`i_tx_node`** — Serving Tx node per terminal, 0-based (used by [[get_channels_layout]], [[get_channels_from_rays]]);
-  int64; `(n_rx_terminal,)`
-- **`i_site`** — Serving site per terminal, 0-based; int64; `(n_rx_terminal,)`
-- **`gain_dB`** — Received power over transmitted power in dB, of each terminal from each Tx node;
-  `(n_rx_terminal, n_tx_node)`
-  - without `"rsrp"`: the coupling gain: path loss, shadow fading, O2I loss and the antenna gains, without small-scale
-    fading
-  - with `"rsrp"`: the RSRP for a transmit power of 1, i.e. the same with the small-scale fading of the rays
-  - for the Tx port of `i_port_freq`, averaged over the Rx ports
-  - the serving Tx node of a terminal is the column with the highest value; the SIR and SINR follow from the row of
-    the terminal (Notes)
+- **`i_tx_node`** — Serving Tx node of each terminal, 0-based (`i_tx_node` of [[get_channels_layout]] and
+  [[get_channels_from_rays]]); int64; `(n_rx_terminal,)`
+- **`i_site`** — Serving site of each terminal, 0-based; int64; `(n_rx_terminal,)`
+- **`gain_dB`** — Coupling gain or RSRP in [dB] of each terminal from each Tx node, for the Tx port of `i_port_freq`,
+  averaged over the Rx ports; for a terminal with several Rx nodes, the best one for each Tx node; -Inf for a Tx node
+  without a link; `(n_rx_terminal, n_tx_node)`
 
 ## Example:
 ```
@@ -606,51 +459,30 @@ chan_site, chan_ind_site = qd.layout.get_channels_layout( layout )   # all secto
 ```
 
 ## Notes:
-- **Evaluation**: at the first rows of both nodes and the frequency of `i_port_freq`, with the link states of the first
-  segment, the wrap image and the antennas as in [[get_channels_from_rays]]; `layout["pairing"]` is ignored
-- **Coupling gain** (default, TR 38.901 Table 7.8-1): the link gain of [[get_channels_from_rays]] plus the gain of one
-  unit-gain LOS path through both antennas (port weights, element positions, orientations), as [[channel.planar]] gives
-  it; no rays
-- **`"rsrp"`** (TR 36.873 eq. (8.1-1)): per Rx port the sum of $\lvert h \rvert^2$ over the rays of
-  [[gbsm.channel]] (flags `"rays"` and `"phase"`), link gain included, transmit power 1
-- **Screens** (`layout["screens"]`, see [[layout]]): `"rsrp"` includes their loss, with the screens at the time of
-  the first row of the Rx node; the coupling gain has no rays and ignores them
-- **Blockers** (flags `"blockage"` and `"selfblock"` of [[init_link_states]]): `"rsrp"` includes their loss at the first
-  row of the terminal; the coupling gain ignores them
-- **Visibility regions and near field** (flags `"sns"` and `"nearfield"` of [[init_link_states]]): `"rsrp"` applies them
-  as the channels do; the coupling gain ignores them
-- **Rays**: without `rays`, `"rsrp"` generates the rays of the first segment of each link, at all frequencies of the
-  layout and at the cost of one [[generate_rays]] call, from the current `layout["links"]` (also when edited), in
-  batches of up to 4096 links that it discards after use. Edited rays must be passed. Passing the rays avoids generating
-  them twice when the channels need them anyway
-- **Oxygen** (flag `"oxygen"`, see [[ssf_models]]): `"rsrp"` attenuates each ray over its path length, as the channel
-  functions do; rays that are already attenuated get the loss twice. The coupling gain subtracts
-  $\alpha(f)\, d_\mathrm{3D} / 1000$ dB, with $\alpha(f)$ in dB/km of TR 38.901 Table 7.6.1-1 at the frequency $f$ of
-  `i_port_freq` and the LOS distance $d_\mathrm{3D}$ in m to the wrap image of the site; the TR does not define the loss
-  for this rule, so this extends it, and in NLOS $d_\mathrm{3D}$ is a lower bound of the path length. Set the flag
-  `"oxygen"` the same in the channel functions
-- **Ports**: both take $\lvert h \rvert^2$ of the Tx port of `i_port_freq` only (default: the first polarization,
-  sub-array and beam) and average it over the Rx ports, so a dual-polarized UT (such as the generic antenna) reads 3 dB
-  below one co-polarized element; a calibration sets the UT antenna of the TR. A Tx port with zero weights (a disabled
-  beam) has the gain -Inf; if that port has zero weights at all Tx nodes, the call raises an error
-- **Choice**: a terminal takes the highest value of its nodes; ties go to the lowest index. A Tx node without a
-  propagation link (co-located) has -Inf; a terminal without any link gets node 0
-- **SIR and SINR** of a terminal with one Rx node (metric 2 of TR 38.901 Tables 7.8-1 and 7.8-2; with several Rx nodes,
-  `gain_dB` holds the best one for each Tx node): with $g_n = 10^{0.1 G_n}$ for the values $G_n$ of the terminal in
-  `gain_dB` (-Inf gives $g_n = 0$), its serving node $s$ and all nodes transmitting with power $P$ on that port,
-  $\mathrm{SIR} = g_s / \sum_{n \neq s} g_n$ and $\mathrm{SINR} = g_s / (\sum_{n \neq s} g_n + N/P)$. The noise power
-  $N$ in dBm is $-174 + 10 \log_{10} B + F_\mathrm{N}$ with the bandwidth $B$ in Hz and the noise figure $F_\mathrm{N}$
-  in dB; $P$ and $N$ are linear in the same unit. Without links, the SIR is NaN. For unequal powers, use $P_n g_n$ for
-  $g_n$, also to choose $s$, and $N$ for $N/P$
-- **Pairing**: `layout["pairing"]` holds pairs of site and terminal, so the Example links all sectors of the serving
-  site, while `i_tx_node` of the channel functions selects the serving sector; given together, the pairs of a terminal
-  must include the site of its Tx node. For multi-connectivity, `layout["pairing"]` may list several sites per terminal,
-  e.g. all sites within a margin of the best value in `gain_dB`, and without `i_tx_node` the channel functions compute
-  the links to all of them
+- **Coupling gain** (default, TR 38.901 Table 7.8-1): the link gain plus the gain of a LOS path through both antennas,
+  without small-scale fading. It ignores screens, blockers, visibility regions and the near field.
+- **RSRP** (TR 36.873 eq. (8.1-1)): the received power of the rays of the channel for a transmit power of 1, including
+  all effects that the channels include. Without `rays`, the function generates the rays of the first segment of each
+  link; pass the rays if the channels need them anyway.
+- **Evaluation**: at the first row of both nodes, with the link states of the first segment; `layout["pairing"]` is
+  ignored.
+- **Oxygen**: with `"rsrp"`, each ray is attenuated over its length, as in the channels. The coupling gain subtracts
+  the loss over the LOS distance, an extension of the TR. Set the flag the same way in the channel functions.
+- **Ports**: a dual-polarized UT, such as the generic antenna, reads 3 dB below one co-polarized element, because the
+  gain is averaged over the Rx ports.
+- **Choice**: ties go to the lower index. A terminal without any link gets node 0.
+- **SIR and SINR** of a terminal follow from its row in `gain_dB`: with the linear gains $g_n$, the serving node $s$
+  and all nodes transmitting with power $P$, $\mathrm{SIR} = g_s / \sum_{n \neq s} g_n$ and
+  $\mathrm{SINR} = g_s / (\sum_{n \neq s} g_n + N/P)$, where the noise power is
+  $N = -174 + 10 \log_{10} B + F_\mathrm{N}$ dBm for the bandwidth $B$ in [Hz] and the noise figure $F_\mathrm{N}$ in
+  [dB]. For unequal powers, use $P_n g_n$ in place of $g_n$.
+- **Pairing**: `layout["pairing"]` links sites, so the Example computes all sectors of the serving site, while
+  `i_tx_node` selects the serving sector. For multi-connectivity, `layout["pairing"]` may list several sites per
+  terminal.
 
 ## See also:
 - [[init_link_states]], [[generate_rays]] (link states and rays)
-- [[get_channels_from_rays]] (channels of the linked pairs)
+- [[calc_capacity]] (rates with the serving node in the channel index)
 MD!*/
 py::tuple attach_terminals(const py::dict &layout,
                            py::handle flags,
@@ -674,13 +506,10 @@ py::tuple attach_terminals(const py::dict &layout,
 # export_rays_qrt
 Write the rays of a layout with their link gain to a QRT file
 
-- Stores the rays of the linked pairs with their link gain as channel impulse responses (CIRs): one origin per site, one
-  destination per terminal and one CIR per row of the terminal
-- Separates the ray generation from the antennas: [[qrt_file_read]], [[gbsm.paths2rays]] and
-  [[gbsm.channel]] turn a CIR into channels for any arrays, orientations and positions, without the GBSM
-  chain
-- Positions in the file are local (see [QRT file format: precision](formats.html#qrt-precision)); add the returned shift
-  to the positions read back
+- Stores the rays of the linked pairs with their link gain as channel impulse responses (CIRs): one origin per site,
+  one destination per terminal and one CIR per row of the terminal.
+- This separates the ray generation from the antennas: [[qrt_file_read]], [[gbsm.paths2rays]] and [[gbsm.channel]]
+  turn a CIR into channels for any arrays, orientations and positions.
 
 ## Usage:
 ```
@@ -689,41 +518,28 @@ shift = quadriga_lib.layout.export_rays_qrt( fn, layout, *, rays, strict )
 
 ## Inputs:
 - **`fn`** — QRT file, str or path-like, replaced if it exists
-- **`layout`** — Layout with links from [[init_link_states]]: one frequency for the TR methods (`"quadriga"`: 1 to 127),
-  Tx nodes with one row and no speed, no wrap-around, each terminal paired with a site and no row of a terminal at a
-  site position, see [[layout]]
-- **`rays`** — Rays of all links from [[generate_rays]], possibly edited, one object with all frequencies per link;
-  `None` = generated for batches of sites with up to 256 links, which bounds the memory; list of `n_link` lists of one
-  ray dict (or the ray dicts alone); default: None
+- **`layout`** — Layout with links from [[init_link_states]]; one frequency for the TR methods (`"quadriga"`: up to
+  127), Tx nodes with one row and no speed, no wrap-around; see [[layout]]
+- **`rays`** — Rays of all links from [[generate_rays]], possibly edited, with all frequencies per link; `None` =
+  generated; list of `n_link` lists of one ray dict (or the ray dicts alone); default: None
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 
 ## Outputs:
-- **`shift`** — Shift of the local coordinates in x and y in [m]; `(2,)`
+- **`shift`** — Shift of the local coordinates in x and y in [m]; add it to the positions read back; `(2,)`
 
 ## Notes:
-- **Origins and destinations**: an origin at each site, with the orientation of sector 0 (else of the first node of the
-  site) and the site name; a destination per terminal with its name and one CIR per row, with the orientation of the
-  first node of the terminal (its nodes share their positions)
-- **Content of a CIR**: the rays of the link and of the segment that holds the row (scatterers added where missing), the
-  link gain and the K-factor ratio of [[get_channels_from_rays]] at the row, [[ssf_paths]] with `"drift"`. A CIR read
-  back gives the channel of [[get_channels_from_rays]] (flags `"rays"` and `"drift"`) at the row within float32
-  accuracy, outside the cross-fade ramps between segments
-- **Screens**: the loss of `layout["screens"]` at the time of each row is in the path gains
-- **Blockers**: the loss of the blockers of the links ([[init_link_states]]) at the time of each row is in the path gains
-- **Reading back**: [[gbsm.paths2rays]] with the method of the links and the `n_interact` of the file as
-  `path_type`, then [[gbsm.channel]] with link gain 0 and path model `"drift"`
-- **Point drops with speed**: one CIR; the motion is applied at the evaluation, at the link gain of the segment start
-- **Pairs**: only the pairs of `layout["pairing"]` (empty: all) are written; the other CIRs of an origin hold no paths
-- **Shift**: the centroid of the site and CIR positions in x and y is subtracted; z is unchanged
-- **Limits of the [QRT file format](formats.html#qrt)**: no tap index and no ground permittivity, so a CIR gives rays,
-  not the taps of the TR, and moving a ground-reflection ray from a file raises an error; no visibility regions and no near
-  field, so links drawn with the flags `"sns"` or `"nearfield"` of [[init_link_states]] and rays with `vis_region` or
-  `nf_scale` raise an error
-- The file is written to `fn + ".part"` and renamed at the end; a failed call leaves an existing file unchanged
+- **Content**: the paths of each CIR hold the rays of the segment at that row, the link gain, and the loss of screens
+  and blockers. A CIR read back gives the channel of [[get_channels_from_rays]] (flags `"rays"` and `"drift"`) at that
+  row within float32 accuracy, outside the cross-fades between segments.
+- **Reading back**: use [[gbsm.paths2rays]] with the method of the links, then [[gbsm.channel]] with link gain 0 and
+  the path model `"drift"`.
+- **Pairs**: only the pairs of `layout["pairing"]` (empty: all) hold paths.
+- **Point drops with speed** get one CIR; their motion is applied when the CIR is evaluated.
+- **Limits of the [QRT file format](formats.html#qrt)**: a CIR gives rays, not the taps of the TR. Links with
+  visibility regions or near field cannot be written.
 
 ## See also:
-- [[generate_rays]], [[get_channels_from_rays]] (the rays and the link gain)
 - [[qrt_file_read]], [[gbsm.paths2rays]], [[gbsm.channel]] (evaluation of the file)
 MD!*/
 py::array_t<double> export_rays_qrt(const py::handle &fn,

@@ -12,15 +12,14 @@ SECTION!*/
 
 /*!MD
 # LAYOUT_CSV_WRITE
-Write a layout to the Tx, Rx and screens CSV files
+Write a layout to its Tx, Rx and screens CSV files
 
-- Writes a layout to CSV files in the [Layout CSV format](formats.html#layout_csv): the Tx nodes to the Tx file, the Rx
-  nodes to the Rx file and the screens to the screens file
-- Reading the files back with [[layout_csv_read]] gives the same layout, except for `name` and `links`, which are not
-  stored, and for numbers, which are stored in single precision
-- Antennas without a description, e.g. a measured array set with [[set_antenna_array]], go to QDANT files next to the
-  CSV file
-- All files are replaced together; a failed call leaves the existing files unchanged
+- Writes the Tx nodes, the Rx nodes and the screens of a layout to CSV files in the
+  [Layout CSV format](formats.html#layout_csv). Antennas without a description, e.g. measured arrays, go to QDANT
+  files next to the CSV file.
+- Reading the files back with [[layout_csv_read]] gives the same layout, except for the name and the link states,
+  which are not stored, and for numbers, which are stored in single precision.
+- All files are replaced together; a failed call leaves the existing files unchanged.
 
 ## Usage:
 ```
@@ -28,22 +27,17 @@ quadriga_lib.layout_csv_write( layout, fn_tx, fn_rx, fn_screens, flags );
 ```
 
 ## Inputs:
-- **`layout`** — Layout, must be valid, see [[layout]]
+- **`layout`** — Layout, see [[layout]]
 - **`fn_tx`**, **`fn_rx`** — Tx and Rx CSV files; `''` = not written
-- **`fn_screens`** — Screens CSV file (`screens` in [[layout]]); `''` = not written; a layout without screens gives a
-  file with the header line only; default: `''`
+- **`fn_screens`** — Screens CSV file (`screens` in [[layout]]); `''` = not written; default: `''`
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
-  - `'full'`: every cell is written; without it, cells that the reader fills in are left empty
+  - `'full'`: write every cell; without it, cells that the reader fills in are left empty
 
 ## Notes:
-- **Files**: the written files must be different files, also if their paths are spelled differently
-- **Rules of the writer**: the columns written, the number format, the compact form, the names of the QDANT files and
-  what cannot be written are described in [Writing](formats.html#layout-csv-writing)
-- **QDANT files**: one file `<stem>_<k>.qdant` per antenna without description, with one entry per band. Files of this
-  name pattern next to a written CSV file that the new files do not refer to are deleted. The arrays must be evaluated:
-  a layout whose `antenna` does not hold them raises an error. An antenna set from a QDANT file ([[set_antenna]]) is
-  written as a reference to its file, not exported
+- **QDANT files** are named `<stem>_<k>.qdant`; old files of this pattern next to the CSV file that the new files do
+  not use are deleted. An antenna set from a QDANT file is written as a reference to that file. The rules of the
+  writer are in [Writing](formats.html#layout-csv-writing).
 
 ## See also:
 - [[layout_csv_read]] (reads a layout)

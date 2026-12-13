@@ -12,14 +12,13 @@ SECTION!*/
 
 /*!MD
 # SET_ANTENNA
-Set the antenna of layout nodes from the arguments of generate_antenna, a QDANT file, or by index
+Set the antenna of layout nodes
 
-- Sets the antenna of Tx nodes or Rx nodes from the arguments of [[generate_antenna]] or from an entry of a QDANT file,
-  or, with a numeric second input, to antennas that the layout already has, by their index; [[set_antenna_array]] sets
-  an array, e.g. a measured pattern read with [[qdant_read]]
-- Without `center_freq`, the antenna applies to all bands; with `center_freq`, it is the antenna of that band
-- Stores an antenna description, which [[layout_csv_write]] writes as antenna columns (a QDANT file as a reference,
-  without a copy)
+- Sets the antenna of Tx nodes or Rx nodes from the arguments of [[generate_antenna]] or an entry of a QDANT file, or
+  by the index of an antenna that the layout already has; [[set_antenna_array]] sets an array (e.g. a measured
+  pattern from [[qdant_read]]).
+- An antenna can apply to all bands of the layout or to one band.
+- The function stores a description, which [[layout_csv_write]] writes as antenna columns.
 
 ## Usage:
 ```
@@ -28,29 +27,22 @@ layout_out = quadriga_lib.set_antenna( layout_in, i_antenna, flags, i_node, cent
 ```
 
 ## Inputs:
-- **`layout_in`** — Layout, see [[layout]]; its antenna lists must fit its nodes and frequencies
-- **`type`** — Antenna type of [[generate_antenna]], e.g. `'3GPP'`, `'dipole'`; a QDANT file, i.e. a name ending in
-  `.qdant` (any case), absolute or relative to the current folder; or `'none'` (no antenna, for all bands, without
-  `args`)
-- **`args`** — Struct with the arguments of [[generate_antenna]] as fields, with the meaning given there: `res`,
-  `center_freq`, `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `device_size`, `locations`, `grip` as
-  numbers, vectors or matrices in the shapes given there (`steer`: one matrix for all panels), `apply_weights` as
-  0 or 1; a field that the type does not use raises an error; `pattern` is not available (an array built with it is set
-  with [[set_antenna_array]]); the field `center_freq` is the same as the argument; e.g.
-  `struct( 'panel', [4 4 1 2], 'pol', 3 )`. For a QDANT file only `id`, the 1-based entry of the file (default 1).
-  Default: `[]` (none)
-- **`i_antenna`** — Antenna entries of the layout, 1-based as `i_antenna` of the nodes, 0 = generic antenna; one value
-  for all chosen nodes or one per node in the order of `i_node`; `[]` = 0
+- **`layout_in`** — Layout, see [[layout]]
+- **`type`** — Antenna type of [[generate_antenna]], e.g. `'3GPP'` or `'dipole'`; a QDANT file (a name ending in
+  `.qdant`); or `'none'` for the generic antenna
+- **`args`** — Struct with the arguments of [[generate_antenna]] as fields, e.g. `panel`, `spacing`, `pol`, `grip`
+  (`steer`: one matrix for all panels); for a QDANT file only `id`, the 1-based entry of the file (default 1);
+  default: `[]` (none)
+- **`i_antenna`** — Antenna entries of the layout, 1-based, 0 = generic antenna; one value for all nodes or one per
+  node
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
-  - `'rx'`: set the antenna of Rx nodes (`layout_in.rx`); without it, of Tx nodes (`layout_in.tx`)
-  - `'noeval'`: do not generate the antennas now; the nodes of new antennas use the generic antenna until
-    [[eval_antennas]] is called, except the antennas listed under **Evaluation** in [[eval_antennas]]; without it, all
-    antennas of the layout that are not evaluated yet are generated; only with `type`
-- **`i_node`** — Indices of the Tx nodes or Rx nodes chosen by the flag `'rx'`, 1-based; `[]` = all of them; default:
-  `[]`
-- **`center_freq`** — Band in [Hz], positive; NaN = one antenna for all bands; with `i_antenna`, a band of the layout,
-  which the nodes take from the given entries; default: NaN
+  - `'rx'`: set the antenna of Rx nodes; without it, of Tx nodes
+  - `'noeval'`: do not generate the antenna now; until [[eval_antennas]] is called, its nodes use the generic antenna
+    (see Evaluation in [[layout]])
+- **`i_node`** — Indices of the nodes, 1-based; `[]` = all; default: `[]`
+- **`center_freq`** — Band in [Hz] that the antenna is set for; a new frequency is added to the layout; NaN = all
+  bands; default: NaN
 
 ## Outputs:
 - **`layout_out`** — The layout with the new antenna lists and `i_antenna`
@@ -66,35 +58,18 @@ layout = quadriga_lib.set_antenna( layout, 2, 'rx', [ 1, 2 ] );
 ```
 
 ## Notes:
-- **Bands**: with `center_freq`, only that band of the antenna of the nodes is set. A frequency that is not in
-  `layout_in.center_freq` is added; the other bands of the nodes keep their antenna (nodes on the generic antenna keep
-  it as an `xpol` line), and nodes that shared the old entry keep it. Until all bands of a node are set, the layout is
-  not valid, and the functions that check it name the node
-- **Bands set one by one**: such a node keeps one line per band, also when the lines are equal, so a band added later is
-  reported as not set for it. In a layout with one band, the line of a node set for that band also covers bands added
-  later
-- **Antenna lists**: after the call, equal descriptions share one entry, entries are numbered in order of first use (Tx
-  nodes first), and entries that no node uses are removed, so `i_antenna` of other nodes can change
-- **Deferred evaluation**: an array spaced in wavelengths (`ula`, `3GPP` with several element positions) or an antenna
-  with a `grip` in a layout without frequencies is generated only when a frequency is set; until then, the channel
-  functions and [[attach_terminals]] reject its nodes. An antenna with a `grip` has one array per band, also when its
-  elements are co-located
-- **QDANT file**: stored as a normalized absolute path; [[layout_csv_write]] writes it relative to the CSV file. The
-  array is used as stored, not rescaled to the frequency of a band. A missing or unreadable file raises an error;
-  with `'noeval'`, an entry that the file does not have raises an error when the antennas are evaluated
-- **Index form**: with `center_freq`, that band of the antenna of each node becomes the band of its entry, copied as in
-  the other forms; the generic antenna (0) applies to all bands only. A node listed twice in `i_node` with different
-  entries raises an error
-- The C++ in/out argument `layout` is split into `layout_in` / `layout_out`, so that the input stays unchanged
-- **Grips** (TR 38.901 clause 7.6.14.2): [[set_grip]] draws them for the terminals of a layout and sets their
-  orientations; `grip` in `args` gives the chosen nodes one grip
+- **Antenna lists**: after the call, equal descriptions share one entry and unused entries are removed, so
+  `i_antenna` of other nodes can change.
+- **Bands**: when bands are set one by one, a band added later is not set for these nodes; the functions that check
+  the layout report it.
+- **QDANT file**: the array is used as stored, not rescaled to the frequency of a band; [[layout_csv_write]] writes
+  the path relative to the CSV file.
+- The C++ in/out argument `layout` is split into `layout_in` / `layout_out`, so that the input stays unchanged.
 
 ## See also:
 - [[generate_antenna]] (the meaning of the arguments)
 - [[set_grip]] (draws UT grips)
 - [[qdant_read]] (reads the entries of a QDANT file)
-- [[eval_antennas]] (generates the antennas)
-- [[layout_csv_write]] (writes the descriptions and exports the arrays)
 - [[set_antenna_array]] (sets an array)
 MD!*/
 

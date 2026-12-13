@@ -12,11 +12,11 @@ SECTION!*/
 
 /*!MD
 # SET_ANTENNA_ARRAY
-Set the antenna of layout nodes from an evaluated array
+Set the antenna of layout nodes from an array
 
-- Sets the antenna of Tx nodes or Rx nodes from an array, e.g. a measured pattern read with [[qdant_read]]
-- Without `center_freq`, the array applies to all bands; with `center_freq`, it is the antenna of that band
-- Stores the array, which [[layout_csv_write]] exports to a QDANT file
+- Sets the antenna of Tx nodes or Rx nodes from an array, e.g. a measured pattern from [[qdant_read]].
+- An antenna can apply to all bands of the layout or to one band.
+- The function stores the array, which [[layout_csv_write]] exports to a QDANT file.
 
 ## Usage:
 ```
@@ -24,14 +24,14 @@ layout_out = quadriga_lib.set_antenna_array( layout_in, array, flags, i_node, ce
 ```
 
 ## Inputs:
-- **`layout_in`** — Layout, see [[layout]]; its antenna lists must fit its nodes and frequencies
-- **`array`** — Valid single-frequency array, 1x1, see [[arrayant]]
+- **`layout_in`** — Layout, see [[layout]]
+- **`array`** — Antenna array of one frequency, 1x1, see [[arrayant]]
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
-  - `'rx'`: set the antenna of Rx nodes (`layout_in.rx`); without it, of Tx nodes (`layout_in.tx`)
-- **`i_node`** — Indices of the Tx nodes or Rx nodes chosen by the flag `'rx'`, 1-based; `[]` = all of them; default:
-  `[]`
-- **`center_freq`** — Band in [Hz], positive; NaN = one antenna for all bands; default: NaN
+  - `'rx'`: set the antenna of Rx nodes; without it, of Tx nodes
+- **`i_node`** — Indices of the nodes, 1-based; `[]` = all; default: `[]`
+- **`center_freq`** — Band in [Hz] that the antenna is set for; a new frequency is added to the layout; NaN = all
+  bands; default: NaN
 
 ## Outputs:
 - **`layout_out`** — The layout with the new antenna lists and `i_antenna`
@@ -43,15 +43,13 @@ layout = quadriga_lib.set_antenna_array( layout, quadriga_lib.qdant_read( 'hands
 ```
 
 ## Notes:
-- **Bands and antenna lists**: as in [[set_antenna]]
-- This is the second form of the C++ function `set_antenna`, which takes an array; it has its own name in MATLAB,
-  because MATLAB does not overload by type. The C++ in/out argument `layout` is split into `layout_in` / `layout_out`,
-  so that the input stays unchanged
+- **Antenna lists** and **bands**: as in [[set_antenna]].
+- This is the array form of the C++ function `set_antenna`; it has its own name in MATLAB, because MATLAB does not
+  overload by type. The C++ in/out argument `layout` is split into `layout_in` / `layout_out`.
 
 ## See also:
 - [[set_antenna]] (sets the antenna from the arguments of generate_antenna)
 - [[qdant_read]] (reads an array from a QDANT file)
-- [[layout_csv_write]] (exports the array)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])

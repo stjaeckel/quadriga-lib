@@ -12,12 +12,13 @@ SECTION!*/
 
 /*!MD
 # SET_GRIP
-Draw a grip for each terminal of a layout and set its 3GPP-UT antenna and orientation
+Draw a grip for each terminal of a layout and set its handheld antenna and orientation
 
-- Draws one of the grips of TR 38.901 clause 7.6.14.2 for each terminal (the Rx nodes of one name): none, one hand,
-  dual hand, or head and one hand. The antenna of its nodes becomes a `3GPP-UT` handheld with the loss of that grip
-  ([[generate_antenna]]), and optionally its tilt and bank become those that the TR assumes for the grip
-- One antenna line for all bands: all bands of a terminal have the same grip, each band the losses of its frequency
+- A grip is the way a user holds a handheld device: not at all, in one hand, in both hands, or at the head with one
+  hand. The hand and the head attenuate some of the antenna elements and set how the device is tilted.
+- The function draws a grip for each terminal at random, with the shares of TR 38.901 clause 7.6.14.2, gives the
+  terminal a handheld antenna (`3GPP-UT` of [[generate_antenna]]) with the losses of that grip, and optionally sets
+  its tilt and bank.
 
 ## Usage:
 ```
@@ -27,34 +28,29 @@ Draw a grip for each terminal of a layout and set its 3GPP-UT antenna and orient
 ## Inputs:
 - **`layout_in`** — Layout, see [[layout]]
 - **`args`** — Struct with the arguments of the `3GPP-UT` antenna, as in [[set_antenna]], e.g.
-  `struct( 'locations', [1 7 3 5] )`; without `grip` and `center_freq`; default: `[]` (none)
-- **`i_node`** — Rx node indices, 1-based; all nodes with the name of a given node are set; `[]` = all; default: `[]`
-- **`share`** — Weights of no grip, one hand, dual hand, and head and one hand, 4 values >= 0 with a positive sum,
-  normalized; `[]` = 0.1, 0.522, 0.261, 0.117 (Table 7.6.14.2-1: 90 % with a grip, of these 58 %, 29 %, 13 %); e.g.
-  `[0 0 1 0]` gives all terminals the dual-hand grip; default: `[]`
+  `struct( 'locations', [1 7 3 5] )`; default: `[]` (none)
+- **`i_node`** — Rx node indices, 1-based; all nodes of the same terminal are set; `[]` = all; default: `[]`
+- **`share`** — Weights of the four grips (none, one hand, dual hand, head and one hand); `[]` = 0.1, 0.522, 0.261,
+  0.117 (TR 38.901 Table 7.6.14.2-1); default: `[]`
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
-  - `'fixed'`: the orientations of the nodes stay unchanged; without it, tilt and bank of the grip on all rows of
-    the nodes, heading kept
-- **`seed`** — Seed >= 0; -1 = `layout_in.seed` if it is set, else the system random device; default: -1
+  - `'fixed'`: keep the orientations; without it, the tilt and bank of the grip are set on all rows
+- **`seed`** — Seed >= 0; -1 = `layout_in.seed` if it is set, else a random seed; default: -1
 
 ## Outputs:
 - **`layout_out`** — The layout with the new antennas and orientations
-- **`grip`** — Grip of each Rx node, 0 = none, 1 = one hand, 2 = dual hand, 3 = head and one hand; uint64;
-  `[n_rx_node, 1]`; nodes that the call does not set report the grip of their antenna line (of the first band), 0 if it
-  has none
+- **`grip`** — Grip of each Rx node, 0 = none, 1 = one hand, 2 = dual hand, 3 = head and one hand; nodes that the call
+  does not set report the grip of their antenna; uint64; `[n_rx_node, 1]`
 
 ## Example:
 ```
-% TR 38.901 Table 7.8-6C
+% UT side spatial non-stationarity of TR 38.901 Table 7.8-6C, config A
 layout = quadriga_lib.generate_layout( 'UMi', 10, 7e9, [], [], [], [], [], [], [], [], [], [], 1 );
 [ layout, grip ] = quadriga_lib.set_grip( layout, struct( 'locations', [1 7 3 5] ) );
 ```
 
 ## Notes:
-- **Orientation**: tilt (β) and bank (γ) of TR 38.901 clause 7.3 and Table 7.8-6C, which assume them for the
-  calibration; the heading stays, e.g. the uniform heading of [[generate_layout]]. On a node with `relative = 1`, they
-  are relative to the direction of motion
+- **Orientation** of each grip (TR 38.901 Table 7.8-6C); the heading stays:
 
 | Grip | Tilt | Bank |
 | ---- | ---- | ---- |
@@ -63,23 +59,16 @@ layout = quadriga_lib.generate_layout( 'UMi', 10, 7e9, [], [], [], [], [], [], [
 | 2, dual hand | 0° | 45° |
 | 3, head and one hand | 90° | 0° |
 
-- **Draws**: one uniform draw per terminal from a stream of its own, seeded with the seed and the terminal name, so a
-  terminal keeps its grip when others are added or left out. The grip stays the same along a track
-- **Bands**: grips 1 to 3 need frequencies in the bands of TR Table 7.6.14.2-2 ([[generate_antenna]]); other bands
-  raise an error (the message names the input `grip` of generate_antenna); grip 0 has no loss and works at any frequency. In a layout
-  without frequencies, the antennas are generated when a frequency is set
-- **Device**: the losses belong to the handheld of clause 7.3 (15 cm × 7 cm); another `device_size` keeps the losses of
-  each location
-- Replaces the antennas of the chosen terminals. Antennas and orientations are not part of the link states: call it
-  before [[attach_terminals]] with rule `'rsrp'` and before the channel stage; existing links stay valid
-- **Order**: [[generate_track]] and [[set_orientation]] reset tilt and bank, so call set_grip after them; like
-  [[set_antenna]], it also generates the other antennas of the layout that are not evaluated yet
-- The C++ in/out argument `layout` is split into `layout_in` / `layout_out`, so that the input stays unchanged
+- **Draws**: each terminal draws its grip from its own random stream, so it keeps its grip when other terminals are
+  added.
+- **Bands**: grips 1 to 3 need frequencies in the bands of TR 38.901 Table 7.6.14.2-2.
+- **Order**: [[generate_track]] and [[set_orientation]] reset tilt and bank, so call set_grip after them, and before
+  [[attach_terminals]] and the channel functions; existing link states stay valid.
+- The C++ in/out argument `layout` is split into `layout_in` / `layout_out`, so that the input stays unchanged.
 
 ## See also:
 - [[generate_antenna]] (the grip losses)
 - [[set_antenna]] (sets one antenna, also with a fixed grip)
-- [[set_orientation]] (orientation from the motion)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])

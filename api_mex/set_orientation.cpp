@@ -14,11 +14,9 @@ SECTION!*/
 # SET_ORIENTATION
 Set the orientation of nodes from their motion, or to a given value
 
-- Turns the antennas of tracks along their motion, e.g. for a UT held in the direction of travel, or sets all rows of
-  the nodes to a fixed orientation
-- Without the flag `'force'`: tracks get bank 0 and the tilt and heading of the steps between their rows, plus
-  `orientation` as an offset; point drops keep their orientation plus the offset
-- With the flag `'force'`: every row of the nodes gets exactly `orientation`
+- Turns the antennas of tracks along their motion, e.g. for a UT held in the direction of travel. A given orientation
+  is added as an offset.
+- With the flag `'force'`, every row of the nodes gets exactly the given orientation instead.
 
 ## Usage:
 ```
@@ -27,33 +25,28 @@ nodes_out = quadriga_lib.set_orientation( nodes_in, orientation, i_node, flags )
 
 ## Inputs:
 - **`nodes_in`** — The Tx nodes or the Rx nodes of a layout (`layout.tx` or `layout.rx`), see [[layout]]
-- **`orientation`** — Bank, tilt, heading in [rad], 3 finite values; `[]` = 0; default: `[]`
+- **`orientation`** — Bank, tilt and heading in [rad]; `[]` = 0; default: `[]`
 - **`i_node`** — Node indices, 1-based; `[]` = all nodes; default: `[]`
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
-  - `'force'`: `orientation` on all rows; without it, the orientation from the motion of tracks, plus `orientation`
-    as offset
+  - `'force'`: set `orientation` on all rows, without the motion
 
 ## Outputs:
 - **`nodes_out`** — The nodes with the new orientations
 
 ## Example:
 ```
-layout.rx = quadriga_lib.set_orientation( layout.rx );                    % The antennas look along the motion
-layout.rx = quadriga_lib.set_orientation( layout.rx, [0 0 0.5] );         % The same, turned by 0.5 rad
+layout = quadriga_lib.layout_csv_read( 'tx.csv', 'rx.csv' );
+layout.rx = quadriga_lib.set_orientation( layout.rx );              % The antennas look along the motion
+layout.rx = quadriga_lib.set_orientation( layout.rx, [0 0 0.5] );   % The same, turned by 0.5 rad
 ```
 
 ## Notes:
-- **Tracks** (without `'force'`): forward differences between the rows, the last step repeated, or for a closed track the
-  step to the first row; the angles are wrapped to [-π, π]. A
-  step of zero length keeps the previous orientation, at the start the next one that exists. A vertical step has the
-  tilt -90° (up) or 90° (down) and keeps the previous heading. A rising
-  track has a negative tilt; a track that does not move keeps its orientation (plus the offset)
-- **Point drops** (without `'force'`): without an offset, the orientation is not touched; random orientations are not
-  generated here
-- **Mounted antennas**: without `'force'`, nodes with `relative = 1` stay unchanged, offset included, since their
-  orientation is relative to the motion, which [[sample_track]] applies at each snapshot; `'force'` sets them too
-- The C++ in/out argument `nodes` is split into `nodes_in` / `nodes_out`, so that the input stays unchanged
+- **Tracks** get bank 0 and the tilt and heading of the step to the next row; a rising track has a negative tilt.
+  Point drops keep their orientation plus the offset.
+- **Mounted antennas** (`relative` = 1) stay unchanged without `'force'`, since [[sample_track]] applies their
+  motion.
+- The C++ in/out argument `nodes` is split into `nodes_in` / `nodes_out`, so that the input stays unchanged.
 
 ## See also:
 - [[generate_track]] (creates tracks with this orientation)

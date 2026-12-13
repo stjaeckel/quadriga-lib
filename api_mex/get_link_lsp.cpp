@@ -12,14 +12,12 @@ SECTION!*/
 
 /*!MD
 # GET_LINK_LSP
-Large-scale parameters of the propagation links of a layout, as drawn for their rays
+Return the large-scale parameters that generate_rays draws for the links of a layout
 
-- The delay spread, K-factor, shadow fading, angular spreads and cross-polarization ratio that [[generate_rays]] draws
-  for each link from its conf file before it draws the clusters and rays, without drawing the rays: the output of
-  [[lsp_generate]] for the random values ([[gbsm_draw]], `'lsf'`) and the SF standard deviation ([[path_loss]]) of each
-  link
-- The values at the segment start: the first row of the segment of the terminal and the site at its wrap image, as in
-  [[generate_rays]]; the values of a link do not depend on the other requested links
+- Returns the delay spread, K-factor, shadow fading, angular spreads and cross-polarization ratio that
+  [[generate_rays]] draws for each link, without drawing the rays. The values hold at the first row of each segment.
+- Use it to relate channels to their large-scale parameters, e.g. through the link row of the channel index (see
+  Example).
 
 ## Usage:
 ```
@@ -27,14 +25,13 @@ lsp = quadriga_lib.get_link_lsp( layout, i_link );
 ```
 
 ## Inputs:
-- **`layout`** — Layout with links from [[init_link_states]], see [[layout]]; raises an error if a field that determines
-  the links changed since then, or if the sizes of its fields do not match
+- **`layout`** — Layout with links from [[init_link_states]], see [[layout]]
 - **`i_link`** — Propagation links, 1-based, without repetition; `[]` = all; default: `[]`; `[n_out]`
 
 ## Outputs:
-- **`lsp`** — LSPs per link (in the order of `i_link`) and frequency, the last dimension as in [[lsp_generate]]: delay
-  spread DS in [s], K-factor KF and shadow fading SF as power ratios, azimuth spreads of departure and arrival ASD, ASA
-  and elevation spreads ESD, ESA in [deg], cross-polarization ratio XPR (power ratio); `[n_out, n_freq, 8]`
+- **`lsp`** — Large-scale parameters per link and frequency, in the order of [[lsp_generate]]: delay spread DS in
+  [s], K-factor KF and shadow fading SF as power ratios, the spreads ASD, ASA, ESD and ESA in [deg], and the
+  cross-polarization ratio XPR as a power ratio; `[n_out, n_freq, 8]`
 
 ## Example:
 ```
@@ -47,19 +44,13 @@ los = layout.links.los( chan_ind(4, :) );                               % 1 = LO
 ```
 
 ## Notes:
-- **KF**: the power of the LOS ray over that of the other rays; 1e-10 for links whose conf file has no LOS ray
-  (`KF_mu` = -100 dB: NLOS and O2I). **SF**: the shadow fading of the link gain at the segment start,
-  $10 \log_{10} \mathrm{SF}$ in dB
-- **Drawn and measured**: how the rays reproduce these values
-  - `'quadriga'`: the drawn KF and DS, at one frequency (several frequencies share the delays)
-  - TR methods: random cluster delays and powers; the DS is 0.75 to 1.2 times the drawn value for 80 % of the UMa NLOS
-    links, their KF slightly higher where clusters 25 dB below the strongest are dropped; the `_MF` methods shape the
-    clusters with the LSPs at the anchor frequency
-  - The angular spreads agree only statistically
+- **KF** is 1e-10 for links without a LOS ray (NLOS and O2I).
+- **Agreement with the rays**: the rays reproduce these values only statistically. With the TR methods, the delay
+  spread of the rays lies between 0.75 and 1.2 times the drawn value for 80 % of the UMa NLOS links; `'quadriga'`
+  reproduces the drawn DS and KF.
 
 ## See also:
 - [[generate_rays]] (the rays drawn from these values)
-- [[get_channels_tr38901]] (`chan_ind` names the link of each channel)
 - [[lsp_generate]] (the model of the values)
 MD!*/
 

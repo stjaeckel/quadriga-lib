@@ -53,16 +53,22 @@ section create layouts, store them in files, move the nodes along tracks and com
 4. Compute the channels with [[get_channels_layout]]
 5. Store the layout with [[layout_csv_write]]
 
-For more control, step 4 runs in three stages: [[init_link_states]] draws the link states, [[generate_rays]] the rays of
-the [geometry-based stochastic model](cpp_api.html#sec-geometry-based-stochastic-model) (GBSM), and
-[[get_channels_from_rays]] applies the antennas, the motion and the link gain. Between the stages, link states and rays
-can be inspected or edited, [[attach_terminals]] selects the serving cell of each terminal, [[export_rays_qrt]] stores
-the rays in a [QRT path file](formats.html#qrt), and [[get_link_lsp]] gives the large-scale parameters of the links.
+For more control, step 4 runs in **three stages**, which the functions of this section refer to:
+
+1. **Stage 1**, [[init_link_states]]: draws the link states (LOS and indoor state, scenario, seeds).
+2. **Stage 2**, [[generate_rays]]: draws the rays of the
+   [geometry-based stochastic model](cpp_api.html#sec-geometry-based-stochastic-model) (GBSM).
+3. **Stage 3**, [[get_channels_from_rays]]: applies the antennas, the motion and the link gain to the rays.
+
+Between the stages, link states and rays can be inspected or edited. [[attach_terminals]] selects the serving cell
+of each terminal, [[export_rays_qrt]] stores the rays in a [QRT path file](formats.html#qrt), and [[get_link_lsp]]
+gives the large-scale parameters of the links.
 
 **Antennas.** Each node has one antenna. [[set_antenna]] sets it from the arguments of [[generate_antenna]], from an
 entry of a QDANT file, from an array or by the index of an antenna that the layout already has; in the CSV files,
-antenna columns describe it. A node has one antenna for all bands or one per band. A node without an antenna uses the
-generic antenna: two co-located isotropic elements with vertical and horizontal polarization.
+antenna columns describe it. `layout.eval_antennas()` generates the arrays from these descriptions. A node has one
+antenna for all bands or one per band. A node without an antenna uses the generic antenna: two co-located isotropic
+elements with vertical and horizontal polarization.
 
 **Terms**:
 
@@ -74,11 +80,11 @@ generic antenna: two co-located isotropic elements with vertical and horizontal 
 | Row | one position and orientation of a node, with the values that apply from there on (speed, `scenario`, indoor state) |
 | Point drop, track | a node with one row (it stays, or moves along its direction with its speed) or with several rows (it moves along them) |
 | Snapshot | one sample of the channel in time; without snapshot times, each row is one snapshot |
-| Segment | the part of a track with one `scenario` value and indoor state; its ray data are valid only up to the limit of the path model ([[ssf_models]]), which the layout functions do not check (Notes of [[get_channels_from_rays]]) |
+| Segment | the part of a track with one `scenario` value and indoor state; long segments must be split by the user (see [[get_channels_from_rays]]) |
 | Propagation link | one site, one terminal and one segment, with its own LOS and indoor state, LSPs and rays |
 | Channel link | one Tx node and one Rx node; it applies their antennas to the rays of its propagation link, which the sectors of a site share |
 | Scenario, family | a scenario is one conf file (e.g. `UMa_NLOS`), as in [Geometry-based stochastic model](cpp_api.html#sec-geometry-based-stochastic-model); a scenario family (e.g. `UMa`) holds the scenarios of one environment for the LOS and indoor states. The `scenario` value of a row is a family, which draws the states of each link, or a scenario, which fixes them |
-| Wrap-around | copies (images) of the sites, displaced by `layout.wrap`, so that a cluster of cells tiles the plane; each link uses one image, see the Notes of [[layout]] |
+| Wrap-around | copies (images) of the sites, displaced by `layout.wrap`, so that a cluster of cells tiles the plane; see [[layout]] |
 | Screen | a rectangle on the map that stands for a blocker (a person, a vehicle) and attenuates the rays of nearby terminals (TR 38.901 blockage model B), see [[layout_screens]] |
 
 **Conventions.** Angles are in radians in the classes and in degrees in the CSV files. Indices are 0-based, except
@@ -91,17 +97,15 @@ SECTION_DESC!*/
 # layout_nodes
 The Tx nodes or the Rx nodes of a layout, as a table of flat arrays
 
-- `layout.tx` holds the Tx nodes, `layout.rx` the Rx nodes. Per-node members have one entry per node, per-row members
-  one per row; the members are the columns of the [Layout CSV files](formats.html#layout-csv-columns), with angles in
-  rad
-- The rows of node `i` are `offset(i)` to `offset(i+1) - 1` (the last node to the end), so each node has at least one
-  row
-- Optional members may be empty, with the meaning given below
+- `layout.tx` holds the Tx nodes and `layout.rx` the Rx nodes. Per-node members have one entry per node, per-row
+  members one per row. The members are the columns of the [Layout CSV files](formats.html#layout-csv-columns), with
+  angles in rad.
+- Optional members may be empty, with the meaning given below.
 
 ## Attributes:<br>
 | Attribute | Size | Description |
 | --------- | ---- | ----------- |
-| `std::vector<std::string> name` | `[n_node]` | Site or terminal name, 1 to 255 bytes, without comma, semicolon, quote and line break, and without leading or trailing blank |
+| `std::vector<std::string> name` | `[n_node]` | Site or terminal name, without comma, semicolon, quote and line break |
 | `arma::u32_vec sector` | `[n_node]` | Sector number; (`name`, `sector`) is unique |
 | `arma::u32_vec i_antenna` | `[n_node]` | Antenna: 1-based index into the antenna lists of the layout, 0 = generic antenna |
 | `arma::uvec offset` | `[n_node]` | First row of each node, 0-based |
@@ -112,7 +116,7 @@ The Tx nodes or the Rx nodes of a layout, as a table of flat arrays
 | `arma::vec time` | `[n_row]` | Time in [s]; NaN on all rows of a node = not given; empty = none |
 | `std::vector<std::string> scenario` | `[n_row]` | Scenario family or conf name, "" = none; empty = none |
 | `arma::s32_vec indoor` | `[n_row]` | -1 = draw, 0 outdoor, 1 building, 2 car, 3 residential building; empty = all -1 |
-| `arma::s32_vec floor` | `[n_row]` | Floor number from 1, -1 = from z in m: round((z - 1.5) / 3) + 1 (3 m floor height), at least 1; a floor above 1000 is an error in a building; empty = all -1 |
+| `arma::s32_vec floor` | `[n_row]` | Floor number from 1, -1 = from the height z (3 m per floor); empty = all -1 |
 | `arma::vec d2d_in` | `[n_row]` | Indoor 2D distance in [m], NaN = draw; empty = all NaN |
 | `arma::mat clutter` | `[3, n_node]` | `d_clutter`, `r_clutter` and `h_clutter`, NaN = model default; empty = all NaN |
 | `std::unordered_map<std::string, arma::vec> scenpar_override` | each `[n_node]` | Overrides of scenario parameters by key, NaN = none; `NumClusters` may be below the `NumClusters_min` of the conf |
@@ -127,8 +131,8 @@ The Tx nodes or the Rx nodes of a layout, as a table of flat arrays
 | -------- | ----------- |
 | `.n_node()` | Number of nodes |
 | `.n_row()` | Number of rows of all nodes |
-| `.n_row(i_node)` | Number of rows of one node (0-based, throws `std::invalid_argument` for an index outside the nodes) |
-| `.is_valid()` | `std::string`: empty if the object is valid, else an error message; checks the sizes, `offset`, finite positions and orientations, names, ranges and the rules for `time`, `speed`, `direction`, `floor` and `d2d_in` of the [Layout CSV files](formats.html#layout-csv-columns) |
+| `.n_row(i_node)` | Number of rows of one node, 0-based |
+| `.is_valid()` | `std::string`: empty if the object is valid, else an error message |
 
 ## See also:
 - [[layout]] (the class that holds the Tx nodes and the Rx nodes)
@@ -295,9 +299,10 @@ std::string quadriga_lib::layout_nodes::is_valid() const
 Rectangular screens on the map that block rays at the terminals
 
 - People, vehicles and other objects near a terminal block some of its rays. `layout.screens` places them as
-  rectangular screens (TR 38.901 clause 7.6.4.2, blockage model B); recommended sizes are in Table 7.6.4.2-5, e.g.
-  0.3 × 1.7 m for a person or 4.8 × 1.4 m for a vehicle
-- The Notes say which functions apply them, how they move and which rays they act on
+  rectangular screens (TR 38.901 clause 7.6.4.2, blockage model B), e.g. 0.3 × 1.7 m for a person or 4.8 × 1.4 m for a
+  vehicle (TR Table 7.6.4.2-5).
+- The channel functions of the layout, [[attach_terminals]] with RSRP and [[export_rays_qrt]] apply them to each ray
+  with [[screen_loss]].
 
 ## Attributes:<br>
 | Attribute | Size | Description |
@@ -315,22 +320,11 @@ Rectangular screens on the map that block rays at the terminals
 | `.is_valid()` | `std::string`: empty if the object is valid, else an error message |
 
 ## Notes:
-- **Applied by**: the channels of the layout ([[get_channels_layout]], [[get_channels_from_rays]]), [[attach_terminals]]
-  with `"rsrp"` and [[export_rays_qrt]], to each ray with [[screen_loss]]; the coupling-gain attachment ignores them
-- **Motion**: each screen moves on a straight horizontal line: from `pos` at time 0 by `speed` · t toward the azimuth
-  `direction`
-- **Time**: a snapshot has the screens at its time: `times`, else the row time of the terminal (from `time`, or from the
-  arc length and `speed`; 0 without); `"rsrp"` takes the time of the first row
-- **Rays**: the screens act at the Rx end of each link (the terminals). LOS rays arrive from the Tx; NLOS and GR rays
-  use their last-bounce scatterer as source where the rays have scatterers (`"drift"`, or rays from [[generate_rays]]
-  with `"scatterers"`), else the plane wave of the TR
-- **Range**: the largest distance from the terminal at which a screen acts. The loss falls slowly with the distance,
-  e.g. 6 dB at 100 m for a vehicle on the ray at 30 GHz; a finite value leaves out distant screens to save time (about
-  45 ns per ray, screen and snapshot), at the cost of their loss
-- **Uplink**: the layout channels are downlink channels; their reverse ([[channel_reverse]]) has the screens at the
-  terminal as well
-- **Storage**: [[layout_csv_write]] writes them to a CSV file of their own
-  ([Layout CSV files](formats.html#layout-csv-screens))
+- **Motion**: each screen moves in a straight horizontal line from `pos` at time 0 with `speed` toward `direction`. A
+  snapshot sees the screens at its time.
+- **Rays**: the screens act at the terminal end of each link, on the last segment of each ray.
+- **Range**: a screen acts only up to this distance from the terminal. A finite range saves time, at the cost of the
+  loss of distant screens.
 
 ## See also:
 - [[layout]] (holds the screens)
@@ -371,10 +365,10 @@ std::string quadriga_lib::layout_screens::is_valid() const
 # layout
 Class for a network layout: Tx and Rx nodes, antennas, frequencies and link states
 
-- Holds the Tx nodes `tx` and the Rx nodes `rx` (each a [[layout_nodes]] table), the antennas they use, the simulation
-  frequencies and the link states of one realization
-- Created by [[generate_layout]] or [[layout_csv_read]], stored by [[layout_csv_write]]; the section introduction
-  describes the model
+- A layout holds the Tx nodes and the Rx nodes (each a [[layout_nodes]] table), the antennas they use, the simulation
+  frequencies and the link states of one realization. The
+  [section description](cpp_api.html#sec-network-layouts-and-mobility) describes the model.
+- [[generate_layout]] and [[layout_csv_read]] create layouts, [[layout_csv_write]] stores them.
 
 ## Attributes:<br>
 | Attribute | Size | Description |
@@ -396,41 +390,24 @@ Class for a network layout: Tx and Rx nodes, antennas, frequencies and link stat
 | -------- | ----------- |
 | `.n_antenna()` | Number of antennas: length of `antenna_args`, or of `antenna` if there are no descriptions |
 | `.eval_antennas(center_freq)` | Generates the arrays of `antenna` that are not evaluated yet; a frequency list in [Hz] (optional; finite, positive, strictly ascending) replaces `center_freq` and regenerates all (see Notes) |
-| `.is_valid()` | `std::string`: empty if the object is valid, else an error message (see Notes) |
+| `.is_valid()` | `std::string`: empty if the object is valid, else an error message |
 
 ## Notes:
-- **Antenna descriptions**: a line of `antenna_args` holds the cells of the antenna columns `antenna_cols` as in the
-  [Layout CSV files](formats.html#layout-csv-antennas). Nodes with equal lines share one antenna; `i_antenna` of a node
-  is its 1-based index, 0 the generic antenna. No line or an empty line is an array without description (array form of
-  [[set_antenna]]); a line without antenna type is a band that is not set yet
-- **Evaluation** (`eval_antennas`): a line for all bands is generated once per band at its frequency, so that an array
-  spaced in wavelengths keeps its spacing (an array of co-located elements is stored once for all bands, unless it has
-  a `grip`, whose loss depends on the band); a line of a band at the frequency of that band; a `qdant` line is read as
-  stored. Until an antenna is evaluated (its entry of `antenna` holds no arrays, or an array without elements), its
-  nodes use the generic antenna, except `ula` and `3GPP` arrays and antennas with a `grip`, which the channel
-  functions and [[attach_terminals]] reject. Throws for a band without description and for an array spaced in
-  wavelengths or an antenna with a `grip` in a layout without frequencies
-- **New frequencies** (`eval_antennas` with a list): arrays without description are kept; the new list must fit them:
-  the same number of bands and, for a band that holds such an array, the same frequency
-- **Wrap-around**: a cluster of a few rings of sites is finite, so the cells at its edge lack the interferers that
-  surround them in a large network. With `wrap`, the cluster is repeated periodically by the lattice vectors, and each
-  link uses the copy (image) of its site nearest to the first position of the terminal, kept for the whole track, which
-  the channel generation treats as a site of its own (TR 38.901 Table 7.8-1: geographical distance based wrapping;
-  clause 7.5, step 1). Every terminal then has neighbors on all sides, as in the middle of a network. One vector
-  repeats the cluster along one direction, e.g. along a road
-- **Wrap vectors**: two vectors form a reduced basis,
-  $0 \le a_1 \cdot a_2 \le \min(\lvert a_1 \rvert^2, \lvert a_2 \rvert^2) / 2$, so that $\pm a_1$, $\pm a_2$ and
-  $\pm(a_1 - a_2)$ are the shortest lattice vectors
-- **Validity** (`is_valid()`): checks both node tables and `links`, the values that the nodes of one site or terminal
-  share ([Layout CSV files](formats.html#layout-csv-rows)), the antenna lists (a node with a band that is not set is
-  reported), the frequencies, `wrap`, `pairing` and `screens`
+- **Antenna descriptions**: a line of `antenna_args` holds the antenna columns of the
+  [Layout CSV files](formats.html#layout-csv-antennas). Nodes with equal lines share one antenna; an empty line is an
+  array without description (array form of [[set_antenna]]).
+- **Evaluation**: `eval_antennas` generates each antenna at the frequency of each band. Until then, its nodes use the
+  generic antenna; `ula` and `3GPP` arrays and antennas with a `grip` must be evaluated before the channels are
+  computed.
+- **Wrap-around**: a cluster of a few rings of sites lacks the interferers at its edge that a large network has. With
+  `wrap`, the cluster repeats along the lattice vectors, and each link uses the copy (image) of its site nearest to
+  the first position of the terminal, for the whole track (TR 38.901 Table 7.8-1). Two vectors must form a reduced
+  basis, $0 \le a_1 \cdot a_2 \le \min(\lvert a_1 \rvert^2, \lvert a_2 \rvert^2) / 2$; one vector repeats the cluster
+  along one direction, e.g. along a road.
 
 ## See also:
-- [[layout_nodes]] (the Tx nodes and the Rx nodes)
 - [[layout_links]] (link states)
 - [[layout_screens]] (blockage screens)
-- [[get_link_lsp]] (large-scale parameters of the links)
-- [[layout_csv_read]], [[layout_csv_write]] (load and store a layout)
 - [[set_antenna]] (sets the antennas of nodes)
 MD!*/
 
@@ -1317,14 +1294,14 @@ void quadriga_lib::layout::eval_antennas(const double_list &center_freq_new)
 
 /*!MD
 # set_antenna
-Set the antenna of layout nodes from the arguments of generate_antenna, a QDANT file, an array, or by index
+Set the antenna of layout nodes
 
-- Sets the antenna of Tx nodes or Rx nodes from the arguments of [[generate_antenna]] or from an entry of a QDANT file
-  (first form), from an array (second form), e.g. a measured pattern read with [[qdant_read]], or to antennas that the
-  layout already has, by their index (third form)
-- Without `center_freq`, the antenna applies to all bands; with `center_freq`, it is the antenna of that band
-- The first form stores an antenna description, which [[layout_csv_write]] writes as antenna columns (a QDANT file as a
-  reference, without a copy); the second form stores the array, which the writer exports to a QDANT file
+- Sets the antenna of Tx nodes or Rx nodes in three forms: from the arguments of [[generate_antenna]] or an entry of a
+  QDANT file, from an array (e.g. a measured pattern from [[qdant_read]]), or by the index of an antenna that the
+  layout already has.
+- An antenna can apply to all bands of the layout or to one band.
+- The first form stores a description, which [[layout_csv_write]] writes as antenna columns; the second form stores
+  the array, which the writer exports to a QDANT file.
 
 ## Declarations:
 ```
@@ -1352,26 +1329,21 @@ void quadriga_lib::set_antenna(
 ```
 
 ## Inputs:
-- **`layout`** — Layout, updated in place; its antenna lists must fit its nodes and frequencies
-- **`type`** — Antenna type of [[generate_antenna]], e.g. `3GPP`, `dipole`; a QDANT file, i.e. a name ending in `.qdant`
-  (any case), absolute or relative to the current folder; or `none` (no antenna, for all bands, without `args`)
-- **`args`** *(optional)* — Arguments of [[generate_antenna]] by name, with the meaning given there: `res`,
-  `center_freq`, `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `device_size`, `locations`, `grip` as
-  numbers, vectors or matrices in the shapes given there (`steer`: one matrix for all panels), `apply_weights` as
-  0 or 1; a name that the type does not use throws; `pattern` is not available (an array built with it is set with the
-  second form); `center_freq` here is the same as the argument. For a QDANT file only `id`, the 1-based entry of the
-  file (default 1)
-- **`array`** — Valid single-frequency array
-- **`i_antenna`** — Antenna entries of the layout, 1-based as `i_antenna` of the nodes, 0 = generic antenna; one value
-  for all picked nodes or one per node in the order of `i_node`; empty: 0
+- **`layout`** — Layout, updated in place
+- **`type`** — Antenna type of [[generate_antenna]], e.g. `3GPP` or `dipole`; a QDANT file (a name ending in
+  `.qdant`); or `none` for the generic antenna
+- **`args`** *(optional)* — Arguments of [[generate_antenna]] by name, e.g. `panel`, `spacing`, `pol`, `grip`
+  (`steer`: one matrix for all panels); for a QDANT file only `id`, the 1-based entry of the file (default 1)
+- **`array`** — Antenna array of one frequency
+- **`i_antenna`** — Antenna entries of the layout, 1-based, 0 = generic antenna; one value for all nodes or one per
+  node
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
-  - `"rx"`: set the antenna of Rx nodes (`layout.rx`); without it, of Tx nodes (`layout.tx`)
-  - `"noeval"`: do not generate the antennas now; the nodes of new antennas use the generic antenna until
-    `layout.eval_antennas()` is called, except the antennas listed under **Evaluation** in [[layout]]; without it, all
-    antennas of the layout that are not evaluated yet are generated; only with an antenna type or a QDANT file
-- **`i_node`** *(optional)* — Indices of the Tx nodes or Rx nodes chosen by the flag `"rx"`, 0-based; empty: all of them
-- **`center_freq`** *(optional)* — Band in [Hz], positive; NaN: one antenna for all bands. Third form: a band of the
-  layout, which the nodes take from the given entries
+  - `"rx"`: set the antenna of Rx nodes; without it, of Tx nodes
+  - `"noeval"`: do not generate the antenna now; until `layout.eval_antennas()` is called, its nodes use the generic
+    antenna (see Evaluation in [[layout]])
+- **`i_node`** *(optional)* — Indices of the nodes, 0-based; omitted = all
+- **`center_freq`** *(optional)* — Band in [Hz] that the antenna is set for; a new frequency is added to the layout;
+  NaN = all bands
 
 ## Example:
 ```
@@ -1383,37 +1355,19 @@ quadriga_lib::set_antenna(L, arma::uvec{2}, "rx", {0, 1});
 ```
 
 ## Notes:
-- **Bands**: with `center_freq`, only that band of the antenna of the nodes is set. A frequency that is not in
-  `layout.center_freq` is added; the other bands of the nodes keep their antenna (nodes on the generic antenna keep it
-  as an `xpol` line), and nodes that shared the old entry keep it. Until all bands of a node are set,
-  `layout.is_valid()` reports it
-- **Bands set one by one**: such a node keeps one line per band, also when the lines are equal, so a band added later is
-  reported as not set for it. In a layout with one band, the line of a node set for that band also covers bands added
-  later
-- **Antenna lists**: after the call, equal descriptions share one entry, entries are numbered in order of first use (Tx
-  nodes first), and entries that no node uses are removed, so `i_antenna` of other nodes can change
-- **Deferred evaluation**: an array spaced in wavelengths (`ula`, `3GPP` with several element positions) or an antenna
-  with a `grip` in a layout without frequencies is generated only when a frequency is set; until then, the channel
-  functions and [[attach_terminals]] reject its nodes. An antenna with a `grip` has one array per band, also when its
-  elements are co-located
-- **QDANT file**: stored as a normalized absolute path; [[layout_csv_write]] writes it relative to the CSV file. The
-  array is used as stored, not rescaled to the frequency of a band. A missing or unreadable file throws
-  `std::runtime_error`; with `"noeval"`, an entry that the file does not have throws when the antennas are evaluated
-- **Index form**: with `center_freq`, that band of the antenna of each node becomes the band of its entry, copied as in
-  the other forms; the generic antenna (0) applies to all bands only. A node listed twice in `i_node` with different
-  entries throws. In C++, a brace list such as `{2}` also builds a `std::string` and makes the call ambiguous, and so
-  does a literal `0` or `{}` with only two arguments; pass a number, a variable, an `arma::uvec` or a `uint_list`, e.g.
-  `uint_list(0)` or `arma::uvec{0}` to reset nodes to the generic antenna
-- A failed call leaves the layout unchanged
-- **Grips** (TR 38.901 clause 7.6.14.2): [[set_grip]] draws them for the terminals of a layout and sets their
-  orientations; `grip` in `args` gives the chosen nodes one grip
+- **Antenna lists**: after the call, equal descriptions share one entry and unused entries are removed, so `i_antenna`
+  of other nodes can change.
+- **Bands**: when bands are set one by one, a band added later is not set for these nodes; `layout.is_valid()` reports
+  it.
+- **QDANT file**: the array is used as stored, not rescaled to the frequency of a band; [[layout_csv_write]] writes
+  the path relative to the CSV file.
+- **C++ overloads**: a brace list such as `{2}` also builds a `std::string`, so pass an `arma::uvec` or a `uint_list`
+  for the index form.
 
 ## See also:
 - [[generate_antenna]] (the meaning of the arguments)
 - [[set_grip]] (draws UT grips)
 - [[qdant_read]] (reads the entries of a QDANT file)
-- [[layout]] (the antenna lists and the member function `eval_antennas`)
-- [[layout_csv_write]] (writes the lines and exports the arrays)
 MD!*/
 
 void quadriga_lib::set_antenna(quadriga_lib::layout &layout, const std::string &type, const std::unordered_map<std::string, arma::mat> &args,
@@ -1564,13 +1518,13 @@ void quadriga_lib::set_antenna(quadriga_lib::layout &layout, const uint_list &i_
 
 /*!MD
 # set_grip
-Draw a grip for each terminal of a layout and set its 3GPP-UT antenna and orientation
+Draw a grip for each terminal of a layout and set its handheld antenna and orientation
 
-- Draws one of the grips of TR 38.901 clause 7.6.14.2 for each terminal (the Rx nodes of one name): none, one hand,
-  dual hand, or head and one hand. The antenna of its nodes becomes a `3GPP-UT` handheld with the loss of that grip
-  ([[generate_antenna]]), and optionally its tilt and bank become those that the TR assumes for the grip
-- One antenna line for all bands: all bands of a terminal have the same grip, each band the losses of its frequency
-- Returns the grip of each Rx node
+- A grip is the way a user holds a handheld device: not at all, in one hand, in both hands, or at the head with one
+  hand. The hand and the head attenuate some of the antenna elements and set how the device is tilted.
+- The function draws a grip for each terminal at random, with the shares of TR 38.901 clause 7.6.14.2, gives the
+  terminal a handheld antenna (`3GPP-UT` of [[generate_antenna]]) with the losses of that grip, and optionally sets
+  its tilt and bank.
 
 ## Declaration:
 ```
@@ -1585,20 +1539,18 @@ arma::uvec quadriga_lib::set_grip(
 
 ## Inputs:
 - **`layout`** — Layout, updated in place
-- **`args`** *(optional)* — Arguments of the `3GPP-UT` antenna by name, as in [[set_antenna]], e.g.
-  `{{"locations", {1, 7, 3, 5}}}`; without `grip` and `center_freq`
-- **`i_node`** *(optional)* — Rx node indices, 0-based; all nodes with the name of a given node are set; empty: all
-- **`share`** *(optional)* — Weights of no grip, one hand, dual hand, and head and one hand, 4 values >= 0 with a
-  positive sum, normalized; empty: 0.1, 0.522, 0.261, 0.117 (Table 7.6.14.2-1: 90 % with a grip, of these 58 %, 29 %,
-  13 %); e.g. `{0, 0, 1, 0}` gives all terminals the dual-hand grip
+- **`args`** *(optional)* — Arguments of the `3GPP-UT` antenna, as in [[set_antenna]], e.g.
+  `{{"locations", {1, 7, 3, 5}}}`
+- **`i_node`** *(optional)* — Rx node indices, 0-based; all nodes of the same terminal are set; omitted = all
+- **`share`** *(optional)* — Weights of the four grips (none, one hand, dual hand, head and one hand); omitted = 0.1,
+  0.522, 0.261, 0.117 (TR 38.901 Table 7.6.14.2-1)
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
-  - `"fixed"`: the orientations of the nodes stay unchanged; without it, tilt and bank of the grip on all rows of
-    the nodes, heading kept
-- **`seed`** *(optional)* — Seed >= 0; -1 = `layout.seed` if it is set, else the system random device
+  - `"fixed"`: keep the orientations; without it, the tilt and bank of the grip are set on all rows
+- **`seed`** *(optional)* — Seed >= 0; -1 = `layout.seed` if it is set, else a random seed
 
-## Output:
-- **`grip`** — Grip of each Rx node, 0 = none, 1 = one hand, 2 = dual hand, 3 = head and one hand, `[n_rx_node]`;
-  nodes that the call does not set report the grip of their antenna line (of the first band), 0 if it has none
+## Returns:
+- Grip of each Rx node, 0 = none, 1 = one hand, 2 = dual hand, 3 = head and one hand; nodes that the call does not set
+  report the grip of their antenna; `[n_rx_node]`
 
 ## Example:
 ```
@@ -1609,9 +1561,7 @@ arma::uvec grip = quadriga_lib::set_grip(layout, {{"locations", {1, 7, 3, 5}}});
 ```
 
 ## Notes:
-- **Orientation**: tilt (β) and bank (γ) of TR 38.901 clause 7.3 and Table 7.8-6C, which assume them for the
-  calibration; the heading stays, e.g. the uniform heading of [[generate_layout]]. On a node with `relative = 1`, they
-  are relative to the direction of motion
+- **Orientation** of each grip (TR 38.901 Table 7.8-6C); the heading stays:
 
 | Grip | Tilt | Bank |
 | ---- | ---- | ---- |
@@ -1620,23 +1570,15 @@ arma::uvec grip = quadriga_lib::set_grip(layout, {{"locations", {1, 7, 3, 5}}});
 | 2, dual hand | 0° | 45° |
 | 3, head and one hand | 90° | 0° |
 
-- **Draws**: one uniform draw per terminal from a stream of its own, seeded with the seed and the terminal name, so a
-  terminal keeps its grip when others are added or left out. The grip stays the same along a track
-- **Bands**: grips 1 to 3 need frequencies in the bands of TR Table 7.6.14.2-2 ([[generate_antenna]]); other bands
-  throw (the message names the input `grip` of generate_antenna); grip 0 has no loss and works at any frequency. In a layout
-  without frequencies, the antennas are generated when a frequency is set
-- **Device**: the losses belong to the handheld of clause 7.3 (15 cm × 7 cm); another `device_size` keeps the losses of
-  each location
-- Replaces the antennas of the chosen terminals. Antennas and orientations are not part of the link states: call it
-  before [[attach_terminals]] with the flag `"rsrp"` and before the channel stage; existing `layout.links` stay valid
-- **Order**: [[generate_track]] and [[set_orientation]] reset tilt and bank, so call set_grip after them; like
-  [[set_antenna]], it also generates the other antennas of the layout that are not evaluated yet
-- A failed call leaves the layout unchanged
+- **Draws**: each terminal draws its grip from its own random stream, so it keeps its grip when other terminals are
+  added.
+- **Bands**: grips 1 to 3 need frequencies in the bands of TR 38.901 Table 7.6.14.2-2.
+- **Order**: [[generate_track]] and [[set_orientation]] reset tilt and bank, so call set_grip after them, and before
+  [[attach_terminals]] and the channel functions; existing link states stay valid.
 
 ## See also:
 - [[generate_antenna]] (the grip losses)
 - [[set_antenna]] (sets one antenna, also with a fixed grip)
-- [[set_orientation]] (orientation from the motion)
 MD!*/
 
 arma::uvec quadriga_lib::set_grip(quadriga_lib::layout &layout, const std::unordered_map<std::string, arma::mat> &args, const uint_list &i_node,

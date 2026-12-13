@@ -12,17 +12,13 @@ SECTION!*/
 
 /*!MD
 # GET_CHANNELS_LAYOUT
-Channel coefficients of a layout in one call
+Compute the channels of a layout in one call
 
-- Computes the channels in one call from the layout: one channel per Tx node, Rx node and frequency, for the pairs in
-  `layout.pairing` (empty: all pairs); `i_tx_node` selects one Tx node per terminal or, with `'all'`, only marks it in
-  `chan_ind`; [[get_channels_from_rays]] is the third stage alone, from given rays
-- Supports tracks (with times or speeds), point drops that move with their speed, tracks of several segments, joined by
-  the cross-fade of [[crossfade_segments]], and both output forms, taps and rays (flag `'rays'`)
-- Runs the stages [[init_link_states]], [[generate_rays]] and [[get_channels_from_rays]] with their default settings;
-  the results are those of the stages called one by one
-- Without link states in `layout.links`, draws them for this call only and leaves the layout unchanged; with link
-  states, uses them, also when they were edited
+- Runs the three stages that compute the channels of a layout (see the
+  [section description](mex_api.html#sec-network-layouts-and-mobility)) with their default settings and returns one
+  channel per Tx node, Rx node and frequency. The results equal those of the stages called one by one.
+- Link states in the layout are used as they are, also when they were edited. A layout without link states gets them
+  for this call only; the layout itself does not change.
 
 ## Usage:
 ```
@@ -31,42 +27,26 @@ Channel coefficients of a layout in one call
 ```
 
 ## Inputs:
-- **`layout`** — Layout with `center_freq`, see [[layout]]; antennas as evaluated in `layout.antenna`, nodes without one
-  use the generic antenna (see [[get_channels_from_rays]])
-- **`flags`** — Options, a char array or a cell array of char arrays
-  ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
-  - `'rays'`: one path per ray; without it, the rays summed per tap, see [[gbsm_channel]]
-  - `'phase'`: path model with plane waves ([[ssf_models]]), as in [[get_channels_from_rays]]; the default for the TR
-    methods
-  - `'drift'`: path model with spherical waves ([[ssf_models]]), as in [[get_channels_from_rays]]; the default for
-    `'quadriga'`; not together with `'phase'`
-  - `'oxygen'`: oxygen absorption of each path over its length, TR 38.901 clause 7.6.1 (see [[ssf_models]]); applied on
-    top of the link gain, so also with `'nolinkgain'`
-  - `'nolinkgain'`: the link gain left out of the coefficients, as in [[get_channels_from_rays]]
-  - `'all'`: with `i_tx_node`, the channels to all Tx nodes of the pairs, as in [[get_channels_from_rays]]
-- **`i_tx_node`** — Tx node of each Rx terminal, 1-based, e.g. from [[attach_terminals]]; `[]` = all Tx nodes; default:
-  `[]`; `[n_rx_terminal]`
-- **`times`** — Times in [s] at which all nodes are sampled along their tracks, see [[sample_track]]; one time grid for
-  all nodes; `[]` = each row of a node's positions is one snapshot; default: `[]`; `[n_snap]`
-- **`overlap`** — Length of the cross-fade ramp between consecutive segments as a part of the shorter one, in [0, 1],
-  centered on the first row of the new segment; 0 = a switch at that row, see [[crossfade_segments]]; default: 0.5
-- **`method`** — `'38.901'`, `'38.901_MF'`, `'38.901_LB'`, `'38.901_MF_LB'` or `'quadriga'`; `''` = the method of filled
-  links, else `'38.901'`; another method than that of filled links raises an error; default: `''`
-- **`seed`** — Master seed for empty links, as in [[init_link_states]]; with filled links only -1; default: -1
-- **`config_dirs`** — Folders of user conf files for empty links, searched before the shipped folder; string or cell
-  array of strings; default: `{}`
-
-
+- **`layout`** — Layout with `center_freq`, see [[layout]]
+- **`flags`** — Options as in [[get_channels_from_rays]]: `'rays'`, `'phase'`, `'drift'`, `'oxygen'`,
+  `'nolinkgain'`, `'all'`; a char array or a cell array of char arrays; default: none
+- **`i_tx_node`** — Serving Tx node of each Rx terminal, as in [[get_channels_from_rays]]; `[]` = all Tx nodes;
+  default: `[]`; `[n_rx_terminal]`
+- **`times`** — Times in [s] at which all nodes are sampled, see [[sample_track]]; `[]` = each row of a node is one
+  snapshot; default: `[]`; `[n_snap]`
+- **`overlap`** — Length of the cross-fade between consecutive segments, as in [[get_channels_from_rays]]; default:
+  0.5
+- **`method`** — Method for links drawn in this call, as in [[init_link_states]]; `''` = the method of the link
+  states in the layout, else `'38.901'`; default: `''`
+- **`seed`** — Master seed for links drawn in this call, as in [[init_link_states]]; default: -1
+- **`config_dirs`** — Folders of user conf files for links drawn in this call, searched before the shipped folder;
+  string or cell array of strings; default: `{}`
 
 ## Outputs:
-- **`channels`** — Channels, Tx node fastest, then Rx node, then frequency; struct array, see
-  [[channel]]; `[1, n_channel]`
-- **`chan_ind`** — Indices of each channel, 1-based; uint64; `[5, n_channel]`:
-  - row 1: Tx node, the entry of `layout.tx`
-  - row 2: Rx node, the entry of `layout.rx`
-  - row 3: frequency, the entry of `layout.center_freq`
-  - row 4: propagation link of the first segment that holds a snapshot, the entry of `layout.links`
-  - row 5: serving Tx node of the terminal of the Rx node, from `i_tx_node`; the number of Tx nodes + 1 without it
+- **`channels`** — Channels, a struct array, see [[channel]], ordered by Tx node, then Rx node, then frequency;
+  `[1, n_channel]`
+- **`chan_ind`** — Index of each channel, as in [[get_channels_from_rays]]; for links drawn in this call, row 4 is the
+  index that [[init_link_states]] would give; uint64; `[5, n_channel]`
 
 ## Example:
 ```
@@ -75,24 +55,13 @@ channels = quadriga_lib.get_channels_layout( layout );
 ```
 
 ## Notes:
-- **Memory**: the links are processed in batches of at most 256 propagation links (the segments of a track in one
-  batch), so that the rays of one batch bound the memory; the results do not depend on the batches
-- **Link states**: `layout.links` holds none when `layout.links.method` is empty, e.g. after `layout.links = []`. With
-  link states, `seed` and `config_dirs` are not used. A layout without linked pairs gives an empty result
-- **Scatterers**: the path model `'drift'` (also without a path-model flag with `'quadriga'`) solves the scatterers
-- **Selected Tx nodes**: `i_tx_node` selects the channels as in [[get_channels_from_rays]]; rays are generated only for
-  the links of each terminal to the site of its Tx node (with `'all'`: of all pairs). With `i_tx_node` from
-  [[attach_terminals]], pass the same layout with its link states; link states drawn in this call can differ, e.g. with
-  another seed
-- **Link row** of `chan_ind`: as in [[get_channels_from_rays]]; for links drawn in this call, row 4 is the index that
-  [[init_link_states]] gives the same link of the layout; the link states are those of this call
-- The C++ output `chan_ind` is the second output; the wrapper adds the folder of the shipped conf files to `config_dirs`
+- With `i_tx_node` from [[attach_terminals]], pass the same layout with its link states; link states drawn in this
+  call can differ.
+- The C++ output `chan_ind` is the second output.
 
 ## See also:
 - [[init_link_states]], [[generate_rays]], [[get_channels_from_rays]] (the three stages)
 - [[generate_layout]] (layouts of the TR scenario families)
-- [[get_link_lsp]] (large-scale parameters of the links; it needs the link states, so call [[init_link_states]] first and
-  pass that layout to both functions)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])

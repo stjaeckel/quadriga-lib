@@ -710,13 +710,11 @@ quadriga_lib::layout_screens qd_read_screens(const std::string &fn)
 
 /*!MD
 # layout_csv_read
-Read the Tx, Rx and screens CSV files of a layout
+Read a layout from its Tx, Rx and screens CSV files
 
 - Reads the Tx file, the Rx file and optionally the screens file of a layout in the
-  [Layout CSV format](formats.html#layout_csv) and returns the layout, with angles in rad
-- Generates the antennas of the nodes from their antenna columns, unless the flag `"noeval"` is given
-- Keeps unknown columns of the node files and returns their names, so that a typo in a column name is visible; the
-  screens file has fixed columns and rejects others
+  [Layout CSV format](formats.html#layout_csv) and generates the antennas of the nodes from their antenna columns.
+- Unknown columns of the node files are kept and their names returned, so that a typo in a column name shows.
 
 ## Declaration:
 ```
@@ -733,33 +731,24 @@ quadriga_lib::layout quadriga_lib::layout_csv_read(
 ## Inputs:
 - **`fn_tx`**, **`fn_rx`** — Tx and Rx CSV files; "" = no Tx nodes or no Rx nodes
 - **`fn_screens`** *(optional)* — Screens CSV file ([[layout_screens]]); "" = no screens
-- **`center_freq`** *(optional)* — Simulation frequencies in [Hz], strictly ascending and positive; empty = from the
-  files; `[n_freq]`
+- **`center_freq`** *(optional)* — Simulation frequencies in [Hz], ascending; omitted = from the files; `[n_freq]`
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
-  - `"noeval"`: do not generate the antennas: `antenna` stays empty, `antenna_args` and `i_antenna` are kept, and the
-    nodes use the generic antenna until `layout.eval_antennas()` is called, except the antennas listed
-    under **Evaluation** in [[layout]]
+  - `"noeval"`: do not generate the antennas; the nodes use the generic antenna until `layout.eval_antennas()` is
+    called (see Evaluation in [[layout]])
 
 ## Outputs:
-- **`extra_tx`**, **`extra_rx`** *(optional)* — Names of the unknown columns of the Tx and Rx file, in file order;
-  written only if the call succeeds
+- **`extra_tx`**, **`extra_rx`** *(optional)* — Names of the unknown columns of the Tx and Rx file
 
 ## Returns:
-- `quadriga_lib::layout` — The layout; `name` and `links` are empty
+- The layout, with angles in [rad], see [[layout]]
 
 ## Notes:
-- **Errors**: a violation of the format and a layout that is not valid ([[layout]]) throw `std::runtime_error` with
-  the file name, the line and the column (see [Reading](formats.html#layout-csv-reading)); without `"noeval"`, so do
-  a line that [[generate_antenna]] rejects, a QDANT file that cannot be read, and an array spaced in wavelengths or an
-  antenna with a `grip` in a layout without frequencies
-- **Antennas**: equal descriptions share one entry of the antenna lists, Tx nodes first; a relative `qdant_file` is
-  stored as a normalized absolute path
-- **Memory**: large arrays on the default 1° grid need much memory ([Antennas](formats.html#layout-csv-antennas)); give
-  a `res` column or read with `"noeval"`
+- **Errors** name the file, the line and the column (see [Reading](formats.html#layout-csv-reading)).
+- **Memory**: large arrays on the default 1° grid need much memory; give a `res` column or read with `"noeval"` (see
+  [Antennas](formats.html#layout-csv-antennas)).
 
 ## See also:
 - [[layout_csv_write]] (stores a layout)
-- [[layout]] (the returned class)
 - [[generate_antenna]] (the antenna types and arguments of the antenna columns)
 MD!*/
 
@@ -1502,15 +1491,14 @@ void qd_delete_unreferenced(const std::string &csv, const std::vector<std::strin
 
 /*!MD
 # layout_csv_write
-Write a layout to the Tx, Rx and screens CSV files
+Write a layout to its Tx, Rx and screens CSV files
 
-- Writes a layout to CSV files in the [Layout CSV format](formats.html#layout_csv): the Tx nodes to the Tx file, the Rx
-  nodes to the Rx file and the screens to the screens file
-- Reading the files back with [[layout_csv_read]] gives the same layout, except for `name` and `links`, which are not
-  stored, and for numbers, which are stored in single precision
-- Antennas without a description, e.g. a measured array set with the array form of [[set_antenna]], go to QDANT files
-  next to the CSV file
-- All files are replaced together; a failed call leaves the existing files unchanged
+- Writes the Tx nodes, the Rx nodes and the screens of a layout to CSV files in the
+  [Layout CSV format](formats.html#layout_csv). Antennas without a description, e.g. measured arrays, go to QDANT
+  files next to the CSV file.
+- Reading the files back with [[layout_csv_read]] gives the same layout, except for the name and the link states,
+  which are not stored, and for numbers, which are stored in single precision.
+- All files are replaced together; a failed call leaves the existing files unchanged.
 
 ## Declaration:
 ```
@@ -1523,25 +1511,19 @@ void quadriga_lib::layout_csv_write(
 ```
 
 ## Inputs:
-- **`layout`** — Layout; must be valid ([[layout]])
+- **`layout`** — Layout, see [[layout]]
 - **`fn_tx`**, **`fn_rx`** — Tx and Rx CSV files; "" = not written
-- **`fn_screens`** *(optional)* — Screens CSV file ([[layout_screens]]); "" = not written; a layout without screens
-  gives a file with the header line only
+- **`fn_screens`** *(optional)* — Screens CSV file ([[layout_screens]]); "" = not written
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
-  - `"full"`: every cell is written; without it, cells that the reader fills in are left empty
+  - `"full"`: write every cell; without it, cells that the reader fills in are left empty
 
 ## Notes:
-- **Files**: the written files must be different files, also if their paths are spelled differently
-- **Rules of the writer**: the columns written, the number format, the compact form, the names of the QDANT files and
-  what cannot be written are described in [Writing](formats.html#layout-csv-writing)
-- **QDANT files**: one file `<stem>_<k>.qdant` per antenna without description, with one entry per band. Files of this
-  name pattern next to a written CSV file that the new files do not refer to are deleted. The arrays must be evaluated:
-  a layout whose `antenna` does not hold them throws. An antenna set from a QDANT file ([[set_antenna]]) is written as a
-  reference to its file, not exported
+- **QDANT files** are named `<stem>_<k>.qdant`; old files of this pattern next to the CSV file that the new files do
+  not use are deleted. An antenna set from a QDANT file is written as a reference to that file. The rules of the
+  writer are in [Writing](formats.html#layout-csv-writing).
 
 ## See also:
 - [[layout_csv_read]] (reads a layout)
-- [[layout]] (the class that is written)
 MD!*/
 
 void quadriga_lib::layout_csv_write(const quadriga_lib::layout &layout, const std::string &fn_tx, const std::string &fn_rx, const std::string &fn_screens,
