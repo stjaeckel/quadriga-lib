@@ -822,8 +822,11 @@ namespace
             }
         };
 
-        // Parallel over carriers and groups. The size limit is an estimate from the operation count, not measured:
-        // about 1e4 complex multiply-adds, i.e. some 20 us of serial work
+        // Parallel over carriers and groups above about 1e4 complex multiply-adds. Measured with 32 threads on 16
+        // cores, not idle (load 1 to 2 from other work): parallel runs break even at 10 to 20 us of serial work, which
+        // this count puts between 4e2 (single antennas, linear precoders, DPC) and 2e5 (equal power, 4 x 64 antennas),
+        // as it leaves out the cost per matrix and of the mode; under the load, small parallel runs often stalled for
+        // milliseconds
         double ops = 0.0;
         for (arma::uword c = 0; c < pl.tx.n_elem; ++c)
             ops += double(pl.n_rx[c] * pl.n_tx[c] * (pl.n_rx[c] + pl.n_tx[c]));
@@ -1065,8 +1068,9 @@ arma::Cube<dtype> quadriga_lib::calc_capacity(const std::vector<channel<dtype>> 
     const arma::uword n_blk = std::max(arma::uword(1), std::min(n_carrier, n_max));
     const arma::uword n_block = (n_carrier + n_blk - 1) / n_blk;
 
-    // Frequency responses of the channels 'list' at the carriers of block b, in parallel over the channels if the work is
-    // large (estimated, not measured: about 1e5 multiply-adds over all paths, antenna pairs and carriers)
+    // Frequency responses of the channels 'list' at the carriers of block b, in parallel over the channels above about
+    // 1e5 multiply-adds over all paths, antenna pairs and carriers. Measured as for the rates: the best runs break even
+    // at about 2e4, the median runs under the load were often slower up to 1e6
     std::vector<arma::Cube<std::complex<dtype>>> buf(n_channel);
     std::vector<const std::complex<dtype> *> h(n_channel, nullptr);
     arma::uvec all = arma::regspace<arma::uvec>(0, n_channel - 1);
