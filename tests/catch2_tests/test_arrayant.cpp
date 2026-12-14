@@ -473,7 +473,7 @@ TEST_CASE("double_list - Real-valued list arguments accept scalars and vectors o
     // Through the API: a scalar or a float vector where a brace list was needed
     CHECK(arma::approx_equal(quadriga_lib::cube<double>(2.0), quadriga_lib::cube<double>({2.0}), "absdiff", 0.0));
     CHECK(arma::approx_equal(quadriga_lib::cube<double>(1.0, arma::fvec{0.5f, 0.0f, 0.0f}), quadriga_lib::cube<double>(1.0, {0.5, 0.0, 0.0}), "absdiff", 0.0));
-    CHECK(arma::approx_equal(quadriga_lib::generate_layout("37.885_Highway", 0, 5.9e9).center_freq, arma::vec{5.9e9}, "absdiff", 0.0));
+    CHECK(arma::approx_equal(quadriga_lib::generate_layout("37.885_Highway", 5.9e9, 0).center_freq, arma::vec{5.9e9}, "absdiff", 0.0));
     const auto a = quadriga_lib::generate_antenna<double>("ula", 10.0, 3.0e9, {}, 4, 0.25);
     const auto b = quadriga_lib::generate_antenna<double>("ula", 10.0, 3.0e9, {}, 4, {0.25});
     CHECK(arma::approx_equal(a.element_pos, b.element_pos, "absdiff", 0.0));

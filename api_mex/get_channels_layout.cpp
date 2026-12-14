@@ -50,7 +50,7 @@ Compute the channels of a layout in one call
 
 ## Example:
 ```
-layout = quadriga_lib.generate_layout( 'UMa', 1, 3.5e9 );
+layout = quadriga_lib.generate_layout( 'UMa', 3.5e9, 1 );
 channels = quadriga_lib.get_channels_layout( layout );
 ```
 

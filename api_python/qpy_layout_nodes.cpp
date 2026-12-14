@@ -138,7 +138,7 @@ layout_out, grip = quadriga_lib.layout.set_grip( layout_in, args, *, i_node, sha
 ```
 import quadriga_lib as qd
 # UT side spatial non-stationarity of TR 38.901 Table 7.8-6C, config A
-layout = qd.layout.generate_layout( "UMi", 10, [7e9], seed=1 )
+layout = qd.layout.generate_layout( "UMi", [7e9], n_ut=10, seed=1 )
 layout, grip = qd.layout.set_grip( layout, {"locations": [1, 7, 3, 5]} )
 ```
 

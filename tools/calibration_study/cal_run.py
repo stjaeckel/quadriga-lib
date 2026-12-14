@@ -52,7 +52,7 @@ def make_layout(qd, c, n_total, seed):
     kw = {k: c[k] for k in ("spacing", "grid", "bs", "area") if k in c}
     if "ut" in c:
         kw["ut"] = [NAN, NAN, NAN, 0.0, cal_cases.TILT_UT[c["ut"]]]
-    L0 = qd.layout.generate_layout("38.901_" + c["scen"], 0, [c["fc"]], seed=seed, **kw)
+    L0 = qd.layout.generate_layout("38.901_" + c["scen"], [c["fc"]], n_ut=0, seed=seed, **kw)
     n_cell = len(L0["tx"]["name"])
     n_ut = max(1, round(n_total / n_cell))
     return qd.layout.generate_layout("38.901_" + c["scen"], n_ut, [c["fc"]], seed=seed, **kw)

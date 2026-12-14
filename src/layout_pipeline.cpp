@@ -2312,8 +2312,7 @@ const auto ut = quadriga_lib::generate_antenna<double>("xpol");
 quadriga_lib::layout L;
 arma::umat chan_ind;
 auto chan = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", {3.5e9}, 10, 1, {}, {}, {}, {}, {}, {},
-                                               {}, "", {}, NAN, {}, {}, {}, {}, {},
-                                               nullptr, &L, &chan_ind);
+    {}, {}, {}, "", NAN, {}, {}, {}, {}, nullptr, &L, &chan_ind);
 arma::cube lsp = quadriga_lib::get_link_lsp(L);
 arma::vec lsp_c = lsp.tube(chan_ind(3, 0), chan_ind(2, 0));       // The 8 values of channel 0
 unsigned los = L.links.los[chan_ind(3, 0)];                       // 1 = LOS
@@ -2483,7 +2482,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_layout(
 
 ## Example:
 ```
-quadriga_lib::layout L = quadriga_lib::generate_layout("UMa", 1, {3.5e9});
+quadriga_lib::layout L = quadriga_lib::generate_layout("UMa", {3.5e9}, 1);
 auto channels = quadriga_lib::get_channels_layout(L);
 ```
 
@@ -2627,7 +2626,7 @@ arma::uvec quadriga_lib::attach_terminals(
 
 ## Example:
 ```
-quadriga_lib::layout L = quadriga_lib::generate_layout("UMa", 1, {3.5e9});
+quadriga_lib::layout L = quadriga_lib::generate_layout("UMa", {3.5e9}, 1);
 quadriga_lib::init_link_states(L);
 arma::uvec i_site;
 arma::uvec i_tx_node = quadriga_lib::attach_terminals(L, {}, {}, {}, &i_site);

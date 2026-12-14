@@ -36,9 +36,9 @@ assert_throws( @() quadriga_lib.blocker_loss( 28e9, 0, 0, blk, [ 1, 2 ] ), 'Inpu
 %% Layout: links fields, grip flag of get_channels_tr38901
 bs = quadriga_lib.generate_antenna( '3gpp', 10, 7e9, [], [ 2, 1, 1, 1 ] );
 hh = quadriga_lib.generate_antenna( '3GPP-UT', 10, 7e9, [], [], [], [], [], [], [], [ 1, 7, 3, 5 ] );
-[ ~, g0, L0 ] = quadriga_lib.get_channels_tr38901( bs, hh, 'UMi', 7e9, 3, 4, [], 0, [], [], [], [], [], '', { 'grip', 'rsrp' } );
-[ ~, g1, L1 ] = quadriga_lib.get_channels_tr38901( bs, hh, 'UMi', 7e9, 3, 4, [], 0, [], [], [], [], [], '', ...
-    { 'grip', 'blockage', 'selfblock', 'rsrp' } );
+[ ~, g0, L0 ] = quadriga_lib.get_channels_tr38901( bs, hh, 'UMi', 7e9, 3, 4, { 'grip', 'rsrp' }, [], 0);
+[ ~, g1, L1 ] = quadriga_lib.get_channels_tr38901( bs, hh, 'UMi', 7e9, 3, 4, ...
+    { 'grip', 'blockage', 'selfblock', 'rsrp' }, [], 0);
 assertEqual( numel( L1.links.blockage ), 8 );
 assertTrue( all( isnan( L1.links.blockage ) ) );
 assertEqual( L1.links.selfblock, true );
@@ -58,7 +58,7 @@ p_off = arrayfun( @( c ) sum( abs( c.coeff(:) ).^2 ), c_off );
 assertTrue( all( p_on(:) <= p_off(:) * ( 1 + 1e-9 ) ) );
 assertTrue( any( p_on(:) < 0.8 * p_off(:) ) );
 assert_throws( @() quadriga_lib.init_link_states( L0, '38.901', [], [], [], 2 ), 'Input ''blockage'' needs the flag ''blockage''.' );
-assert_throws( @() quadriga_lib.get_channels_tr38901( bs, bs, 'UMi', 7e9, 1, 4, [], 0, [], [], [], [], [], '', 'grip' ), ...
+assert_throws( @() quadriga_lib.get_channels_tr38901( bs, bs, 'UMi', 7e9, 1, 4, 'grip', [], 0), ...
     'Flag ''grip'': the UT array must be a handheld UT' );
 
 end

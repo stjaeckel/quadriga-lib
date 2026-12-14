@@ -45,7 +45,7 @@ Draw a grip for each terminal of a layout and set its handheld antenna and orien
 ## Example:
 ```
 % UT side spatial non-stationarity of TR 38.901 Table 7.8-6C, config A
-layout = quadriga_lib.generate_layout( 'UMi', 10, 7e9, [], [], [], [], [], [], [], [], [], [], [], 1 );
+layout = quadriga_lib.generate_layout( 'UMi', 7e9, 10, 1 );
 [ layout, grip ] = quadriga_lib.set_grip( layout, struct( 'locations', [1 7 3 5] ) );
 ```
 

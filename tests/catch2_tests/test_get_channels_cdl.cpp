@@ -713,7 +713,7 @@ TEST_CASE("get_channels_cdl - Snapshots of time_grid")
         const auto ch = quadriga_lib::get_channels_cdl(iso, iso, "CDL-A", cdl_fc, 1, 1, {}, x.first);
         CHECK(ch[0].n_snap() == x.second);
     }
-    const auto tr = quadriga_lib::get_channels_tr38901({iso}, {iso}, "UMi", {3.5e9}, 1, 7, {}, {0.0, NAN, 1.0}, {}, {}, {}, {}, {0.3, 0.1});
+    const auto tr = quadriga_lib::get_channels_tr38901({iso}, {iso}, "UMi", {3.5e9}, 1, 7, {}, {}, {0.0, NAN, 1.0}, {}, {}, {}, {}, {0.3, 0.1});
     REQUIRE(!tr.empty());
     CHECK(tr[0].n_snap() == 4);
 }

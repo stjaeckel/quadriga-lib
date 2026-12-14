@@ -239,8 +239,10 @@ namespace quadriga_lib
     // - UTs are point drops with orientation, speed and direction; O2I presets also get indoor, floor and d2d_in
     layout generate_layout(
         const std::string &type,                // Preset
-        arma::uword n_ut = 0,                   // UTs per cell, or in total with "global"; 0 = no UTs
         const double_list &center_freq = {},    // Simulation frequencies in [Hz], stored as layout.center_freq; empty = not set
+        arma::uword n_ut = 0,                   // UTs per cell, or in total with "global"; 0 = no UTs
+        arma::sword seed = -1,                  // Seed of the drop, -1 = system random device; stored as layout.seed
+        const flag_list &flags = {},            // Options "global" (n_ut in total; without it, n_ut per cell), "urllc" (M.2412_UrbanMacro URLLC)
         const double_list &spacing = {},        // [d_x, d_y] in [m]; hexagonal: d_x = ISD
         const double_list &grid = {},           // [n_x, n_y, n_sector]; hexagonal: n_x = rings (0 = one site), n_y unused
         const double_list &area = {},           // [length, width, height] of the hall, floor or road area in [m]; with bs_pos the drop area
@@ -249,10 +251,8 @@ namespace quadriga_lib
         const double_list &indoor = {},         // [indoor_ratio, min_floors, max_floors, floor_height in [m]]
         const double_mat &ut_pos = {},          // UT positions in [m], placed before the n_ut random UTs, [3, n_pos]; NaN z = scenario height
         const double_mat &bs_pos = {},          // BS site positions in [m] instead of the preset grid, [3, n_site]; NaN z = preset height
-        const flag_list &flags = {},            // Options "global" (n_ut in total; without it, n_ut per cell), "urllc" (M.2412_UrbanMacro URLLC)
         const std::unordered_map<std::string, double> &options = {},  // Settings of single presets, e.g. {{"p_residential", 0.8}}
-        const std::unordered_map<std::string, double> &scenpar = {},  // Overrides of scenario parameters at all BS nodes, e.g. {{"SF_sigma", 0.0}}
-        arma::sword seed = -1);                 // Seed of the drop, -1 = system random device; stored as layout.seed
+        const std::unordered_map<std::string, double> &scenpar = {}); // Overrides of scenario parameters at all BS nodes, e.g. {{"SF_sigma", 0.0}}
 
     // Drop UTs into the cells of the Tx side of a layout, replacing the Rx side
     // - Cells are the Voronoi regions of the sites (with the wrap images), split into wedges around the sector headings
@@ -261,13 +261,13 @@ namespace quadriga_lib
     void drop_terminals(
         layout &layout,                         // Layout, updated in place: Rx side replaced, pairing and links emptied
         arma::uword n_ut,                       // UTs per cell, or in total with "global"
+        arma::sword seed = -1,                  // Seed, -1 = layout.seed if set, else the system random device
+        const flag_list &flags = {},            // Options "global" (n_ut in total; without it, n_ut per cell)
         const double_list &bounds = {},         // [x_min, x_max, y_min, y_max] in [m]; required without two wrap vectors
         const double_list &ut = {},             // As in generate_layout
         const double_list &indoor = {},         // As in generate_layout
         const double_mat &ut_pos = {},          // UT positions in [m], placed before the n_ut random UTs, [3, n_pos]; NaN z = scenario height
-        const flag_list &flags = {},            // Options "global" (n_ut in total; without it, n_ut per cell)
-        const std::unordered_map<std::string, double> &options = {},  // "p_residential", as in generate_layout
-        arma::sword seed = -1);                 // Seed, -1 = layout.seed if set, else the system random device
+        const std::unordered_map<std::string, double> &options = {}); // "p_residential", as in generate_layout
 
     // ---- Channels from a layout ----
 
@@ -356,6 +356,7 @@ namespace quadriga_lib
         const double_list &center_freq = {3.5e9},            // Frequencies in [Hz], [n_freq]
         arma::uword n_ut = 1,                                // UTs per cell, or in total with "global"; 0 = only the UTs of ut_pos
         arma::sword seed = -1,                               // Seed of the drop and the channels; -1 = system random device
+        const flag_list &flags = {},                         // Options "site", "all" (links returned; none: the serving sector), "los", "nlos" (state of all links; none: drawn), "rays" (one path per ray; without it, taps), "rsrp" (serving sector by RSRP), "nolinkgain" (no path loss, O2I loss, SF in the coefficients), "uplink" (UT as Tx), "oxygen" (TR 38.901 clause 7.6.1), "wrap" (wrap-around images), "sns" (visibility regions), "nearfield" (near field), "blockage", "selfblock" (TR 38.901 clause 7.6.4.1), "grip" (UT grips, TR 38.901 clause 7.6.14.2), "global" (n_ut in total)
         const double_list &spacing = {},                     // [d_x, d_y] in [m]; hexagonal: d_x = ISD (generate_layout)
         const double_list &grid = {},                        // [n_x, n_y, n_sector]; hexagonal: n_x = rings (generate_layout)
         const double_list &area = {},                        // [length, width, height] of the hall, or the drop area with bs_pos, in [m] (generate_layout)
@@ -363,10 +364,9 @@ namespace quadriga_lib
         const double_list &ut = {},                          // [height, min_distance, speed, bank, tilt, heading, direction] in [m], [m], [m/s], [deg] (generate_layout)
         const double_list &indoor = {},                      // [indoor_ratio, min_floors, max_floors, floor_height in [m]] (generate_layout)
         const double_list &time_grid = {},                   // [observation_time, update_interval] in [s]; empty = one snapshot; one entry: interval 1 ms
-        const std::string &method = "",                      // A method of ssf_rays; "" = "38.901" for one frequency, "38.901_MF" for several
-        const flag_list &flags = {},                         // Options "site", "all" (links returned; none: the serving sector), "los", "nlos" (state of all links; none: drawn), "rays" (one path per ray; without it, taps), "rsrp" (serving sector by RSRP), "nolinkgain" (no path loss, O2I loss, SF in the coefficients), "uplink" (UT as Tx), "oxygen" (TR 38.901 clause 7.6.1), "wrap" (wrap-around images), "sns" (visibility regions), "nearfield" (near field), "blockage", "selfblock" (TR 38.901 clause 7.6.4.1), "grip" (UT grips, TR 38.901 clause 7.6.14.2), "global" (n_ut in total)
-        double o2i_low = NAN,                                // Share of the low-loss building model, 0 to 1; NaN = family value
         const double_list &anchor = {},                      // [anchor_freq, bandwidth, n_ray_max] as in init_link_states
+        const std::string &method = "",                      // A method of ssf_rays; "" = "38.901" for one frequency, "38.901_MF" for several
+        double o2i_low = NAN,                                // Share of the low-loss building model, 0 to 1; NaN = family value
         const double_mat &ut_pos = {},                       // UT positions in [m], placed before the random UTs, [3, n_pos]; NaN z = scenario height
         const double_mat &bs_pos = {},                       // BS site positions in [m] instead of the scenario grid, [3, n_site] (generate_layout)
         const std::unordered_map<std::string, double> &scenpar = {}, // Overrides of scenario parameters, as in generate_layout

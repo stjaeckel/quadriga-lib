@@ -23,13 +23,17 @@ Drop new UTs into the cells of the Tx nodes of a layout
 
 ## Usage:
 ```
-layout_out = quadriga_lib.drop_terminals( layout_in, n_ut, bounds, ut, indoor, ut_pos, flags, ...
-    options, seed );
+layout_out = quadriga_lib.drop_terminals( layout_in, n_ut, seed, flags, bounds, ut, indoor, ut_pos, ...
+    options );
 ```
 
 ## Inputs:
 - **`layout_in`** — Layout, see [[layout]]
 - **`n_ut`** — UTs per cell, or in total with the flag `'global'`, at most 1e7 in total; 0 = no random UTs
+- **`seed`** — Seed >= 0; -1 = `layout_in.seed` if it is set, else a random seed; default: -1
+- **`flags`** — Options, a char array or a cell array of char arrays
+  ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
+  - `'global'`: `n_ut` UTs in total, uniform over all cells; without it, `n_ut` UTs in each cell
 - **`bounds`** — Drop area `[x_min, x_max, y_min, y_max]` in [m]; required unless `layout_in.wrap` has two vectors
   or `n_ut` is 0; default: `[]`
 - **`ut`** — `[height, min_distance, speed, bank, tilt, heading, direction]` of the UTs, as in [[generate_layout]];
@@ -37,12 +41,8 @@ layout_out = quadriga_lib.drop_terminals( layout_in, n_ut, bounds, ut, indoor, u
 - **`indoor`** — `[indoor_ratio, min_floors, max_floors, floor_height]`, as in [[generate_layout]]; default: `[]`
 - **`ut_pos`** — UTs at given positions in [m], placed before the random UTs; a NaN z gets the usual UT height;
   `[3, n_pos]`; default: `[]`
-- **`flags`** — Options, a char array or a cell array of char arrays
-  ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
-  - `'global'`: `n_ut` UTs in total, uniform over all cells; without it, `n_ut` UTs in each cell
 - **`options`** — Struct with the field `p_residential` (SMa): share of residential buildings, 0 to 1, as in
   [[generate_layout]]; default: `[]`
-- **`seed`** — Seed >= 0; -1 = `layout_in.seed` if it is set, else a random seed; default: -1
 
 ## Outputs:
 - **`layout_out`** — The layout with the Rx nodes replaced by the dropped UTs
@@ -76,14 +76,14 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 
     quadriga_lib::layout layout = qd_mex_struct2layout(prhs[0], true, "layout_in");
     const arma::uword n_ut = qd_mex_get_scalar<arma::uword>(prhs[1], "n_ut", 0);
-    const arma::vec bounds = qd_mex_layout_vec(nrhs, prhs, 2, "bounds"), ut = qd_mex_layout_vec(nrhs, prhs, 3, "ut");
-    const arma::vec indoor = qd_mex_layout_vec(nrhs, prhs, 4, "indoor");
-    const arma::mat ut_pos = (nrhs < 6) ? arma::mat() : qd_mex_get_Mat<double>(prhs[5], false, "ut_pos");
-    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 7) ? nullptr : prhs[6], {}, "flags");
-    const auto options = (nrhs < 8) ? std::unordered_map<std::string, double>() : qd_mex_layout_options(prhs[7], "options");
-    const arma::sword seed = (nrhs < 9) ? -1 : (arma::sword)qd_mex_get_seed(prhs[8], "seed");
+    const arma::sword seed = (nrhs < 3) ? -1 : (arma::sword)qd_mex_get_seed(prhs[2], "seed");
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 4) ? nullptr : prhs[3], {}, "flags");
+    const arma::vec bounds = qd_mex_layout_vec(nrhs, prhs, 4, "bounds"), ut = qd_mex_layout_vec(nrhs, prhs, 5, "ut");
+    const arma::vec indoor = qd_mex_layout_vec(nrhs, prhs, 6, "indoor");
+    const arma::mat ut_pos = (nrhs < 8) ? arma::mat() : qd_mex_get_Mat<double>(prhs[7], false, "ut_pos");
+    const auto options = (nrhs < 9) ? std::unordered_map<std::string, double>() : qd_mex_layout_options(prhs[8], "options");
 
-    CALL_QD(quadriga_lib::drop_terminals(layout, n_ut, bounds, ut, indoor, ut_pos, flags, options, seed));
+    CALL_QD(quadriga_lib::drop_terminals(layout, n_ut, seed, flags, bounds, ut, indoor, ut_pos, options));
 
     plhs[0] = qd_mex_layout2struct(layout);
 }

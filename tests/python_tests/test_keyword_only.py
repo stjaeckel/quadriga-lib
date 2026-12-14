@@ -56,7 +56,7 @@ POSITIONAL_OPTIONAL = {
     "gbsm.scenpar_validate": ("scenpar_in",),
     "layout.csv_read": ("fn_screens",),
     "layout.csv_write": ("fn_screens",),
-    "layout.generate_layout": ("n_ut", "center_freq"),
+    "layout.generate_layout": ("center_freq",),
     "layout.set_antenna": ("args",),
     "layout.set_grip": ("args",),
     "sos.preset": ("dist_decorr",),

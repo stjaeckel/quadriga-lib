@@ -1292,8 +1292,10 @@ Generate a network layout from a preset: BS sites and a drop of UTs
 ```
 quadriga_lib::layout quadriga_lib::generate_layout(
     const std::string &type,
-    arma::uword n_ut = 0,
     const double_list &center_freq = {},
+    arma::uword n_ut = 0,
+    arma::sword seed = -1,
+    const flag_list &flags = {},
     const double_list &spacing = {},
     const double_list &grid = {},
     const double_list &area = {},
@@ -1302,10 +1304,8 @@ quadriga_lib::layout quadriga_lib::generate_layout(
     const double_list &indoor = {},
     const double_mat &ut_pos = {},
     const double_mat &bs_pos = {},
-    const flag_list &flags = {},
     const std::unordered_map<std::string, double> &options = {},
-    const std::unordered_map<std::string, double> &scenpar = {},
-    arma::sword seed = -1);
+    const std::unordered_map<std::string, double> &scenpar = {});
 ```
 
 ## Inputs:
@@ -1318,8 +1318,12 @@ quadriga_lib::layout quadriga_lib::generate_layout(
   | `InF_DL`, `InF_SH`, `InF_HH` | Hall of 300 × 150 × 10 m, 6 × 3 BSs at 50 m spacing, BS height 1.5 m (DL), 8 m (SH, HH) |
   | `M.2412_InH`, `M.2412_DenseUrban`, `M.2412_Rural`, `M.2412_UrbanMacro` | Test environments of Report ITU-R M.2412-0 (see Notes) |
   | `37.885_Urban`, `37.885_Highway` | Roads and vehicles of TR 37.885, no BSs (see Notes) |
-- **`n_ut`** *(optional)* — UTs per cell, or in total with the flag `"global"`, at most 1e7 in total; 0 = no UTs
 - **`center_freq`** *(optional)* — Simulation frequencies in [Hz], ascending; omitted = not set
+- **`n_ut`** *(optional)* — UTs per cell, or in total with the flag `"global"`, at most 1e7 in total; 0 = no UTs
+- **`seed`** *(optional)* — Seed >= 0; -1 = a random seed
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
+  - `"global"`: `n_ut` UTs in total, uniform over all cells; without it, `n_ut` UTs in each cell
+  - `"urllc"`: the URLLC configuration of `M.2412_UrbanMacro`; without it, mMTC
 - **`spacing`** *(optional)* — Distances between the BSs in [m]; `[d_x, d_y]`:
   - `d_x`: ISD of a hexagonal preset, BS spacing along x of an indoor preset, road spacing along x of `37.885_Urban`
   - `d_y`: spacing along y; indoor presets and `37.885_Urban` only
@@ -1346,9 +1350,6 @@ quadriga_lib::layout quadriga_lib::generate_layout(
   `[3, n_pos]`
 - **`bs_pos`** *(optional)* — BS sites at given positions in [m], instead of the grid of the preset (Notes); a NaN z
   gets the BS height; `[3, n_site]`
-- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
-  - `"global"`: `n_ut` UTs in total, uniform over all cells; without it, `n_ut` UTs in each cell
-  - `"urllc"`: the URLLC configuration of `M.2412_UrbanMacro`; without it, mMTC
 - **`options`** *(optional)* — Settings of single presets, one number each:
   - `p_residential` (SMa): share of residential buildings; default 0.9
   - `config` (M.2412 presets): configuration 1, 2 or 3 (A, B, C of the Report); default 1
@@ -1357,15 +1358,14 @@ quadriga_lib::layout quadriga_lib::generate_layout(
     the values of the preset, no trucks
 - **`scenpar`** *(optional)* — Overrides of scenario parameters (keys of [[conf_file_read]]) for all links, e.g.
   `{{"GR_enabled", 1.0}}`; stored in `layout.tx.scenpar_override`
-- **`seed`** *(optional)* — Seed >= 0; -1 = a random seed
 
 ## Returns:
 - The layout, see [[layout]]
 
 ## Example:
 ```
-quadriga_lib::layout L = quadriga_lib::generate_layout("UMa", 10, {3.5e9}, {}, {}, {}, {},
-    {NAN, NAN, NAN, 0.0, 90.0}, {}, {}, {}, {}, {}, {}, 42);
+quadriga_lib::layout L = quadriga_lib::generate_layout("UMa", {3.5e9}, 10, 42, {}, {}, {}, {}, {},
+    {NAN, NAN, NAN, 0.0, 90.0});
 quadriga_lib::set_antenna(L, "3gpp", {{"panel", {4, 4, 1, 2}}});
 ```
 
@@ -1416,11 +1416,11 @@ quadriga_lib::set_antenna(L, "3gpp", {{"panel", {4, 4, 1, 2}}});
 - [[set_antenna]] (antennas of the nodes)
 MD!*/
 
-quadriga_lib::layout quadriga_lib::generate_layout(const std::string &type, arma::uword n_ut, const double_list &center_freq_in, const double_list &spacing_in,
-                                                   const double_list &grid_in, const double_list &area_in, const double_list &bs_in, const double_list &ut_in,
-                                                   const double_list &indoor_in, const double_mat &ut_pos_in, const double_mat &bs_pos_in, const flag_list &flags,
-                                                   const std::unordered_map<std::string, double> &options_in,
-                                                   const std::unordered_map<std::string, double> &scenpar, arma::sword seed)
+quadriga_lib::layout quadriga_lib::generate_layout(const std::string &type, const double_list &center_freq_in, arma::uword n_ut, arma::sword seed,
+                                                   const flag_list &flags, const double_list &spacing_in, const double_list &grid_in, const double_list &area_in,
+                                                   const double_list &bs_in, const double_list &ut_in, const double_list &indoor_in, const double_mat &ut_pos_in,
+                                                   const double_mat &bs_pos_in, const std::unordered_map<std::string, double> &options_in,
+                                                   const std::unordered_map<std::string, double> &scenpar)
 {
     flags.check({"global", "urllc"});
     qd_options options; // The internal form; the flag "urllc" selects the rows of service 2
@@ -1564,18 +1564,21 @@ Drop new UTs into the cells of the Tx nodes of a layout
 void quadriga_lib::drop_terminals(
     quadriga_lib::layout &layout,
     arma::uword n_ut,
+    arma::sword seed = -1,
+    const flag_list &flags = {},
     const double_list &bounds = {},
     const double_list &ut = {},
     const double_list &indoor = {},
     const double_mat &ut_pos = {},
-    const flag_list &flags = {},
-    const std::unordered_map<std::string, double> &options = {},
-    arma::sword seed = -1);
+    const std::unordered_map<std::string, double> &options = {});
 ```
 
 ## Inputs:
 - **`layout`** — Layout, updated in place
 - **`n_ut`** — UTs per cell, or in total with the flag `"global"`, at most 1e7 in total; 0 = no random UTs
+- **`seed`** *(optional)* — Seed >= 0; -1 = `layout.seed` if it is set, else a random seed
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
+  - `"global"`: `n_ut` UTs in total, uniform over all cells; without it, `n_ut` UTs in each cell
 - **`bounds`** *(optional)* — Drop area `[x_min, x_max, y_min, y_max]` in [m]; required unless `layout.wrap` has two
   vectors or `n_ut` is 0
 - **`ut`** *(optional)* — `[height, min_distance, speed, bank, tilt, heading, direction]` of the UTs, as in
@@ -1583,11 +1586,8 @@ void quadriga_lib::drop_terminals(
 - **`indoor`** *(optional)* — `[indoor_ratio, min_floors, max_floors, floor_height]`, as in [[generate_layout]]
 - **`ut_pos`** *(optional)* — UTs at given positions in [m], placed before the random UTs; a NaN z gets the usual UT
   height; `[3, n_pos]`
-- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
-  - `"global"`: `n_ut` UTs in total, uniform over all cells; without it, `n_ut` UTs in each cell
 - **`options`** *(optional)* — `p_residential` (SMa): share of residential buildings, 0 to 1, as in
   [[generate_layout]]
-- **`seed`** *(optional)* — Seed >= 0; -1 = `layout.seed` if it is set, else a random seed
 
 ## Notes:
 - **Cells** are the regions nearest to each site, with its wrap images when `layout.wrap` is set; a site with several
@@ -1609,9 +1609,9 @@ void quadriga_lib::drop_terminals(
 - [[generate_track]] (tracks for the UTs)
 MD!*/
 
-void quadriga_lib::drop_terminals(layout &layout, arma::uword n_ut, const double_list &bounds_in, const double_list &ut_in, const double_list &indoor_in,
-                                  const double_mat &ut_pos_in, const flag_list &flags, const std::unordered_map<std::string, double> &options_in,
-                                  arma::sword seed)
+void quadriga_lib::drop_terminals(layout &layout, arma::uword n_ut, arma::sword seed, const flag_list &flags, const double_list &bounds_in,
+                                  const double_list &ut_in, const double_list &indoor_in, const double_mat &ut_pos_in,
+                                  const std::unordered_map<std::string, double> &options_in)
 {
     qd_options options;
     for (const auto &kv : options_in)

@@ -37,6 +37,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_tr38901(
     const double_list &center_freq = {3.5e9},
     arma::uword n_ut = 1,
     arma::sword seed = -1,
+    const flag_list &flags = {},
     const double_list &spacing = {},
     const double_list &grid = {},
     const double_list &area = {},
@@ -44,10 +45,9 @@ std::vector<channel<double>> quadriga_lib::get_channels_tr38901(
     const double_list &ut = {},
     const double_list &indoor = {},
     const double_list &time_grid = {},
-    const std::string &method = "",
-    const flag_list &flags = {},
-    double o2i_low = NAN,
     const double_list &anchor = {},
+    const std::string &method = "",
+    double o2i_low = NAN,
     const double_mat &ut_pos = {},
     const double_mat &bs_pos = {},
     const std::unordered_map<std::string, double> &scenpar = {},
@@ -69,6 +69,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_tr38901(
   `ut_pos`, which are then required
 - **`seed`** *(optional)* — Seed of the random numbers: the same seed gives the same drop and channels; -1 = a random
   seed, which `layout_out.seed` returns
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)), see **Flags** under Notes; default: none
 
 Changes to the scenario layout. Each input is a list of values in the order below; give only the values to change: an
 omitted value or NaN keeps the value of the scenario, which follows each value below. A value the scenario does not use
@@ -118,13 +119,6 @@ Simulation settings:
   `[observation_time, update_interval]`:
   - `observation_time`: duration in s, >= 0
   - `update_interval`: time between snapshots in s, > 0; omitted: 1 ms
-
-- **`method`** *(optional)* — Channel model method, see [[ssf_rays]]: `"38.901"`, `"38.901_MF"`, `"38.901_LB"`,
-  `"38.901_MF_LB"` (large bandwidths and arrays, TR 38.901 clause 7.6.2.2) or `"quadriga"`; `""` = `"38.901"` for one
-  frequency, `"38.901_MF"` for several
-- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)), see **Flags** under Notes; default: none
-- **`o2i_low`** *(optional)* — Share of the buildings with the low-loss model of the building penetration loss, 0 to 1;
-  NAN = the TR 38.901 value (50 % in UMa and UMi); no effect in RMa and SMa (one building model); not for InH, InF
 - **`anchor`** *(optional)* — Ray models of the `_MF` and `_LB` methods, as in [[init_link_states]];
   `[anchor_freq, bandwidth, n_ray_max]`:
   - `anchor_freq`: anchor frequency of `"38.901_MF"` and `"38.901_MF_LB"` in Hz; default: 2 GHz
@@ -132,6 +126,11 @@ Simulation settings:
     Wide bands need the flag `"rays"`: a tap sums rays of different delays
   - `n_ray_max`: upper limit of the rays per cluster of the `_LB` methods (M_max of TR 38.901 eq. (7.6-8)), 1 to
     1000; default: 100, the only value of the other methods
+- **`method`** *(optional)* — Channel model method, see [[ssf_rays]]: `"38.901"`, `"38.901_MF"`, `"38.901_LB"`,
+  `"38.901_MF_LB"` (large bandwidths and arrays, TR 38.901 clause 7.6.2.2) or `"quadriga"`; `""` = `"38.901"` for one
+  frequency, `"38.901_MF"` for several
+- **`o2i_low`** *(optional)* — Share of the buildings with the low-loss model of the building penetration loss, 0 to 1;
+  NAN = the TR 38.901 value (50 % in UMa and UMi); no effect in RMa and SMa (one building model); not for InH, InF
 - **`ut_pos`** *(optional)* — UTs at given positions in m, in the layout coordinates (BS1 or the hall center at the
   origin, or those of `bs_pos`), e.g. a line of positions along a street. They come first (`UT1`, `UT2`, … in column
   order), followed by the `n_ut` random UTs; with `n_ut` = 0 there are only these. `ut` sets their speed, orientation
@@ -184,37 +183,33 @@ Simulation settings:
 const auto bs = quadriga_lib::generate_antenna<double>("3gpp", 10.0, 3.5e9, {}, {4, 4, 1, 1});
 const auto ut = quadriga_lib::generate_antenna<double>("xpol");
 
-// 19 sites, 10 UTs per cell, with wrap-around (input 15, flags)
-auto chan = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", {3.5e9}, 10, 1, {}, {}, {}, {}, {}, {},
-                                               {}, "", "wrap");
+// 19 sites, 10 UTs per cell, with wrap-around (input 7, flags)
+auto chan = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", {3.5e9}, 10, 1, "wrap");
 
 // One site, 100 ms
-auto c2 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMi", 3.5e9, 10, 1, {}, 0, {}, {}, {}, {},
-                                             0.1);
+auto c2 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMi", 3.5e9, 10, 1, {}, {}, 0, {}, {}, {}, {}, 0.1);
 
 // 4 outdoor UTs on a line from the site (input 18, ut_pos), walking along x (0°) at 5 km/h for 1 s
 const arma::mat P = {{50.0, 100.0, 200.0, 400.0}, {0.0, 0.0, 0.0, 0.0}, {1.5, 1.5, 1.5, 1.5}};
-auto c3 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", 3.5e9, 0, 1, {}, 0, {}, {},
-                                             {NAN, NAN, 5.0 / 3.6, NAN, NAN, NAN, 0.0}, {0.0}, 1.0, "",
-                                             {}, NAN, {}, P);
+auto c3 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", 3.5e9, 0, 1, {}, {}, 0, {}, {},
+    {NAN, NAN, 5.0 / 3.6, NAN, NAN, NAN, 0.0}, {0.0}, 1.0, {}, "", NAN, P);
 
 // The LOS path and its ground reflection (TR 38.901 clause 7.6.8), no shadow fading (input 20, scenpar)
-const std::unordered_map<std::string, double> sp = {{"GR_enabled", 1.0}, {"NumClusters", 1.0},
-                                                     {"SF_sigma", 0.0}};
-auto c4 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", 3.5e9, 0, 1, {}, 0, {}, {}, {},
-                                             {0.0}, {}, "", "los", NAN, {}, P, {}, sp);
+const std::unordered_map<std::string, double> sp = {{"GR_enabled", 1.0}, {"NumClusters", 1.0}, {"SF_sigma", 0.0}};
+auto c4 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", 3.5e9, 0, 1, "los", {}, 0, {}, {}, {},
+    {0.0}, {}, {}, "", NAN, P, {}, sp);
 
 // Handheld UTs with grips, blockers and self-blocking, serving sector by RSRP (TR 38.901 clause 7.6.4.1)
 const auto hh = quadriga_lib::generate_antenna<double>("3GPP-UT", 10.0, 7.0e9, {}, {}, {}, {}, {}, {},
                                                        {}, {1, 7, 3, 5});
-auto c5 = quadriga_lib::get_channels_tr38901({bs}, {hh}, "UMi", 7.0e9, 10, 1, {}, {}, {}, {}, {}, {}, {},
-                                             "", {"grip", "blockage", "selfblock", "rsrp"});
+auto c5 = quadriga_lib::get_channels_tr38901({bs}, {hh}, "UMi", 7.0e9, 10, 1,
+    {"grip", "blockage", "selfblock", "rsrp"});
 
 // Two APs at given positions in a room of 20 x 10 m, 4 UTs, channels to both APs (input 19, bs_pos)
 const arma::mat AP = {{-5.0, 5.0}, {-4.0, -4.0}, {NAN, NAN}};
 const arma::mat STA = {{-9.0, -9.0, 9.0, 9.0}, {-2.0, 0.0, -2.0, 0.0}, {NAN, NAN, NAN, NAN}};
-auto c6 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "InH_Mixed", 3.5e9, 0, 1, {}, {},
-                                             {20.0, 10.0}, {}, {}, {}, {}, "", "all", NAN, {}, STA, AP);
+auto c6 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "InH_Mixed", 3.5e9, 0, 1, "all", {}, {},
+    {20.0, 10.0}, {}, {}, {}, {}, {}, "", NAN, STA, AP);
 ```
 
 ## Notes:
@@ -297,9 +292,9 @@ MD!*/
 
 std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
     const std::vector<arrayant<double>> &bs_array, const std::vector<arrayant<double>> &ut_array, const std::string &scenario, const double_list &center_freq_in,
-    arma::uword n_ut, arma::sword seed, const double_list &spacing_in, const double_list &grid_in, const double_list &area_in, const double_list &bs_in,
-    const double_list &ut_in, const double_list &indoor_in, const double_list &time_grid_in, const std::string &method, const flag_list &flags, double o2i_low,
-    const double_list &anchor_in, const double_mat &ut_pos_in, const double_mat &bs_pos_in, const std::unordered_map<std::string, double> &scenpar,
+    arma::uword n_ut, arma::sword seed, const flag_list &flags, const double_list &spacing_in, const double_list &grid_in, const double_list &area_in,
+    const double_list &bs_in, const double_list &ut_in, const double_list &indoor_in, const double_list &time_grid_in, const double_list &anchor_in,
+    const std::string &method, double o2i_low, const double_mat &ut_pos_in, const double_mat &bs_pos_in, const std::unordered_map<std::string, double> &scenpar,
     const std::vector<std::string> &config_dirs, arma::mat *gain_dB, layout *layout_out, arma::umat *chan_ind)
 {
     const arma::vec &anchor = anchor_in.vec();
@@ -355,8 +350,8 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
 
     if (wrap && !bs_pos_in.view<double>(true).is_empty())
         throw std::invalid_argument("Flag 'wrap' cannot be used with 'bs_pos': given sites have no wrap-around.");
-    layout L = generate_layout(scenario, n_ut, center_freq, spacing, grid, area, bs, ut, indoor, ut_pos_in, bs_pos_in, global ? flag_list("global") : flag_list(), {}, scenpar,
-                               seed);
+    layout L = generate_layout(scenario, center_freq, n_ut, seed, global ? flag_list("global") : flag_list(), spacing, grid, area, bs, ut, indoor, ut_pos_in, bs_pos_in, {},
+                               scenpar);
     if (!wrap) // The drop is in the wrapped cluster, the links use the real sites
         L.wrap.reset();
     for (const auto &[a, rx] : {std::make_pair(&bs_array, false), std::make_pair(&ut_array, true)})

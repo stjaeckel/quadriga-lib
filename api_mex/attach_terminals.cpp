@@ -45,7 +45,7 @@ Select the serving Tx node of each terminal by coupling gain or RSRP
 
 ## Example:
 ```
-layout = quadriga_lib.generate_layout( 'UMa', 1, 3.5e9 );
+layout = quadriga_lib.generate_layout( 'UMa', 3.5e9, 1 );
 layout = quadriga_lib.init_link_states( layout );
 [ i_tx_node, i_site ] = quadriga_lib.attach_terminals( layout );
 chan = quadriga_lib.get_channels_layout( layout, '', i_tx_node );   % serving sectors

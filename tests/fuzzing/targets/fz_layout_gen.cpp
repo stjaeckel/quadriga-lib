@@ -131,7 +131,7 @@ static void stage_layout(fz::input &in)
 
     quadriga_lib::layout L;
     bool ok = false;
-    fz::clean([&] { L = quadriga_lib::generate_layout(type, n_ut, fc, spacing, grid, area, bs, ut, indoor, {}, bs_pos, qdt_flags({{"global", !per_cell}}), opt, {}, seed); ok = true; });
+    fz::clean([&] { L = quadriga_lib::generate_layout(type, fc, n_ut, seed, qdt_flags({{"global", !per_cell}}), spacing, grid, area, bs, ut, indoor, {}, bs_pos, opt); ok = true; });
     if (!ok)
         return;
     fz::clean([&] { L.is_valid(); });
@@ -157,7 +157,7 @@ static void stage_layout(fz::input &in)
             for (auto &v : L.tx.cell)
                 v = in.ConsumeIntegralInRange<unsigned>(0, 2);
         }
-        fz::clean([&] { quadriga_lib::drop_terminals(L, n2, bounds, ut2, ind2, ut_pos, qdt_flags({{"global", in.ConsumeBool()}}), opt2, in.ConsumeIntegralInRange<int>(-1, 50)); });
+        fz::clean([&] { quadriga_lib::drop_terminals(L, n2, in.ConsumeIntegralInRange<int>(-1, 50), qdt_flags({{"global", in.ConsumeBool()}}), bounds, ut2, ind2, ut_pos, opt2); });
         fz::clean([&] { L.is_valid(); });
     }
 
@@ -314,8 +314,8 @@ static void stage_tr38901(fz::input &in)
     quadriga_lib::layout Lo;
     arma::umat ci;
     const int omask = in.ConsumeIntegralInRange<int>(0, 7);
-    fz::clean([&] { quadriga_lib::get_channels_tr38901(bs, ut, scen, fc, n_ut, in.ConsumeIntegralInRange<int>(0, 100), {}, grid, {}, {},
-                                                       ut_t, ind_t, tg, m, qdt_flags({{"los", f_los}, {"nlos", f_nlos}, {"site", f_site}, {"all", f_all}, {"rays", o == "rays"}, {"rsrp", a == "rsrp"}, {"nolinkgain", lg}, {"uplink", up}, {"oxygen", oxy}, {"wrap", wrap}, {"blockage", blk}, {"selfblock", self}, {"grip", grip}}), o2i, {2e9, bw, (double)n_ray_max}, ut_pos, {}, {}, {},
+    fz::clean([&] { quadriga_lib::get_channels_tr38901(bs, ut, scen, fc, n_ut, in.ConsumeIntegralInRange<int>(0, 100), qdt_flags({{"los", f_los}, {"nlos", f_nlos}, {"site", f_site}, {"all", f_all}, {"rays", o == "rays"}, {"rsrp", a == "rsrp"}, {"nolinkgain", lg}, {"uplink", up}, {"oxygen", oxy}, {"wrap", wrap}, {"blockage", blk}, {"selfblock", self}, {"grip", grip}}), {}, grid, {},
+                                                       {}, ut_t, ind_t, tg, {2e9, bw, (double)n_ray_max}, m, o2i, ut_pos, {}, {}, {},
                                                        (omask & 1) ? &gain : nullptr, (omask & 2) ? &Lo : nullptr, (omask & 4) ? &ci : nullptr); });
 }
 

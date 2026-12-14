@@ -24,8 +24,8 @@ Generate the channels of a TR 38.901 scenario in one call
 ## Usage:
 ```
 [ chan, gain_dB, layout, chan_ind ] = quadriga_lib.get_channels_tr38901( bs_array, ut_array, ...
-    scenario, center_freq, n_ut, seed, spacing, grid, area, bs, ut, indoor, time_grid, method, ...
-    flags, o2i_low, anchor, ut_pos, bs_pos, scenpar, config_dirs );
+    scenario, center_freq, n_ut, seed, flags, spacing, grid, area, bs, ut, indoor, time_grid, anchor, ...
+    method, o2i_low, ut_pos, bs_pos, scenpar, config_dirs );
 ```
 
 ## Inputs:
@@ -40,6 +40,8 @@ Generate the channels of a TR 38.901 scenario in one call
   are then required; default: 1
 - **`seed`** — Seed of the random numbers: the same seed gives the same drop and channels; -1 = a random seed, which
   `layout.seed` returns; default: -1
+- **`flags`** — Options, a char array or a cell array of char arrays
+  ([usage notes](mex_api.html#sec-general-usage-notes)), see **Flags** under Notes; default: none
 
 Changes to the scenario layout. Each input is a list of values in the order below; give only the values to change: an
 omitted value or NaN keeps the value of the scenario, which follows each value below. A value the scenario does not use
@@ -89,15 +91,6 @@ Simulation settings:
   `[observation_time, update_interval]`; default: `[]`:
   - `observation_time`: duration in s, >= 0
   - `update_interval`: time between snapshots in s, > 0; omitted: 1 ms
-
-- **`method`** — Channel model method, see [[ssf_rays]]: `'38.901'`, `'38.901_MF'`, `'38.901_LB'`,
-  `'38.901_MF_LB'` (large bandwidths and arrays, TR 38.901 clause 7.6.2.2) or `'quadriga'`; `''` = `'38.901'` for one
-  frequency, `'38.901_MF'` for several; default: `''`
-- **`flags`** — Options, a char array or a cell array of char arrays
-  ([usage notes](mex_api.html#sec-general-usage-notes)), see **Flags** under Notes; default: none
-- **`o2i_low`** — Share of the buildings with the low-loss model of the building penetration loss, 0 to 1;
-  NaN = the TR 38.901 value (50 % in UMa and UMi); no effect in RMa and SMa (one building model); not for InH, InF;
-  default: NaN
 - **`anchor`** — Ray models of the `_MF` and `_LB` methods, as in [[init_link_states]];
   `[anchor_freq, bandwidth, n_ray_max]`; default: `[]`:
   - `anchor_freq`: anchor frequency of `'38.901_MF'` and `'38.901_MF_LB'` in Hz; default: 2 GHz
@@ -105,6 +98,12 @@ Simulation settings:
     Wide bands need the flag `'rays'`: a tap sums rays of different delays
   - `n_ray_max`: upper limit of the rays per cluster of the `_LB` methods (M_max of TR 38.901 eq. (7.6-8)), 1 to
     1000; default: 100, the only value of the other methods
+- **`method`** — Channel model method, see [[ssf_rays]]: `'38.901'`, `'38.901_MF'`, `'38.901_LB'`,
+  `'38.901_MF_LB'` (large bandwidths and arrays, TR 38.901 clause 7.6.2.2) or `'quadriga'`; `''` = `'38.901'` for one
+  frequency, `'38.901_MF'` for several; default: `''`
+- **`o2i_low`** — Share of the buildings with the low-loss model of the building penetration loss, 0 to 1;
+  NaN = the TR 38.901 value (50 % in UMa and UMi); no effect in RMa and SMa (one building model); not for InH, InF;
+  default: NaN
 - **`ut_pos`** — UTs at given positions in m, in the layout coordinates (BS1 or the hall center at the origin, or
   those of `bs_pos`), e.g. a line of positions along a street. They come first (`UT1`, `UT2`, … in column order),
   followed by the `n_ut` random UTs; with `n_ut` = 0 there are only these. `ut` sets their speed, orientation and
@@ -160,28 +159,28 @@ ut = quadriga_lib.generate_antenna( 'xpol' );
 chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 10, 1 );
 
 % One site, 100 ms
-chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 10, 1, [], 0, [], [], [], [], 0.1 );
+chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 10, 1, [], [], 0, [], [], [], [], 0.1 );
 
 % 4 outdoor UTs on a line from the site (input 18, ut_pos), walking along x (0°) at 5 km/h for 1 s
 P = [ 50, 100, 200, 400; 0, 0, 0, 0; 1.5, 1.5, 1.5, 1.5 ];
-chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 0, 1, [], 0, [], [], ...
-    [NaN, NaN, 5 / 3.6, NaN, NaN, NaN, 0], 0, 1, '', [], [], [], P );
+chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 0, 1, [], [], 0, [], [], ...
+    [NaN, NaN, 5 / 3.6, NaN, NaN, NaN, 0], 0, 1, [], '', [], P );
 
 % The LOS path and its ground reflection (TR 38.901 clause 7.6.8), no shadow fading (input 20, scenpar)
 sp = struct( 'GR_enabled', 1, 'NumClusters', 1, 'SF_sigma', 0 );
-chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 0, 1, [], 0, [], [], [], 0, [], '', ...
-    'los', [], [], P, [], sp );
+chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 0, 1, 'los', [], 0, [], [], [], 0, ...
+    [], [], '', [], P, [], sp );
 
 % Handheld UTs with grips, blockers and self-blocking, serving sector by RSRP (TR 38.901 clause 7.6.4.1)
 hh = quadriga_lib.generate_antenna( '3GPP-UT', 10, 7e9, [], [], [], [], [], [], [], [1, 7, 3, 5] );
-chan = quadriga_lib.get_channels_tr38901( bs, hh, 'UMi', 7e9, 10, 1, [], [], [], [], [], [], [], '', ...
+chan = quadriga_lib.get_channels_tr38901( bs, hh, 'UMi', 7e9, 10, 1, ...
     {'grip', 'blockage', 'selfblock', 'rsrp'} );
 
 % Two APs at given positions in a room of 20 x 10 m, 4 UTs, channels to both APs (input 19, bs_pos)
 AP = [ -5, 5; -4, -4; NaN, NaN ];
 STA = [ -9, -9, 9, 9; -2, 0, -2, 0; NaN, NaN, NaN, NaN ];
-chan = quadriga_lib.get_channels_tr38901( bs, ut, 'InH_Mixed', 3.5e9, 0, 1, [], [], [20, 10], ...
-    [], [], [], [], '', 'all', [], [], STA, AP );
+chan = quadriga_lib.get_channels_tr38901( bs, ut, 'InH_Mixed', 3.5e9, 0, 1, 'all', [], [], [20, 10], ...
+    [], [], [], [], [], '', [], STA, AP );
 ```
 
 ## Notes:
@@ -277,17 +276,17 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const arma::vec center_freq = (nrhs < 4 || mxIsEmpty(prhs[3])) ? arma::vec{3.5e9} : qd_mex_get_Col<double>(prhs[3], false, "center_freq");
     const arma::uword n_ut = (nrhs < 5) ? 1 : qd_mex_get_scalar<arma::uword>(prhs[4], "n_ut", 1);
     const arma::sword seed = (nrhs < 6) ? -1 : (arma::sword)qd_mex_get_seed(prhs[5], "seed");
-    const arma::vec spacing = qd_mex_layout_vec(nrhs, prhs, 6, "spacing");
-    const arma::vec grid = qd_mex_layout_vec(nrhs, prhs, 7, "grid");
-    const arma::vec area = qd_mex_layout_vec(nrhs, prhs, 8, "area");
-    const arma::vec bs = qd_mex_layout_vec(nrhs, prhs, 9, "bs");
-    const arma::vec ut = qd_mex_layout_vec(nrhs, prhs, 10, "ut");
-    const arma::vec indoor = qd_mex_layout_vec(nrhs, prhs, 11, "indoor");
-    const arma::vec time_grid = qd_mex_layout_vec(nrhs, prhs, 12, "time_grid");
-    const std::string method = (nrhs < 14) ? std::string() : qd_mex_get_string(prhs[13], "", "method");
-    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 15) ? nullptr : prhs[14], {}, "flags");
-    const double o2i_low = (nrhs < 16) ? NAN : qd_mex_get_scalar<double>(prhs[15], "o2i_low", NAN);
-    const arma::vec anchor = qd_mex_layout_vec(nrhs, prhs, 16, "anchor");
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 7) ? nullptr : prhs[6], {}, "flags");
+    const arma::vec spacing = qd_mex_layout_vec(nrhs, prhs, 7, "spacing");
+    const arma::vec grid = qd_mex_layout_vec(nrhs, prhs, 8, "grid");
+    const arma::vec area = qd_mex_layout_vec(nrhs, prhs, 9, "area");
+    const arma::vec bs = qd_mex_layout_vec(nrhs, prhs, 10, "bs");
+    const arma::vec ut = qd_mex_layout_vec(nrhs, prhs, 11, "ut");
+    const arma::vec indoor = qd_mex_layout_vec(nrhs, prhs, 12, "indoor");
+    const arma::vec time_grid = qd_mex_layout_vec(nrhs, prhs, 13, "time_grid");
+    const arma::vec anchor = qd_mex_layout_vec(nrhs, prhs, 14, "anchor");
+    const std::string method = (nrhs < 16) ? std::string() : qd_mex_get_string(prhs[15], "", "method");
+    const double o2i_low = (nrhs < 17) ? NAN : qd_mex_get_scalar<double>(prhs[16], "o2i_low", NAN);
     const arma::mat ut_pos = (nrhs < 18) ? arma::mat() : qd_mex_get_Mat<double>(prhs[17], false, "ut_pos");
     const arma::mat bs_pos = (nrhs < 19) ? arma::mat() : qd_mex_get_Mat<double>(prhs[18], false, "bs_pos");
     const auto scenpar = (nrhs < 20) ? std::unordered_map<std::string, double>() : qd_mex_struct2scenpar(prhs[19], "scenpar");
@@ -297,9 +296,9 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     arma::mat gain_dB;
     quadriga_lib::layout layout;
     arma::umat chan_ind;
-    CALL_QD(chan = quadriga_lib::get_channels_tr38901(bs_array, ut_array, scenario, center_freq, n_ut, seed, spacing, grid, area, bs, ut,
-                                                      indoor, time_grid, method, flags, o2i_low,
-                                                      anchor, ut_pos, bs_pos, scenpar, config_dirs,
+    CALL_QD(chan = quadriga_lib::get_channels_tr38901(bs_array, ut_array, scenario, center_freq, n_ut, seed, flags, spacing, grid, area, bs,
+                                                      ut, indoor, time_grid, anchor, method,
+                                                      o2i_low, ut_pos, bs_pos, scenpar, config_dirs,
                                                       (nlhs > 1) ? &gain_dB : nullptr, (nlhs > 2) ? &layout : nullptr,
                                                       (nlhs > 3) ? &chan_ind : nullptr));
 

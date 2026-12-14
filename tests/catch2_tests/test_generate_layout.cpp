@@ -111,7 +111,7 @@ quadriga_lib::layout gen(const std::string &type, arma::uword n_ut, const arma::
                          const arma::vec &area = {}, const arma::vec &bs = {}, const arma::vec &ut = {}, const arma::vec &indoor = {},
                          const opts &o = {}, bool per_cell = true, arma::sword seed = 7, bool urllc = false)
 {
-    return quadriga_lib::generate_layout(type, n_ut, {}, spacing, grid, area, bs, ut, indoor, {}, {}, qdt_flags({{"global", !per_cell}, {"urllc", urllc}}), o, {}, seed);
+    return quadriga_lib::generate_layout(type, {}, n_ut, seed, qdt_flags({{"global", !per_cell}, {"urllc", urllc}}), spacing, grid, area, bs, ut, indoor, {}, {}, o);
 }
 
 // Bound of five standard deviations for a share p of n UTs whose states come from one field with 50 m correlation over
@@ -151,10 +151,10 @@ TEST_CASE("generate_layout - input validation")
     auto G = [](const std::string &type, const arma::vec &spacing = {}, const arma::vec &grid = {}, const arma::vec &area = {},
                 const arma::vec &bs = {}, const arma::vec &ut = {}, const arma::vec &indoor = {}, const opts &o = {}, arma::sword seed = 1,
                 const quadriga_lib::flag_list &fl = {})
-    { return qd_layout_throws([&] { quadriga_lib::generate_layout(type, 1, {}, spacing, grid, area, bs, ut, indoor, {}, {}, fl, o, {}, seed); }); };
+    { return qd_layout_throws([&] { quadriga_lib::generate_layout(type, {}, 1, seed, fl, spacing, grid, area, bs, ut, indoor, {}, {}, o); }); };
 
     CHECK(G("UMa", {}, {1.0}) == "");
-    CHECK(qd_layout_throws([&] { quadriga_lib::generate_layout("UMa", 1, {}, {}, {1.0}, {}, {}, {}, {}, {}, {}, "nosuchflag", {}, {}, 1); }) ==
+    CHECK(qd_layout_throws([&] { quadriga_lib::generate_layout("UMa", {}, 1, 1, "nosuchflag", {}, {1.0}); }) ==
           "Input 'flags' has the unknown flag 'nosuchflag'; allowed: 'global', 'urllc'.");
     CHECK(G("uma", {NaN, NaN}, {1.0, NaN, NaN}, {NaN, NaN, NaN}, {NaN, NaN, NaN}, {NaN, NaN, NaN, NaN, NaN, NaN}, {NaN, NaN, NaN, NaN}) == "");
     CHECK(G("InH_Open", {20.0, 20.0}, {6.0, 2.0, 1.0}, {120.0, 50.0}) == "");
@@ -236,7 +236,7 @@ TEST_CASE("generate_layout - input validation")
     {
         auto V = [](const std::string &type, arma::uword n_ut, const arma::vec &spacing = {}, const arma::vec &grid = {}, const arma::vec &area = {},
                     const arma::vec &bs = {}, const arma::vec &ut = {}, const arma::vec &indoor = {}, const opts &o = {})
-        { return qd_layout_throws([&] { quadriga_lib::generate_layout(type, n_ut, {}, spacing, grid, area, bs, ut, indoor, {}, {}, {}, o, {}, 1); }); };
+        { return qd_layout_throws([&] { quadriga_lib::generate_layout(type, {}, n_ut, 1, {}, spacing, grid, area, bs, ut, indoor, {}, {}, o); }); };
         CHECK(V("37.885_Highway", 0) == "");
         CHECK(V("37.885_Urban", 0, {433.0, 250.0}, {}, {1299.0, 750.0}, {}, {1.5, NaN, 10.0, 0.0, 0.0, 0.0}, {}, {{"p_truck", 0.5}}) == "");
         CHECK(has(V("37.885_Highway", 1), "'n_ut'"));
@@ -268,7 +268,7 @@ TEST_CASE("generate_layout - input validation")
     {
         // UTs: at most 1e7 in total, also when n_ut times the number of cells (57) wraps around in 64 bits
         auto N = [](arma::uword n_ut, bool per_cell)
-        { return qd_layout_throws([&] { quadriga_lib::generate_layout("UMa", n_ut, {}, {}, {}, {}, {}, {}, {}, {}, {}, qdt_flags({{"global", !per_cell}}), {}, {}, 1); }); };
+        { return qd_layout_throws([&] { quadriga_lib::generate_layout("UMa", {}, n_ut, 1, qdt_flags({{"global", !per_cell}})); }); };
         CHECK(has(N(323627089012448274ULL, true), "'n_ut'"));
         CHECK(has(N(200000, true), "'n_ut'"));
         CHECK(has(N(10000001, false), "'n_ut'"));
@@ -289,10 +289,10 @@ TEST_CASE("generate_layout - TR 38.901 presets by their short names only")
         INFO("preset " << name);
         const std::string grid = name.rfind("In", 0) == 0 ? "" : "0";
         quadriga_lib::layout L;
-        CHECK(qd_layout_throws([&] { L = quadriga_lib::generate_layout(name, 1, {}, {}, grid.empty() ? arma::vec() : arma::vec{0.0}); }) == "");
+        CHECK(qd_layout_throws([&] { L = quadriga_lib::generate_layout(name, {}, 1, -1, {}, {}, grid.empty() ? arma::vec() : arma::vec{0.0}); }) == "");
         CHECK(L.tx.scenario.size() > 0);
         CHECK(L.tx.scenario[0] == name);
-        const std::string e = qd_layout_throws([&] { quadriga_lib::generate_layout("38.901_" + name, 1); });
+        const std::string e = qd_layout_throws([&] { quadriga_lib::generate_layout("38.901_" + name, {}, 1); });
         CHECK(e.rfind("Input 'type' must be a preset: 'UMi', 'UMa', ", 0) == 0);
         CHECK(e.find("'" + name + "'") != std::string::npos);
         CHECK(e.find("('38.901_" + name + "').") != std::string::npos);
@@ -827,8 +827,8 @@ TEST_CASE("generate_layout - UTs at given positions")
     // The placed UTs come first; the random UTs keep x and y (floor and heading follow the renamed UT); the same as
     // drop_terminals with ut_pos
     const arma::mat P = {{100.0, -150.0}, {50.0, 80.0}, {1.5, NaN}};
-    const auto A = quadriga_lib::generate_layout("UMa", 2, {}, {}, {1.0}, {}, {}, {}, {}, {}, {}, {}, {}, {}, 11);
-    const auto B = quadriga_lib::generate_layout("UMa", 2, {}, {}, {1.0}, {}, {}, {}, {}, P, {}, {}, {}, {}, 11);
+    const auto A = quadriga_lib::generate_layout("UMa", {}, 2, 11, {}, {}, {1.0});
+    const auto B = quadriga_lib::generate_layout("UMa", {}, 2, 11, {}, {}, {1.0}, {}, {}, {}, {}, P);
     REQUIRE(B.rx.n_node() == A.rx.n_node() + 2);
     CHECK(arma::approx_equal(B.rx.pos.cols(0, 1).rows(0, 1), P.rows(0, 1), "absdiff", 0.0));
     CHECK(B.rx.pos(2, 0) == 1.5);
@@ -836,28 +836,28 @@ TEST_CASE("generate_layout - UTs at given positions")
     CHECK(arma::approx_equal(B.rx.pos.submat(0, 2, 1, B.rx.pos.n_cols - 1), A.rx.pos.rows(0, 1), "absdiff", 1.0e-9));
     CHECK(B.rx.name[0] == "UT1");
     CHECK(B.rx.direction(0, 0) != B.rx.direction(0, 1)); // No direction given: drawn per UT
-    auto D = quadriga_lib::generate_layout("UMa", 0, {}, {}, {1.0}, {}, {}, {}, {}, {}, {}, {}, {}, {}, 11);
-    quadriga_lib::drop_terminals(D, 2, {}, {}, {}, P, {}, {}, 11);
+    auto D = quadriga_lib::generate_layout("UMa", {}, 0, 11, {}, {}, {1.0});
+    quadriga_lib::drop_terminals(D, 2, 11, {}, {}, {}, {}, P);
     CHECK(qd_layout_diff(B, D) == "");
 
     // The ut values apply to the placed UTs too: speed, heading and direction
-    const auto E = quadriga_lib::generate_layout("UMa", 0, {}, {}, {1.0}, {}, {}, {NaN, NaN, 2.0, NaN, NaN, 45.0, -90.0}, {}, P, {}, {}, {}, {}, 11);
+    const auto E = quadriga_lib::generate_layout("UMa", {}, 0, 11, {}, {}, {1.0}, {}, {}, {NaN, NaN, 2.0, NaN, NaN, 45.0, -90.0}, {}, P);
     REQUIRE(E.rx.n_node() == 2);
     CHECK(arma::all(E.rx.speed == 2.0));
     CHECK(arma::all(arma::abs(E.rx.orientation.row(2) - arma::datum::pi / 4.0) < 1.0e-15));
     CHECK(arma::all(arma::abs(E.rx.direction.row(0) + arma::datum::pi / 2.0) < 1.0e-15));
 
     // Only placed UTs with n_ut = 0; errors: a UT at a site or at a wrap image, the road presets, the shape
-    const auto W = quadriga_lib::generate_layout("UMa", 0, {}, {}, {0.0}, {}, {}, {}, {}, {}, {}, {}, {}, {}, 1);
+    const auto W = quadriga_lib::generate_layout("UMa", {}, 0, 1, {}, {}, {0.0});
     REQUIRE(W.wrap.n_cols == 2);
-    CHECK(quadriga_lib::generate_layout("UMa", 0, {}, {}, {1.0}, {}, {}, {}, {}, P, {}, {}, {}, {}, 11).rx.n_node() == 2);
-    CHECK(has(qd_layout_throws([&] { quadriga_lib::generate_layout("UMa", 0, {}, {}, {0.0}, {}, {}, {}, {}, arma::mat(arma::vec{0.0, 0.0, 25.0}), {}, {}, {}, {}, 1); }),
+    CHECK(quadriga_lib::generate_layout("UMa", {}, 0, 11, {}, {}, {1.0}, {}, {}, {}, {}, P).rx.n_node() == 2);
+    CHECK(has(qd_layout_throws([&] { quadriga_lib::generate_layout("UMa", {}, 0, 1, {}, {}, {0.0}, {}, {}, {}, {}, arma::mat(arma::vec{0.0, 0.0, 25.0})); }),
               "Input 'ut_pos': the UT of column 0 is at the position of site 'BS1'"));
-    CHECK(has(qd_layout_throws([&] { quadriga_lib::generate_layout("UMa", 0, {}, {}, {0.0}, {}, {}, {}, {}, arma::mat(arma::vec{W.wrap(0, 0), W.wrap(1, 0), 25.0}), {}, {}, {}, {}, 1); }),
+    CHECK(has(qd_layout_throws([&] { quadriga_lib::generate_layout("UMa", {}, 0, 1, {}, {}, {0.0}, {}, {}, {}, {}, arma::mat(arma::vec{W.wrap(0, 0), W.wrap(1, 0), 25.0})); }),
               "at the position of site 'BS1'"));
-    CHECK(qd_layout_throws([&] { quadriga_lib::generate_layout("37.885_Highway", 0, {}, {}, {}, {}, {}, {}, {}, arma::mat(arma::vec{0.0, 0.0, 1.5}), {}, {}, {}, {}, 1); }) ==
+    CHECK(qd_layout_throws([&] { quadriga_lib::generate_layout("37.885_Highway", {}, 0, 1, {}, {}, {}, {}, {}, {}, {}, arma::mat(arma::vec{0.0, 0.0, 1.5})); }) ==
           "Input 'ut_pos' cannot be used with the road presets.");
-    CHECK(qd_layout_throws([&] { quadriga_lib::generate_layout("UMa", 0, {}, {}, {0.0}, {}, {}, {}, {}, arma::mat(arma::vec{1.0, 2.0}), {}, {}, {}, {}, 1); }) ==
+    CHECK(qd_layout_throws([&] { quadriga_lib::generate_layout("UMa", {}, 0, 1, {}, {}, {0.0}, {}, {}, {}, {}, arma::mat(arma::vec{1.0, 2.0})); }) ==
           "Input 'ut_pos' must have 3 rows (x, y, z), but has 2.");
 }
 
@@ -865,7 +865,7 @@ TEST_CASE("generate_layout - BS sites at given positions")
 {
     // The sites of the columns, each with the sectors of the preset; NaN z = the preset height
     const arma::mat S = {{0.0, 350.0, -120.0}, {0.0, 80.0, 400.0}, {30.0, 20.0, NaN}};
-    const auto L = quadriga_lib::generate_layout("UMa", 5, {}, {}, {}, {}, {}, {}, {}, {}, S, {}, {}, {}, 7);
+    const auto L = quadriga_lib::generate_layout("UMa", {}, 5, 7, {}, {}, {}, {}, {}, {}, {}, {}, S);
     REQUIRE(L.tx.n_node() == 9);
     CHECK(L.is_valid() == "");
     CHECK(L.wrap.is_empty());
@@ -901,42 +901,42 @@ TEST_CASE("generate_layout - BS sites at given positions")
     CHECK(arma::all(per_site == 15));
 
     // One given site at the origin is the site of grid n_x = 0, without wrap-around
-    const auto G = quadriga_lib::generate_layout("UMa", 0, {}, {}, {0.0}, {}, {}, {}, {}, {}, {}, {}, {}, {}, 7);
-    const auto B = quadriga_lib::generate_layout("UMa", 0, {}, {}, {}, {}, {}, {}, {}, {}, arma::mat(arma::vec{0.0, 0.0, NaN}), {}, {}, {}, 7);
+    const auto G = quadriga_lib::generate_layout("UMa", {}, 0, 7, {}, {}, {0.0});
+    const auto B = quadriga_lib::generate_layout("UMa", {}, 0, 7, {}, {}, {}, {}, {}, {}, {}, {}, arma::mat(arma::vec{0.0, 0.0, NaN}));
     CHECK(B.tx.name == G.tx.name);
     CHECK(arma::approx_equal(B.tx.pos, G.tx.pos, "absdiff", 0.0));
     CHECK(arma::approx_equal(B.tx.orientation, G.tx.orientation, "absdiff", 0.0));
     CHECK(B.wrap.is_empty());
 
     // n_sector, bs and the SMa tilt rule apply to the given sites
-    const auto U = quadriga_lib::generate_layout("UMi", 0, {}, {}, {NaN, NaN, 1.0}, {}, {NaN, NaN, 10.0}, {}, {}, {}, arma::mat(arma::vec{5.0, 5.0, NaN}), {}, {}, {}, 1);
+    const auto U = quadriga_lib::generate_layout("UMi", {}, 0, 1, {}, {}, {NaN, NaN, 1.0}, {}, {NaN, NaN, 10.0}, {}, {}, {}, arma::mat(arma::vec{5.0, 5.0, NaN}));
     REQUIRE(U.tx.n_node() == 1);
     CHECK(std::abs(U.tx.orientation(2, 0) - 40.0 * D) < 1e-12); // 30 deg + azimuth_offset
     CHECK(U.tx.pos(2, 0) == 10.0);
-    const auto M = quadriga_lib::generate_layout("SMa", 0, {}, {}, {}, {}, {}, {}, {}, {}, arma::mat(arma::vec{0.0, 0.0, NaN}), {}, {}, {}, 1);
+    const auto M = quadriga_lib::generate_layout("SMa", {}, 0, 1, {}, {}, {}, {}, {}, {}, {}, {}, arma::mat(arma::vec{0.0, 0.0, NaN}));
     CHECK(std::abs(M.tx.orientation(1, 0) - 5.0 * D) < 1e-12);
-    const auto Z = quadriga_lib::generate_layout("UMa", 0, {}, {}, {}, {}, {30.0}, {}, {}, {}, arma::mat{{0.0, 100.0}, {0.0, 0.0}, {NaN, 20.0}}, {}, {}, {}, 1);
+    const auto Z = quadriga_lib::generate_layout("UMa", {}, 0, 1, {}, {}, {}, {}, {30.0}, {}, {}, {}, arma::mat{{0.0, 100.0}, {0.0, 0.0}, {NaN, 20.0}});
     CHECK(Z.tx.pos(2, 0) == 30.0); // NaN z: the bs height
     CHECK(Z.tx.pos(2, 3) == 20.0);
 
     // area: the drop area centered at the origin; sites outside it are allowed
     const arma::mat S2 = {{0.0, 500.0}, {0.0, 0.0}, {NaN, NaN}};
-    const auto A = quadriga_lib::generate_layout("UMa", 30, {}, {}, {NaN, NaN, 1.0}, {400.0, 300.0}, {}, {}, {}, {}, S2, "global", {}, {}, 3);
+    const auto A = quadriga_lib::generate_layout("UMa", {}, 30, 3, "global", {}, {NaN, NaN, 1.0}, {400.0, 300.0}, {}, {}, {}, {}, S2);
     REQUIRE(A.rx.n_node() == 30);
     CHECK(A.is_valid() == "");
     CHECK(arma::all(arma::abs(A.rx.pos.row(0)) <= 200.0));
     CHECK(arma::all(arma::abs(A.rx.pos.row(1)) <= 150.0));
     const arma::mat S3 = {{1000.0, 1300.0}, {1000.0, 1000.0}, {NaN, NaN}}; // The area stays at the origin, away from the sites
-    const auto A3 = quadriga_lib::generate_layout("UMa", 20, {}, {}, {NaN, NaN, 1.0}, {400.0, 300.0}, {}, {}, {}, {}, S3, "global", {}, {}, 3);
+    const auto A3 = quadriga_lib::generate_layout("UMa", {}, 20, 3, "global", {}, {NaN, NaN, 1.0}, {400.0, 300.0}, {}, {}, {}, {}, S3);
     CHECK(arma::all(arma::abs(A3.rx.pos.row(0)) <= 200.0));
     CHECK(arma::all(arma::abs(A3.rx.pos.row(1)) <= 150.0));
-    CHECK(has(qd_layout_throws([&] { quadriga_lib::generate_layout("UMa", 5, {}, {}, {NaN, NaN, 1.0}, {400.0, 300.0}, {}, {}, {}, {}, S2, {}, {}, {}, 3); }),
+    CHECK(has(qd_layout_throws([&] { quadriga_lib::generate_layout("UMa", {}, 5, 3, {}, {}, {NaN, NaN, 1.0}, {400.0, 300.0}, {}, {}, {}, {}, S2); }),
               "No room for the terminals in the cell of Tx node 'BS2'"));
 
     // Indoor: the hall stays the drop area and keeps its parameters; sites may be outside the hall
-    const auto F0 = quadriga_lib::generate_layout("InF_SL", 0, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, 1);
+    const auto F0 = quadriga_lib::generate_layout("InF_SL", {}, 0, 1);
     const arma::mat SF = {{-30.0, 25.0}, {0.0, 10.0}, {NaN, 4.0}};
-    const auto F = quadriga_lib::generate_layout("InF_SL", 4, {}, {}, {}, {}, {}, {}, {}, {}, SF, {}, {}, {}, 1);
+    const auto F = quadriga_lib::generate_layout("InF_SL", {}, 4, 1, {}, {}, {}, {}, {}, {}, {}, {}, SF);
     REQUIRE(F.tx.n_node() == 2);
     CHECK(F.is_valid() == "");
     CHECK(F.tx.pos(2, 0) == 1.5);
@@ -947,25 +947,25 @@ TEST_CASE("generate_layout - BS sites at given positions")
     CHECK(arma::all(arma::abs(F.rx.pos.row(1)) <= 30.0));
     const arma::mat SH = {{5.0, 15.0}, {1.0, 1.0}, {NaN, NaN}};
     const arma::mat P = {{1.0, 19.0}, {3.0, 5.0}, {NaN, NaN}};
-    const auto I = quadriga_lib::generate_layout("InH_Open", 0, {}, {}, {}, {20.0, 10.0}, {}, {}, {}, P, SH, {}, {}, {}, 1);
+    const auto I = quadriga_lib::generate_layout("InH_Open", {}, 0, 1, {}, {}, {}, {20.0, 10.0}, {}, {}, {}, P, SH);
     CHECK(I.tx.n_node() == 2);
     CHECK(I.rx.n_node() == 2);
-    const auto J = quadriga_lib::generate_layout("InH_Open", 20, {}, {}, {}, {20.0, 10.0}, {}, {}, {}, {}, SH, "global", {}, {}, 1);
+    const auto J = quadriga_lib::generate_layout("InH_Open", {}, 20, 1, "global", {}, {}, {20.0, 10.0}, {}, {}, {}, {}, SH);
     CHECK(arma::all(arma::abs(J.rx.pos.row(0)) <= 10.0)); // The given hall is the drop area
     CHECK(arma::all(arma::abs(J.rx.pos.row(1)) <= 5.0));
 
     // Errors
     const auto err = [&](const std::string &type, const arma::vec &spacing, const arma::vec &grid, const arma::vec &area, const arma::mat &bs_pos)
-    { return qd_layout_throws([&] { quadriga_lib::generate_layout(type, 1, {}, spacing, grid, area, {}, {}, {}, {}, bs_pos, {}, {}, {}, 1); }); };
+    { return qd_layout_throws([&] { quadriga_lib::generate_layout(type, {}, 1, 1, {}, spacing, grid, area, {}, {}, {}, {}, bs_pos); }); };
     const arma::mat S1 = arma::mat(arma::vec{0.0, 0.0, NaN});
     CHECK(err("UMa", {}, {1.0}, {}, S1) == "Input 'grid': 'n_x' cannot be used with 'bs_pos'.");
     CHECK(err("InH_Open", {}, {NaN, 2.0}, {}, S1) == "Input 'grid': 'n_y' cannot be used with 'bs_pos'.");
     CHECK(err("UMa", {300.0}, {}, {}, S1) == "Input 'spacing': 'd_x' cannot be used with 'bs_pos'.");
     CHECK(err("UMa", {}, {}, {400.0}, S1) == "Input 'area': 'length' and 'width' must be given together with 'bs_pos'.");
     CHECK(err("UMa", {}, {}, {400.0, 300.0, 10.0}, S1) == "Input 'area': 'height' is not used by the preset 'UMa'.");
-    CHECK(qd_layout_throws([&] { quadriga_lib::generate_layout("37.885_Highway", 0, {}, {}, {}, {}, {}, {}, {}, {}, S1, {}, {}, {}, 1); }) ==
+    CHECK(qd_layout_throws([&] { quadriga_lib::generate_layout("37.885_Highway", {}, 0, 1, {}, {}, {}, {}, {}, {}, {}, {}, S1); }) ==
           "Input 'bs_pos' cannot be used with the road presets.");
-    CHECK(qd_layout_throws([&] { quadriga_lib::generate_layout("M.2412_DenseUrban", 1, {}, {}, {}, {}, {}, {}, {}, {}, S1, {}, {{"config", 3.0}}, {}, 1); }) ==
+    CHECK(qd_layout_throws([&] { quadriga_lib::generate_layout("M.2412_DenseUrban", {}, 1, 1, {}, {}, {}, {}, {}, {}, {}, {}, S1, {{"config", 3.0}}); }) ==
           "Input 'bs_pos' cannot be used with the micro sites of the preset 'M.2412_DenseUrban', config 3.");
     CHECK(err("UMa", {}, {}, {}, arma::mat(arma::vec{0.0, 0.0})) == "Input 'bs_pos' must have 3 rows (x, y, z), but has 2.");
     CHECK(err("UMa", {}, {}, {}, arma::mat(arma::vec{NaN, 0.0, 10.0})) == "Input 'bs_pos' must have finite x and y, and a finite or NaN z.");
@@ -975,14 +975,14 @@ TEST_CASE("generate_layout - BS sites at given positions")
 
 TEST_CASE("generate_layout - center_freq is stored")
 {
-    const auto L = quadriga_lib::generate_layout("UMa", 1, {3.5e9, 28e9}, {}, {0.0});
+    const auto L = quadriga_lib::generate_layout("UMa", {3.5e9, 28e9}, 1, -1, {}, {}, {0.0});
     CHECK(arma::approx_equal(L.center_freq, arma::vec{3.5e9, 28e9}, "absdiff", 0.0));
     CHECK(L.is_valid() == "");
-    CHECK(quadriga_lib::generate_layout("UMa", 1, {}, {}, {0.0}).center_freq.is_empty());
-    CHECK(arma::approx_equal(quadriga_lib::generate_layout("37.885_Highway", 0, {5.9e9}).center_freq, arma::vec{5.9e9}, "absdiff", 0.0));
+    CHECK(quadriga_lib::generate_layout("UMa", {}, 1, -1, {}, {}, {0.0}).center_freq.is_empty());
+    CHECK(arma::approx_equal(quadriga_lib::generate_layout("37.885_Highway", {5.9e9}, 0).center_freq, arma::vec{5.9e9}, "absdiff", 0.0));
     const std::string m = "Input 'center_freq' must be finite, positive and strictly ascending.";
     for (const arma::vec &f : {arma::vec{3.5e9, 2e9}, arma::vec{3.5e9, 3.5e9}, arma::vec{-1.0}, arma::vec{0.0}, arma::vec{NaN}, arma::vec{arma::datum::inf}})
-        CHECK(qd_layout_throws([&] { quadriga_lib::generate_layout("UMa", 1, f); }) == m);
+        CHECK(qd_layout_throws([&] { quadriga_lib::generate_layout("UMa", f, 1); }) == m);
 }
 
 TEST_CASE("generate_layout - ITU-R M.2412 presets")
@@ -1261,8 +1261,8 @@ TEST_CASE("generate_layout - M.2412 Dense Urban micro layer")
     auto D3 = D2;
     D3.tx.scenario.assign(228, "UMi");
     std::fill(D3.tx.scenario.begin(), D3.tx.scenario.begin() + 57, "UMa");
-    quadriga_lib::drop_terminals(D2, 1, {}, {NaN, 20.0}, {}, {}, {}, {}, 4);
-    quadriga_lib::drop_terminals(D3, 1, {}, {}, {}, {}, {}, {}, 4);
+    quadriga_lib::drop_terminals(D2, 1, 4, {}, {}, {NaN, 20.0});
+    quadriga_lib::drop_terminals(D3, 1, 4);
     const auto G2 = gen("M.2412_DenseUrban", 1, {}, {}, {}, {}, {NaN, 20.0}, {}, {{"config", 3.0}});
     for (const quadriga_lib::layout *X : std::vector<const quadriga_lib::layout *>{&D2, &D3, &G2})
     {
@@ -1287,7 +1287,7 @@ TEST_CASE("generate_layout - M.2412 Dense Urban micro layer")
     CHECK(D3.rx.indoor.n_elem == 228);
     // In total: n_ut UTs over the macro cells
     auto D4 = D2;
-    quadriga_lib::drop_terminals(D4, 50, {}, {}, {}, {}, "global", {}, 4);
+    quadriga_lib::drop_terminals(D4, 50, 4, "global");
     CHECK(D4.rx.n_node() == 50);
 
     // Option h_micro
@@ -1633,7 +1633,7 @@ TEST_CASE("generate_layout - a building UT above floor 1000 throws")
     // Floor of a given height h with the floor height f: round((h - 1.5) / f) + 1; 2997 m is floor 1000, 3000 m floor 1001
     auto G = [](double h, double f)
     {
-        return qd_layout_throws([&] { quadriga_lib::generate_layout("UMa", 1, {}, {}, {0.0}, {}, {}, arma::vec{h}, arma::vec{1.0, NaN, NaN, f}, {}, {}, {}, {}, {}, 1); });
+        return qd_layout_throws([&] { quadriga_lib::generate_layout("UMa", {}, 1, 1, {}, {}, {0.0}, {}, {}, arma::vec{h}, arma::vec{1.0, NaN, NaN, f}); });
     };
     CHECK(G(2997.0, 3.0) == "");
     CHECK(G(0.0, 3.0) == "");
@@ -1641,27 +1641,27 @@ TEST_CASE("generate_layout - a building UT above floor 1000 throws")
     CHECK(has(G(3000.0, 3.0), "floor above 1000"));
     CHECK(has(G(1e10, 3.0), "floor above 1000"));
     CHECK(has(G(20.0, 1e-9), "floor above 1000"));
-    const auto L = quadriga_lib::generate_layout("UMa", 1, {}, {}, {0.0}, {}, {}, arma::vec{2997.0}, arma::vec{1.0}, {}, {}, {}, {}, {}, 1);
+    const auto L = quadriga_lib::generate_layout("UMa", {}, 1, 1, {}, {}, {0.0}, {}, {}, arma::vec{2997.0}, arma::vec{1.0});
     CHECK(arma::all(L.rx.floor == 1000));
-    const auto Lz = quadriga_lib::generate_layout("UMa", 1, {}, {}, {0.0}, {}, {}, arma::vec{-10.0}, arma::vec{1.0}, {}, {}, {}, {}, {}, 1);
+    const auto Lz = quadriga_lib::generate_layout("UMa", {}, 1, 1, {}, {}, {0.0}, {}, {}, arma::vec{-10.0}, arma::vec{1.0});
     CHECK(arma::all(Lz.rx.floor == 1)); // Below 1.5 m: floor 1
 }
 
 TEST_CASE("generate_layout - scenpar: one value per key at all BS nodes")
 {
-    const auto L = quadriga_lib::generate_layout("UMa", 1, {}, {}, {1.0}, {}, {}, {}, {}, {}, {}, {}, {}, {{"SF_sigma", 0.0}, {"GR_enabled", 1.0}}, 3);
+    const auto L = quadriga_lib::generate_layout("UMa", {}, 1, 3, {}, {}, {1.0}, {}, {}, {}, {}, {}, {}, {}, {{"SF_sigma", 0.0}, {"GR_enabled", 1.0}});
     REQUIRE(L.tx.scenpar_override.size() == 2);
     CHECK(L.tx.scenpar_override.at("SF_sigma").n_elem == L.tx.n_node());
     CHECK(arma::all(L.tx.scenpar_override.at("SF_sigma") == 0.0));
     CHECK(arma::all(L.tx.scenpar_override.at("GR_enabled") == 1.0));
 
     // InF: a value replaces that of the preset, the other preset value stays
-    const auto F = quadriga_lib::generate_layout("InF_SL", 1, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {{"absTOA_Lmax", 50.0}}, 3);
+    const auto F = quadriga_lib::generate_layout("InF_SL", {}, 1, 3, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {{"absTOA_Lmax", 50.0}});
     CHECK(arma::all(F.tx.scenpar_override.at("absTOA_Lmax") == 50.0));
     CHECK(F.tx.scenpar_override.count("DS_VS") == 1);
 
     auto thr = [](const std::string &type, const std::unordered_map<std::string, double> &sp)
-    { return qd_layout_throws([&] { quadriga_lib::generate_layout(type, 0, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, sp); }); };
+    { return qd_layout_throws([&] { quadriga_lib::generate_layout(type, {}, 0, -1, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, sp); }); };
     CHECK(thr("UMa", {{"Foo", 1.0}}) == "Input 'scenpar': 'Foo' is not a scenario parameter.");
     CHECK(thr("UMa", {{"IO_state_lambda", 1.0}}) == "Input 'scenpar': the layout functions do not read the scenario parameter 'IO_state_lambda'.");
     CHECK(thr("UMa", {{"SF_sigma", NAN}}) == "Input 'scenpar': the value of 'SF_sigma' must be finite.");

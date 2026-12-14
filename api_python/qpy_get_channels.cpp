@@ -1021,8 +1021,8 @@ Generate the channels of a TR 38.901 scenario in one call
 ## Usage:
 ```
 chan, gain_dB, layout, chan_ind = quadriga_lib.channel.tr38901( bs_array, ut_array, scenario, \
-    center_freq, *, n_ut, seed, spacing, grid, area, bs, ut, indoor, time_grid, method, flags, \
-    o2i_low, anchor, ut_pos, bs_pos, scenpar, config_dirs, stack, strict )
+    center_freq, *, n_ut, seed, flags, spacing, grid, area, bs, ut, indoor, time_grid, anchor, \
+    method, o2i_low, ut_pos, bs_pos, scenpar, config_dirs, stack, strict )
 ```
 
 ## Inputs:
@@ -1037,6 +1037,8 @@ chan, gain_dB, layout, chan_ind = quadriga_lib.channel.tr38901( bs_array, ut_arr
   are then required; default: 1
 - **`seed`** — Seed of the random numbers: the same seed gives the same drop and channels; -1 = a random seed,
   which `layout["seed"]` returns; default: -1
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)), see
+  **Flags** under Notes; default: none
 
 Changes to the scenario layout. Each input is a list of values in the order below; give only the values to change: an
 omitted value or NaN keeps the value of the scenario, which follows each value below. A value the scenario does not use
@@ -1086,15 +1088,6 @@ Simulation settings:
   `[observation_time, update_interval]`; default: None:
   - `observation_time`: duration in s, >= 0
   - `update_interval`: time between snapshots in s, > 0; omitted: 1 ms
-
-- **`method`** — Channel model method, see [[ssf_rays]]: `"38.901"`, `"38.901_MF"`, `"38.901_LB"`,
-  `"38.901_MF_LB"` (large bandwidths and arrays, TR 38.901 clause 7.6.2.2) or `"quadriga"`; `""` = `"38.901"` for one
-  frequency, `"38.901_MF"` for several; default: `""`
-- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)), see
-  **Flags** under Notes; default: none
-- **`o2i_low`** — Share of the buildings with the low-loss model of the building penetration loss, 0 to 1;
-  nan = the TR 38.901 value (50 % in UMa and UMi); no effect in RMa and SMa (one building model); not for InH, InF;
-  default: nan
 - **`anchor`** — Ray models of the `_MF` and `_LB` methods, as in [[init_link_states]];
   `[anchor_freq, bandwidth, n_ray_max]`; default: None:
   - `anchor_freq`: anchor frequency of `"38.901_MF"` and `"38.901_MF_LB"` in Hz; default: 2 GHz
@@ -1102,6 +1095,12 @@ Simulation settings:
     Wide bands need the flag `"rays"`: a tap sums rays of different delays
   - `n_ray_max`: upper limit of the rays per cluster of the `_LB` methods (M_max of TR 38.901 eq. (7.6-8)), 1 to
     1000; default: 100, the only value of the other methods
+- **`method`** — Channel model method, see [[ssf_rays]]: `"38.901"`, `"38.901_MF"`, `"38.901_LB"`,
+  `"38.901_MF_LB"` (large bandwidths and arrays, TR 38.901 clause 7.6.2.2) or `"quadriga"`; `""` = `"38.901"` for one
+  frequency, `"38.901_MF"` for several; default: `""`
+- **`o2i_low`** — Share of the buildings with the low-loss model of the building penetration loss, 0 to 1;
+  nan = the TR 38.901 value (50 % in UMa and UMi); no effect in RMa and SMa (one building model); not for InH, InF;
+  default: nan
 - **`ut_pos`** — UTs at given positions in m, in the layout coordinates (BS1 or the hall center at the origin, or
   those of `bs_pos`), e.g. a line of positions along a street. They come first (`UT1`, `UT2`, … in column order),
   followed by the `n_ut` random UTs; with `n_ut` = 0 there are only these. `ut` sets their speed, orientation and
@@ -1271,6 +1270,7 @@ py::tuple get_channels_tr38901(const py::handle &bs_array,
                                py::handle center_freq,
                                const arma::uword n_ut,
                                const long long seed,
+                               py::handle flags,
                                py::handle spacing,
                                py::handle grid,
                                py::handle area,
@@ -1278,10 +1278,9 @@ py::tuple get_channels_tr38901(const py::handle &bs_array,
                                py::handle ut,
                                py::handle indoor,
                                py::handle time_grid,
-                               const std::string &method,
-                               py::handle flags,
-                               const double o2i_low,
                                py::handle anchor,
+                               const std::string &method,
+                               const double o2i_low,
                                py::handle ut_pos,
                                py::handle bs_pos,
                                py::handle scenpar,
@@ -1318,8 +1317,8 @@ py::tuple get_channels_tr38901(const py::handle &bs_array,
     arma::mat gain_dB;
     quadriga_lib::layout lay;
     arma::umat chan_ind;
-    const auto chan = quadriga_lib::get_channels_tr38901(bs_a, ut_a, scenario, center_freq.is_none() ? arma::vec{3.5e9} : vec(center_freq), n_ut, (arma::sword)seed, vec(spacing),
-                                                         vec(grid), vec(area), vec(bs), vec(ut), vec(indoor), vec(time_grid), method, flags_l, o2i_low, vec(anchor),
+    const auto chan = quadriga_lib::get_channels_tr38901(bs_a, ut_a, scenario, center_freq.is_none() ? arma::vec{3.5e9} : vec(center_freq), n_ut, (arma::sword)seed, flags_l,
+                                                         vec(spacing), vec(grid), vec(area), vec(bs), vec(ut), vec(indoor), vec(time_grid), vec(anchor), method, o2i_low,
                                                          ut_pos_a, bs_pos_a, scenpar_m, config_dirs_v, &gain_dB, &lay, &chan_ind);
     return py::make_tuple(qd_python_channel2list(chan, false, stack_b), qd_python_copy2numpy(&gain_dB), qd_python_layout2dict(lay),
                           qd_python_copy2numpy<arma::uword, py::ssize_t>(&chan_ind));

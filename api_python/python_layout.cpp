@@ -45,9 +45,11 @@ void quadriga_lib_layout(py::module_ &m)
 
     m.def("generate_layout", &generate_layout,
           py::arg("type"),
-          py::arg("n_ut") = 0,
           py::arg("center_freq") = py::none(),
           py::kw_only(),
+          py::arg("n_ut") = 0,
+          py::arg("seed") = -1,
+          py::arg("flags") = py::none(),
           py::arg("spacing") = py::none(),
           py::arg("grid") = py::none(),
           py::arg("area") = py::none(),
@@ -56,23 +58,21 @@ void quadriga_lib_layout(py::module_ &m)
           py::arg("indoor") = py::none(),
           py::arg("ut_pos") = py::none(),
           py::arg("bs_pos") = py::none(),
-          py::arg("flags") = py::none(),
           py::arg("options") = py::none(),
           py::arg("scenpar") = py::none(),
-          py::arg("seed") = -1,
           qd_python_doc("layout.generate_layout"));
 
     m.def("drop_terminals", &drop_terminals,
           py::arg("layout_in"),
           py::arg("n_ut"),
           py::kw_only(),
+          py::arg("seed") = -1,
+          py::arg("flags") = py::none(),
           py::arg("bounds") = py::none(),
           py::arg("ut") = py::none(),
           py::arg("indoor") = py::none(),
           py::arg("ut_pos") = py::none(),
-          py::arg("flags") = py::none(),
           py::arg("options") = py::none(),
-          py::arg("seed") = -1,
           py::arg("strict") = py::none(),
           qd_python_doc("layout.drop_terminals"));
 
