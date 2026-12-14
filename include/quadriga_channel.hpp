@@ -529,6 +529,110 @@ namespace quadriga_lib
         const arma::u32_vec &path_type, // Path type, 0 = LOS, 1 = GR, 2 = NLOS, [n_path]
         arma::uword i_cir = 0);         // CIR index, stored in path::i_cir, < 2^32
 
+    // ---- Channel statistics ----
+
+    // Calculate the RMS delay spread in [s]
+    // - Returns the RMS delay spread in [s], [n_snap]
+    template <typename dtype>
+    arma::Col<dtype> calc_delay_spread(
+        const std::vector<arma::Col<dtype>> &delays, // Delays in [s], Vector (n_snap) of vectors of length [n_path]
+        const std::vector<arma::Col<dtype>> &powers, // Path powers, linear scale, Vector (n_snap) of vectors of length [n_path]
+        double threshold_dB = 100.0,                 // Threshold in [dB] relative to strongest path, paths below p_max(dB)-threshold_dB are excluded
+        double granularity = 0.0,                    // Window size in seconds to group paths in delay domain
+        arma::Col<dtype> *mean_delay = nullptr);     // Optional output: mean delay in [s].
+
+    // Calculate azimuth and elevation angular spreads, optionally with spherical wrapping
+    // With wrapping, the power-weighted mean direction is rotated to the equator to decouple spreads,
+    // and an optional bank angle aligns the angular distribution to its principal axes.
+    // Defaults: no flags, i.e. no rotation and no bank angle (as in the MATLAB and Python wrappers).
+    // - Spread definitions: "rms" = RMS deviation from the circular mean (in neither TR), "25.996" = TR 25.996 Annex A,
+    //   "38.901" = TR 38.901 Annex A.1 (eq. A-1); the rotation does not depend on the definition
+    // - Returns the azimuth angular spread in [rad], [n_snap]
+    template <typename dtype>
+    arma::Col<dtype> calc_angular_spread(
+        const std::vector<arma::Col<dtype>> &az,          // Path azimuths in [rad], one vector per snapshot, one value per path
+        const std::vector<arma::Col<dtype>> &el,          // Path elevations in [rad], like az
+        const std::vector<arma::Col<dtype>> &powers,      // Path powers in [W], like az
+        const std::string &definition = "rms",            // Definition of the two spreads: "rms" (also ""), "25.996", "38.901"
+        const flag_list &flags = {},                      // Options "rotate" (mean direction to the equator before the spread calculation), "bank" (optimal bank angle; only with "rotate"); default: none
+        double quantize_deg = 0.0,                        // Angular quantization step in [deg], 0 = disabled
+        arma::Col<dtype> *elevation_spread = nullptr,     // Elevation angular spread in [rad], Length [n_snap]
+        arma::Mat<dtype> *orientation = nullptr,          // Mean-angle orientation [bank;tilt;heading] in [rad], Size [3, n_snap]
+        std::vector<arma::Col<dtype>> *phi = nullptr,     // Rotated azimuth angles in [rad], like az
+        std::vector<arma::Col<dtype>> *theta = nullptr);  // Rotated elevation angles in [rad], like az
+
+    // Calculate the Rician K-factor
+    // - KF = power of the LOS path(s) / power of the NLOS paths
+    // - LOS window: paths with path_length <= dTR + window_size, dTR the Tx-Rx distance
+    // - Default: all paths in the window are LOS; "strongest": only the strongest of them; "first": only the first
+    //   (lowest index) of them; the others are NLOS
+    // - Returns the K-factor, linear, [n_snap]
+    template <typename dtype>
+    arma::Col<dtype> calc_k_factor(
+        const std::vector<arma::Col<dtype>> &powers,      // Path powers in [W], Vector (n_snap) of vectors of length [n_path]
+        const std::vector<arma::Col<dtype>> &path_length, // Absolute path length from TX to RX phase center in [m], like powers
+        const double_mat &tx_pos,                         // Tx position in [m], [3, n_snap], [3, 1] or [1, 3]
+        const double_mat &rx_pos,                         // Rx position in [m], [3, n_snap], [3, 1] or [1, 3]
+        const flag_list &flags = {},                      // Options "strongest", "first" (one LOS path in the window); default: none
+        double window_size = 0.01,                        // LOS window size in [m]
+        arma::Col<dtype> *pg = nullptr);                  // Total path gain (sum of path-powers), Length [n_snap]
+
+    // Calculate the cross-polarization ratio (XPR) for linear and circular polarization bases
+    // - Uses the aggregate power ratio method: total co-pol / total cross-pol across all paths
+    // - Computes XPR in both linear (V/H) and circular (LHCP/RHCP) polarization bases
+    // - Circular basis obtained via Jones matrix transformation: M_circ = T * M_lin * T^-1
+    // - Only applies for NLOS paths by default; LOS identified by path_length ≈ dTR
+    // - All paths with path_length <= dTR + window_size are excluded unless the flag "los" is set; with "strongest" or
+    //   "first" only the strongest or first of them
+    // - polmat is column-major with interleaved Re/Im: rows = [Re(Mvv),Im(Mvv),Re(Mhv),Im(Mhv),Re(Mvh),Im(Mvh),Re(Mhh),Im(Mhh)], labels <rx><tx>
+    // - polmat may or may not be normalized (normalization cancels in the XPR ratio)
+    // - pg is always computed over all paths (including LOS), regardless of "los"
+    // - If the cross-polarized power is zero, XPR is infinite (0 if the co-polarized power is zero too)
+    // - Returns the XPR, linear, [n_snap, 6], Cols: 0=agg. linear, 1=V-XPR (receive V), 2=H-XPR (receive H), 3=agg. circular, 4=LHCP, 5=RHCP
+    template <typename dtype>
+    arma::Mat<dtype> calc_xpr(
+        const std::vector<arma::Col<dtype>> &powers,      // Path powers in [W], Vector (n_snap) of vectors of length [n_path]
+        const std::vector<arma::Mat<dtype>> &polmat,      // Polarization transfer matrix (Jones rows as in get_channels_spherical), Vector (n_snap) of matrices of size [8, n_path]
+        const std::vector<arma::Col<dtype>> &path_length, // Absolute path length from TX to RX phase center in [m], like powers
+        const double_mat &tx_pos,                         // Tx position in [m], [3, n_snap], [3, 1] or [1, 3]
+        const double_mat &rx_pos,                         // Rx position in [m], [3, n_snap], [3, 1] or [1, 3]
+        const flag_list &flags = {},                      // Options "los" (include the LOS path(s)), "strongest", "first" (one LOS path in the window); default: none
+        double window_size = 0.01,                        // LOS window size in [m]
+        arma::Col<dtype> *pg = nullptr);                  // Total path gain (sum of path-powers × polarimetric powers in polmat), Length [n_snap]
+
+    // Calculate the eigenvalues of the channel covariance for groups of subcarriers
+    // - Mean of H * H^H (Rx side) or H^H * H (Tx side) over the subcarriers of a group, the mean of H is not subtracted
+    // - Returns one value per port of the chosen side, linear powers, descending, not normalized; [n_eig, n_group, n_snap]
+    template <typename dtype> // float or double
+    arma::Cube<dtype> calc_eigenvalues(                              // [n_eig, n_group, n_snap]
+        const std::vector<arma::Cube<std::complex<dtype>>> &hmat,    // n_snap cubes [n_rx, n_tx, n_carrier]
+        arma::uword group_size = 12,                                 // Subcarriers per group (12 = one PRB, 1 = per subcarrier), 0 = all in one group
+        const flag_list &flags = {});                                // Options "tx" (Tx side; without: Rx side); default: none
+
+    // Capacity or rate of each served Rx node of a downlink in [bit/s/Hz], per carrier and snapshot
+    // - Mode by flag: equal power per Tx antenna (none), "waterfill", "dpc", "mrt", "zf", "rzf"; same total Tx power in all
+    // - Fixed SNR from snr_dB on normalized channels, or the actual SNR from tx_power_dBm, the noise figure and the link gain
+    template <typename dtype> // float or double
+    arma::Cube<dtype> calc_capacity(                                           // [n_carrier, n_snap, n_serving]
+        const std::vector<channel<dtype>> &chan,                               // Downlink channels (Rx = UT), [n_channel]
+        const double_list &pilot_grid,                                         // Subcarrier positions relative to the bandwidth, 0 = carrier, 1 = carrier + bandwidth; [n_carrier]
+        double bandwidth,                                                      // Bandwidth in [Hz]: span of pilot_grid and, with tx_power_dBm, the noise bandwidth
+        const flag_list &flags = {},                                           // Mode "waterfill", "dpc", "mrt", "zf", "rzf" (none: equal power); "blind" (Tx ignores the interference), "steered" (interferers use their group's strategy); default: none
+        const arma::umat &chan_ind = {},                                       // Index of each channel from the channel functions, 0-based, [5, n_channel]; empty = one Tx node serves all
+        const double_list &snr_dB = {},                                        // Fixed SNR per Rx antenna in [dB], [1]; empty = 10 dB; not with tx_power_dBm
+        const double_list &tx_power_dBm = {},                                  // Total Tx power in [dBm], one value or one per Tx node; empty = fixed SNR
+        double noise_figure_dB = 9.0);                                         // Noise figure of all Rx in [dB], with tx_power_dBm
+
+    template <typename dtype> // float or double
+    arma::Cube<dtype> calc_capacity(                                           // [n_carrier, n_snap, n_serving]
+        const std::vector<std::vector<arma::Cube<std::complex<dtype>>>> &hmat, // Frequency responses (freq_response), [n_channel][n_snap] cubes [n_rx, n_tx, n_carrier]
+        double bandwidth,                                                      // Noise bandwidth in [Hz]; used only with tx_power_dBm
+        const flag_list &flags = {},                                           // As above
+        const arma::umat &chan_ind = {},                                       // As above
+        const double_list &snr_dB = {},                                        // As above
+        const double_list &tx_power_dBm = {},                                  // As above
+        double noise_figure_dB = 9.0);                                         // As above
+
     // ---- Channel generators ----
 
     // Calculate channel coefficients for spherical waves

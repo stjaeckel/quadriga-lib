@@ -2,7 +2,7 @@
 // Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
-#include "quadriga_tools.hpp"
+#include "quadriga_channel.hpp"
 #include "qd_helpers_shared.hpp"
 
 #include <cmath>

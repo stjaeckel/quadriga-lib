@@ -2,7 +2,6 @@
 // Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
-#include "quadriga_tools.hpp"
 #include "quadriga_channel.hpp"
 #include "qd_helpers_shared.hpp"
 
@@ -853,13 +852,15 @@ SECTION!*/
 # calc_capacity
 Calculate the capacity or rate of each served Rx node of a downlink per carrier and snapshot
 
-- For each Rx node (a UT) that a Tx node serves, the function computes how many bit/s/Hz the MIMO downlink can carry at
-  each carrier and snapshot, in the chosen mode. The inputs are downlink channels with their index, as the
-  channel functions return them, or frequency responses, e.g. measured ones. The index names the serving Tx node of
-  each Rx node; the channels of the other Tx nodes to that Rx node at the same frequency are interference. The
-  single-link modes (equal power, water-filling) give each Rx node the capacity of its own link; the multi-user modes
-  (DPC, linear precoders) serve the Rx nodes of one Tx node at one frequency together, as a group. The mean over the
-  carriers and snapshots is the ergodic capacity, a percentile of it an outage capacity.
+- For each Rx node (a UT) that a Tx node serves, the function computes how many bit/s/Hz the MIMO downlink can carry
+  at each carrier and snapshot.
+- It takes downlink channels with their index, as the channel functions return them, or frequency responses, e.g.
+  measured ones.
+- The index names the serving Tx node of each Rx node. The channels of the other Tx nodes to that Rx node at the same
+  frequency are interference.
+- The single-link modes (equal power, water-filling) give each Rx node the capacity of its own link. The multi-user
+  modes (DPC, linear precoders) serve the Rx nodes of one Tx node at one frequency together, as a group.
+- The mean over the carriers and snapshots is the ergodic capacity; a percentile is an outage capacity.
 
 ## Declarations:
 ```
@@ -884,30 +885,34 @@ arma::Cube<dtype> quadriga_lib::calc_capacity(
 ```
 
 ## Inputs:
-- **`chan`** — Downlink channels (Rx = UT, as all channel functions return them without `"uplink"`); `[n_channel]`;
+- **`chan`** — Downlink channels (Rx = UT), see [[channel]], as all channel functions return them without `"uplink"`;
   the channels of one Tx node have the same number of Tx antennas, those of one Rx node the same number of Rx
-  antennas, all the same number of snapshots
+  antennas, all the same number of snapshots. Uplink channels give wrong rates; reverse them with [[channel_reverse]]
+  first; `[n_channel]`
 - **`hmat`** — Frequency responses instead of `chan`, e.g. from [[freq_response]]; `[n_channel][n_snap]` cubes
   `[n_rx, n_tx, n_carrier]`, sizes as for `chan`, all with the same `n_carrier`
-- **`pilot_grid`** — Carrier positions relative to the bandwidth, finite, 0 = center frequency, as in
-  [[freq_response]]; `[n_carrier]`
-- **`bandwidth`** — Bandwidth in Hz, finite and >= 0; with `tx_power_dBm` also the noise bandwidth, then positive;
-  with `hmat`, unused for a fixed SNR
+- **`pilot_grid`** — Subcarrier positions relative to the bandwidth, finite: 0 = carrier, 1 = carrier + `bandwidth`,
+  as in [[freq_response]]; `[n_carrier]`, at least one
+- **`bandwidth`** — Bandwidth in [Hz]: the span of `pilot_grid` (as in [[freq_response]]) and, with `tx_power_dBm`,
+  the noise bandwidth, which must then be > 0. In the `hmat` form, only the noise bandwidth, so it is used only with
+  `tx_power_dBm`.
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); at most one mode flag;
   default: none (equal power):
   - `"waterfill"`: water-filling over the eigenmodes of the channel
   - `"dpc"`: dirty-paper coding (DPC), the sum capacity of each group of Rx nodes, shared by them
-  - `"mrt"`, `"zf"`, `"rzf"`: linear precoding of each group by maximum ratio transmission, zero forcing or
-    regularized zero forcing; each Rx node gets the rate of its own streams
-  - `"blind"`: the Tx node does not know the interference and water-fills or runs DPC as without it; the rate
-    counts the interference as noise. No effect with equal power and the linear precoders
+  - `"mrt"`: linear precoding of each group by maximum ratio transmission; each Rx node gets the rate of its own
+    streams
+  - `"zf"`: linear precoding of each group by zero forcing; NaN where the group cannot be zero-forced (Notes)
+  - `"rzf"`: linear precoding of each group by regularized zero forcing
+  - `"blind"`: the Tx node does not know the interference and water-fills or runs DPC as without it; the rate counts
+    the interference as noise. No effect with equal power and the linear precoders
   - `"steered"`: in the multi-user modes, interfering Tx nodes transmit with the covariance of their own group (DPC
     computed without interference, or the precoder) instead of equal power on all antennas; no effect in the other
     modes
 - **`chan_ind`** *(optional)* — Index of each channel, 0-based, `[5, n_channel]`, as [[get_channels_tr38901]],
-  [[get_channels_from_rays]] and [[get_channels_layout]] return it: Tx node, Rx node, frequency, link (unused), serving
-  Tx node of the Rx node. The serving Tx node of an Rx node needs a channel to it at each of its frequencies. Omitted:
-  one Tx node serves all channels, each channel to an Rx node of its own, without interference; in the
+  [[get_channels_from_rays]] and [[get_channels_layout]] return it: Tx node, Rx node, frequency, link (unused),
+  serving Tx node of the Rx node. The serving Tx node of an Rx node needs a channel to it at each of its frequencies.
+  Omitted: one Tx node serves all channels, each channel to an Rx node of its own, without interference; in the
   multi-user modes they form one group
 - **`snr_dB`** *(optional)* — Fixed SNR per Rx antenna in dB, one value, not NaN or +Inf; -Inf gives the rate 0;
   omitted: 10 dB, unless `tx_power_dBm` is given
@@ -918,16 +923,16 @@ arma::Cube<dtype> quadriga_lib::calc_capacity(
 
 ## Returns:
 - Rate in bit/s/Hz, `[n_carrier, n_snap, n_serving]`: one slice per serving channel (the columns of `chan_ind` with
-  the Tx node equal to the serving Tx node), in the order of the channels;
-  in the multi-user modes the rate of the Rx node in its group; with `"dpc"`, without `"blind"`, its share of the
-  group's sum capacity, 0 for an Rx node that gets no power at the optimum, often a weak one
+  the Tx node equal to the serving Tx node), in the order of the channels; in the multi-user modes the rate of the Rx
+  node in its group; with `"dpc"`, without `"blind"`, its share of the group's sum capacity, 0 for an Rx node that
+  gets no power at the optimum, often a weak one
 
 ## Notes:
 - **SNR:** $\rho$ is the total Tx power over the noise power per Rx antenna.
   - Fixed SNR: $\rho = 10^{\mathrm{SNR}/10}$ with $\mathrm{SNR}$ = `snr_dB` for all Tx nodes. All channels of an Rx
     node at one frequency are divided by $\sqrt{\beta}$, with $\beta$ the mean $\lvert h \rvert^2$ of its serving
-    channel over its antenna pairs and carriers, per snapshot, so that only the spatial structure counts;
-    $\beta = 0$ gives the rate 0
+    channel over its antenna pairs and carriers, per snapshot, so that only the spatial structure counts; $\beta = 0$
+    gives the rate 0
   - Actual SNR: $\rho_b = 10^{(P_b - N)/10}$ for Tx node $b$ with the power $P_b$ in dBm and the noise
     $N = -174 + 10 \log_{10} B + \mathrm{NF}$ in dBm, $B$ the bandwidth. The channels keep their link gain, so
     channels generated with `"nolinkgain"` give wrong rates here
@@ -937,18 +942,18 @@ arma::Cube<dtype> quadriga_lib::calc_capacity(
   $$R_u = I + \sum_{b'} \frac{\rho_{b'}}{n_{t,b'}} G_{b'} G_{b'}^H$$
 
   - With `"steered"`, a Tx node $b'$ that serves Rx nodes at that frequency contributes $G_{b'} P_{b'} G_{b'}^H$
-    instead, with the covariance $P_{b'}$ of its group's signal: the sum of the BC covariances $P_u$ of its users (DPC,
-    computed without the interference) or $\frac{\rho_{b'}}{S_{b'}} W_{b'} W_{b'}^H$ (linear precoders); with equal
-    power where all its Rx nodes have zero channels or its ZF cannot zero-force
+    instead, with the covariance $P_{b'}$ of its group's signal: the sum of the BC covariances $P_u$ of its users
+    (DPC, computed without the interference) or $\frac{\rho_{b'}}{S_{b'}} W_{b'} W_{b'}^H$ (linear precoders); with
+    equal power where all its Rx nodes have zero channels or its ZF cannot zero-force
 
-- **Equal power** (no mode flag), for the serving channel $H$ with $n_t$ Tx antennas and the SNR $\rho$ of the
-  serving Tx node:
+- **Equal power** (no mode flag), for the serving channel $H$ with $n_t$ Tx antennas and the SNR $\rho$ of the serving
+  Tx node:
 
   $$C = \log_2 \operatorname{det} \left( I + \frac{\rho}{n_t} R_u^{-1} H H^H \right)$$
 
-- **Water-filling:** $C = \sum_i \log_2 (1 + p_i \lambda_i)$ over the eigenvalues $\lambda_i$ of $H^H R_u^{-1} H$, with
-  the stream powers $p_i = \max(\mu - 1/\lambda_i, 0)$ and $\sum_i p_i = \rho$. With `"blind"`, the powers and the
-  eigenvectors $V$ come from $H^H H$, and the rate is
+- **Water-filling:** $C = \sum_i \log_2 (1 + p_i \lambda_i)$ over the eigenvalues $\lambda_i$ of $H^H R_u^{-1} H$,
+  with the stream powers $p_i = \max(\mu - 1/\lambda_i, 0)$ and $\sum_i p_i = \rho$. With `"blind"`, the powers and
+  the eigenvectors $V$ come from $H^H H$, and the rate is
 
   $$C = \log_2 \operatorname{det}(I + R_u^{-1} H Q H^H), \quad Q = V \mathrm{diag}(p) V^H$$
 
@@ -963,9 +968,9 @@ arma::Cube<dtype> quadriga_lib::calc_capacity(
     $$C_u = \log_2 \operatorname{det} \left( I + \sum_{l \le u} \tilde H_l^H Q_l \tilde H_l \right) -
     \log_2 \operatorname{det} \left( I + \sum_{l < u} \tilde H_l^H Q_l \tilde H_l \right)$$
 
-  - Iteration: sum-power iterative water-filling (Jindal et al. 2005) until the duality gap, a bound on how far $C$
-    is below the maximum, is at most $10^{-5} C + 10^{-9}$, or 300 iterations, after which the gap can be larger. The
-    gap bounds $C$ only: the shares and, with `"blind"` or `"steered"`, the rates can deviate more, most at high SNR and
+  - Iteration: sum-power iterative water-filling (Jindal et al. 2005) until the duality gap, a bound on how far $C$ is
+    below the maximum, is at most $10^{-5} C + 10^{-9}$, or 300 iterations, after which the gap can be larger. The gap
+    bounds $C$ only: the shares and, with `"blind"` or `"steered"`, the rates can deviate more, most at high SNR and
     in groups with nearly parallel channels
   - With `"blind"`, the iteration runs on $H_u$; the Tx node sends the BC covariances $P_u$ that give these shares
     without interference, and user $u$ gets
@@ -973,8 +978,8 @@ arma::Cube<dtype> quadriga_lib::calc_capacity(
     $$C_u = \log_2 \operatorname{det} \left( I + \left( R_u + \sum_{l > u} H_u P_l H_u^H \right)^{-1}
     H_u P_u H_u^H \right)$$
 
-- **Linear precoders:** the $S = \sum_u n_{r,u}$ Rx antennas of a group are its streams. With the channels $H_u$ of its
-  users stacked to $H$ `[S, n_t]` and the SNR $\rho$ of its Tx node, the precoders are
+- **Linear precoders:** the $S = \sum_u n_{r,u}$ Rx antennas of a group are its streams. With the channels $H_u$ of
+  its users stacked to $H$ `[S, n_t]` and the SNR $\rho$ of its Tx node, the precoders are
 
   $$W_\mathrm{MRT} = H^H, \quad W_\mathrm{ZF} = H^H \left( H H^H \right)^{-1}, \quad
   W_\mathrm{RZF} = H^H \left( H H^H + \frac{S}{\rho} I \right)^{-1}$$
@@ -987,8 +992,8 @@ arma::Cube<dtype> quadriga_lib::calc_capacity(
     W_{\bar u}^H H_u^H \right)^{-1} H_u W_u W_u^H H_u^H \right)$$
 
   - ZF needs $S \le n_t$ and linearly independent rows of $H$ (with the rows scaled to unit norm, the smallest
-    eigenvalue of $H H^H$ above $10^{-12} S$); otherwise the slices of the group are NaN at that carrier, also where an
-    Rx antenna has a zero channel
+    eigenvalue of $H H^H$ above $10^{-12} S$); otherwise the slices of the group are NaN at that carrier, also where
+    an Rx antenna has a zero channel
   - RZF also suppresses the interference between the streams of one Rx node, which decodes them jointly anyway; with
     several Rx antennas per node, MRT can therefore give more at a low SNR
   - An Rx node whose serving channel is zero at a carrier is left out there and gets the rate 0
