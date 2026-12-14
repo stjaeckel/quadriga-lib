@@ -371,9 +371,13 @@ namespace
     // with S = sum n_r,u streams. MRT: W = H^H; ZF: W = H^H (H H^H)^-1; RZF: W = H^H (H H^H + S I)^-1 (Bjoernson et
     // al. 2017, eq. (4.9), with the SNR in H). The columns are scaled to the norm 1 / sqrt(S), the power 1/S per
     // stream; zero columns stay zero. ZF works on the rows of H scaled to unit norm, which leaves its scaled columns
-    // as they are and makes the test independent of the path gains. Returns W [n_t, S]: NaN if H is not finite or the
-    // solve fails, empty where ZF cannot zero-force (S > n_t or the smallest eigenvalue of H H^H at most 1e-12 times
-    // its trace). mode: 1 = MRT, 2 = ZF, 3 = RZF
+    // as they are and makes the test independent of the path gains. Returns W [n_t, S]: NaN if H is not finite, the
+    // solve fails or, with RZF, the largest Cholesky pivot of the regularized Gram matrix exceeds 1e9 times the
+    // smallest. Their ratio is a lower bound of its condition number, so it exceeds 1e9 only where the SNR with the
+    // array gain, the largest eigenvalue of H H^H over S, does too. A probe against an mpmath reference on groups with
+    // nearly equal channels gave rates within 1.1e-5 relative below the ratio 1e9, off by up to 6e-4 up to 1e10 and by
+    // 6 % and more above. Empty where ZF cannot zero-force (S > n_t or the smallest eigenvalue of H H^H at most 1e-12
+    // times its trace). mode: 1 = MRT, 2 = ZF, 3 = RZF
     arma::cx_mat qd_cap_precoder(const std::vector<arma::cx_mat> &H_in, int mode)
     {
         arma::cx_mat H;
@@ -400,7 +404,10 @@ namespace
                 return arma::cx_mat();
             if (mode == 3)
                 A.diag() += double(S);
-            if (std::isnan(qd_cap_chol(A))) // Rounding, e.g. RZF of nearly equal channels at an extreme SNR
+            if (std::isnan(qd_cap_chol(A))) // Rounding
+                return W.fill(qd_cap_nan);
+            const arma::vec p = arma::square(arma::real(A.diag())); // Cholesky pivots
+            if (mode == 3 && !(p.max() <= 1e9 * p.min()))
                 return W.fill(qd_cap_nan);
             if (S <= n_t)
             {
@@ -993,7 +1000,8 @@ arma::Cube<dtype> quadriga_lib::calc_capacity(
 
   - ZF needs $S \le n_t$ and linearly independent rows of $H$ (with the rows scaled to unit norm, the smallest
     eigenvalue of $H H^H$ above $10^{-12} S$); otherwise the slices of the group are NaN at that carrier, also where
-    an Rx antenna has a zero channel
+    an Rx antenna has a zero channel. RZF is NaN where nearly parallel channels at an SNR above about 90 dB, with the
+    array gain, make the matrix it inverts too ill-conditioned
   - RZF also suppresses the interference between the streams of one Rx node, which decodes them jointly anyway; with
     several Rx antennas per node, MRT can therefore give more at a low SNR
   - An Rx node whose serving channel is zero at a carrier is left out there and gets the rate 0

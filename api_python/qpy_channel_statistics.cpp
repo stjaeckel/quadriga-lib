@@ -502,7 +502,8 @@ rate = quadriga_lib.channel.calc_capacity( hmat, *, bandwidth, flags, chan_ind, 
 
   - ZF needs $S \le n_t$ and linearly independent rows of $H$ (with the rows scaled to unit norm, the smallest
     eigenvalue of $H H^H$ above $10^{-12} S$); otherwise the slices of the group are NaN at that carrier, also where
-    an Rx antenna has a zero channel
+    an Rx antenna has a zero channel. RZF is NaN where nearly parallel channels at an SNR above about 90 dB, with the
+    array gain, make the matrix it inverts too ill-conditioned
   - RZF also suppresses the interference between the streams of one Rx node, which decodes them jointly anyway; with
     several Rx antennas per node, MRT can therefore give more at a low SNR
   - An Rx node whose serving channel is zero at a carrier is left out there and gets the rate 0

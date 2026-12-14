@@ -23,7 +23,7 @@
 //  - linear precoders: orthogonal users (all modes equal DPC), one user (all equal MRT), ZF on a scaled identity, a
 //    draw of users with two antennas under interference against an independent numpy evaluation; the orderings
 //    ZF, MRT <= RZF on fixed draws from raw std::mt19937 output, which the numpy evaluation confirmed (they are not
-//    theorems), and linear <= DPC
+//    theorems), and linear <= DPC; RZF of a group with two equal channels against an mpmath evaluation (50 digits)
 // Tolerances: closed forms 1e-10 relative (double, only rounding enters); comparisons through freq_response, which
 // computes in single precision, 1e-5 relative; float against double 1e-4 relative; DPC sums by its stop rule (below
 // the optimum by at most 1e-5 of it plus 1e-9 bit), DPC that converges in its first step (one user, orthogonal users,
@@ -1446,4 +1446,39 @@ TEST_CASE("calc_capacity - linear precoders with too many streams, equal users a
                 CHECK(std::abs(r[0] / std::log2(1.0 + rho * 1e-12 / 2.0 * e * e / (1.0 + e * e)) - 1.0) <= 1e-4);
             }
         }
+}
+
+TEST_CASE("calc_capacity - RZF of parallel channels at a very high SNR")
+{
+    // Users 0 and 2 with the same channel, user 1 with another one, 4 Tx antennas, fixed SNR. The Cholesky pivots of
+    // the regularized Gram matrix that RZF solves with are 6.7e5 apart at 60 dB, 6.7e8 at 90 dB, 6.7e9 at 100 dB and
+    // 6.7e11 at 120 dB. Above 1e9 rounding makes the rates inaccurate (100 dB: 32.856 instead of 32.874 bit, 120 dB:
+    // 26.4 instead of 39.5 bit for user 1), so RZF gives NaN there; MRT solves nothing and stays finite. Reference: an
+    // mpmath evaluation with 50 digits; the bounds allow for the rounding of the solve (a probe on random groups: at
+    // most 6e-9 below the ratio 1e7 and 1.1e-5 below 1e9).
+    const arma::cx_mat ha = {{cx(1.2, 0.3), cx(-0.4, 0.9), cx(0.2, -0.7), cx(0.5, -1.1)}};
+    const arma::cx_mat hb = {{cx(0.8, 0.1), cx(-0.9, 0.4), cx(0.7, -0.2), cx(0.3, 0.6)}};
+    const std::vector<arma::cx_mat> H = {ha, hb, ha};
+    const double ref60[3] = {0.9999990835454626, 19.58619811570352, 0.9999990835454626};
+    const double ref90[3] = {0.9999999990835438, 29.551981319424044, 0.9999999990835438};
+    const arma::cube r60 = quadriga_lib::calc_capacity(cap_users(H), NAN, {"rzf"}, {}, {60.0});
+    const arma::cube r90 = quadriga_lib::calc_capacity(cap_users(H), NAN, {"rzf"}, {}, {90.0});
+    REQUIRE(r60.n_elem == 3);
+    REQUIRE(r90.n_elem == 3);
+    for (arma::uword u = 0; u < 3; ++u)
+    {
+        CHECK(cap_close(r60[u], ref60[u], 1e-8));
+        CHECK(cap_close(r90[u], ref90[u], 2e-5));
+    }
+    for (const double snr : {100.0, 120.0})
+    {
+        const arma::cube r = quadriga_lib::calc_capacity(cap_users(H), NAN, {"rzf"}, {}, {snr});
+        const arma::cube m = quadriga_lib::calc_capacity(cap_users(H), NAN, {"mrt"}, {}, {snr});
+        REQUIRE(r.n_elem == 3);
+        for (arma::uword u = 0; u < 3; ++u)
+        {
+            CHECK(std::isnan(r[u]));
+            CHECK(std::isfinite(m[u]));
+        }
+    }
 }
