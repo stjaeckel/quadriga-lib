@@ -243,11 +243,12 @@ namespace quadriga_lib
         const double_list &center_freq = {},    // Simulation frequencies in [Hz], stored as layout.center_freq; empty = not set
         const double_list &spacing = {},        // [d_x, d_y] in [m]; hexagonal: d_x = ISD
         const double_list &grid = {},           // [n_x, n_y, n_sector]; hexagonal: n_x = rings (0 = one site), n_y unused
-        const double_list &area = {},           // [length, width, height] of the hall, floor or road area in [m]
+        const double_list &area = {},           // [length, width, height] of the hall, floor or road area in [m]; with bs_pos the drop area
         const double_list &bs = {},             // [height, tilt, azimuth_offset] in [m], [deg], [deg]
         const double_list &ut = {},             // [height, min_distance, speed, bank, tilt, heading, direction] in [m], [m], [m/s], [deg]
         const double_list &indoor = {},         // [indoor_ratio, min_floors, max_floors, floor_height in [m]]
         const double_mat &ut_pos = {},          // UT positions in [m], placed before the n_ut random UTs, [3, n_pos]; NaN z = scenario height
+        const double_mat &bs_pos = {},          // BS site positions in [m] instead of the preset grid, [3, n_site]; NaN z = preset height
         const flag_list &flags = {},            // Options "global" (n_ut in total; without it, n_ut per cell), "urllc" (M.2412_UrbanMacro URLLC)
         const std::unordered_map<std::string, double> &options = {},  // Settings of single presets, e.g. {{"p_residential", 0.8}}
         const std::unordered_map<std::string, double> &scenpar = {},  // Overrides of scenario parameters at all BS nodes, e.g. {{"SF_sigma", 0.0}}
@@ -357,7 +358,7 @@ namespace quadriga_lib
         arma::sword seed = -1,                               // Seed of the drop and the channels; -1 = system random device
         const double_list &spacing = {},                     // [d_x, d_y] in [m]; hexagonal: d_x = ISD (generate_layout)
         const double_list &grid = {},                        // [n_x, n_y, n_sector]; hexagonal: n_x = rings (generate_layout)
-        const double_list &area = {},                        // [length, width, height] of the hall in [m] (generate_layout)
+        const double_list &area = {},                        // [length, width, height] of the hall, or the drop area with bs_pos, in [m] (generate_layout)
         const double_list &bs = {},                          // [height, tilt, azimuth_offset] in [m], [deg], [deg] (generate_layout)
         const double_list &ut = {},                          // [height, min_distance, speed, bank, tilt, heading, direction] in [m], [m], [m/s], [deg] (generate_layout)
         const double_list &indoor = {},                      // [indoor_ratio, min_floors, max_floors, floor_height in [m]] (generate_layout)
@@ -367,6 +368,7 @@ namespace quadriga_lib
         double o2i_low = NAN,                                // Share of the low-loss building model, 0 to 1; NaN = family value
         const double_list &anchor = {},                      // [anchor_freq, bandwidth, n_ray_max] as in init_link_states
         const double_mat &ut_pos = {},                       // UT positions in [m], placed before the random UTs, [3, n_pos]; NaN z = scenario height
+        const double_mat &bs_pos = {},                       // BS site positions in [m] instead of the scenario grid, [3, n_site] (generate_layout)
         const std::unordered_map<std::string, double> &scenpar = {}, // Overrides of scenario parameters, as in generate_layout
         const std::vector<std::string> &config_dirs = {},    // Folders of user conf files, searched before the shipped folder
         arma::mat *gain_dB = nullptr,                        // Optional output: coupling gain or RSRP in [dB], [n_ut_total, n_bs_node]

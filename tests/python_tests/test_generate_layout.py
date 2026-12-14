@@ -123,6 +123,17 @@ class test_case(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Input 'ut_pos' cannot be used with the road presets."):
             quadriga_lib.layout.generate_layout("37.885_Highway", 0, ut_pos=[0.0, 0.0, 1.5])
 
+    def test_bs_pos(self):
+        # BS sites at given positions with the sectors of the preset; NaN z = the preset height; area is the drop area
+        S = np.array([[0.0, 350.0], [0.0, 80.0], [30.0, np.nan]])
+        L = quadriga_lib.layout.generate_layout("UMa", 2, seed=7, bs_pos=S, area=[1000, 800])
+        self.assertEqual(L["tx"]["name"], ["BS1"] * 3 + ["BS2"] * 3)
+        npt.assert_array_equal(L["tx"]["pos"][:, [0, 3]], [[0.0, 350.0], [0.0, 80.0], [30.0, 25.0]])
+        self.assertEqual(L["rx"]["pos"].shape[1], 12)
+        self.assertTrue(np.all(np.abs(L["rx"]["pos"][0]) <= 500.0) and np.all(np.abs(L["rx"]["pos"][1]) <= 400.0))
+        with self.assertRaisesRegex(ValueError, "Input 'grid': 'n_x' cannot be used with 'bs_pos'."):
+            quadriga_lib.layout.generate_layout("UMa", 1, grid=[1], bs_pos=S)
+
     def test_scenpar(self):
         # One value per key for all BS nodes; keyword-only
         L = quadriga_lib.layout.generate_layout("UMa", 1, grid=[1], seed=3, scenpar={"SF_sigma": 0, "GR_enabled": 1})

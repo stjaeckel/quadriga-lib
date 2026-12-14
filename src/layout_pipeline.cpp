@@ -2312,7 +2312,7 @@ const auto ut = quadriga_lib::generate_antenna<double>("xpol");
 quadriga_lib::layout L;
 arma::umat chan_ind;
 auto chan = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", {3.5e9}, 10, 1, {}, {}, {}, {}, {}, {},
-                                               {}, "", {}, NAN, 0.0, 100, {}, {}, {},
+                                               {}, "", {}, NAN, {}, {}, {}, {}, {},
                                                nullptr, &L, &chan_ind);
 arma::cube lsp = quadriga_lib::get_link_lsp(L);
 arma::vec lsp_c = lsp.tube(chan_ind(3, 0), chan_ind(2, 0));       // The 8 values of channel 0

@@ -24,7 +24,7 @@ Generate a network layout from a preset: BS sites and a drop of UTs
 ## Usage:
 ```
 layout = quadriga_lib.generate_layout( type, n_ut, center_freq, spacing, grid, area, bs, ut, indoor, ...
-    ut_pos, flags, options, scenpar, seed );
+    ut_pos, bs_pos, flags, options, scenpar, seed );
 ```
 
 ## Inputs:
@@ -46,8 +46,8 @@ layout = quadriga_lib.generate_layout( type, n_ut, center_freq, spacing, grid, a
   - `n_x`: hexagonal presets: rings of sites around the center site, 0 to 50; indoor presets: BSs along x
   - `n_y`: BSs along y; indoor presets only
   - `n_sector`: sectors per site, 1 to 12, evenly spaced in azimuth
-- **`area`** — Size of the hall or road area in [m]; indoor and road presets only; `[length, width, height]`;
-  default: `[]`
+- **`area`** — Size of the hall or road area in [m], centered at the origin; indoor and road presets, or the drop area
+  of the UTs with `bs_pos` (outdoors: `length`, `width`); `[length, width, height]`; default: `[]`
 - **`bs`** — The BSs; `[height, tilt, azimuth_offset]`: height in [m], mechanical downtilt in degrees (positive
   down), offset in degrees added to all sector headings; default: `[]`
 - **`ut`** — The UTs; a given value replaces the rule of the preset for all UTs;
@@ -63,6 +63,8 @@ layout = quadriga_lib.generate_layout( type, n_ut, center_freq, spacing, grid, a
   - `floor_height`: in [m]; UMi, UMa, SMa and Dense Urban only
 - **`ut_pos`** — UTs at given positions in [m], placed before the random UTs as in [[drop_terminals]];
   `[3, n_pos]`; default: `[]`
+- **`bs_pos`** — BS sites at given positions in [m], instead of the grid of the preset (Notes); a NaN z gets the BS
+  height; `[3, n_site]`; default: `[]`
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'global'`: `n_ut` UTs in total, uniform over all cells; without it, `n_ut` UTs in each cell
@@ -83,7 +85,7 @@ layout = quadriga_lib.generate_layout( type, n_ut, center_freq, spacing, grid, a
 ## Example:
 ```
 layout = quadriga_lib.generate_layout( 'UMa', 10, 3.5e9, [], [], [], [], [NaN NaN NaN 0 90], ...
-    [], [], [], [], [], 42 );
+    [], [], [], [], [], [], 42 );
 layout = quadriga_lib.set_antenna( layout, '3GPP', struct( 'panel', [4 4 1 2] ) );
 ```
 
@@ -93,6 +95,11 @@ layout = quadriga_lib.set_antenna( layout, '3GPP', struct( 'panel', [4 4 1 2] ) 
 - **SMa** has a mechanical tilt of 5° at ISD 1299 m and 2° at 1732 m.
 - **Indoor presets** are centered at the origin, with one sector per BS and no wrap-around. `InF_HH` uses the layout
   of SH, since the TR has no calibration layout for it.
+- **BS sites at given positions** (`bs_pos`): `BS1`, `BS2`, ... in column order, without wrap-around; `spacing` and
+  the `grid` entries `n_x`, `n_y` raise an error. The random UTs are dropped in `area`, centered at the origin: by
+  default the hall, outdoors the box around the sites widened by half the ISD of the preset. A site outside the area
+  gets its UTs in the part of its sector cells inside it; a sector cell without such a part raises an error unless
+  `'global'` is set.
 - **Scenario family**: the TR 38.901 presets write their name as the scenario family of the Tx nodes; the other
   presets set none.
 - **ITU-R M.2412 presets** (Report M.2412-0, section 8.3 and Table 5) set the geometry and the drop only, with
@@ -133,7 +140,7 @@ MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-    if (nrhs < 1 || nrhs > 14)
+    if (nrhs < 1 || nrhs > 15)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
     if (nlhs > 1)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
@@ -145,13 +152,14 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const arma::vec area = qd_mex_layout_vec(nrhs, prhs, 5, "area"), bs = qd_mex_layout_vec(nrhs, prhs, 6, "bs");
     const arma::vec ut = qd_mex_layout_vec(nrhs, prhs, 7, "ut"), indoor = qd_mex_layout_vec(nrhs, prhs, 8, "indoor");
     const arma::mat ut_pos = (nrhs < 10) ? arma::mat() : qd_mex_get_Mat<double>(prhs[9], false, "ut_pos");
-    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 11) ? nullptr : prhs[10], {}, "flags");
-    const auto options = (nrhs < 12) ? std::unordered_map<std::string, double>() : qd_mex_layout_options(prhs[11], "options");
-    const auto scenpar = (nrhs < 13) ? std::unordered_map<std::string, double>() : qd_mex_struct2scenpar(prhs[12], "scenpar");
-    const arma::sword seed = (nrhs < 14) ? -1 : (arma::sword)qd_mex_get_seed(prhs[13], "seed");
+    const arma::mat bs_pos = (nrhs < 11) ? arma::mat() : qd_mex_get_Mat<double>(prhs[10], false, "bs_pos");
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 12) ? nullptr : prhs[11], {}, "flags");
+    const auto options = (nrhs < 13) ? std::unordered_map<std::string, double>() : qd_mex_layout_options(prhs[12], "options");
+    const auto scenpar = (nrhs < 14) ? std::unordered_map<std::string, double>() : qd_mex_struct2scenpar(prhs[13], "scenpar");
+    const arma::sword seed = (nrhs < 15) ? -1 : (arma::sword)qd_mex_get_seed(prhs[14], "seed");
 
     quadriga_lib::layout layout;
-    CALL_QD(layout = quadriga_lib::generate_layout(type, n_ut, center_freq, spacing, grid, area, bs, ut, indoor, ut_pos, flags, options, scenpar, seed));
+    CALL_QD(layout = quadriga_lib::generate_layout(type, n_ut, center_freq, spacing, grid, area, bs, ut, indoor, ut_pos, bs_pos, flags, options, scenpar, seed));
 
     plhs[0] = qd_mex_layout2struct(layout);
 }

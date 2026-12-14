@@ -185,6 +185,7 @@ void quadriga_lib_channel(py::module_ &m)
           py::arg("o2i_low") = NAN,
           py::arg("anchor") = py::none(),
           py::arg("ut_pos") = py::none(),
+          py::arg("bs_pos") = py::none(),
           py::arg("scenpar") = py::none(),
           py::arg("config_dirs") = py::none(),
           py::arg("stack") = false,

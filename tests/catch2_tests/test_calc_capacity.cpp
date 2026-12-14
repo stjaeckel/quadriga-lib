@@ -699,7 +699,7 @@ TEST_CASE("calc_capacity - interference lowers the rates of TR 38.901 channels")
     const auto ut = quadriga_lib::generate_antenna<double>("xpol", 10.0, 3.5e9);
     arma::umat ind;
     const auto ch = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", {3.5e9}, 2, 17, {}, {0.0}, {}, {}, {}, {}, {}, "",
-                                                       "all", NAN, {}, {}, {}, {}, nullptr, nullptr, &ind);
+                                                       "all", NAN, {}, {}, {}, {}, {}, nullptr, nullptr, &ind);
     REQUIRE(ind.n_rows == 5);
     std::vector<chan_t> serving;
     arma::uvec keep(ind.n_cols, arma::fill::zeros);

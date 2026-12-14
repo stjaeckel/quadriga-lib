@@ -22,7 +22,7 @@ Generate a network layout from a preset: BS sites and a drop of UTs
 ## Usage:
 ```
 layout = quadriga_lib.layout.generate_layout( type, n_ut, center_freq, *, spacing, grid, area, bs, ut, \
-    indoor, ut_pos, flags, options, scenpar, seed )
+    indoor, ut_pos, bs_pos, flags, options, scenpar, seed )
 ```
 
 ## Inputs:
@@ -44,8 +44,8 @@ layout = quadriga_lib.layout.generate_layout( type, n_ut, center_freq, *, spacin
   - `n_x`: hexagonal presets: rings of sites around the center site, 0 to 50; indoor presets: BSs along x
   - `n_y`: BSs along y; indoor presets only
   - `n_sector`: sectors per site, 1 to 12, evenly spaced in azimuth
-- **`area`** — Size of the hall or road area in [m]; indoor and road presets only; `[length, width, height]`;
-  default: `None`
+- **`area`** — Size of the hall or road area in [m], centered at the origin; indoor and road presets, or the drop area
+  of the UTs with `bs_pos` (outdoors: `length`, `width`); `[length, width, height]`; default: `None`
 - **`bs`** — The BSs; `[height, tilt, azimuth_offset]`: height in [m], mechanical downtilt in degrees (positive down),
   offset in degrees added to all sector headings; default: `None`
 - **`ut`** — The UTs; a given value replaces the rule of the preset for all UTs;
@@ -61,6 +61,8 @@ layout = quadriga_lib.layout.generate_layout( type, n_ut, center_freq, *, spacin
   - `floor_height`: in [m]; UMi, UMa, SMa and Dense Urban only
 - **`ut_pos`** — UTs at given positions in [m], placed before the random UTs as in [[drop_terminals]]; `(3, n_pos)`;
   default: `None`
+- **`bs_pos`** — BS sites at given positions in [m], instead of the grid of the preset (Notes); a NaN z gets the BS
+  height; `(3, n_site)` or `(3,)`; default: `None`
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
   default: none
   - `"global"`: `n_ut` UTs in total, uniform over all cells; without it, `n_ut` UTs in each cell
@@ -91,6 +93,11 @@ layout = qd.layout.set_antenna( layout, "3GPP", {"panel": [4, 4, 1, 2]} )
 - **SMa** has a mechanical tilt of 5° at ISD 1299 m and 2° at 1732 m.
 - **Indoor presets** are centered at the origin, with one sector per BS and no wrap-around. `InF_HH` uses the layout
   of SH, since the TR has no calibration layout for it.
+- **BS sites at given positions** (`bs_pos`): `BS1`, `BS2`, ... in column order, without wrap-around; `spacing` and
+  the `grid` entries `n_x`, `n_y` raise an error. The random UTs are dropped in `area`, centered at the origin: by
+  default the hall, outdoors the box around the sites widened by half the ISD of the preset. A site outside the area
+  gets its UTs in the part of its sector cells inside it; a sector cell without such a part raises an error unless
+  `"global"` is set.
 - **Scenario family**: the TR 38.901 presets write their name as the scenario family of the Tx nodes; the other
   presets set none.
 - **ITU-R M.2412 presets** (Report M.2412-0, section 8.3 and Table 5) set the geometry and the drop only, with
@@ -137,6 +144,7 @@ py::dict generate_layout(const std::string &type,
                          py::handle ut,
                          py::handle indoor,
                          py::handle ut_pos,
+                         py::handle bs_pos,
                          py::handle flags,
                          py::handle options,
                          py::handle scenpar,
@@ -153,9 +161,10 @@ py::dict generate_layout(const std::string &type,
     const auto scenpar_m = qd_python_dict2scenpar(scenpar, "scenpar");
     const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
     const auto ut_pos_a = qd_python_numpy2arma_Mat<double>(ut_pos, true);
+    const auto bs_pos_a = qd_python_numpy2arma_Mat<double>(bs_pos, true);
 
     const auto lay = quadriga_lib::generate_layout(type, n_ut, center_freq_a, spacing_a, grid_a, area_a, bs_a, ut_a, indoor_a,
-                                                   ut_pos_a, flags_l, options_m, scenpar_m, (arma::sword)seed);
+                                                   ut_pos_a, bs_pos_a, flags_l, options_m, scenpar_m, (arma::sword)seed);
     return qd_python_layout2dict(lay);
 }
 

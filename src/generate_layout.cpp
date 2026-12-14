@@ -379,18 +379,54 @@ namespace
         }
     }
 
-    // Checked UT positions [3, n_pos]: x, y finite, z finite or NaN; [1, 3] is one UT; empty = none
-    arma::mat qd_ut_pos(const quadriga_lib::double_mat &in)
+    // Checked UT or site positions [3, n_pos] of the input 'arg': x, y finite, z finite or NaN; [1, 3] is one position;
+    // empty = none
+    arma::mat qd_ut_pos(const quadriga_lib::double_mat &in, const std::string &arg = "ut_pos")
     {
         arma::mat P = in.view<double>(true);
         if (P.is_empty())
             return arma::mat();
         if (P.n_rows != 3)
-            throw std::invalid_argument("Input 'ut_pos' must have 3 rows (x, y, z), but has " + std::to_string(P.n_rows) + ".");
+            throw std::invalid_argument("Input '" + arg + "' must have 3 rows (x, y, z), but has " + std::to_string(P.n_rows) + ".");
         for (arma::uword i = 0; i < P.n_cols; ++i)
             if (!std::isfinite(P(0, i)) || !std::isfinite(P(1, i)) || std::isinf(P(2, i)))
-                throw std::invalid_argument("Input 'ut_pos' must have finite x and y, and a finite or NaN z.");
+                throw std::invalid_argument("Input '" + arg + "' must have finite x and y, and a finite or NaN z.");
         return P;
+    }
+
+    // The sites 'S' [3, n_site] of 'bs_pos' in place of the one site a builder wrote to 'T': each gets its sector rows
+    // (headings, tilt, scenario, hall parameters) and, for a NaN z, its height; names BS1, BS2, ... in column order. Two
+    // sites at the same x and y throw: the cell of the second would have no area. Copies the members that the hexagonal and
+    // indoor builders write
+    void qd_place_sites(quadriga_lib::layout_nodes &T, const arma::mat &S)
+    {
+        for (arma::uword s = 1; s < S.n_cols; ++s)
+            for (arma::uword t = 0; t < s; ++t)
+                if (std::hypot(S(0, s) - S(0, t), S(1, s) - S(1, t)) < 1.0e-4)
+                    throw std::invalid_argument("Input 'bs_pos': the sites of columns " + std::to_string(t) + " and " + std::to_string(s) +
+                                                " have the same x and y.");
+        const quadriga_lib::layout_nodes O = T;
+        const arma::uword ns = O.n_node(), nn = ns * S.n_cols;
+        T.name.resize(nn);
+        T.sector.set_size(nn);
+        T.i_antenna.zeros(nn);
+        T.offset.set_size(nn);
+        T.pos.set_size(3, nn);
+        T.orientation.set_size(3, nn);
+        if (!O.scenario.empty())
+            T.scenario.assign(nn, O.scenario[0]);
+        for (auto &kv : T.scenpar_override)
+            kv.second = arma::vec(nn, arma::fill::value(kv.second[0]));
+        for (arma::uword s = 0; s < S.n_cols; ++s)
+            for (arma::uword k = 0; k < ns; ++k)
+            {
+                const arma::uword j = s * ns + k;
+                T.name[j] = "BS" + std::to_string(s + 1);
+                T.sector[j] = O.sector[k];
+                T.offset[j] = j;
+                T.pos(0, j) = S(0, s), T.pos(1, j) = S(1, s), T.pos(2, j) = std::isnan(S(2, s)) ? O.pos(2, k) : S(2, s);
+                T.orientation.col(j) = O.orientation.col(k);
+            }
     }
 
     // The UT drop into the cells of a Tx side; returns the new Rx side. 'site' is the site of each Tx node, 'rules' per site.
@@ -1265,6 +1301,7 @@ quadriga_lib::layout quadriga_lib::generate_layout(
     const double_list &ut = {},
     const double_list &indoor = {},
     const double_mat &ut_pos = {},
+    const double_mat &bs_pos = {},
     const flag_list &flags = {},
     const std::unordered_map<std::string, double> &options = {},
     const std::unordered_map<std::string, double> &scenpar = {},
@@ -1290,8 +1327,8 @@ quadriga_lib::layout quadriga_lib::generate_layout(
   - `n_x`: hexagonal presets: rings of sites around the center site, 0 to 50; indoor presets: BSs along x
   - `n_y`: BSs along y; indoor presets only
   - `n_sector`: sectors per site, 1 to 12, evenly spaced in azimuth
-- **`area`** *(optional)* — Size of the hall or road area in [m]; indoor and road presets only;
-  `[length, width, height]`
+- **`area`** *(optional)* — Size of the hall or road area in [m], centered at the origin; indoor and road presets, or
+  the drop area of the UTs with `bs_pos` (outdoors: `length`, `width`); `[length, width, height]`
 - **`bs`** *(optional)* — The BSs; `[height, tilt, azimuth_offset]`: height in [m], mechanical downtilt in degrees
   (positive down), offset in degrees added to all sector headings
 - **`ut`** *(optional)* — The UTs; a given value replaces the rule of the preset for all UTs;
@@ -1307,6 +1344,8 @@ quadriga_lib::layout quadriga_lib::generate_layout(
   - `floor_height`: in [m]; UMi, UMa, SMa and Dense Urban only
 - **`ut_pos`** *(optional)* — UTs at given positions in [m], placed before the random UTs as in [[drop_terminals]];
   `[3, n_pos]`
+- **`bs_pos`** *(optional)* — BS sites at given positions in [m], instead of the grid of the preset (Notes); a NaN z
+  gets the BS height; `[3, n_site]`
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"global"`: `n_ut` UTs in total, uniform over all cells; without it, `n_ut` UTs in each cell
   - `"urllc"`: the URLLC configuration of `M.2412_UrbanMacro`; without it, mMTC
@@ -1326,7 +1365,7 @@ quadriga_lib::layout quadriga_lib::generate_layout(
 ## Example:
 ```
 quadriga_lib::layout L = quadriga_lib::generate_layout("UMa", 10, {3.5e9}, {}, {}, {}, {},
-    {NAN, NAN, NAN, 0.0, 90.0}, {}, {}, {}, {}, {}, 42);
+    {NAN, NAN, NAN, 0.0, 90.0}, {}, {}, {}, {}, {}, {}, 42);
 quadriga_lib::set_antenna(L, "3gpp", {{"panel", {4, 4, 1, 2}}});
 ```
 
@@ -1336,6 +1375,10 @@ quadriga_lib::set_antenna(L, "3gpp", {{"panel", {4, 4, 1, 2}}});
 - **SMa** has a mechanical tilt of 5° at ISD 1299 m and 2° at 1732 m.
 - **Indoor presets** are centered at the origin, with one sector per BS and no wrap-around. `InF_HH` uses the layout
   of SH, since the TR has no calibration layout for it.
+- **BS sites at given positions** (`bs_pos`): `BS1`, `BS2`, ... in column order, without wrap-around; `spacing` and
+  the `grid` entries `n_x`, `n_y` throw. The random UTs are dropped in `area`, centered at the origin: by default the
+  hall, outdoors the box around the sites widened by half the ISD of the preset. A site outside the area gets its UTs
+  in the part of its sector cells inside it; a sector cell without such a part throws unless `"global"` is set.
 - **Scenario family**: the TR 38.901 presets write their name as the scenario family of the Tx nodes; the other
   presets set none.
 - **ITU-R M.2412 presets** (Report M.2412-0, section 8.3 and Table 5) set the geometry and the drop only, with
@@ -1375,7 +1418,7 @@ MD!*/
 
 quadriga_lib::layout quadriga_lib::generate_layout(const std::string &type, arma::uword n_ut, const double_list &center_freq_in, const double_list &spacing_in,
                                                    const double_list &grid_in, const double_list &area_in, const double_list &bs_in, const double_list &ut_in,
-                                                   const double_list &indoor_in, const double_mat &ut_pos_in, const flag_list &flags,
+                                                   const double_list &indoor_in, const double_mat &ut_pos_in, const double_mat &bs_pos_in, const flag_list &flags,
                                                    const std::unordered_map<std::string, double> &options_in,
                                                    const std::unordered_map<std::string, double> &scenpar, arma::sword seed)
 {
@@ -1398,6 +1441,7 @@ quadriga_lib::layout quadriga_lib::generate_layout(const std::string &type, arma
     }
     const bool per_cell = !flags.has("global");
     const arma::mat ut_pos = qd_ut_pos(ut_pos_in);
+    const arma::mat bs_pos = qd_ut_pos(bs_pos_in, "bs_pos");
     const arma::vec &center_freq = center_freq_in.vec();
     const arma::vec &spacing = spacing_in.vec();
     const arma::vec &grid = grid_in.vec();
@@ -1431,11 +1475,58 @@ quadriga_lib::layout quadriga_lib::generate_layout(const std::string &type, arma
                              options};
     a.spacing.check_size(), a.grid.check_size(), a.area.check_size(), a.bs.check_size();
 
+    // Sites at given positions: the builder writes one site (grid n_x = 0, or 1 x 1 indoors) whose sector rows
+    // qd_place_sites copies to each site; the hexagonal builders get no area, which is then the drop area
+    const bool given_sites = !bs_pos.is_empty();
+    const bool hexagonal = p.build == qd_build_hexagonal;
+    const arma::vec no_value, grid_one = {hexagonal ? 0.0 : 1.0, hexagonal ? qd_nan : 1.0, a.grid.given(2) ? grid[2] : qd_nan};
+    if (given_sites)
+    {
+        if (roads)
+            throw std::invalid_argument("Input 'bs_pos' cannot be used with the road presets.");
+        if (p.build == qd_build_dense_urban)
+            throw std::invalid_argument("Input 'bs_pos' cannot be used with the micro sites of " + by + ", config 3.");
+        for (arma::uword i = 0; i < 2; ++i)
+        {
+            if (a.spacing.given(i))
+                throw std::invalid_argument(a.spacing.what(i) + "cannot be used with 'bs_pos'.");
+            if (a.grid.given(i))
+                throw std::invalid_argument(a.grid.what(i) + "cannot be used with 'bs_pos'.");
+        }
+        if (hexagonal && a.area.given(0) != a.area.given(1))
+            throw std::invalid_argument("Input 'area': 'length' and 'width' must be given together with 'bs_pos'.");
+        if (hexagonal)
+            a.area.unused(2, by);
+    }
+    const qd_geometry_args a_site{{no_value, "spacing", {"d_x", "d_y"}},
+                                  {grid_one, "grid", {"n_x", "n_y", "n_sector"}},
+                                  {hexagonal ? no_value : area, "area", {"length", "width", "height"}},
+                                  {bs, "bs", {"height", "tilt", "azimuth_offset"}},
+                                  ut,
+                                  indoor,
+                                  options};
+
     layout L;
     L.seed = qd_resolve_seed(seed);
     L.center_freq = center_freq;
     qd_build_out out;
-    p.build(p, a, L, out);
+    p.build(p, given_sites ? a_site : a, L, out);
+    if (given_sites) // Drop area: the hall (indoor), 'area' centered at the origin, or the box around the sites + ISD / 2
+    {
+        qd_place_sites(L.tx, bs_pos);
+        L.wrap.reset();
+        if (hexagonal && a.area.given(0))
+        {
+            const double len = a.area.get(0, qd_nan, 0.0, qd_inf, true, false, "finite and > 0");
+            const double wid = a.area.get(1, qd_nan, 0.0, qd_inf, true, false, "finite and > 0");
+            out.bounds = {-0.5 * len, 0.5 * len, -0.5 * wid, 0.5 * wid};
+        }
+        else if (hexagonal)
+        {
+            const double m = 0.5 * p.spacing[0];
+            out.bounds = {bs_pos.row(0).min() - m, bs_pos.row(0).max() + m, bs_pos.row(1).min() - m, bs_pos.row(1).max() + m};
+        }
+    }
     if (roads)
     {
         if (!ut_pos.is_empty())

@@ -2,8 +2,8 @@
 // Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
-// Layouts and the 3GPP channel generators with small sizes: generate_layout (all presets, few UTs, fuzzed tuples and
-// options), drop_terminals, generate_track, set_orientation, sample_track, set_grip and layout::is_valid;
+// Layouts and the 3GPP channel generators with small sizes: generate_layout (all presets, few UTs, fuzzed tuples,
+// options and site positions), drop_terminals, generate_track, set_orientation, sample_track, set_grip and layout::is_valid;
 // get_channels_tr38901 (one site, a few UTs, at most 3 snapshots, few frequencies), get_channels_cdl and
 // get_channels_tdl (with spatial_correlation or a fuzzed correlation matrix)
 
@@ -121,10 +121,17 @@ static void stage_layout(fz::input &in)
     const optmap opt = options(in);
     const bool per_cell = in.ConsumeBool();
     const arma::sword seed = in.ConsumeIntegralInRange<int>(-1, 100);
+    arma::mat bs_pos; // Sites at given positions, sometimes; a NaN z or x now and then
+    if (in.ConsumeIntegralInRange<int>(0, 3) == 0)
+    {
+        bs_pos.set_size(near(in, 3), in.size(3));
+        for (auto &v : bs_pos)
+            v = in.ConsumeIntegralInRange<int>(0, 7) == 0 ? arma::datum::nan : num(in, -200.0, 200.0);
+    }
 
     quadriga_lib::layout L;
     bool ok = false;
-    fz::clean([&] { L = quadriga_lib::generate_layout(type, n_ut, fc, spacing, grid, area, bs, ut, indoor, {}, qdt_flags({{"global", !per_cell}}), opt, {}, seed); ok = true; });
+    fz::clean([&] { L = quadriga_lib::generate_layout(type, n_ut, fc, spacing, grid, area, bs, ut, indoor, {}, bs_pos, qdt_flags({{"global", !per_cell}}), opt, {}, seed); ok = true; });
     if (!ok)
         return;
     fz::clean([&] { L.is_valid(); });
@@ -308,7 +315,7 @@ static void stage_tr38901(fz::input &in)
     arma::umat ci;
     const int omask = in.ConsumeIntegralInRange<int>(0, 7);
     fz::clean([&] { quadriga_lib::get_channels_tr38901(bs, ut, scen, fc, n_ut, in.ConsumeIntegralInRange<int>(0, 100), {}, grid, {}, {},
-                                                       ut_t, ind_t, tg, m, qdt_flags({{"los", f_los}, {"nlos", f_nlos}, {"site", f_site}, {"all", f_all}, {"rays", o == "rays"}, {"rsrp", a == "rsrp"}, {"nolinkgain", lg}, {"uplink", up}, {"oxygen", oxy}, {"wrap", wrap}, {"blockage", blk}, {"selfblock", self}, {"grip", grip}}), o2i, {2e9, bw, (double)n_ray_max}, ut_pos, {}, {},
+                                                       ut_t, ind_t, tg, m, qdt_flags({{"los", f_los}, {"nlos", f_nlos}, {"site", f_site}, {"all", f_all}, {"rays", o == "rays"}, {"rsrp", a == "rsrp"}, {"nolinkgain", lg}, {"uplink", up}, {"oxygen", oxy}, {"wrap", wrap}, {"blockage", blk}, {"selfblock", self}, {"grip", grip}}), o2i, {2e9, bw, (double)n_ray_max}, ut_pos, {}, {}, {},
                                                        (omask & 1) ? &gain : nullptr, (omask & 2) ? &Lo : nullptr, (omask & 4) ? &ci : nullptr); });
 }
 

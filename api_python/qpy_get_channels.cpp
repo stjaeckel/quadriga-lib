@@ -1022,7 +1022,7 @@ Generate the channels of a TR 38.901 scenario in one call
 ```
 chan, gain_dB, layout, chan_ind = quadriga_lib.channel.tr38901( bs_array, ut_array, scenario, \
     center_freq, *, n_ut, seed, spacing, grid, area, bs, ut, indoor, time_grid, method, flags, \
-    o2i_low, anchor, ut_pos, scenpar, config_dirs, stack, strict )
+    o2i_low, anchor, ut_pos, bs_pos, scenpar, config_dirs, stack, strict )
 ```
 
 ## Inputs:
@@ -1052,8 +1052,8 @@ raises an error. [[generate_layout]] takes the same inputs.
   - `n_y`: BSs along y, indoor scenarios only, 1 to 100; InH: 2; InF: 3
   - `n_sector`: sectors per site, 1 to 12, boresights at 30° + k · 360° / `n_sector` (indoor: 0° + …);
     [UMa, UMi, RMa, SMa]: 3; [InH, InF]: 1
-- **`area`** — Size of the hall in m, indoor scenarios only, centered at the origin;
-  `[length, width, height]`; default: None:
+- **`area`** — Size of the hall in m, centered at the origin, indoor scenarios only; with `bs_pos` also outdoors, as
+  the drop area of the random UTs (`length`, `width`); `[length, width, height]`; default: None:
   - `length`: along x; [InH, InF_SL, InF_DH]: 120 m; [InF_DL, InF_SH, InF_HH]: 300 m
   - `width`: along y; InH: 50 m; [InF_SL, InF_DH]: 60 m; [InF_DL, InF_SH, InF_HH]: 150 m
   - `height`: InF only; InF: 10 m
@@ -1102,11 +1102,14 @@ Simulation settings:
     Wide bands need the flag `"rays"`: a tap sums rays of different delays
   - `n_ray_max`: upper limit of the rays per cluster of the `_LB` methods (M_max of TR 38.901 eq. (7.6-8)), 1 to
     1000; default: 100, the only value of the other methods
-- **`ut_pos`** — UTs at given positions in m, in the layout coordinates (BS1 or the hall center at the
-  origin), e.g. a line of positions along a street. They come first (`UT1`, `UT2`, … in column order), followed by the
-  `n_ut` random UTs; with `n_ut` = 0 there are only these. `ut` sets their speed, orientation and direction of
-  movement; a NaN z gets the usual UT height (Notes); a UT within 1e-4 m of a site or of a wrap image raises an error;
-  `(3, n_pos)` or `(3,)`; default: None
+- **`ut_pos`** — UTs at given positions in m, in the layout coordinates (BS1 or the hall center at the origin, or
+  those of `bs_pos`), e.g. a line of positions along a street. They come first (`UT1`, `UT2`, … in column order),
+  followed by the `n_ut` random UTs; with `n_ut` = 0 there are only these. `ut` sets their speed, orientation and
+  direction of movement; a NaN z gets the usual UT height (Notes); a UT within 1e-4 m of a site or of a wrap image
+  raises an error; `(3, n_pos)` or `(3,)`; default: None
+- **`bs_pos`** — BS sites at given positions in m, instead of the grid of the scenario, e.g. measured sites or APs in
+  a room; a NaN z gets the BS height; names, drop area and errors: Notes of [[generate_layout]]; `(3, n_site)` or
+  `(3,)`; default: None
 - **`scenpar`** — Dict of overrides of scenario parameters at all BS nodes, as in [[generate_layout]]; e.g. with
   the flag `"los"`, `{"GR_enabled": 1, "NumClusters": 1, "SF_sigma": 0}` gives the LOS path and its ground
   reflection without shadow fading. The reflection is in the channels and the RSRP, not in the coupling gain;
@@ -1177,6 +1180,12 @@ chan, gain_dB, layout, chan_ind = qd.channel.tr38901( bs, ut, "UMa", 3.5e9, n_ut
 hh = qd.arrayant.generate_antenna( "3GPP-UT", center_freq=7e9, locations=[1, 7, 3, 5] )
 chan, gain_dB, layout, chan_ind = qd.channel.tr38901( bs, hh, "UMi", 7e9, n_ut=10, seed=1,
                                                       flags=["grip", "blockage", "selfblock", "rsrp"] )
+
+# Two APs at given positions in a room of 20 x 10 m, 4 UTs, channels to both APs
+ap = np.array([[-5.0, 5.0], [-4.0, -4.0], [np.nan, np.nan]])
+sta = np.array([[-9.0, -9.0, 9.0, 9.0], [-2.0, 0.0, -2.0, 0.0], [np.nan] * 4])
+chan, gain_dB, layout, chan_ind = qd.channel.tr38901( bs, ut, "InH_Mixed", 3.5e9, n_ut=0, seed=1,
+                                                      area=[20, 10], ut_pos=sta, bs_pos=ap, flags="all" )
 ```
 
 ## Notes:
@@ -1189,7 +1198,7 @@ chan, gain_dB, layout, chan_ind = qd.channel.tr38901( bs, hh, "UMi", 7e9, n_ut=1
   |  | rays | Returns every ray as a path with its angles and path gain, instead of taps that sum the rays of a cluster. |  |
   |  | uplink | Returns the uplink, with the UT as Tx (Notes). |  |
   | Drop and link states | global | Drops `n_ut` UTs in total, uniformly over all cells, instead of `n_ut` in each cell. |  |
-  |  | wrap | Uses the wrap-around images of the sites, as the TR 38.901 calibration does; without it, each link uses the real site. No effect for InH and InF. |  |
+  |  | wrap | Uses the wrap-around images of the sites, as the TR 38.901 calibration does; without it, each link uses the real site. No effect for InH and InF; not with `bs_pos`. |  |
   |  | los | Sets all links to LOS, also those of UTs in buildings and to other sectors, which can change the serving sector. Without `"los"` and `"nlos"`, the LOS probability of the scenario decides. |  |
   |  | nlos | Sets all links to NLOS; not together with `"los"`, and not for `"InF_HH"`, which is always LOS. |  |
   | Serving sector | rsrp | Chooses the serving sector by the RSRP of the rays instead of the coupling gain (Notes). |  |
@@ -1274,6 +1283,7 @@ py::tuple get_channels_tr38901(const py::handle &bs_array,
                                const double o2i_low,
                                py::handle anchor,
                                py::handle ut_pos,
+                               py::handle bs_pos,
                                py::handle scenpar,
                                py::handle config_dirs,
                                py::handle stack,
@@ -1300,6 +1310,7 @@ py::tuple get_channels_tr38901(const py::handle &bs_array,
     const auto vec = [](py::handle h) { return qd_python_numpy2arma_Col<double>(h, true); };
     const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
     const auto ut_pos_a = qd_python_numpy2arma_Mat<double>(ut_pos, true);
+    const auto bs_pos_a = qd_python_numpy2arma_Mat<double>(bs_pos, true);
     const auto scenpar_m = qd_python_dict2scenpar(scenpar, "scenpar");
     const auto config_dirs_v = qd_pl_config_dirs(config_dirs);
     const bool stack_b = qd_python_flag(stack, false, "stack");
@@ -1309,7 +1320,7 @@ py::tuple get_channels_tr38901(const py::handle &bs_array,
     arma::umat chan_ind;
     const auto chan = quadriga_lib::get_channels_tr38901(bs_a, ut_a, scenario, center_freq.is_none() ? arma::vec{3.5e9} : vec(center_freq), n_ut, (arma::sword)seed, vec(spacing),
                                                          vec(grid), vec(area), vec(bs), vec(ut), vec(indoor), vec(time_grid), method, flags_l, o2i_low, vec(anchor),
-                                                         ut_pos_a, scenpar_m, config_dirs_v, &gain_dB, &lay, &chan_ind);
+                                                         ut_pos_a, bs_pos_a, scenpar_m, config_dirs_v, &gain_dB, &lay, &chan_ind);
     return py::make_tuple(qd_python_channel2list(chan, false, stack_b), qd_python_copy2numpy(&gain_dB), qd_python_layout2dict(lay),
                           qd_python_copy2numpy<arma::uword, py::ssize_t>(&chan_ind));
 }

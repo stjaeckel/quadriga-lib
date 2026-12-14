@@ -41,7 +41,7 @@ end
 
 %% The layout tuples reach generate_layout: ISD 200 m, one sector, BS at 30 m, UTs outdoors at 1.8 m
 [ ~, gt, Lt ] = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 3, 5, 200, [0, NaN, 1], [], 30, 1.8, 0 );
-L = quadriga_lib.generate_layout( 'UMa', 3, 3.5e9, 200, [0, NaN, 1], [], 30, 1.8, 0, [], [], [], [], 5 );
+L = quadriga_lib.generate_layout( 'UMa', 3, 3.5e9, 200, [0, NaN, 1], [], 30, 1.8, 0, [], [], [], [], [], 5 );
 assertEqual( size( gt ), [ 3, 1 ] );
 assertEqual( Lt.tx.pos, L.tx.pos );
 assertEqual( Lt.rx.pos, L.rx.pos );
@@ -71,7 +71,7 @@ assertTrue( any( abs( gd(:) - gl(:) ) > 1e-6 ) );                               
 [ ~, o0 ] = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 1, 5, [], 0, [], [], [], 1, [], '', [], 0 );   % input 16
 [ ~, o1 ] = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 1, 5, [], 0, [], [], [], 1, [], '', [], 1 );
 assertTrue( all( o1(:) > o0(:) ) );                                             % the low-loss building model at all UTs
-f = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 1, 5, [], 0, [], [], [], [], [], '', {'uplink', 'wrap'}, [], [], [], [], {} );
+f = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 1, 5, [], 0, [], [], [], [], [], '', {'uplink', 'wrap'}, [], [], [], [], [], {} );
 [ s, ~, ~, is ] = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 1, 5, [], 0, [], [], [], [], [], '', 'site' );
 assertEqual( size( s ), [ 1, 9 ] );                                             % 3 sectors of the serving site per UT
 assertEqual( is(2, :), uint64( [ 1, 1, 1, 2, 2, 2, 3, 3, 3 ] ) );
@@ -160,9 +160,17 @@ assertTrue( isequaln( ans, chan ) );
 
 %% scenpar (input 20): the LOS path and its ground reflection at all BS nodes
 P = [ 100, 300; 0, 0; 1.5, 1.5 ];
-[ cr, ~, Lr ] = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 0, 1, [], 0, [], [], [], 0, [], '', { 'los', 'rays' }, [], [], P, struct( 'GR_enabled', 1, 'NumClusters', 1 ) );
+[ cr, ~, Lr ] = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 0, 1, [], 0, [], [], [], 0, [], '', { 'los', 'rays' }, [], [], P, [], struct( 'GR_enabled', 1, 'NumClusters', 1 ) );
 assertEqual( size( cr(1).coeff, 3 ), 2 );
 assertEqual( Lr.tx.scenpar_override.GR_enabled, ones( size( Lr.tx.pos, 2 ), 1 ) );
+
+%% bs_pos (input 19): two given sites, channels to all 6 sectors; 'wrap' throws
+S = [ 0, 400; 0, 100; NaN, 30 ];
+[ cb, gb, Lb ] = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 1, 3, [], [], [], [], [], [], [], '', 'all', [], [], [], S );
+assertEqual( size( gb ), [ 6, 6 ] );
+assertEqual( numel( cb ), 36 );
+assertEqual( Lb.tx.pos(3, 4), 30 );
+assert_throws( @() quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 1, 3, [], [], [], [], [], [], [], '', 'wrap', [], [], [], S ), 'Flag ''wrap'' cannot be used with ''bs_pos''' );   % C++
 
 %% Type handling: single frequency, int32 counts
 k = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', single( 3.5e9 ), int32( 2 ), 7, [], int32( 0 ) );
@@ -171,13 +179,13 @@ assertEqual( size( k ), [ 1, 6 ] );
 %% Errors
 assert_throws( @() quadriga_lib.get_channels_tr38901( bs, ut ), 'Wrong number of input arguments.' );
 assert_throws( @() quadriga_lib.get_channels_tr38901( bs, ut, '38.901_UMa' ), 'Input ''scenario'' must be ''UMa'', ' );   % C++, short names only
-assert_throws( @() quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 1, 1, [], 0, [], [], [], [], [], '', [], NaN, [], [], [], {}, 1 ), 'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 1, 1, [], 0, [], [], [], [], [], '', [], NaN, [], [], [], [], {}, 1 ), 'Wrong number of input arguments.' );
 assert_throws( @() call( [ true, false ] ), 'Input ''flags'' must be a char array, a string or a cell array of strings.' );
 assert_throws( @() call( 'y' ), 'Input ''flags'' has the unknown flag ''y''; allowed: ''site'', ''all'', ''los'', ''nlos'', ''rays'', ''rsrp'', ''nolinkgain'', ''uplink'', ''oxygen'', ''wrap'', ''sns'', ''nearfield'', ''blockage'', ''selfblock'', ''grip'', ''global''.' );   % C++
 assert_throws( @() call( [], 2 ), 'Input ''o2i_low'' must be in [0, 1], or NaN.' );                                    % C++, input 16
 assert_throws( @() call( [], NaN, [ NaN, 4e8 ] ), 'Input ''anchor'': entry ''bandwidth'' applies to the methods' );   % C++, input 17
-assert_throws( @() call( [], NaN, [], [], [], 5 ), 'Input ''config_dirs'' must be a cell array of strings.' );         % input 20
-assert_throws( @() call( [], NaN, [], [], struct( 'Foo', 1 ) ), 'Input ''scenpar'': ''Foo'' is not a scenario parameter.' );   % C++, input 19
+assert_throws( @() call( [], NaN, [], [], [], [], 5 ), 'Input ''config_dirs'' must be a cell array of strings.' );     % input 21
+assert_throws( @() call( [], NaN, [], [], [], struct( 'Foo', 1 ) ), 'Input ''scenpar'': ''Foo'' is not a scenario parameter.' );   % C++, input 20
 assert_throws( @() out5( bs, ut, 'UMa' ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 0, 1, [], 0, [], [], [], [], [], '', [], [], [], [ 1; 2 ] ), ...
     'Input ''ut_pos'' must have 3 rows (x, y, z), but has 2.' );                                                      % C++, input 19

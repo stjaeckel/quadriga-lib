@@ -49,6 +49,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_tr38901(
     double o2i_low = NAN,
     const double_list &anchor = {},
     const double_mat &ut_pos = {},
+    const double_mat &bs_pos = {},
     const std::unordered_map<std::string, double> &scenpar = {},
     const std::vector<std::string> &config_dirs = {},
     arma::mat *gain_dB = nullptr,
@@ -83,8 +84,8 @@ throws. [[generate_layout]] takes the same inputs.
   - `n_y`: BSs along y, indoor scenarios only, 1 to 100; InH: 2; InF: 3
   - `n_sector`: sectors per site, 1 to 12, boresights at 30° + k · 360° / `n_sector` (indoor: 0° + …);
     [UMa, UMi, RMa, SMa]: 3; [InH, InF]: 1
-- **`area`** *(optional)* — Size of the hall in m, indoor scenarios only, centered at the origin;
-  `[length, width, height]`:
+- **`area`** *(optional)* — Size of the hall in m, centered at the origin, indoor scenarios only; with `bs_pos` also
+  outdoors, as the drop area of the random UTs (`length`, `width`); `[length, width, height]`:
   - `length`: along x; [InH, InF_SL, InF_DH]: 120 m; [InF_DL, InF_SH, InF_HH]: 300 m
   - `width`: along y; InH: 50 m; [InF_SL, InF_DH]: 60 m; [InF_DL, InF_SH, InF_HH]: 150 m
   - `height`: InF only; InF: 10 m
@@ -132,10 +133,13 @@ Simulation settings:
   - `n_ray_max`: upper limit of the rays per cluster of the `_LB` methods (M_max of TR 38.901 eq. (7.6-8)), 1 to
     1000; default: 100, the only value of the other methods
 - **`ut_pos`** *(optional)* — UTs at given positions in m, in the layout coordinates (BS1 or the hall center at the
-  origin), e.g. a line of positions along a street. They come first (`UT1`, `UT2`, … in column order), followed by the
-  `n_ut` random UTs; with `n_ut` = 0 there are only these. `ut` sets their speed, orientation and direction of
-  movement; a NaN z gets the usual UT height (Notes); a UT within 1e-4 m of a site or of a wrap image throws;
-  `[3, n_pos]`
+  origin, or those of `bs_pos`), e.g. a line of positions along a street. They come first (`UT1`, `UT2`, … in column
+  order), followed by the `n_ut` random UTs; with `n_ut` = 0 there are only these. `ut` sets their speed, orientation
+  and direction of movement; a NaN z gets the usual UT height (Notes); a UT within 1e-4 m of a site or of a wrap image
+  throws; `[3, n_pos]`
+- **`bs_pos`** *(optional)* — BS sites at given positions in m, instead of the grid of the scenario, e.g. measured
+  sites or APs in a room; a NaN z gets the BS height; names, drop area and errors: Notes of [[generate_layout]];
+  `[3, n_site]`
 - **`scenpar`** *(optional)* — Overrides of scenario parameters at all BS nodes, as in [[generate_layout]]; e.g. with
   the flag `"los"`, `{{"GR_enabled", 1.0}, {"NumClusters", 1.0}, {"SF_sigma", 0.0}}` gives the LOS path and its ground
   reflection without shadow fading. The reflection is in the channels and the RSRP, not in the coupling gain
@@ -194,17 +198,23 @@ auto c3 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", 3.5e9, 0, 1, {},
                                              {NAN, NAN, 5.0 / 3.6, NAN, NAN, NAN, 0.0}, {0.0}, 1.0, "",
                                              {}, NAN, {}, P);
 
-// The LOS path and its ground reflection (TR 38.901 clause 7.6.8), no shadow fading (input 19, scenpar)
+// The LOS path and its ground reflection (TR 38.901 clause 7.6.8), no shadow fading (input 20, scenpar)
 const std::unordered_map<std::string, double> sp = {{"GR_enabled", 1.0}, {"NumClusters", 1.0},
                                                      {"SF_sigma", 0.0}};
 auto c4 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", 3.5e9, 0, 1, {}, 0, {}, {}, {},
-                                             {0.0}, {}, "", "los", NAN, {}, P, sp);
+                                             {0.0}, {}, "", "los", NAN, {}, P, {}, sp);
 
 // Handheld UTs with grips, blockers and self-blocking, serving sector by RSRP (TR 38.901 clause 7.6.4.1)
 const auto hh = quadriga_lib::generate_antenna<double>("3GPP-UT", 10.0, 7.0e9, {}, {}, {}, {}, {}, {},
                                                        {}, {1, 7, 3, 5});
 auto c5 = quadriga_lib::get_channels_tr38901({bs}, {hh}, "UMi", 7.0e9, 10, 1, {}, {}, {}, {}, {}, {}, {},
                                              "", {"grip", "blockage", "selfblock", "rsrp"});
+
+// Two APs at given positions in a room of 20 x 10 m, 4 UTs, channels to both APs (input 19, bs_pos)
+const arma::mat AP = {{-5.0, 5.0}, {-4.0, -4.0}, {NAN, NAN}};
+const arma::mat STA = {{-9.0, -9.0, 9.0, 9.0}, {-2.0, 0.0, -2.0, 0.0}, {NAN, NAN, NAN, NAN}};
+auto c6 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "InH_Mixed", 3.5e9, 0, 1, {}, {},
+                                             {20.0, 10.0}, {}, {}, {}, {}, "", "all", NAN, {}, STA, AP);
 ```
 
 ## Notes:
@@ -217,7 +227,7 @@ auto c5 = quadriga_lib::get_channels_tr38901({bs}, {hh}, "UMi", 7.0e9, 10, 1, {}
   |  | rays | Returns every ray as a path with its angles and path gain, instead of taps that sum the rays of a cluster. |  |
   |  | uplink | Returns the uplink, with the UT as Tx (Notes). |  |
   | Drop and link states | global | Drops `n_ut` UTs in total, uniformly over all cells, instead of `n_ut` in each cell. |  |
-  |  | wrap | Uses the wrap-around images of the sites, as the TR 38.901 calibration does; without it, each link uses the real site. No effect for InH and InF. |  |
+  |  | wrap | Uses the wrap-around images of the sites, as the TR 38.901 calibration does; without it, each link uses the real site. No effect for InH and InF; not with `bs_pos`. |  |
   |  | los | Sets all links to LOS, also those of UTs in buildings and to other sectors, which can change the serving sector. Without `"los"` and `"nlos"`, the LOS probability of the scenario decides. |  |
   |  | nlos | Sets all links to NLOS; not together with `"los"`, and not for `"InF_HH"`, which is always LOS. |  |
   | Serving sector | rsrp | Chooses the serving sector by the RSRP of the rays instead of the coupling gain (Notes). |  |
@@ -289,7 +299,7 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
     const std::vector<arrayant<double>> &bs_array, const std::vector<arrayant<double>> &ut_array, const std::string &scenario, const double_list &center_freq_in,
     arma::uword n_ut, arma::sword seed, const double_list &spacing_in, const double_list &grid_in, const double_list &area_in, const double_list &bs_in,
     const double_list &ut_in, const double_list &indoor_in, const double_list &time_grid_in, const std::string &method, const flag_list &flags, double o2i_low,
-    const double_list &anchor_in, const double_mat &ut_pos_in, const std::unordered_map<std::string, double> &scenpar,
+    const double_list &anchor_in, const double_mat &ut_pos_in, const double_mat &bs_pos_in, const std::unordered_map<std::string, double> &scenpar,
     const std::vector<std::string> &config_dirs, arma::mat *gain_dB, layout *layout_out, arma::umat *chan_ind)
 {
     const arma::vec &anchor = anchor_in.vec();
@@ -343,7 +353,9 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
     if (scenario == "InF_HH" && nlos)
         throw std::invalid_argument("Input 'flags' cannot have 'nlos' for 'InF_HH', which is always LOS.");
 
-    layout L = generate_layout(scenario, n_ut, center_freq, spacing, grid, area, bs, ut, indoor, ut_pos_in, global ? flag_list("global") : flag_list(), {}, scenpar,
+    if (wrap && !bs_pos_in.view<double>(true).is_empty())
+        throw std::invalid_argument("Flag 'wrap' cannot be used with 'bs_pos': given sites have no wrap-around.");
+    layout L = generate_layout(scenario, n_ut, center_freq, spacing, grid, area, bs, ut, indoor, ut_pos_in, bs_pos_in, global ? flag_list("global") : flag_list(), {}, scenpar,
                                seed);
     if (!wrap) // The drop is in the wrapped cluster, the links use the real sites
         L.wrap.reset();

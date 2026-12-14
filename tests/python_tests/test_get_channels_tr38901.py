@@ -205,6 +205,16 @@ class test_case(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Input 'ut_pos': the UT of column 0 is at the position of site 'BS1'"):  # no link
             quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", n_ut=0, grid=[0], ut_pos=[0.0, 0.0, 25.0])
 
+    def test_bs_pos(self):
+        # Two given sites: 6 BS sectors, channels to all of them; "wrap" raises an error
+        S = np.array([[0.0, 400.0], [0.0, 100.0], [np.nan, 30.0]])
+        chan, gain_dB, layout, chan_ind = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", 3.5e9, n_ut=1, seed=3, bs_pos=S, flags="all")
+        self.assertEqual(gain_dB.shape, (6, 6))
+        self.assertEqual(len(chan), 36)
+        self.assertEqual(layout["tx"]["pos"][2, 3], 30.0)
+        with self.assertRaisesRegex(ValueError, "Flag 'wrap' cannot be used with 'bs_pos'"):
+            quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", n_ut=1, bs_pos=S, flags="wrap")
+
     def test_scenpar(self):
         # Overrides at all BS nodes: one cluster (the LOS path) and the ground reflection give 2 paths per channel; the
         # layout keeps them
