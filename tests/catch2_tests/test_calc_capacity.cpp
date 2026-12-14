@@ -4,13 +4,14 @@
 
 // Verification suite for quadriga_lib::calc_capacity (equal power, water-filling, DPC and the linear precoders).
 //
-// Pins down: the SNR conventions (fixed SNR on channels normalized per Rx node and snapshot, actual SNR from the Tx
-// power, the bandwidth and the noise figure), the factor 1/n_tx of equal power, the side of the channel matrix, water-
-// filling, the interference of other Tx nodes (isotropic, interference-aware and "blind"), the slices and groups of
-// the five-row channel index, the two overloads and both precisions, parallel and serial runs, and the input validation;
-// DPC: the sum capacity, the shares in the encoding order, "blind" (BC covariances) and "steered" (the interferer's
-// DPC covariance); MRT, ZF and RZF: the precoders, the power per stream, joint decoding of the streams of an Rx node,
-// ZF that cannot zero-force (NaN), users with a zero channel, "steered" with the precoder covariance.
+// Pins down: the SNR conventions (fixed SNR on the channels as given or, with "normalize", normalized per Rx node and
+// snapshot, actual SNR from the Tx power, the bandwidth and the noise figure), the factor 1/n_tx of equal power, the
+// side of the channel matrix, water-filling, the interference of other Tx nodes (isotropic, interference-aware and
+// "blind"), the slices and groups of the five-row channel index, the two overloads and both precisions, parallel and
+// serial runs, and the input validation; DPC: the sum capacity, the shares in the encoding order, "blind" (BC
+// covariances) and "steered" (the interferer's DPC covariance); MRT, ZF and RZF: the precoders, the power per stream,
+// joint decoding of the streams of an Rx node, ZF that cannot zero-force (NaN), users with a zero channel, "steered"
+// with the precoder covariance.
 // Oracles, independent of the function:
 //  - one-path (frequency-flat) channels, so that the normalization over the carriers is the plain mean of |h|^2
 //  - SISO: log2(1 + rho |h|^2 / (1 + sum rho' |g|^2)); orthogonal rows or columns (DFT): min(n_r, n_t) streams of
@@ -241,10 +242,11 @@ TEST_CASE("calc_capacity - SISO capacity with a fixed and the actual SNR")
             CHECK(cap_close(r, ref, 1e-10));
     };
 
-    // Fixed SNR: the channel is normalized to unit gain, rho = 10 dB by default
-    check_all(cap_rate(ch, 3, B, {}, {}, {}, {}), std::log2(11.0));
-    check_all(cap_rate(ch, 3, B, {}, {}, {7.0}, {}), std::log2(1.0 + std::pow(10.0, 0.7)));
-    check_all(quadriga_lib::calc_capacity(cap_hm(ch, 3), NAN, {"waterfill"}, {}, {7.0}), std::log2(1.0 + std::pow(10.0, 0.7)));
+    // Fixed SNR with "normalize": the channel is normalized to unit gain, rho = 10 dB by default
+    check_all(cap_rate(ch, 3, B, "normalize", {}, {}, {}), std::log2(11.0));
+    check_all(cap_rate(ch, 3, B, "normalize", {}, {7.0}, {}), std::log2(1.0 + std::pow(10.0, 0.7)));
+    check_all(quadriga_lib::calc_capacity(cap_hm(ch, 3), NAN, {"waterfill", "normalize"}, {}, {7.0}),
+              std::log2(1.0 + std::pow(10.0, 0.7)));
 
     // Actual SNR: rho |h|^2 with the noise of the bandwidth and the noise figure
     check_all(cap_rate(ch, 3, B, {}, {}, {}, {20.0}), std::log2(1.0 + cap_rho(20.0, B, 9.0) * std::norm(h)));
@@ -279,18 +281,18 @@ TEST_CASE("calc_capacity - equal power and water-filling on orthogonal and rank-
 
 TEST_CASE("calc_capacity - water-filling over two streams in closed form")
 {
-    // H = diag(1, 0.5) with phases: mean |h|^2 = 1.25 / 4, normalized stream gains 3.2 and 0.8
+    // H = diag(1, 0.5) with phases: stream gains 1 and 0.25
     arma::cx_mat H(2, 2, arma::fill::zeros);
     H(0, 0) = std::polar(1.0, 0.4), H(1, 1) = std::polar(0.5, -1.2);
     const std::vector<chan_t> ch = {cap_flat({H})};
     double p1, p2;
-    for (const double snr : {10.0, -5.0}) // Both streams active; one stream only (rho < 1/0.8 - 1/3.2)
+    for (const double snr : {10.0, -5.0}) // Both streams active; one stream only (rho < 1/0.25 - 1/1)
     {
         const double rho = std::pow(10.0, snr / 10.0);
-        const double wf = cap_wf2(3.2, 0.8, rho, p1, p2);
+        const double wf = cap_wf2(1.0, 0.25, rho, p1, p2);
         CHECK((p2 > 0.0) == (snr > 0.0));
         CHECK(cap_close(cap_rate(ch, 1, 1e6, {"waterfill"}, {}, {snr}, {})(0, 0, 0), wf, 1e-10));
-        const double eq = std::log2(1.0 + rho * 3.2 / 2.0) + std::log2(1.0 + rho * 0.8 / 2.0);
+        const double eq = std::log2(1.0 + rho / 2.0) + std::log2(1.0 + rho * 0.25 / 2.0);
         CHECK(cap_close(cap_rate(ch, 1, 1e6, {}, {}, {snr}, {})(0, 0, 0), eq, 1e-10));
     }
 
@@ -306,16 +308,47 @@ TEST_CASE("calc_capacity - water-filling over two streams in closed form")
     }
 }
 
-TEST_CASE("calc_capacity - a fixed SNR normalizes per Rx node and snapshot")
+TEST_CASE("calc_capacity - a fixed SNR applies to the channels as given")
 {
-    // The power of the channel changes over the snapshots; with a fixed SNR, the rate does not
+    // rho = 10 at 10 dB on the channels as given; "normalize" divides them by the RMS gain of the serving channel
+    using hm_t = std::vector<std::vector<arma::cx_cube>>;
+    auto rate = [](const std::vector<arma::cx_mat> &H, const quadriga_lib::flag_list &f)
+    { return quadriga_lib::calc_capacity(hm_t{cap_flat_h(H, 1)}, NAN, f, {}, {10.0}); };
+    arma::cx_mat ones(2, 2);
+    ones.fill(cx(1.0, 0.0));
+    const arma::cx_mat eye = arma::eye<arma::cx_mat>(2, 2); // Mean |h|^2 = 0.5
+    CHECK(cap_close(rate({ones}, {})(0, 0, 0), std::log2(21.0), 1e-10));
+    CHECK(cap_close(rate({eye}, {})(0, 0, 0), 2.0 * std::log2(6.0), 1e-10));
+    CHECK(cap_close(rate({ones}, "normalize")(0, 0, 0), std::log2(21.0), 1e-10));
+    CHECK(cap_close(rate({eye}, "normalize")(0, 0, 0), 2.0 * std::log2(11.0), 1e-10));
+
+    // IID Rayleigh, 4000 draws: Telatar's ergodic capacities at 10 dB, 2.907 (1x1) and 5.55 (2x2), within the Monte
+    // Carlo spread (about 0.03); with "normalize", each 1x1 draw gives the AWGN value log2(11)
+    std::mt19937 gen(5);
+    for (const arma::uword n : {1, 2})
+    {
+        std::vector<arma::cx_mat> H;
+        for (int i = 0; i < 4000; ++i)
+            H.push_back(cap_rand(n, n, gen, std::sqrt(0.5)));
+        const arma::cube r = rate(H, {});
+        REQUIRE(r.n_cols == 4000);
+        CHECK(std::abs(arma::mean(arma::vectorise(r)) - (n == 1 ? 2.907 : 5.55)) < (n == 1 ? 0.05 : 0.08));
+        if (n == 1)
+            CHECK(arma::approx_equal(rate(H, "normalize"), arma::cube(1, 4000, 1, arma::fill::value(std::log2(11.0))),
+                                     "absdiff", 1e-10));
+    }
+}
+
+TEST_CASE("calc_capacity - \"normalize\" normalizes per Rx node and snapshot")
+{
+    // The power of the channel changes over the snapshots; with "normalize", the rate does not
     const arma::cx_mat H0 = {{cx(0.9, 0.2), cx(-0.3, 0.5)}, {cx(0.1, -0.7), cx(0.6, 0.4)}};
     const std::vector<double> g = {1.0, 0.01, 30.0};
     std::vector<arma::cx_mat> Hs;
     for (double x : g)
         Hs.push_back(x * H0);
-    const arma::cube one = cap_rate({cap_flat({H0})}, 1, 1e6, {"waterfill"}, {}, {}, {});
-    const arma::cube three = cap_rate({cap_flat(Hs)}, 1, 1e6, {"waterfill"}, {}, {}, {});
+    const arma::cube one = cap_rate({cap_flat({H0})}, 1, 1e6, {"waterfill", "normalize"}, {}, {}, {});
+    const arma::cube three = cap_rate({cap_flat(Hs)}, 1, 1e6, {"waterfill", "normalize"}, {}, {}, {});
     REQUIRE(three.n_cols == 3);
     for (arma::uword s = 0; s < 3; ++s)
         CHECK(cap_close(three(0, s, 0), one(0, 0, 0), 1e-10));
@@ -326,19 +359,21 @@ TEST_CASE("calc_capacity - a fixed SNR normalizes per Rx node and snapshot")
     std::vector<arma::cx_mat> hs, gs;
     for (double x : g)
         hs.push_back(cap_scalar(x * h0)), gs.push_back(cap_scalar(gi));
-    const arma::cube r = cap_rate({cap_flat(hs), cap_flat(gs)}, 2, 1e6, {}, cap_ind_two(), {10.0}, {});
+    const arma::cube r = cap_rate({cap_flat(hs), cap_flat(gs)}, 2, 1e6, "normalize", cap_ind_two(), {10.0}, {});
     REQUIRE(r.n_slices == 1);
     for (arma::uword s = 0; s < 3; ++s)
         CHECK(cap_close(r(1, s, 0), std::log2(1.0 + 10.0 / (1.0 + 10.0 * std::norm(gi) / (g[s] * g[s]))), 1e-10));
 
-    // Scaling all channels by 10: no change with a fixed SNR, the same as 20 dB more Tx power in actual mode
+    // Scaling all channels by 10: no change with "normalize", the same as 20 dB more Tx power in actual mode
     const std::vector<chan_t> c1 = {cap_flat({cap_H23()}), cap_flat({cap_G22()})};
     const std::vector<chan_t> c10 = {cap_flat({10.0 * cap_H23()}), cap_flat({10.0 * cap_G22()})};
     for (const std::string mode : {"", "waterfill"})
     {
         const quadriga_lib::flag_list f = mode.empty() ? quadriga_lib::flag_list() : quadriga_lib::flag_list(mode);
-        const double fixed = cap_rate(c1, 1, 1e6, f, cap_ind_two(), {5.0}, {})(0, 0, 0);
-        CHECK(cap_close(cap_rate(c10, 1, 1e6, f, cap_ind_two(), {5.0}, {})(0, 0, 0), fixed, 1e-10));
+        const quadriga_lib::flag_list fn = mode.empty() ? quadriga_lib::flag_list("normalize")
+                                                        : quadriga_lib::flag_list({mode, "normalize"});
+        const double fixed = cap_rate(c1, 1, 1e6, fn, cap_ind_two(), {5.0}, {})(0, 0, 0);
+        CHECK(cap_close(cap_rate(c10, 1, 1e6, fn, cap_ind_two(), {5.0}, {})(0, 0, 0), fixed, 1e-10));
         const double act = cap_rate(c1, 1, 1e6, f, cap_ind_two(), {}, {40.0, 37.0})(0, 0, 0);
         CHECK(cap_close(cap_rate(c10, 1, 1e6, f, cap_ind_two(), {}, {20.0, 17.0})(0, 0, 0), act, 1e-10));
         CHECK(act > 1.0);
@@ -508,9 +543,11 @@ TEST_CASE("calc_capacity - zero, -Inf and NaN cases")
     const arma::cx_mat h = cap_scalar(cx(1e-6, 0.5e-6)), z = cap_scalar(cx(0.0, 0.0));
     const arma::cx_mat n = cap_scalar(cx(nan_cap, 0.0));
 
-    // A zero serving channel gives the rate 0 with a fixed SNR (no normalization possible) and in actual mode
+    // A zero serving channel gives the rate 0 with a fixed SNR, also with "normalize" (no normalization possible), and
+    // in actual mode
     std::vector<chan_t> ch = {cap_flat({z, h}), cap_flat({h, h}), cap_flat({h, h}), cap_flat({h, h})};
-    arma::cube r = quadriga_lib::calc_capacity(ch, {0.0}, 1e6, {"waterfill"}, ind);
+    CHECK(quadriga_lib::calc_capacity(ch, {0.0}, 1e6, {"waterfill"}, ind)(0, 0, 0) == 0.0);
+    arma::cube r = quadriga_lib::calc_capacity(ch, {0.0}, 1e6, {"waterfill", "normalize"}, ind);
     CHECK(r(0, 0, 0) == 0.0);
     CHECK(cap_close(r(0, 1, 0), std::log2(1.0 + 10.0 / 11.0), 1e-10));
     r = quadriga_lib::calc_capacity(ch, {0.0}, 1e6, {}, ind, {}, {20.0});
@@ -632,7 +669,10 @@ TEST_CASE("calc_capacity - both overloads and both precisions agree")
         {
             const quadriga_lib::double_list snr = actual ? quadriga_lib::double_list() : quadriga_lib::double_list(3.0);
             const quadriga_lib::double_list P = actual ? quadriga_lib::double_list(40.0) : quadriga_lib::double_list();
-            const quadriga_lib::flag_list f(m);
+            std::vector<std::string> mn = m; // Channels with link gain: "normalize" with a fixed SNR
+            if (!actual)
+                mn.push_back("normalize");
+            const quadriga_lib::flag_list f(mn);
             const arma::cube a = quadriga_lib::calc_capacity(ch, grid, B, f, ind, snr, P);
             const arma::cube b = quadriga_lib::calc_capacity(hm, B, f, ind, snr, P);
             const arma::fcube af = quadriga_lib::calc_capacity(chf, grid, B, f, ind, snr, P);
@@ -735,7 +775,7 @@ TEST_CASE("calc_capacity - input validation")
         CHECK_NOTHROW(calc_capacity(ch, {0.0}, 1e6, {"waterfill", "blind", "steered"}, ind, {3.0}));
         CHECK_NOTHROW(calc_capacity(ch, {0.0}, 1e6, {"dpc", "blind", "steered"}, ind, {3.0}));
         for (const char *m : {"mrt", "zf", "rzf"})
-            CHECK_NOTHROW(calc_capacity(hm, 1e6, {m, "blind", "steered"}, ind, {3.0}));
+            CHECK_NOTHROW(calc_capacity(hm, 1e6, {m, "blind", "steered", "normalize"}, ind, {3.0}));
         CHECK_NOTHROW(calc_capacity(hm, NAN, {}, ind, {-inf_cap}));
         CHECK_NOTHROW(calc_capacity(hm, 1e6, {}, ind, {}, {20.0, -inf_cap}, -3.0));
         CHECK_NOTHROW(calc_capacity(ch, {0.0}, 0.0, {}, {}, {}));
@@ -755,6 +795,8 @@ TEST_CASE("calc_capacity - input validation")
     {
         CHECK_THROWS_MATCHES(calc_capacity(hm, 1e6, {}, {}, {10.0}, {20.0}), std::invalid_argument,
                              Message("Inputs 'snr_dB' and 'tx_power_dBm' cannot be given together."));
+        CHECK_THROWS_MATCHES(calc_capacity(hm, 1e6, {"normalize"}, {}, {}, {20.0}), std::invalid_argument,
+                             Message("Flag 'normalize' needs a fixed SNR; it cannot be used with 'tx_power_dBm'."));
         CHECK_THROWS_MATCHES(calc_capacity(hm, 1e6, {}, {}, {10.0, 12.0}), std::invalid_argument,
                              Message("Input 'snr_dB' must have one value."));
         for (const double x : {nan_cap, inf_cap})
@@ -977,14 +1019,14 @@ TEST_CASE("calc_capacity - DPC lies between single-user and cooperative water-fi
 
 TEST_CASE("calc_capacity - DPC of an overloaded group against a reference run")
 {
-    // 16 Rx nodes with 2 antennas at 4 Tx antennas at 10 dB (cap_overloaded), 66 iterations. Reference: an independent
-    // numpy run of the original algorithm of Jindal et al. (2005), Sec. V, to the duality gap 1.7e-13 bit. The gap does
-    // not bound the shares: at the stop rule they differ from the reference by up to 4.95e-5 C (measured, numpy and this
-    // code); the bound is 5 times that.
+    // 16 Rx nodes with 2 antennas at 4 Tx antennas at 10 dB with "normalize" (cap_overloaded), 66 iterations.
+    // Reference: an independent numpy run of the original algorithm of Jindal et al. (2005), Sec. V, to the duality gap
+    // 1.7e-13 bit. The gap does not bound the shares: at the stop rule they differ from the reference by up to 4.95e-5
+    // C (measured, numpy and this code); the bound is 5 times that.
     const arma::vec ref = {3.6995091774055813, 0.0, 2.159911780481234, 3.4250367204810885, 0.0, 0.0, 2.582894075809687, 0.0,
                            0.0, 0.0, 0.0, 2.2643458750893615, 0.9765726091702387, 0.0, 0.37449425096970756, 1.6693461900139912};
     const double C_ref = 17.152110679420886;
-    const arma::cube r = quadriga_lib::calc_capacity(cap_overloaded(), NAN, {"dpc"}, {}, {10.0});
+    const arma::cube r = quadriga_lib::calc_capacity(cap_overloaded(), NAN, {"dpc", "normalize"}, {}, {10.0});
     REQUIRE(arma::size(r) == arma::size(1, 1, 16));
     const arma::vec s = arma::vectorise(r);
     CHECK(cap_dpc_close(arma::accu(s), C_ref));
@@ -1233,17 +1275,22 @@ namespace
 
 TEST_CASE("calc_capacity - linear precoders in closed form")
 {
-    // Orthogonal single-antenna users at a fixed SNR (each normalized to |h|^2 = n_t): every mode sends each user its
-    // own beam with the power rho / K, as DPC does: log2(1 + rho n_t / K)
-    const double r7 = std::pow(10.0, 0.7);
-    const std::vector<chan_t> orth = {cap_flat({arma::cx_mat({{cx(2.0), cx(2.0), cx(0.0), cx(0.0)}})}),
-                                      cap_flat({arma::cx_mat({{cx(0.0, 0.5), cx(0.0, -0.5), cx(0.0), cx(0.0)}})}),
-                                      cap_flat({arma::cx_mat({{cx(0.0), cx(0.0), cx(0.3, 0.4), cx(-0.3, -0.4)}})})};
-    for (const char *mode : {"dpc", "mrt", "zf", "rzf"})
+    // Orthogonal single-antenna users at a fixed SNR with |h|^2 = n_t, as given or by "normalize": every mode sends
+    // each user its own beam with the power rho / K, as DPC does: log2(1 + rho n_t / K)
+    const double r7 = std::pow(10.0, 0.7), s2 = std::sqrt(2.0);
+    for (const double g : {1.0, 0.0})
     {
-        const arma::cube r = cap_rate(orth, 3, 1e6, {mode}, {}, {7.0}, {});
-        REQUIRE(arma::size(r) == arma::size(3, 1, 3));
-        CHECK(arma::approx_equal(r, arma::cube(3, 1, 3, arma::fill::value(std::log2(1.0 + r7 * 4.0 / 3.0))), "reldiff", 1e-10));
+        const double a = g == 1.0 ? s2 : 2.0, b = g == 1.0 ? s2 : 0.5, c = g == 1.0 ? s2 : 1.0; // Users' amplitudes
+        const std::vector<chan_t> orth = {cap_flat({arma::cx_mat({{cx(a), cx(a), cx(0.0), cx(0.0)}})}),
+                                          cap_flat({arma::cx_mat({{cx(0.0, b), cx(0.0, -b), cx(0.0), cx(0.0)}})}),
+                                          cap_flat({arma::cx_mat({{cx(0.0), cx(0.0), c * cx(0.6, 0.8), -c * cx(0.6, 0.8)}})})};
+        for (const char *mode : {"dpc", "mrt", "zf", "rzf"})
+        {
+            const quadriga_lib::flag_list f = g == 1.0 ? quadriga_lib::flag_list(mode) : quadriga_lib::flag_list({mode, "normalize"});
+            const arma::cube r = cap_rate(orth, 3, 1e6, f, {}, {7.0}, {});
+            REQUIRE(arma::size(r) == arma::size(3, 1, 3));
+            CHECK(arma::approx_equal(r, arma::cube(3, 1, 3, arma::fill::value(std::log2(1.0 + r7 * 4.0 / 3.0))), "reldiff", 1e-10));
+        }
     }
 
     // One single-antenna user in actual mode: all precoders beam to it with the full power, log2(1 + rho |h|^2)
@@ -1450,19 +1497,19 @@ TEST_CASE("calc_capacity - linear precoders with too many streams, equal users a
 
 TEST_CASE("calc_capacity - RZF of parallel channels at a very high SNR")
 {
-    // Users 0 and 2 with the same channel, user 1 with another one, 4 Tx antennas, fixed SNR. The Cholesky pivots of
-    // the regularized Gram matrix that RZF solves with are 6.7e5 apart at 60 dB, 6.7e8 at 90 dB, 6.7e9 at 100 dB and
-    // 6.7e11 at 120 dB. Above 1e9 rounding makes the rates inaccurate (100 dB: 32.856 instead of 32.874 bit, 120 dB:
-    // 26.4 instead of 39.5 bit for user 1), so RZF gives NaN there; MRT solves nothing and stays finite. Reference: an
-    // mpmath evaluation with 50 digits; the bounds allow for the rounding of the solve (a probe on random groups: at
-    // most 6e-9 below the ratio 1e7 and 1.1e-5 below 1e9).
+    // Users 0 and 2 with the same channel, user 1 with another one, 4 Tx antennas, fixed SNR with "normalize". The
+    // Cholesky pivots of the regularized Gram matrix that RZF solves with are 6.7e5 apart at 60 dB, 6.7e8 at 90 dB,
+    // 6.7e9 at 100 dB and 6.7e11 at 120 dB. Above 1e9 rounding makes the rates inaccurate (100 dB: 32.856 instead of
+    // 32.874 bit, 120 dB: 26.4 instead of 39.5 bit for user 1), so RZF gives NaN there; MRT solves nothing and stays
+    // finite. Reference: an mpmath evaluation with 50 digits; the bounds allow for the rounding of the solve (a probe
+    // on random groups: at most 6e-9 below the ratio 1e7 and 1.1e-5 below 1e9).
     const arma::cx_mat ha = {{cx(1.2, 0.3), cx(-0.4, 0.9), cx(0.2, -0.7), cx(0.5, -1.1)}};
     const arma::cx_mat hb = {{cx(0.8, 0.1), cx(-0.9, 0.4), cx(0.7, -0.2), cx(0.3, 0.6)}};
     const std::vector<arma::cx_mat> H = {ha, hb, ha};
     const double ref60[3] = {0.9999990835454626, 19.58619811570352, 0.9999990835454626};
     const double ref90[3] = {0.9999999990835438, 29.551981319424044, 0.9999999990835438};
-    const arma::cube r60 = quadriga_lib::calc_capacity(cap_users(H), NAN, {"rzf"}, {}, {60.0});
-    const arma::cube r90 = quadriga_lib::calc_capacity(cap_users(H), NAN, {"rzf"}, {}, {90.0});
+    const arma::cube r60 = quadriga_lib::calc_capacity(cap_users(H), NAN, {"rzf", "normalize"}, {}, {60.0});
+    const arma::cube r90 = quadriga_lib::calc_capacity(cap_users(H), NAN, {"rzf", "normalize"}, {}, {90.0});
     REQUIRE(r60.n_elem == 3);
     REQUIRE(r90.n_elem == 3);
     for (arma::uword u = 0; u < 3; ++u)
@@ -1472,8 +1519,8 @@ TEST_CASE("calc_capacity - RZF of parallel channels at a very high SNR")
     }
     for (const double snr : {100.0, 120.0})
     {
-        const arma::cube r = quadriga_lib::calc_capacity(cap_users(H), NAN, {"rzf"}, {}, {snr});
-        const arma::cube m = quadriga_lib::calc_capacity(cap_users(H), NAN, {"mrt"}, {}, {snr});
+        const arma::cube r = quadriga_lib::calc_capacity(cap_users(H), NAN, {"rzf", "normalize"}, {}, {snr});
+        const arma::cube m = quadriga_lib::calc_capacity(cap_users(H), NAN, {"mrt", "normalize"}, {}, {snr});
         REQUIRE(r.n_elem == 3);
         for (arma::uword u = 0; u < 3; ++u)
         {

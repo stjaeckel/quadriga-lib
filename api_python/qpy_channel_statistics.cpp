@@ -416,13 +416,15 @@ rate = quadriga_lib.channel.calc_capacity( hmat, *, bandwidth, flags, chan_ind, 
   - `"steered"`: in the multi-user modes, interfering Tx nodes transmit with the covariance of their own group (DPC
     computed without interference, or the precoder) instead of equal power on all antennas; no effect in the other
     modes
+  - `"normalize"`: fixed SNR per snapshot (Notes), so that only the spatial structure counts, e.g. to compare
+    antenna setups (Wallace et al. 2003); not with `tx_power_dBm`
 - **`chan_ind`** — Index of each channel, 0-based, `(5, n_channel)`, as [[channel.tr38901]],
   [[get_channels_from_rays]] and [[get_channels_layout]] return it: Tx node, Rx node, frequency, link (unused),
   serving Tx node of the Rx node. The serving Tx node of an Rx node needs a channel to it at each of its frequencies.
   Default: `None` = one Tx node serves all channels, each channel to an Rx node of its own, without interference; in
   the multi-user modes they form one group
-- **`snr_dB`** — Fixed SNR per Rx antenna in dB, one value, not NaN or +Inf; -Inf gives the rate 0; default: `None` =
-  10 dB, unless `tx_power_dBm` is given
+- **`snr_dB`** — Fixed SNR per Rx antenna in dB, one value, not NaN or +Inf, on the channels as given (Notes);
+  -Inf gives the rate 0; default: `None` = 10 dB, unless `tx_power_dBm` is given
 - **`tx_power_dBm`** — Total Tx power in dBm for the actual SNR, one value for all Tx nodes or one per Tx node (at
   least the largest Tx node in `chan_ind` + 1 values), not NaN or +Inf; -Inf switches a node off; default: `None` =
   fixed SNR
@@ -438,9 +440,12 @@ rate = quadriga_lib.channel.calc_capacity( hmat, *, bandwidth, flags, chan_ind, 
 
 ## Notes:
 - **SNR:** $\rho$ is the total Tx power over the noise power per Rx antenna.
-  - Fixed SNR: $\rho = 10^{\mathrm{SNR}/10}$ with $\mathrm{SNR}$ = `snr_dB` for all Tx nodes. All channels of an Rx
-    node at one frequency are divided by $\sqrt{\beta}$, with $\beta$ the mean $\lvert h \rvert^2$ of its serving
-    channel over its antenna pairs and carriers, per snapshot, so that only the spatial structure counts; $\beta = 0$
+  - Fixed SNR: $\rho = 10^{\mathrm{SNR}/10}$ with $\mathrm{SNR}$ = `snr_dB` for all Tx nodes, on the channels as
+    given; it is the SNR per Rx antenna for channels with $\mathrm{E}\{\lvert h \rvert^2\} = 1$, e.g. TDL channels or
+    normalized matrices; the antenna gains of CDL and `"nolinkgain"` channels add to it. Channels with link gain give
+    rates near 0 here; use `tx_power_dBm` or `"normalize"` for them
+  - With `"normalize"`, all channels of an Rx node at one frequency are divided by $\sqrt{\beta}$, with $\beta$ the
+    mean $\lvert h \rvert^2$ of its serving channel over its antenna pairs and carriers, per snapshot; $\beta = 0$
     gives the rate 0
   - Actual SNR: $\rho_b = 10^{(P_b - N)/10}$ for Tx node $b$ with the power $P_b$ in dBm and the noise
     $N = -174 + 10 \log_{10} B + \mathrm{NF}$ in dBm, $B$ the bandwidth. The channels keep their link gain, so

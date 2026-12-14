@@ -482,7 +482,7 @@ namespace
         std::vector<std::vector<arma::uword>> groups;      // Per group (serving Tx node, frequency): its slices
         arma::uvec tx_group;                               // Per channel: group of its Tx node at its frequency or none
         arma::vec rho;                                     // Per channel: SNR of its Tx node, total Tx power over noise
-        bool fixed = true, waterfill = false, dpc = false, blind = false, steered = false;
+        bool normalize = false, waterfill = false, dpc = false, blind = false, steered = false;
         int linear = 0; // Linear precoder: 0 = none, 1 = "mrt", 2 = "zf", 3 = "rzf"
     };
 
@@ -492,7 +492,7 @@ namespace
                                  const quadriga_lib::double_list &snr_dB_in,
                                  const quadriga_lib::double_list &tx_power_dBm_in, double noise_figure_dB)
     {
-        flags.check({"waterfill", "dpc", "mrt", "zf", "rzf", "blind", "steered"});
+        flags.check({"waterfill", "dpc", "mrt", "zf", "rzf", "blind", "steered", "normalize"});
         int n_mode = 0;
         for (const auto &m : qd_cap_modes)
             n_mode += flags.has(m) ? 1 : 0;
@@ -512,6 +512,8 @@ namespace
         if (!std::isfinite(noise_figure_dB))
             throw std::invalid_argument("Input 'noise_figure_dB' must be finite.");
         const bool fixed = tx_power_dBm.is_empty();
+        if (!fixed && flags.has("normalize"))
+            throw std::invalid_argument("Flag 'normalize' needs a fixed SNR; it cannot be used with 'tx_power_dBm'.");
         if (!fixed && !(bandwidth > 0.0 && std::isfinite(bandwidth)))
             throw std::invalid_argument("Input 'bandwidth' must be positive and finite with 'tx_power_dBm'.");
 
@@ -522,7 +524,7 @@ namespace
         auto entry = [](arma::uword c) { return "Entry " + std::to_string(c) + ": "; };
 
         qd_cap_plan pl;
-        pl.fixed = fixed, pl.waterfill = flags.has("waterfill"), pl.dpc = flags.has("dpc");
+        pl.normalize = flags.has("normalize"), pl.waterfill = flags.has("waterfill"), pl.dpc = flags.has("dpc");
         pl.blind = flags.has("blind"), pl.steered = flags.has("steered");
         pl.linear = flags.has("mrt") ? 1 : (flags.has("zf") ? 2 : (flags.has("rzf") ? 3 : 0));
         pl.n_rx = n_rx, pl.n_tx = n_tx;
@@ -599,7 +601,7 @@ namespace
         return pl;
     }
 
-    // Amplitude factor of each channel at one snapshot: sqrt(rho) of its Tx node and, with a fixed SNR, 1 / sqrt(beta)
+    // Amplitude factor of each channel at one snapshot: sqrt(rho) of its Tx node and, with "normalize", 1 / sqrt(beta)
     // of its Rx node, beta the mean power of the serving channel (per slice: the sum of |h|^2 over n_sum values)
     arma::vec qd_cap_amplitudes(const qd_cap_plan &pl, const arma::vec &power_sum, const arma::vec &n_sum)
     {
@@ -607,7 +609,7 @@ namespace
         for (arma::uword c = 0; c < amp.n_elem; ++c)
         {
             double a = std::sqrt(pl.rho[c]);
-            if (pl.fixed)
+            if (pl.normalize)
             {
                 const double n = n_sum[pl.slice[c]], beta = (n == 0.0) ? 0.0 : power_sum[pl.slice[c]] / n;
                 a = (beta == 0.0) ? 0.0 : (std::isfinite(beta) ? a / std::sqrt(beta) : qd_cap_nan);
@@ -919,13 +921,15 @@ arma::Cube<dtype> quadriga_lib::calc_capacity(
   - `"steered"`: in the multi-user modes, interfering Tx nodes transmit with the covariance of their own group (DPC
     computed without interference, or the precoder) instead of equal power on all antennas; no effect in the other
     modes
+  - `"normalize"`: fixed SNR per snapshot (Notes), so that only the spatial structure counts, e.g. to compare
+    antenna setups (Wallace et al. 2003); not with `tx_power_dBm`
 - **`chan_ind`** *(optional)* — Index of each channel, 0-based, `[5, n_channel]`, as [[get_channels_tr38901]],
   [[get_channels_from_rays]] and [[get_channels_layout]] return it: Tx node, Rx node, frequency, link (unused),
   serving Tx node of the Rx node. The serving Tx node of an Rx node needs a channel to it at each of its frequencies.
   Omitted: one Tx node serves all channels, each channel to an Rx node of its own, without interference; in the
   multi-user modes they form one group
-- **`snr_dB`** *(optional)* — Fixed SNR per Rx antenna in dB, one value, not NaN or +Inf; -Inf gives the rate 0;
-  omitted: 10 dB, unless `tx_power_dBm` is given
+- **`snr_dB`** *(optional)* — Fixed SNR per Rx antenna in dB, one value, not NaN or +Inf, on the channels as given
+  (Notes); -Inf gives the rate 0; omitted: 10 dB, unless `tx_power_dBm` is given
 - **`tx_power_dBm`** *(optional)* — Total Tx power in dBm for the actual SNR, one value for all Tx nodes or one per Tx
   node (at least the largest Tx node in `chan_ind` + 1 values), not NaN or +Inf; -Inf switches a node off; omitted:
   fixed SNR
@@ -939,9 +943,12 @@ arma::Cube<dtype> quadriga_lib::calc_capacity(
 
 ## Notes:
 - **SNR:** $\rho$ is the total Tx power over the noise power per Rx antenna.
-  - Fixed SNR: $\rho = 10^{\mathrm{SNR}/10}$ with $\mathrm{SNR}$ = `snr_dB` for all Tx nodes. All channels of an Rx
-    node at one frequency are divided by $\sqrt{\beta}$, with $\beta$ the mean $\lvert h \rvert^2$ of its serving
-    channel over its antenna pairs and carriers, per snapshot, so that only the spatial structure counts; $\beta = 0$
+  - Fixed SNR: $\rho = 10^{\mathrm{SNR}/10}$ with $\mathrm{SNR}$ = `snr_dB` for all Tx nodes, on the channels as
+    given; it is the SNR per Rx antenna for channels with $\mathrm{E}\{\lvert h \rvert^2\} = 1$, e.g. TDL channels or
+    normalized matrices; the antenna gains of CDL and `"nolinkgain"` channels add to it. Channels with link gain give
+    rates near 0 here; use `tx_power_dBm` or `"normalize"` for them
+  - With `"normalize"`, all channels of an Rx node at one frequency are divided by $\sqrt{\beta}$, with $\beta$ the
+    mean $\lvert h \rvert^2$ of its serving channel over its antenna pairs and carriers, per snapshot; $\beta = 0$
     gives the rate 0
   - Actual SNR: $\rho_b = 10^{(P_b - N)/10}$ for Tx node $b$ with the power $P_b$ in dBm and the noise
     $N = -174 + 10 \log_{10} B + \mathrm{NF}$ in dBm, $B$ the bandwidth. The channels keep their link gain, so
@@ -1105,16 +1112,16 @@ arma::Cube<dtype> quadriga_lib::calc_capacity(const std::vector<channel<dtype>> 
     arma::cube rate(n_carrier, n_snap, n_slice, arma::fill::zeros);
     for (arma::uword i_snap = 0; i_snap < n_snap; ++i_snap)
     {
-        // A fixed SNR needs the power of the serving channels over all carriers first
+        // "normalize" needs the power of the serving channels over all carriers first
         power_sum.zeros();
-        if (pl.fixed && n_block > 1)
+        if (pl.normalize && n_block > 1)
             for (arma::uword b = 0; b < n_block; ++b)
                 add_power(fill(i_snap, b, pl.serving));
         arma::vec amp;
         for (arma::uword b = 0; b < n_block; ++b)
         {
             const arma::uword n_k = fill(i_snap, b, all);
-            if (pl.fixed && n_block == 1)
+            if (pl.normalize && n_block == 1)
                 add_power(n_k);
             if (b == 0)
                 amp = qd_cap_amplitudes(pl, power_sum, n_sum);
@@ -1166,7 +1173,7 @@ arma::Cube<dtype> quadriga_lib::calc_capacity(const std::vector<std::vector<arma
     {
         for (arma::uword c = 0; c < n_channel; ++c)
             h[c] = hmat[c][i_snap].memptr();
-        for (arma::uword s = 0; s < n_slice; ++s)
+        for (arma::uword s = 0; s < n_slice && pl.normalize; ++s)
         {
             const arma::Cube<std::complex<dtype>> &x = hmat[pl.serving[s]][i_snap];
             double sum = 0.0;

@@ -35,6 +35,7 @@ class test_case(unittest.TestCase):
 
     def setUp(self):
         self.h = 3e-6 - 4e-6j  # |h|^2 = 2.5e-11
+        self.u = 0.6 - 0.8j  # |h|^2 = 1
         self.g = 1e-6 + 0.5e-6j
         self.grid = np.array([-0.4, 0.0, 0.3])
         self.B = 1e6
@@ -49,13 +50,14 @@ class test_case(unittest.TestCase):
         npt.assert_allclose(rate, np.broadcast_to(ref, shape), rtol=rtol, atol=0)
 
     def test_channel_form(self):
-        c = flat([[self.h]])
-        self.check(self.f(c, self.grid, self.B), np.log2(11.0), (3, 1, 1))
-        self.check(self.f([c], self.grid, self.B, snr_dB=7.0), np.log2(1 + 10 ** 0.7), (3, 1, 1))
-        self.check(self.f(chan=[c, c], pilot_grid=[0.0], bandwidth=self.B, flags="waterfill", snr_dB=[3]),
+        c, cu = flat([[self.h]]), flat([[self.u]])
+        self.check(self.f(cu, self.grid, self.B), np.log2(11.0), (3, 1, 1))
+        self.check(self.f(c, self.grid, self.B), np.log2(1 + 10 * abs(self.h) ** 2), (3, 1, 1))  # As given: link gain
+        self.check(self.f([cu], self.grid, self.B, snr_dB=7.0), np.log2(1 + 10 ** 0.7), (3, 1, 1))
+        self.check(self.f(chan=[c, c], pilot_grid=[0.0], bandwidth=self.B, flags=["waterfill", "normalize"], snr_dB=[3]),
                    np.log2(1 + 10 ** 0.3), (1, 1, 2))
-        self.check(self.f((c, c), [0.0], self.B), np.log2(11.0), (1, 1, 2))  # A tuple of dicts
-        self.check(self.f(dict(c, foo=1), [0.0], self.B, strict=False), np.log2(11.0), (1, 1, 1))
+        self.check(self.f((cu, cu), [0.0], self.B), np.log2(11.0), (1, 1, 2))  # A tuple of dicts
+        self.check(self.f(dict(cu, foo=1), [0.0], self.B, strict=False), np.log2(11.0), (1, 1, 1))
         ref = np.log2(1 + rho(20.0, self.B, 7.0) * abs(self.h) ** 2)
         self.check(self.f(c, self.grid, self.B, tx_power_dBm=20, noise_figure_dB=7), ref, (3, 1, 1))
         self.check(self.f(flat([[self.h]], 2), [0.0], self.B, tx_power_dBm=[20.0], noise_figure_dB=7.0), ref, (1, 2, 1))
@@ -68,8 +70,11 @@ class test_case(unittest.TestCase):
         self.check(self.f([hm, hm], bandwidth=self.B, tx_power_dBm=20), ref, (4, 2, 2), 1e-12)
         self.check(self.f((hm,), bandwidth=self.B, tx_power_dBm=20, noise_figure_dB=7),
                    np.log2(1 + rho(20.0, self.B, 7.0) * abs(self.h) ** 2), (4, 2, 1), 1e-12)
-        self.check(self.f(hm[..., 0]), np.log2(11.0), (4, 1, 1), 1e-12)
+        self.check(self.f(hm[..., 0] / abs(self.h)), np.log2(11.0), (4, 1, 1), 1e-12)
+        self.check(self.f(hm, flags="normalize"), np.log2(11.0), (4, 2, 1), 1e-12)
         self.check(self.f(np.ones((2, 2, 3)), snr_dB=0.0), np.log2(1 + 2.0), (3, 1, 1), 1e-12)  # rank one, 2 Rx
+        self.check(self.f(np.eye(2), snr_dB=10), 2 * np.log2(6.0), (1, 1, 1), 1e-12)  # As given: rho = 10
+        self.check(self.f(np.eye(2), snr_dB=10, flags="normalize"), 2 * np.log2(11.0), (1, 1, 1), 1e-12)
         self.check(self.f(hm, bandwidth=None, flags=["waterfill"], snr_dB=-np.inf), 0.0, (4, 2, 1))
         with self.assertRaisesRegex(ValueError, "bandwidth="):
             self.f(hm, self.B, tx_power_dBm=20)
@@ -168,6 +173,8 @@ class test_case(unittest.TestCase):
             self.f(c)
         with self.assertRaisesRegex(ValueError, "cannot be given together"):
             self.f(c, [0.0], self.B, snr_dB=10, tx_power_dBm=20)
+        with self.assertRaisesRegex(ValueError, "^Flag 'normalize' needs a fixed SNR"):
+            self.f(c, [0.0], self.B, flags="normalize", tx_power_dBm=20)
         with self.assertRaisesRegex(ValueError, "unknown flag 'dirty'"):
             self.f(c, [0.0], self.B, flags="dirty")
         with self.assertRaisesRegex(ValueError, "cannot be empty"):

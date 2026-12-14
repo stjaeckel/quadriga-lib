@@ -214,7 +214,8 @@ static void run(fz::input &in)
         const quadriga_lib::flag_list flags = qdt_flags({{"waterfill", mode == 3 || mode == 4 || mode == 7},
                                                          {"dpc", mode >= 5 && mode <= 7}, {"mrt", mode == 8},
                                                          {"zf", mode == 9}, {"rzf", mode == 10},
-                                                         {"blind", in.ConsumeBool()}, {"steered", in.ConsumeBool()}});
+                                                         {"blind", in.ConsumeBool()}, {"steered", in.ConsumeBool()},
+                                                         {"normalize", in.ConsumeBool()}});
         const arma::vec snr_dB = make_list(1), tx_power_dBm = make_list(3);
         const double noise_figure_dB = in.ConsumeBool() ? 9.0 : in.value<double>();
         const double bw = in.ConsumeBool() ? 20.0e6 : bandwidth;

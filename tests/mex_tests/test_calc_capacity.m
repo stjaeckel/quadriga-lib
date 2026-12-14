@@ -14,16 +14,19 @@ B = 1e6;
 rho = @( P, NF ) 10 .^ ( ( P - ( -174 + 10 * log10(B) + NF ) ) / 10 );
 c = struct( 'coeff', { complex(h), complex(g) }, 'delay', { 0, 0 } );          % 1x2 struct array
 ind = uint64( [ 1, 2; 1, 1; 1, 1; 1, 1; 1, 1 ] );                               % 1-based
+cu = struct( 'coeff', complex(0.6 - 0.8j), 'delay', 0 );                          % |h|^2 = 1
 c_in = c;
 grid = [ -0.4, 0, 0.3 ];
 
 %% Channel form: defaults as omitted and []
-rate = quadriga_lib.calc_capacity( c(1), grid, B );
+rate = quadriga_lib.calc_capacity( cu, grid, B );
 assertEqual( size(rate), [3, 1] );
 assertTrue( isa(rate, 'double') && isreal(rate) );
 assertElementsAlmostEqual( rate, log2(11) * ones(3, 1), 'relative', 1e-6 );
-assertEqual( quadriga_lib.calc_capacity( c(1), grid, B, [], [], [], [], [] ), rate );
-assertEqual( quadriga_lib.calc_capacity( c(1), grid, B, {}, [], 10, [], 9 ), rate );
+assertEqual( quadriga_lib.calc_capacity( cu, grid, B, [], [], [], [], [] ), rate );
+assertEqual( quadriga_lib.calc_capacity( cu, grid, B, {}, [], 10, [], 9 ), rate );
+assertElementsAlmostEqual( quadriga_lib.calc_capacity( c(1), grid, B, 'normalize' ), rate, 'relative', 1e-6 );
+assertElementsAlmostEqual( quadriga_lib.calc_capacity( c(1), grid, B ), log2( 1 + 10 * abs(h)^2 ) * ones(3, 1), 'relative', 1e-6 );
 assertEqual( c, c_in );
 
 %% Optional inputs reach their arguments
@@ -32,7 +35,7 @@ rate = quadriga_lib.calc_capacity( c, 0, B, 'waterfill', ind, [], [20, 15], 7 );
 assertElementsAlmostEqual( rate, ref, 'relative', 1e-6 );
 rate = quadriga_lib.calc_capacity( c, 0, B, {'waterfill', 'blind'}, double(ind), [], [20; 15], 7 );
 assertElementsAlmostEqual( rate, ref, 'relative', 1e-6 );
-assertElementsAlmostEqual( quadriga_lib.calc_capacity( c(1), 0, B, [], [], 7 ), log2( 1 + 10^0.7 ), 'relative', 1e-6 );
+assertElementsAlmostEqual( quadriga_lib.calc_capacity( cu, 0, B, [], [], 7 ), log2( 1 + 10^0.7 ), 'relative', 1e-6 );
 assertEqual( quadriga_lib.calc_capacity( c(1), 0, B, [], [], [], 20, [] ), ...                       % NF [] = 9 dB
     quadriga_lib.calc_capacity( c(1), 0, B, [], [], [], 20, 9 ) );
 rate = quadriga_lib.calc_capacity( c, 0, B, [], [], [], 20 );                   % Two Rx nodes, no interference
@@ -44,8 +47,10 @@ hm = { repmat( complex(h), [1, 1, 4, 2] ), repmat( complex(g), [1, 1, 4, 2] ) };
 rate = quadriga_lib.calc_capacity( hm, B, [], ind, [], [20, 15], 7 );
 assertEqual( size(rate), [4, 2] );
 assertElementsAlmostEqual( rate, ref * ones(4, 2), 'relative', 1e-10 );
-assertElementsAlmostEqual( quadriga_lib.calc_capacity( hm{1} ), log2(11) * ones(4, 2), 'relative', 1e-10 );
+assertElementsAlmostEqual( quadriga_lib.calc_capacity( hm{1}, [], 'normalize' ), log2(11) * ones(4, 2), 'relative', 1e-10 );
 assertElementsAlmostEqual( quadriga_lib.calc_capacity( ones(2, 2, 3), [], [], [], 0 ), log2(3) * ones(3, 1), 'relative', 1e-10 );
+assertElementsAlmostEqual( quadriga_lib.calc_capacity( eye(2), [], [], [], 10 ), 2 * log2(6), 'relative', 1e-10 );
+assertElementsAlmostEqual( quadriga_lib.calc_capacity( eye(2), [], 'normalize', [], 10 ), 2 * log2(11), 'relative', 1e-10 );
 rate = quadriga_lib.calc_capacity( { single( hm{1} ) }, [], 'waterfill', [], -Inf );
 assertEqual( rate, zeros(4, 2) );
 
@@ -87,7 +92,7 @@ assertTrue( all( isnan( quadriga_lib.calc_capacity( ho, [], 'zf' ) ) ) );
 assertTrue( all( isfinite( quadriga_lib.calc_capacity( ho, [], 'mrt' ) ) ) );
 
 %% Outputs: none
-quadriga_lib.calc_capacity( hm{1} );
+quadriga_lib.calc_capacity( hm{1} / abs(h) );
 assertElementsAlmostEqual( ans, log2(11) * ones(4, 2), 'relative', 1e-10 ); %#ok<NOANS>
 
 %% Errors
@@ -114,6 +119,8 @@ assert_throws( @() quadriga_lib.calc_capacity( c, 0, B, [], ind4, [], [20, 15] )
     'Input ''tx_power_dBm'' must have one value or at least one per Tx node.' );                             % C++
 assert_throws( @() quadriga_lib.calc_capacity( {c(1)}, 0, B ), 'Input ''chan'' must be a struct array, not a cell array.' );
 assert_throws( @() quadriga_lib.calc_capacity( hm, B, 'dirty' ), 'unknown flag ''dirty''' );                 % C++
+assert_throws( @() quadriga_lib.calc_capacity( hm, B, 'normalize', [], [], 20 ), ...
+    'Flag ''normalize'' needs a fixed SNR; it cannot be used with ''tx_power_dBm''.' );                     % C++
 assert_throws( @() quadriga_lib.calc_capacity( hm, B, [], [], 10, 20 ), ...
     'Inputs ''snr_dB'' and ''tx_power_dBm'' cannot be given together.' );                                    % C++
 
