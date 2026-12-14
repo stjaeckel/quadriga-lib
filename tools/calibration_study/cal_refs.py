@@ -3,7 +3,8 @@
 """Reference curves of the 3GPP calibration campaigns: reading the workbooks and the published summary.
 
 The package holds only a summary of the results, cal_reference.csv: the minimum, the median and the maximum over the
-companies and their number, per metric and percentile. Curves with fewer than MIN_SOURCES sources are left out. To
+companies and their number, per metric and percentile, for the curves that a case of cal_cases.py compares with.
+Curves with fewer than MIN_SOURCES sources are left out. To
 rebuild the file, unpack the documents of SOURCES from https://www.3gpp.org/ftp/tsg_ran/WG1_RL1/ into one folder and run
 
     python cal_refs.py <folder>          (needs openpyxl)
@@ -14,6 +15,7 @@ the script prints how many were dropped per metric.
 import csv
 import glob
 import os
+import re
 import sys
 
 import numpy as np
@@ -32,7 +34,22 @@ SOURCES = [
     ("R1-2506406", "Calibration_Full_*.xlsx", "full"),
     ("R1-1909704", "R1-1909704*.xlsx", "inf"),
     ("R1-1700990", "Phase3Oxygen*.xlsx", "oxygen"),
+    ("R1-1700990", "Phase3Blockage*.xlsx", "blockage"),            # model A only (the model B sheet has one source)
+    ("R1-1700990", "Phase3LargeBwAntenna*.xlsx", "largebw"),
+    ("R1-1700990", "Phase3SpatialConsistency*.xlsx", "sc"),        # configuration 2, metrics 1 and 2
+    ("R1-2506406", "Calibration_NF_*.xlsx", "nf"),
+    ("R1-2506406", "Calibration_SNS_BS_*.xlsx", "sns"),
+    ("R1-2506406", "Calibration_SNS_UE_*.xlsx", "sns"),
 ]
+SUFFIX = {"config1": "-Config1", "config2": "-Config2", "oxygen": "-Oxygen", "largebw": "-LargeBW"}
+# Feature shifts as differences of two campaigns, per source that is in both (matched by the column name), then the
+# minimum, median and maximum over these sources: (campaign, case of the feature, campaign, case without it, metrics).
+# The difference also holds every other change of a source's set-up between the two campaigns.
+DIFFS = [("R1-1700990", "UMi-60GHz-Oxygen", "R1-165975", "UMi-60GHz-Config1", ("CL", "DS")),
+         ("R1-1700990", "Model A UMi-30GHz", "R1-165975", "UMi-30GHz-Config1", ("CL", "ASA")),
+         ("R1-2506406", "UMi-7GHz-Config4B-200MHz", "R1-2506406", "UMi-7GHz-Config3B-20MHz", ("CL",)),
+         ("R1-2506406", "UMa-7GHz-Config4B-200MHz", "R1-2506406", "UMa-7GHz-Config3B-20MHz", ("CL",)),
+         ("R1-2506406", "SMa-7GHz-1299m-Config4B-200MHz", "R1-2506406", "SMa-7GHz-1299m-Config3B-20MHz", ("CL",))]
 SC_CSV = os.path.join(HERE, "cal_reference_sc.csv")          # spatial consistency: correlation over distance
 SC_METRICS = (("delay", 1, 31), ("AOA", 32, 62), ("LOS", 63, 93), ("H", 94, 123))
 SC_DIST = [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60]
@@ -40,6 +57,12 @@ SC_DIST = [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60]
 
 def metric_name(title):
     t = title.lower()
+    m = re.search(r"coupling loss of\s+port\s*(\d+)", t)
+    if m:
+        return "CL_port" + m.group(1)                     # per UT port (Table 7.8-6C)
+    m = re.search(r"ratio of (\d+)(st|nd|rd|th) singular", t)
+    if m:
+        return "R" + m.group(1)                           # k-th over the largest PRB eigenvalue (Tables 7.8-6A to C)
     if "coupling" in t:
         return "CL"
     if "geometry" in t:
@@ -71,9 +94,10 @@ def _num(v):
 
 
 def clean(metric, cols):
-    """Company curves (101, n) -> accepted curves and the number of dropped ones (empty columns are not counted)"""
-    out, dropped = [], 0
-    for c in cols.T:
+    """Company curves (101, n) -> accepted curves, the number of dropped ones (empty columns are not counted) and the
+    column numbers of the accepted ones"""
+    out, dropped, kept = [], 0, []
+    for k, c in enumerate(cols.T):
         ok = np.isfinite(c)
         if not ok.any() or np.all(c[ok] == 0.0):
             continue                                          # no results
@@ -87,18 +111,20 @@ def clean(metric, cols):
             good &= not (metric in ("DS", "ASD", "ASA", "ZSD", "ZSA") and c[5] < 0.0)
         if good:
             out.append(c)
+            kept.append(k)
         else:
             dropped += 1
-    return np.array(out).reshape(-1, 101), dropped
+    return np.array(out).reshape(-1, 101), dropped, kept
 
 
 def read_workbook(path, kind):
-    """Yields (sheet, metric, title, curves (101, n_column))"""
+    """Yields (sheet, metric, title, curves (101, n_column), column names); near-field sheets: sheet with "-Z<distance>"
+    appended"""
     import openpyxl
     wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
     for ws in wb.worksheets:
-        if "comment" in ws.title.lower() or "config4" in ws.title.lower():
-            continue                                          # configuration 4 is not part of the study
+        if "comment" in ws.title.lower() or (kind == "sc" and ws.title != "Config2-ProcA"):
+            continue
         rows = [list(r) for r in ws.iter_rows(min_row=1, max_row=129, values_only=True)]
         n_col = max(len(r) for r in rows)
         rows = [r + [None] * (n_col - len(r)) for r in rows]
@@ -106,37 +132,57 @@ def read_workbook(path, kind):
         data = np.array([[_num(v) for v in r] for r in rows[first:first + 101]])
         if data.shape[0] < 101:
             continue
-        start = 0
+        start, dist = 0, ""
         for j, h in enumerate(head):
             if str(h).strip().lower() != "mean":
                 continue
             t = " ".join(str(v).strip() for v in title[start:j + 1] if v is not None and str(v).strip())
+            for v in rows[25][start:j + 1]:                   # near field: the distance Z of the group, e.g. "Z=10m"
+                if kind == "nf" and str(v or "").strip().lower().startswith("z="):
+                    dist = "-Z" + str(v).strip()[2:]
             names = [(k, str(head[k] or "").strip().lower()) for k in range(start, j)]
             cols = [k for k, n in names if n and n not in ("percentile", "source")]
             m = metric_name(t)
             if m and cols:
-                yield ws.title, m, t, data[:, cols]
+                yield ws.title.strip() + dist, m, t, data[:, cols], [str(head[k]).strip().lower() for k in cols]
             start = j + 1
 
 
+def wanted():
+    """(campaign, case) pairs that a case compares with; near-field cases add "-Z<distance>" to the sheet name"""
+    import cal_cases
+    return {r for c in cal_cases.cases().values() for r in c["refs"]}
+
+
 def build(folder):
-    rows = []
+    rows, want, named = [], wanted(), {}
+    pair_keys = {(a, b) for d in DIFFS for a, b in (d[:2], d[2:4])}
     for campaign, pattern, kind in SOURCES:
         files = glob.glob(os.path.join(folder, "**", pattern), recursive=True)
         files = sorted(f for f in files if not os.path.basename(f).startswith("~"))
         if len(files) != 1:
             sys.exit(f"{campaign}: expected one file {pattern}, found {len(files)}")
-        for sheet, metric, title, cols in read_workbook(files[0], kind):
-            curves, dropped = clean(metric, cols)
-            case = sheet.strip() + ("-Config1" if kind == "config1" else "-Config2" if kind == "config2" else "-Oxygen" if kind == "oxygen" else "")
+        for sheet, metric, title, cols, names in read_workbook(files[0], kind):
+            curves, dropped, kept = clean(metric, cols)
+            case = sheet.strip() + SUFFIX.get(kind, "")
+            if (campaign, case) in pair_keys:
+                named[campaign, case, metric] = {names[k]: c for k, c in zip(kept, curves)}
             n = len(curves)
             print(f"{campaign:11s} {case:34s} {metric:5s} n={n:2d} dropped={dropped}"
                   + ("" if n < 1 else f"  p50 {np.median(curves[:, 50]):9.3f}  [{curves[:, 50].min():.2f} .. {curves[:, 50].max():.2f}]")
                   + f"  '{title[:44]}'")
-            if n < MIN_SOURCES:
+            if n < MIN_SOURCES or (campaign, case.split("-Z")[0]) not in want:
                 continue
             for stat, f in (("min", np.min), ("median", np.median), ("max", np.max)):
                 rows.append([campaign, case, metric, n, stat] + [f"{v:.4g}" for v in f(curves[:, PCT], axis=0)])
+    for ca, a, cb, b, metrics in DIFFS:
+        for metric in metrics:
+            x, y = named.get((ca, a, metric), {}), named.get((cb, b, metric), {})
+            d = np.array([x[s] - y[s] for s in sorted(set(x) & set(y))]).reshape(-1, 101)
+            print(f"{ca} {a} minus {cb} {b} {metric}: n={len(d)}")
+            if len(d) >= MIN_SOURCES:
+                for stat, f in (("min", np.min), ("median", np.median), ("max", np.max)):
+                    rows.append([f"{ca}-{cb}", f"{a} minus {b}", metric, len(d), stat] + [f"{v:.4g}" for v in f(d[:, PCT], axis=0)])
     with open(CSV_FILE, "w", newline="") as f:
         w = csv.writer(f, lineterminator="\n")
         w.writerow(["campaign", "case", "metric", "n_sources", "statistic"] + [f"p{p}" for p in PCT])

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Part of quadriga-lib, see LICENSE for terms.
-"""Checks of the prototypes in cal_lib.py against independent calculations: python cal_test.py"""
+"""Checks of the evaluation in cal_lib.py and of the library functions it uses against direct formulas: python cal_test.py"""
 import numpy as np
 
 import cal_lib as cl
@@ -25,18 +25,20 @@ ok.append(check("geometry serving, CL", np.r_[s, c], [0, 1, -100, -80], 0))
 ok.append(check("geometry SIR", sir[0], 10 * np.log10(10 ** -10.0 / i0), 1e-9))
 ok.append(check("geometry SINR", sinr[0], 10 * np.log10(10 ** 4.9 * 10 ** -10.0 / (10 ** 4.9 * i0 + n_mw)), 1e-9))
 
-# Delay spread: two equal paths 100 ns apart have 50 ns
-ok.append(check("delay spread", cl.delay_spread(np.array([0, 1e-7]), np.array([2.0, 2.0])), 5e-8, 1e-18))
 
-# Two equal paths at +-d: A-1 gives sqrt(-2 ln cos d), the other two definitions give d (for d < 90 deg)
-d = np.radians(30.0)
-a, p = np.array([d, -d]) + np.pi, np.ones(2)                # across the +-180 deg cut
-ok.append(check("A-1, two paths", cl.circular_spread(a, p), np.degrees(np.sqrt(-2 * np.log(np.cos(d)))), 1e-9))
-ok.append(check("TR 25.996, two paths", cl.spread_25996(a, p), 30.0, 1e-6))
-ok.append(check("second moment, two paths", cl.second_moment_spread(a, p), 30.0, 1e-9))
+# Direct formulas of the three angular spread definitions and the delay spread
+def a1(a, p):                                                # TR 38.901 eq. (A-1)
+    r = np.abs(np.sum(p * np.exp(1j * a))) / p.sum()
+    return np.degrees(np.sqrt(-2.0 * np.log(r)))
 
 
-def brute_25996(a, p, n=7200):
+def rms(a, p):                                               # second moment about the circular mean, wrapped deviations
+    p = p / p.sum()
+    d = np.angle(np.exp(1j * (a - np.angle(np.sum(p * np.exp(1j * a))))))
+    return np.degrees(np.sqrt(p @ d ** 2))
+
+
+def tr25996(a, p, n=7200):                                   # TR 25.996: smallest RMS spread over all shifts (search)
     p = p / p.sum()
     best = np.inf
     for s in np.arange(n) * 2 * np.pi / n:
@@ -45,13 +47,35 @@ def brute_25996(a, p, n=7200):
     return np.degrees(best)
 
 
-dev = []
-for _ in range(40):
-    a, p = rng.uniform(-np.pi, np.pi, 25), rng.exponential(size=25)
-    dev.append(cl.spread_25996(a, p) - brute_25996(a, p))
-ok.append(check("TR 25.996, 40 random links against a search over 7200 shifts", dev, np.zeros(40), 1e-6))
+def ds(t, p):
+    p = p / p.sum()
+    return np.sqrt(p @ (t - p @ t) ** 2)
 
-# PRB eigenvalues against a direct DFT at each subcarrier and the loop over the subcarriers
+
+# Two equal paths at +-d across the +-180 deg cut: A-1 gives sqrt(-2 ln cos d), the other two definitions give d
+d = np.radians(30.0)
+two = [np.array([d, -d]) + np.pi]
+z = [np.zeros(2)]
+r = cl.spreads([np.array([0.0, 1e-7])], [np.ones(2)], two, z, two, z)
+ok.append(check("delay spread, two paths", r["DS"], 50.0, 1e-9))
+ok.append(check("A-1, two paths", r["ASD"], np.degrees(np.sqrt(-2 * np.log(np.cos(d)))), 1e-9))
+ok.append(check("TR 25.996, two paths", r["ASD_T"], 30.0, 1e-9))
+ok.append(check("second moment, two paths", r["ASD_M"], 30.0, 1e-9))
+
+# 40 random links with 25 paths: library against the formulas above (search over 7200 shifts for TR 25.996)
+n = 40
+t = [rng.uniform(0, 1e-6, 25) for _ in range(n)]
+p = [rng.exponential(size=25) for _ in range(n)]
+az = [rng.uniform(-np.pi, np.pi, 25) for _ in range(n)]
+el = [rng.uniform(-0.5, 0.5, 25) for _ in range(n)]
+r = cl.spreads(t, p, az, el, az, el)
+ok.append(check("delay spread, 40 links (ns)", r["DS"], [1e9 * ds(*x) for x in zip(t, p)], 1e-9))
+ok.append(check("A-1, 40 links", r["ASA"], [a1(a, q) for a, q in zip(az, p)], 1e-9))
+ok.append(check("TR 25.996, 40 links", r["ASA_T"], [tr25996(a, q) for a, q in zip(az, p)], 1e-6))
+ok.append(check("second moment, 40 links", r["ASA_M"], [rms(a, q) for a, q in zip(az, p)], 1e-9))
+ok.append(check("second moment of the elevation, 40 links", r["ZSA_M"], [rms(e, q) for e, q in zip(el, p)], 1e-9))
+
+# PRB eigenvalues against a direct DFT at each subcarrier and the mean covariance over the 12 subcarriers of a PRB
 coeff = rng.normal(size=(2, 4, 9)) + 1j * rng.normal(size=(2, 4, 9))
 delay = rng.uniform(0, 1e-6, size=(2, 4, 9))
 car = cl.prb_carriers(100, 15e3, [0, 37, 99])
@@ -62,19 +86,6 @@ for k in range(3):
         H = np.sum(coeff * np.exp(-2j * np.pi * f * delay), axis=2)
         R += H @ H.conj().T / 12
     ref[k] = np.sort(np.linalg.eigvalsh(R))[::-1]
-ok.append(check("PRB eigenvalues", cl.prb_eigenvalues(coeff, delay, car) / ref, np.ones((3, 2)), 2e-4))
-
-# calc_angular_spread uses the second moment about the circular mean (needs quadriga_lib)
-try:
-    import quadriga_lib as qd
-except ImportError:
-    print("     quadriga_lib not found: calc_angular_spread not compared")
-else:
-    a, e, p = rng.uniform(-3, 3, 40), rng.uniform(-0.5, 0.5, 40), rng.exponential(size=40)
-    r = qd.channel.calc_angular_spread([a], [e], [p], flags=[])
-    lib = np.degrees([np.asarray(r[0]).ravel()[0], np.asarray(r[1]).ravel()[0]])
-    ok.append(check("second moment against calc_angular_spread", lib, [cl.second_moment_spread(a, p), cl.second_moment_spread(e, p)], 1e-4))
-    print("     same paths, azimuth: A-1 %.1f, TR 25.996 %.1f, calc_angular_spread %.1f deg"
-          % (cl.circular_spread(a, p), cl.spread_25996(a, p), lib[0]))
+ok.append(check("PRB eigenvalues, relative", cl.prb_eigenvalues(coeff, delay, car) / ref, np.ones((3, 2)), 2e-4))
 
 raise SystemExit(0 if all(ok) else 1)

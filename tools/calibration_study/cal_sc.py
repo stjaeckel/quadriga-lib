@@ -14,10 +14,11 @@ channel between BS port 0 and the first UT antenna (6), as in note 1 of the tabl
 drops in 1 m wide bins.
 
 The third cluster is taken in two ways: the cluster with the third smallest delay (the order of step 5) and the third
-cluster slot (its identity under spatial consistency). Metric 6 is computed with the phase -2 pi (d3D + c tau) / lambda
-that the library gives each path, with all of it removed (the form of eq. 7.5-22 for the NLOS rays), and without link
-gain. AOA is in degrees in (-180, 180], not unwrapped, as note 1 treats it as a
-real number. AOA_slot_circ, the correlation of exp(j AOA), shows the effect of the jump at 180 degrees."""
+cluster slot (its identity under spatial consistency). Metric 6 is computed without link gain in two forms:
+"H", the library default, where every path has the phase -2 pi d / lambda of its length d; "H_recipe", the recipe of the
+library docs for metric 6 (gbsm_channel, notes on spatial consistency): the NLOS paths multiplied by exp(+j 2 pi d /
+lambda), which leaves them their initial phase as in eq. (7.5-22), and the LOS path unchanged (eq. 7.5-29). AOA is in
+degrees in (-180, 180], not unwrapped, as note 1 treats it as a real number. AOA_slot_circ, the correlation of exp(j AOA), shows the effect of the jump at 180 degrees."""
 import csv
 import os
 import sys
@@ -30,7 +31,7 @@ from cal_refs import HERE
 
 NAN, C0 = float("nan"), 299792458.0
 BINS = [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60]
-KEYS = ["delay_sorted", "delay_slot", "AOA_sorted", "AOA_slot", "AOA_slot_circ", "LOS", "H", "H_no_path_phase"]
+KEYS = ["delay_sorted", "delay_slot", "AOA_sorted", "AOA_slot", "AOA_slot_circ", "LOS", "H", "H_recipe"]
 
 
 def third_cluster(rays, n_ray=20):
@@ -48,7 +49,7 @@ def run(n_drop, n_ut, seed0, setting="random"):
     c = dict(cal_cases.cases()["full1_UMi_30"])
     S = {k: np.zeros((len(BINS), 6), complex) for k in KEYS}  # n, sum x, sum y, sum x y*, sum |x|^2, sum |y|^2
     for drop in range(n_drop):
-        L = qd.layout.generate_layout("UMi", [c["fc"]], n_ut=n_ut // 3, grid=[0.0], indoor=[1.0, 1.0, 1.0, NAN],
+        L = qd.layout.generate_layout("UMi", center_freq=[c["fc"]], n_ut=n_ut // 3, grid=[0.0], indoor=[1.0, 1.0, 1.0, NAN],
                                       ut=[NAN, NAN, NAN, 0.0, 0.0 if setting == "upright" else 90.0] + ([0.0] if setting == "fixed" else []),
                                       seed=seed0 + drop)
         L = cal_run.set_antennas(qd, L, c, "config1")
@@ -57,19 +58,23 @@ def run(n_drop, n_ut, seed0, setting="random"):
         links = L["links"]
         order = np.argsort(links["i_rx"])
         x = np.array([third_cluster(rays[k][0]) for k in order])
-        node, site, _ = qd.layout.attach_terminals(L, flags="rsrp", rays=rays)
-        chan, index = qd.layout.get_channels_from_rays(L, rays, flags=["rays", "nolinkgain"])
+        node, _, _ = qd.layout.attach_terminals(L, flags="rsrp", rays=rays)
+        chan, index = qd.layout.get_channels_from_rays(L, rays, flags=["rays", "nolinkgain"], i_tx_node=node)
         n = len(node)
         h = np.zeros((2, n), complex)
         lam = C0 / c["fc"]
         for q in range(index.shape[1]):
-            if index[0, q] == node[index[1, q]]:
-                co = chan[q]["coeff"][0][0, 0]
-                h[0, index[1, q]] = co.sum()
-                h[1, index[1, q]] = np.sum(co * np.exp(2j * np.pi * np.asarray(chan[q]["path_length"][0]) / lam))
+            co, rx = chan[q]["coeff"][0][0, 0], int(index[1, q])
+            r = rays[int(index[3, q])][0]                       # the channel keeps the LOS row and the rays with power
+            keep = np.asarray(r["power"]).reshape(len(r["path_type"]), -1).sum(axis=1) > 0
+            keep[0] = True
+            nlos = np.asarray(r["path_type"])[keep] != 0
+            assert nlos.size == co.size and not nlos[0]
+            h[0, rx] = co.sum()
+            h[1, rx] = np.sum(co * np.where(nlos, np.exp(2j * np.pi * np.asarray(chan[q]["path_length"][0]) / lam), 1.0))
         val = dict(delay_sorted=x[:, 0], delay_slot=x[:, 1], AOA_sorted=x[:, 2], AOA_slot=x[:, 3],
                    AOA_slot_circ=np.exp(1j * np.radians(x[:, 3])),
-                   LOS=(np.asarray(links["los"])[order] != 0).astype(float), H=h[0], H_no_path_phase=h[1])
+                   LOS=(np.asarray(links["los"])[order] != 0).astype(float), H=h[0], H_recipe=h[1])
         pos = np.asarray(L["rx"]["pos"])[:2]
         i, j = np.triu_indices(n, 1)
         dist = np.hypot(pos[0, i] - pos[0, j], pos[1, i] - pos[1, j])

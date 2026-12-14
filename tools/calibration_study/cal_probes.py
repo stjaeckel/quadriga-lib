@@ -5,7 +5,8 @@
 memory: resident memory around generate_rays for 10,830 links and several thread counts (Linux with glibc only)
 sector: time of get_channels_tr38901 with the serving sector and with all sectors of the serving site, configuration 3B;
         idle machine, every call waits for a load average below 2
-oxygen: oxygen loss of the links of one drop (UMi, 60 GHz, 570 UTs) and the share of UTs that change the serving cell"""
+oxygen: oxygen loss of the RSRP of one drop (UMi, 60 GHz, 570 UTs; flag "oxygen" of attach_terminals) and the share of
+        UTs that change the serving cell"""
 import ctypes
 import gc
 import json
@@ -18,7 +19,6 @@ import numpy as np
 import quadriga_lib as qd
 
 import cal_cases
-import cal_lib
 import cal_run
 from cal_timing import MAX_LOAD, load
 
@@ -35,7 +35,7 @@ def peak_gb():
 
 def memory():
     """One measurement in this process; the thread count is set by OMP_NUM_THREADS"""
-    layout = qd.layout.init_link_states(qd.layout.generate_layout("UMa", [6e9], n_ut=10, seed=1))
+    layout = qd.layout.init_link_states(qd.layout.generate_layout("UMa", center_freq=[6e9], n_ut=10, seed=1))
     out = dict(start=rss_gb(), links=len(layout["links"]["i_tx"]))
     rays = qd.layout.generate_rays(layout)
     out.update(with_rays=rss_gb(), peak=peak_gb())
@@ -67,13 +67,13 @@ def oxygen():
     layout = cal_run.make_layout(qd, c, 570, 1)
     layout = qd.layout.init_link_states(cal_run.set_antennas(qd, layout, c, "config1"))
     rays = qd.layout.generate_rays(layout)
-    lossy = [[cal_lib.apply_oxygen(r[0], c["fc"])] for r in rays]
-    loss = np.array([10.0 * np.log10(a[0]["power"].sum() / b[0]["power"].sum()) for a, b in zip(rays, lossy)])
-    node0, _, _ = qd.layout.attach_terminals(layout, flags="rsrp", rays=rays)
-    node1, site, _ = qd.layout.attach_terminals(layout, flags="rsrp", rays=lossy)
-    serving = np.asarray(layout["links"]["i_tx"]) == site[layout["links"]["i_rx"]]
+    node0, _, g0 = qd.layout.attach_terminals(layout, flags="rsrp", rays=rays)
+    node1, _, g1 = qd.layout.attach_terminals(layout, flags=["rsrp", "oxygen"], rays=rays)
+    fin = np.isfinite(g0) & np.isfinite(g1)
+    loss = (g0 - g1)[fin]
+    serving = (g0 - g1)[np.arange(len(node1)), node1]
     q = lambda x: np.percentile(x, [5, 50, 95]).round(2).tolist()
-    return dict(serving_loss_dB_p5_p50_p95=q(loss[serving]), all_loss_dB_p5_p50_p95=q(loss),
+    return dict(serving_loss_dB_p5_p50_p95=q(serving), all_loss_dB_p5_p50_p95=q(loss),
                 changed_serving_share=float(np.mean(node0 != node1)))
 
 

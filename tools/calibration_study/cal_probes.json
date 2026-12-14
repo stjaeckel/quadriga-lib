@@ -1,79 +1,81 @@
 {
+ "library_commit": "b04d2bbd",
+ "note": "cal_probes.py on the idle machine; memory and sector times are a separate measurement",
  "memory": {
   "1": {
-   "start": 0.041066496,
+   "start": 0.043,
    "links": 10830,
-   "with_rays": 0.826257408,
-   "peak": 0.826257408,
-   "arrays_kB_per_link": 32.52879778393352,
-   "after_delete": 0.79577088,
-   "after_malloc_trim": 0.043487232
+   "with_rays": 0.506,
+   "peak": 0.535,
+   "arrays_kB_per_link": 32.646,
+   "after_delete": 0.472,
+   "after_malloc_trim": 0.045
   },
   "8": {
-   "start": 0.041197568,
+   "start": 0.043,
    "links": 10830,
-   "with_rays": 0.958468096,
-   "peak": 0.958468096,
-   "arrays_kB_per_link": 32.52879778393352,
-   "after_delete": 0.927801344,
-   "after_malloc_trim": 0.16893952
+   "with_rays": 0.888,
+   "peak": 0.9,
+   "arrays_kB_per_link": 32.646,
+   "after_delete": 0.854,
+   "after_malloc_trim": 0.13
   },
   "16": {
-   "start": 0.04149248,
+   "start": 0.043,
    "links": 10830,
-   "with_rays": 1.430970368,
-   "peak": 1.430970368,
-   "arrays_kB_per_link": 32.52879778393352,
-   "after_delete": 1.400107008,
-   "after_malloc_trim": 0.533368832
+   "with_rays": 1.407,
+   "peak": 1.407,
+   "arrays_kB_per_link": 32.646,
+   "after_delete": 1.372,
+   "after_malloc_trim": 0.457
   },
   "32": {
-   "start": 0.042532864,
+   "start": 0.044,
    "links": 10830,
-   "with_rays": 1.493180416,
-   "peak": 2.396135424,
-   "arrays_kB_per_link": 32.52879778393352,
-   "after_delete": 1.462693888,
-   "after_malloc_trim": 0.612032512
+   "with_rays": 2.241,
+   "peak": 2.356,
+   "arrays_kB_per_link": 32.646,
+   "after_delete": 1.295,
+   "after_malloc_trim": 0.526
   }
  },
  "oxygen": {
   "serving_loss_dB_p5_p50_p95": [
-   0.98,
-   2.46,
-   6.18
+   0.89,
+   2.45,
+   6.1
   ],
   "all_loss_dB_p5_p50_p95": [
-   2.5,
-   6.01,
-   8.55
+   2.64,
+   6.22,
+   9.87
   ],
-  "changed_serving_share": 0.09298245614035087
+  "changed_serving_share": 0.091
  },
  "sector": [
   {
    "links": "serving",
    "channels": 228,
-   "time": 5.154690743998799,
-   "load_before": 1.97
+   "time": 4.722,
+   "load_before": 1.89
   },
   {
    "links": "site",
    "channels": 684,
-   "time": 10.428810984994925,
-   "load_before": 1.9
+   "time": 9.127,
+   "load_before": 1.96
   },
   {
    "links": "serving",
    "channels": 228,
-   "time": 5.407866562003619,
-   "load_before": 1.88
+   "time": 4.88,
+   "load_before": 1.91
   },
   {
    "links": "site",
    "channels": 684,
-   "time": 10.536907323999912,
-   "load_before": 1.85
+   "time": 9.194,
+   "load_before": 1.97
   }
  ]
 }

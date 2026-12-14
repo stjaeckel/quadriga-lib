@@ -9,7 +9,8 @@ model and the drop are independent; the serving cell, SIR and SINR come from cal
 
 Options change one assumption at a time: old_glass (L_IRR = 23 + 0.3 f, v14.0.0 to v17.0.0), no_sf (no shadow fading),
 no_hE (h_E = 1 m), d2d_min (minimum distance applied to d_2D instead of d_2D-out), sf_o2i_nlos (O2I links with the
-outdoor NLOS or LOS shadow fading instead of 7 dB). All random values are independent between links and UTs."""
+outdoor NLOS or LOS shadow fading instead of 7 dB). All random values are independent between links and UTs. The SINR
+uses 49 dBm (UMa) and 44 dBm (UMi) and 20 MHz at all frequencies; only the coupling gain and the SIR are reported."""
 import sys
 
 import numpy as np
