@@ -521,7 +521,9 @@ struct qd_ray_loss_hook
                       const arma::u32_vec &path_type, const arma::mat *lbs, arma::vec &loss_dB) const = 0;
 };
 
-// gbsm_channel with an optional hook (nullptr = none); defined in gbsm_channel.cpp
+// gbsm_channel with an optional hook (nullptr = none) and the element positions that set the frame of the visibility
+// regions (nullptr = those of tx_array; the full array when tx_array holds the elements of one port); defined in
+// gbsm_channel.cpp
 // Used by:
 // - gbsm_channel.cpp
 // - layout_pipeline.cpp
@@ -530,6 +532,7 @@ quadriga_lib::channel<double> qd_gbsm_channel(const quadriga_lib::arrayant<doubl
                                               const quadriga_lib::double_list &link_gain_dB, const quadriga_lib::double_mat &tx_pos,
                                               const quadriga_lib::double_mat &rx_pos, const quadriga_lib::double_mat &tx_orientation,
                                               const quadriga_lib::double_mat &rx_orientation, const quadriga_lib::double_list &kf_ratio,
-                                              const quadriga_lib::double_mat &ray_loss_dB, const qd_ray_loss_hook *hook);
+                                              const quadriga_lib::double_mat &ray_loss_dB, const qd_ray_loss_hook *hook,
+                                              const arma::mat *tx_frame_pos = nullptr);
 
 #endif

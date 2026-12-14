@@ -2047,6 +2047,30 @@ namespace
         return C.n_rows == 0 ? 0.0 : sum / (double)C.n_rows;
     }
 
+    // The elements of port p of the array a, at their positions, with the weights of p as the only port: the channels of
+    // that port are those of the full array, as the other elements have zero weight. Empty weights are the identity; a
+    // port with zero weights keeps the first element with weight 0
+    quadriga_lib::arrayant<double> qd_port_array(const quadriga_lib::arrayant<double> &a, arma::uword p)
+    {
+        arma::cx_vec w(a.n_elements(), arma::fill::zeros);
+        if (a.port_weights.is_empty())
+            w[p] = 1.0;
+        else
+            w = a.port_weights.col(p);
+        arma::uvec ix = arma::find(arma::abs(w) > 0.0);
+        if (ix.is_empty())
+            ix = arma::uvec{0};
+        quadriga_lib::arrayant<double> b;
+        b.name = a.name, b.azimuth_grid = a.azimuth_grid, b.elevation_grid = a.elevation_grid, b.center_freq = a.center_freq;
+        b.e_theta.set_size(a.n_elevation(), a.n_azimuth(), ix.n_elem), b.e_phi.set_size(arma::size(b.e_theta));
+        for (arma::uword j = 0; j < ix.n_elem; ++j)
+            b.e_theta.slice(j) = a.e_theta.slice(ix[j]), b.e_phi.slice(j) = a.e_phi.slice(ix[j]);
+        if (!a.element_pos.is_empty())
+            b.element_pos = a.element_pos.cols(ix);
+        b.port_weights = arma::cx_mat(w.elem(ix));
+        return b;
+    }
+
     // Size limits of the parallel evaluation of node pairs in attach_terminals (one thread vs. 32, the loop follows serial work,
     // so waking the threads costs about 0.3 ms): the LOS gain of a pair costs 4 us (generic antennas) to 23 us (32-element
     // panel), 2x at 32 pairs for the panel; the RSRP of a pair about 0.4 ms (full TR ray sets), 2x at 4 pairs
@@ -2711,6 +2735,18 @@ arma::uvec quadriga_lib::attach_terminals(const layout &layout, const flag_list 
         throw std::invalid_argument("Input 'i_port_freq' selects a Tx port with zero weights at all Tx nodes.");
     for (arma::uword i = 0; i < n_rx; ++i)
         arx[i] = qd_array(layout, layout.rx, "Rx", i, i_freq, xpol);
+    // The port i_tx_port of each distinct Tx array as an array of its own: both rules evaluate only its elements
+    std::vector<const arrayant<double> *> src;
+    std::vector<arma::uword> pa_of(n_tx);
+    for (arma::uword i = 0; i < n_tx; ++i)
+    {
+        pa_of[i] = (arma::uword)(std::find(src.begin(), src.end(), atx[i]) - src.begin());
+        if (pa_of[i] == src.size())
+            src.push_back(atx[i]);
+    }
+    std::vector<arrayant<double>> pa(src.size());
+    for (size_t j = 0; j < src.size(); ++j)
+        pa[j] = qd_port_array(*src[j], i_tx_port);
 
     // Orientations of the nodes at their first row (in the GCS, as sample_track gives them)
     arma::mat otx(3, n_tx), orx(3, n_rx);
@@ -2817,7 +2853,7 @@ arma::uvec quadriga_lib::attach_terminals(const layout &layout, const flag_list 
                           qd_named("Channel '" + qd_node_name(layout.tx, i) + "_" + qd_node_name(layout.rx, r) + "': ", [&]
                                    {
                                        if (!rsrp)
-                                           V(r, i) = lg[l] + 10.0 * std::log10(qd_los_gain(*atx[i], *arx[r], T, otx.col(i), R, orx.col(r), layout.center_freq[i_freq], i_tx_port)) -
+                                           V(r, i) = lg[l] + 10.0 * std::log10(qd_los_gain(pa[pa_of[i]], *arx[r], T, otx.col(i), R, orx.col(r), layout.center_freq[i_freq], 0)) -
                                                      alpha * qd_gbsm_dist(T.memptr(), R.memptr()) / 1000.0;
                                        else
                                        {
@@ -2830,11 +2866,11 @@ arma::uvec quadriga_lib::attach_terminals(const layout &layout, const flag_list 
                                            const arma::uword r0 = P.S.term_nodes[P.S.term_of_rx[r]][0]; // the device: the first node
                                            const qd_layout_hook h(layout.screens, BL[l], layout.center_freq[i_freq], arma::vec{t0}, arma::vec{orx(2, r0)}, BK[l]);
                                            const channel<double> ch = qd_gbsm_channel(
-                                                   *atx[i], *arx[r], ray,
+                                                   pa[pa_of[i]], *arx[r], ray,
                                                    qd_flags({{"rays", true}, {"phase", true}, {"oxygen", oxygen}}),
                                                    per_freq ? 0 : i_freq, lg[l], T, R, otx.col(i), orx.col(r), {}, {},
-                                                   h.active() ? &h : nullptr);
-                                           V(r, i) = 10.0 * std::log10(qd_rsrp(ch, i_tx_port));
+                                                   h.active() ? &h : nullptr, &atx[i]->element_pos);
+                                           V(r, i) = 10.0 * std::log10(qd_rsrp(ch, 0));
                                        }
                                    }); });
     }

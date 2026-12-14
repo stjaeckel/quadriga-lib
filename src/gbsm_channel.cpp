@@ -662,7 +662,8 @@ quadriga_lib::channel<double> qd_gbsm_channel(const quadriga_lib::arrayant<doubl
                                               const quadriga_lib::double_mat &rx_orientation_in,
                                               const quadriga_lib::double_list &kf_ratio_in,
                                               const quadriga_lib::double_mat &ray_loss_dB_in,
-                                              const qd_ray_loss_hook *hook)
+                                              const qd_ray_loss_hook *hook,
+                                              const arma::mat *tx_frame_pos)
 {
     using namespace quadriga_lib;
     const arma::mat tx_pos = tx_pos_in.view<double>();
@@ -766,7 +767,7 @@ quadriga_lib::channel<double> qd_gbsm_channel(const quadriga_lib::arrayant<doubl
     {
         arma::cx_mat Gt;
         if (!rr.vis_region.empty())
-            qd_sns_tx_gain(tx_array.element_pos, tx_array.e_theta.n_slices, To.memptr(), rr.vis_region.slice(0), Gt);
+            qd_sns_tx_gain(tx_array.element_pos, tx_array.e_theta.n_slices, To.memptr(), rr.vis_region.slice(0), Gt, tx_frame_pos);
         return Gt;
     };
 

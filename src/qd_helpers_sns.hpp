@@ -175,14 +175,15 @@ static inline void qd_sns_link_regions(const qd_sns_par &p, const arma::vec &P, 
 // Complex Tx element gains sqrt(alpha) of the paths of one link for one array and one orientation, the input
 // tx_element_gain of get_channels_planar / get_channels_spherical
 // - pos [3, n_el] element positions (empty: all at the origin, alpha = 1); orientation [3] (bank, tilt, heading) in
-//   [rad]; reg [4, n_path] the regions of the paths
+//   [rad]; reg [4, n_path] the regions of the paths; frame [3, n] the element positions that set the axes and spans
+//   (nullptr: pos), e.g. those of the full array when pos holds the elements of one port
 // - Returns false and leaves G empty if every path is seen by all elements; else G [n_el, n_path]. A path with the
 //   region of the path before it (the rays of a cluster) reuses its evaluation
 // Used by:
 // - gbsm_channel.cpp (gbsm_channel)
 template <typename dtype>
 static inline bool qd_sns_tx_gain(const arma::Mat<dtype> &pos_in, arma::uword n_el, const double *orientation,
-                                  const arma::mat &reg, arma::cx_mat &G)
+                                  const arma::mat &reg, arma::cx_mat &G, const arma::mat *frame = nullptr)
 {
     G.reset();
     const arma::uword n_path = reg.n_cols;
@@ -193,7 +194,7 @@ static inline bool qd_sns_tx_gain(const arma::Mat<dtype> &pos_in, arma::uword n_
         return false;
     const arma::mat pos = arma::conv_to<arma::mat>::from(pos_in);
     double ux, uy, h_lo, h_hi, v_lo, v_hi;
-    qd_arrayant_axes(pos, ux, uy, h_lo, h_hi, v_lo, v_hi);
+    qd_arrayant_axes(frame != nullptr ? *frame : pos, ux, uy, h_lo, h_hi, v_lo, v_hi);
     if (h_hi - h_lo <= 0.0 && v_hi - v_lo <= 0.0) // A point array: all elements see all paths
         return false;
     double R[9];

@@ -1019,6 +1019,72 @@ TEST_CASE("attach_terminals - nearfield: scales in the rays, the rest unchanged,
     }
 }
 
+// A panel with several elements per port (TR 38.901 4 x 8 panel, +-45 deg, 16 ports of 2 x 2 elements), turned, and
+// the same panel with empty port weights (identity: one port per element), against oracles with the full array: RSRP
+// by the public gbsm_channel, with visibility regions ("sns", spanning the whole panel) and near-field scales; the
+// large-scale gain as the link gain plus the LOS gain of get_channels_planar. Ports 0 and 13 (5 and 37 without
+// weights); the regions change the RSRP, so the comparison is not trivial
+TEST_CASE("attach_terminals - a port of a large panel: both rules equal the full array, with sns and nearfield")
+{
+    quadriga_lib::layout L = two_sites(uts().cols(0, 2), {3.5e9});
+    L.tx.orientation.row(0) = arma::rowvec{0.05, -0.1, 0.2};
+    L.tx.orientation.row(1) = arma::rowvec{0.1, 0.15, -0.05};
+    L.rx.orientation.row(1) = arma::rowvec{-0.15, 0.1, 0.2};
+    auto ta = quadriga_lib::generate_antenna<double>("3gpp", NAN, 3.5e9, {}, {4, 8}, {}, {3}, {2, 4});
+    const auto ra = quadriga_lib::generate_antenna<double>("xpol", NAN, 3.5e9);
+    REQUIRE(ta.n_ports() == 16);
+    arma::mat g_sns[2];
+    for (int run = 0; run < 4; ++run)
+    {
+        const bool id = run == 3;
+        const char *flag = run == 2 ? "nearfield" : run > 0 ? "sns" : "";
+        INFO("flag " << flag << ", empty port weights " << id);
+        if (id)
+            ta.port_weights.reset();
+        quadriga_lib::set_antenna(L, ta);
+        quadriga_lib::init_link_states(L, "38.901", *flag ? quadriga_lib::flag_list(flag) : quadriga_lib::flag_list());
+        const auto rays = quadriga_lib::generate_rays(L);
+        for (arma::uword p : {id ? 5 : 0, id ? 37 : 13})
+        {
+            arma::mat g, h;
+            const arma::uvec srv = quadriga_lib::attach_terminals(L, "rsrp", {p, 0}, rays, nullptr, &g);
+            const arma::uvec srv_ls = quadriga_lib::attach_terminals(L, {}, {p, 0}, {}, nullptr, &h);
+            for (arma::uword t = 0; t < 3; ++t)
+                for (arma::uword i = 0; i < 3; ++i)
+                {
+                    const arma::uword l = link_of(L.links, site_of_node(i), t);
+                    const double lg = link_gain(L, l, 0);
+                    const arma::mat T = site_pos(L, l), R = L.rx.pos.col(t);
+                    const quadriga_lib::channel<double> ch = quadriga_lib::gbsm_channel(ta, ra, rays[l][0], {"rays", "phase"}, 0, {lg}, T, R,
+                                                                                        L.tx.orientation.col(i), L.rx.orientation.col(t));
+                    double s = 0.0;
+                    for (arma::uword k = 0; k < ch.coeff[0].n_slices; ++k)
+                        for (arma::uword r = 0; r < ch.coeff[0].n_rows; ++r)
+                            s += std::norm(ch.coeff[0](r, p, k));
+                    CHECK(std::abs(g(t, i) - 10.0 * std::log10(0.5 * s)) < tol12);
+
+                    // LOS gain of one unit path with the full array
+                    double az = 0.0, el = 0.0;
+                    direction(T, R, az, el);
+                    arma::mat M(8, 1, arma::fill::zeros);
+                    M(0, 0) = 1.0, M(6, 0) = -1.0;
+                    arma::cx_cube cf;
+                    arma::cube dl;
+                    quadriga_lib::get_channels_planar<double>(ta, ra, T, L.tx.orientation.col(i), R, L.rx.orientation.col(t), arma::vec{az},
+                                                              arma::vec{el}, arma::vec{az + pi}, arma::vec{-el}, arma::vec{1.0},
+                                                              arma::vec{arma::norm(R - T)}, M, cf, dl, 3.5e9);
+                    const double los = 0.5 * (std::norm(cf(0, p, 0)) + std::norm(cf(1, p, 0)));
+                    CHECK(std::abs(h(t, i) - lg - 10.0 * std::log10(los)) < tol12);
+                }
+            CHECK(qd_layout_same_int(srv, argmax_rows(g)));
+            CHECK(qd_layout_same_int(srv_ls, argmax_rows(h)));
+            if (run < 2)
+                g_sns[run] = arma::join_rows(g_sns[run], g);
+        }
+    }
+    CHECK(arma::abs(g_sns[1] - g_sns[0]).max() > 0.1); // the regions change the RSRP
+}
+
 TEST_CASE("attach_terminals - RSRP with screens: the power of the phase channel of the first row, screens at its time")
 {
     // One site, one UT on a five-row track from (60, -2, 1.5) at 1 m/s; a tall screen on the LOS ray of the first row at
