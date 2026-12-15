@@ -610,8 +610,8 @@ namespace quadriga_lib
         const flag_list &flags = {});                                // Options "tx" (Tx side; without: Rx side); default: none
 
     // Capacity or rate of each served UT of a downlink or, with "uplink", an uplink in [bit/s/Hz], per carrier and snapshot
-    // - Downlink modes: equal power per BS antenna (none), "waterfill", "dpc", "mrt", "zf", "rzf"
-    // - Uplink modes: equal power per UT antenna (none), "waterfill", "mrc", "zf", "mmse", "sic", "mac"
+    // - Downlink modes: equal power per BS antenna (none), "waterfill", "dpc", "mrt", "zf", "rzf", "zf" + "waterfill"
+    // - Uplink modes: equal power per UT antenna (none), "waterfill", "mrc", "zf", "mmse", "sic", "mac", "mac" + "sumpower"
     // - Fixed SNR from snr_dB on the channels as given or with "normalize", or the actual SNR from tx_power_dBm, the
     //   noise figure and the link gain
     template <typename dtype> // float or double
@@ -619,11 +619,12 @@ namespace quadriga_lib
         const std::vector<channel<dtype>> &chan,                               // Channels of the computed direction (downlink: Rx = UT, "uplink": Rx = BS) or, with "reverse", of the other one; [n_channel]
         const double_list &pilot_grid,                                         // Subcarrier positions relative to the bandwidth, 0 = carrier, 1 = carrier + bandwidth; [n_carrier]
         double bandwidth,                                                      // Bandwidth in [Hz]: span of pilot_grid and, with tx_power_dBm, the noise bandwidth
-        const flag_list &flags = {},                                           // Mode (above; none: equal power); "uplink", "reverse" (transpose the channels), "blind" (Tx ignores the interference), "steered" (interferers use their own strategy), "normalize" (fixed SNR per snapshot); default: none
+        const flag_list &flags = {},                                           // Mode (above; none: equal power); "uplink", "reverse" (transpose the channels), "sumpower" (UTs share one budget), "blind" (Tx ignores the interference), "steered" (interferers use their own strategy), "normalize" (fixed SNR per snapshot); default: none
         const arma::umat &chan_ind = {},                                       // Index of each channel from the channel functions, 0-based, [5, n_channel], downlink meaning (row 0 = BS, 1 = UT); empty = one BS serves all
         const double_list &snr_dB = {},                                        // Fixed SNR per Rx antenna in [dB], [1]; empty = 10 dB; not with tx_power_dBm
         const double_list &tx_power_dBm = {},                                  // Total Tx power in [dBm] per BS or, with "uplink", per UT; one value or one per node; empty = fixed SNR
-        const double_list &noise_figure_dB = {});                              // Noise figure of all Rx in [dB], with tx_power_dBm; empty = 9 (UT) or, with "uplink", 5 (BS)
+        const double_list &noise_figure_dB = {},                               // Noise figure of all Rx in [dB], with tx_power_dBm; empty = 9 (UT) or, with "uplink", 5 (BS)
+        arma::Cube<dtype> *power = nullptr);                                   // Optional output: Tx power of each served UT, in [W] with tx_power_dBm, else over the noise power; [n_carrier, n_snap, n_serving]
 
     template <typename dtype> // float or double
     arma::Cube<dtype> calc_capacity(                                           // [n_carrier, n_snap, n_serving]
@@ -633,7 +634,8 @@ namespace quadriga_lib
         const arma::umat &chan_ind = {},                                       // As above
         const double_list &snr_dB = {},                                        // As above
         const double_list &tx_power_dBm = {},                                  // As above
-        const double_list &noise_figure_dB = {});                              // As above
+        const double_list &noise_figure_dB = {},                               // As above
+        arma::Cube<dtype> *power = nullptr);                                   // As above
 
     // ---- Channel generators ----
 

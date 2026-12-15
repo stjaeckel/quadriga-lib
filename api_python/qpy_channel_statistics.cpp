@@ -385,10 +385,13 @@ Calculate the capacity or rate of each served UT in the downlink or uplink per c
 ## Usage:
 ```
 rate = quadriga_lib.channel.calc_capacity( chan, pilot_grid, bandwidth, *, flags, chan_ind, snr_dB, \
-    tx_power_dBm, noise_figure_dB, strict )
+    tx_power_dBm, noise_figure_dB, return_power, strict )
 
 rate = quadriga_lib.channel.calc_capacity( hmat, *, bandwidth, flags, chan_ind, snr_dB, tx_power_dBm, \
-    noise_figure_dB )
+    noise_figure_dB, return_power )
+
+# With the Tx power of each served UT
+rate, power = quadriga_lib.channel.calc_capacity( ..., return_power=True )
 ```
 
 ## Inputs:
@@ -405,16 +408,17 @@ rate = quadriga_lib.channel.calc_capacity( hmat, *, bandwidth, flags, chan_ind, 
   the noise bandwidth, which must then be > 0. In the `hmat` form, a keyword argument and only the noise bandwidth, so
   it is used only with `tx_power_dBm`; default with `hmat`: `None`
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)), in any
-  combination, except that at most one scheme flag (`"waterfill"` to `"mac"` below) can be given; default: `None` =
-  the downlink, each UT served alone with equal power on the BS antennas:
-  - `"uplink"`: the uplink, the UTs transmit to their BS (Notes); without a scheme flag, each UT alone with equal
+  combination, except that at most one precoder or receiver (`"dpc"` to `"mac"` below) can be given; default:
+  `None` = the downlink, each UT served alone with equal power on the BS antennas:
+  - `"uplink"`: the uplink, the UTs transmit to their BS (Notes); without other flags, each UT alone with equal
     power on its antennas. Not with the downlink-only schemes `"dpc"`, `"mrt"` and `"rzf"`
   - `"reverse"`: transposes each channel before use (reciprocity), so that downlink channels give the uplink and
     uplink channels the downlink; with all flags
   - `"normalize"`: fixed SNR per snapshot (Notes), so that only the spatial structure counts, e.g. to compare antenna
     setups (Wallace et al. 2003); with all flags, not with `tx_power_dBm`
-  - `"waterfill"`: both directions; each UT alone, with water-filling over the eigenmodes of its channel; `"blind"`
-    applies, `"steered"` in the uplink
+  - `"waterfill"`: both directions; each UT alone, with water-filling over the eigenmodes of its channel or, with
+    `"zf"` in the downlink, over the ZF streams; no effect with `"dpc"` and `"mac"`, not with the other precoders and
+    receivers; `"blind"` applies, `"steered"` in the uplink and with `"zf"`
   - `"dpc"`: downlink only; dirty-paper coding (DPC), the sum capacity of each group, shared by its UTs; `"blind"` and
     `"steered"` apply
   - `"mrt"`, `"rzf"`: downlink only; linear precoding of each group by maximum ratio transmission or regularized zero
@@ -426,6 +430,7 @@ rate = quadriga_lib.channel.calc_capacity( hmat, *, bandwidth, flags, chan_ind, 
   - `"sic"`: uplink only; MMSE receiver with successive interference cancellation, equal power on the UT antennas
   - `"mac"`: uplink only; sum capacity of the multiple-access channel (MAC), SIC with the optimal UT covariances;
     `"blind"` and `"steered"` apply
+  - `"sumpower"`: with `"mac"`; the UTs of a group share one power budget, the sum of their powers (Notes)
   - `"blind"`: the transmitters do not know the interference; they water-fill or run DPC as without it, and the rate
     counts the interference as noise. Effect with `"waterfill"`, `"dpc"` and `"mac"`, none with the other schemes
   - `"steered"`: interferers transmit with the covariance of their own scheme instead of equal power on all antennas
@@ -445,15 +450,21 @@ rate = quadriga_lib.channel.calc_capacity( hmat, *, bandwidth, flags, chan_ind, 
   least the largest number + 1 values; not NaN or +Inf; -Inf switches a node off; default: `None` = fixed SNR
 - **`noise_figure_dB`** — Noise figure of all Rx in dB, one value, finite; used with `tx_power_dBm`; default: `None` =
   9 dB (UT) or, with `"uplink"`, 5 dB (BS), the FR1 values of TR 38.901 Table 7.9.6.1-1
+- **`return_power`** — Also return `power`; default: `False`
 - **`strict`** — With `chan`: `True` raises on unknown dict keys, `False` ignores them; default: `None` (as in
   [[channel]])
 
-## Output:
+## Outputs:
 - **`rate`** — Rate in bit/s/Hz, `(n_carrier, n_snap, n_serving)`: one slice per serving channel (the columns of
   `chan_ind` with the Tx node equal to the serving Tx node), in the order of the channels; in the multi-user schemes the
   rate of the Rx node in its group; with `"dpc"`, without `"blind"`, its share of the group's sum capacity, 0 for an
   Rx node that gets no power at the optimum, often a weak one; with `"sic"` and `"mac"`, its share of the sum rate of
   its group (Notes)
+- **`power`** — With `return_power`: Tx power spent on each served UT, like `rate`: with `"dpc"` the trace of its
+  BC covariance (another split than `"sumpower"` on the dual uplink; only the sums agree), with the linear precoders
+  its streams, in the uplink its own; in the single-user schemes the full power of its Tx node; 0 for a UT with a zero
+  channel, NaN where the rate is NaN. In W with `tx_power_dBm`, else over the noise power, in the unit of $\rho$
+  (Notes)
 
 ## Notes:
 - **SNR:** $\rho$ is the total Tx power over the noise power per Rx antenna; the channel coefficients add the gain of
@@ -480,8 +491,8 @@ rate = quadriga_lib.channel.calc_capacity( hmat, *, bandwidth, flags, chan_ind, 
     $\frac{\rho_{b'}}{S_{b'}} \mathbf{W}_{b'} \mathbf{W}_{b'}^H$ (linear precoders); with equal power where all its
     UTs have zero channels or its ZF cannot zero-force
 
-- **Equal power** (no scheme flag), for the serving channel $\mathbf{H}$ with $n_t$ Tx antennas and the SNR $\rho$ of
-  its transmitter:
+- **Equal power** (no precoder, receiver or `"waterfill"`), for the serving channel $\mathbf{H}$ with $n_t$ Tx
+  antennas and the SNR $\rho$ of its transmitter:
 
   $$C = \log_2 \operatorname{det} \left( \mathbf{I} + \frac{\rho}{n_t} \mathbf{R}_u^{-1} \mathbf{H} \mathbf{H}^H
   \right)$$
@@ -511,8 +522,8 @@ rate = quadriga_lib.channel.calc_capacity( hmat, *, bandwidth, flags, chan_ind, 
 
   - Iteration: sum-power iterative water-filling (Jindal et al. 2005) until the duality gap, a bound on how far $C$ is
     below the maximum, is at most $10^{-5} C + 10^{-9}$, or 300 iterations, after which the gap can be larger. The gap
-    bounds $C$ only: the shares and, with `"blind"` or `"steered"`, the rates can deviate more, most at high SNR and
-    in groups with nearly parallel channels
+    bounds $C$ only: the shares, the powers and, with `"blind"` or `"steered"`, the rates can deviate more, most at high
+    SNR and in groups with nearly parallel channels
   - With `"blind"`, the iteration runs on $\mathbf{H}_u$; the BS sends the BC covariances $\mathbf{P}_u$ that give
     these shares without interference, and UT $u$ gets
 
@@ -528,8 +539,12 @@ rate = quadriga_lib.channel.calc_capacity( hmat, *, bandwidth, flags, chan_ind, 
   \mathbf{W}_\mathrm{RZF} = \mathbf{H}^H \left( \mathbf{H} \mathbf{H}^H + \frac{S}{\rho} \mathbf{I} \right)^{-1}$$
 
   - Each column of $\mathbf{W}$ is scaled to unit norm and gets the power $\rho/S$ (with MRT and RZF, a zero column
-    from an Rx antenna with a zero channel gets none). UT $u$ decodes its streams $\mathbf{W}_u$ jointly, with the
-    streams $\mathbf{W}_{\bar u}$ of the other UTs as interference:
+    from an Rx antenna with a zero channel gets none). With ZF and `"waterfill"`, stream $k$ gets
+    $p_k = \max(\mu - 1/g_k, 0)$ with $\sum_k p_k = \rho$ over the gains
+    $g_k = \lvert \mathbf{h}_k \mathbf{w}_k \rvert^2 / [\mathbf{R}_u]_{kk}$ at its Rx antenna
+    ($[\mathbf{R}_u]_{kk} = 1$ with `"blind"`), optimal for UTs with one antenna; $p_k$ then replaces $\rho/S$ below.
+    UT $u$ decodes its streams $\mathbf{W}_u$ jointly, with the streams $\mathbf{W}_{\bar u}$ of the other UTs as
+    interference:
 
     $$C_u = \log_2 \operatorname{det} \left( \mathbf{I} + \frac{\rho}{S} \left( \mathbf{R}_u + \frac{\rho}{S}
     \mathbf{H}_u \mathbf{W}_{\bar u}
@@ -585,6 +600,10 @@ rate = quadriga_lib.channel.calc_capacity( hmat, *, bandwidth, flags, chan_ind, 
     iterative water-filling (Yu et al. 2004), each UT in turn, until the duality gap is at most
     $10^{-10} C + 10^{-12}$, or 300 sweeps; with `"blind"`, the UTs water-fill on $\mathbf{G}_u$ without the
     interference
+  - `"sumpower"`: one constraint $\sum_u \operatorname{tr} \mathbf{Q}_u = \sum_u \rho_u$ instead, by the iteration of
+    DPC. Without interference from other cells, the sum rate equals that of DPC on the reversed channels with the BS
+    power $\sum_u \rho_u$ (duality): with a fixed SNR, `snr_dB` $- 10 \log_{10} K$ for the uplink; with
+    `tx_power_dBm`, the same `noise_figure_dB` in both directions
 - **`"reverse"`:** each channel matrix is transposed before use, the reciprocal channel of [[channel.reverse]]
 - **Non-finite values** in the channels are not checked; they give NaN in every rate that depends on them: in the
   multi-user schemes usually in all slices of the group, with `"steered"` also in those of the UTs that its BS
@@ -599,15 +618,16 @@ rate = quadriga_lib.channel.calc_capacity( hmat, *, bandwidth, flags, chan_ind, 
 - [[channel.tr38901]] (channels of the TR 38.901 scenarios with their index)
 MD!*/
 
-py::array_t<double> calc_capacity(const py::handle &chan,
-                                  const py::handle &pilot_grid,
-                                  const py::handle &bandwidth,
-                                  const py::handle &flags,
-                                  const py::handle &chan_ind,
-                                  const py::handle &snr_dB,
-                                  const py::handle &tx_power_dBm,
-                                  const py::handle &noise_figure_dB,
-                                  const py::handle &strict)
+py::object calc_capacity(const py::handle &chan,
+                         const py::handle &pilot_grid,
+                         const py::handle &bandwidth,
+                         const py::handle &flags,
+                         const py::handle &chan_ind,
+                         const py::handle &snr_dB,
+                         const py::handle &tx_power_dBm,
+                         const py::handle &noise_figure_dB,
+                         const py::handle &return_power,
+                         const py::handle &strict)
 {
     // The form follows the first input: a dict or a list or tuple of dicts (also an empty one) are channels, else
     // frequency responses
@@ -619,8 +639,9 @@ py::array_t<double> calc_capacity(const py::handle &chan,
     const arma::vec snr = qd_python_numpy2arma_Col<double>(snr_dB, true, false, "snr_dB");
     const arma::vec power = qd_python_numpy2arma_Col<double>(tx_power_dBm, true, false, "tx_power_dBm");
     const arma::vec noise_figure = qd_python_numpy2arma_Col<double>(noise_figure_dB, true, false, "noise_figure_dB");
+    const bool return_power_b = qd_python_flag(return_power, false, "return_power");
 
-    arma::cube rate;
+    arma::cube rate, pw;
     if (is_chan)
     {
         if (pilot_grid.is_none() || bandwidth.is_none())
@@ -629,7 +650,7 @@ py::array_t<double> calc_capacity(const py::handle &chan,
         const auto chan_l = qd_python_list2channel(chan_o, "chan", strict);
         const arma::vec grid = qd_python_numpy2arma_Col<double>(pilot_grid, true, false, "pilot_grid");
         rate = quadriga_lib::calc_capacity<double>(chan_l, grid, py::cast<double>(bandwidth), flags_l, ind, snr, power,
-                                                   noise_figure);
+                                                   noise_figure, return_power_b ? &pw : nullptr);
     }
     else
     {
@@ -642,7 +663,10 @@ py::array_t<double> calc_capacity(const py::handle &chan,
         else
             hmat.push_back(qd_python_numpy2arma_vecCube<std::complex<double>>(chan, true));
         const double bw = bandwidth.is_none() ? std::numeric_limits<double>::quiet_NaN() : py::cast<double>(bandwidth);
-        rate = quadriga_lib::calc_capacity<double>(hmat, bw, flags_l, ind, snr, power, noise_figure);
+        rate = quadriga_lib::calc_capacity<double>(hmat, bw, flags_l, ind, snr, power, noise_figure,
+                                                   return_power_b ? &pw : nullptr);
     }
-    return qd_python_copy2numpy(&rate);
+    if (!return_power_b)
+        return qd_python_copy2numpy(&rate);
+    return py::make_tuple(qd_python_copy2numpy(&rate), qd_python_copy2numpy(&pw));
 }

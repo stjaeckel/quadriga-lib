@@ -209,13 +209,13 @@ static void run(fz::input &in)
                 x = in.ConsumeBool() ? double(in.ConsumeIntegralInRange<int>(-30, 60)) : in.value<double>();
             return v;
         };
-        // 0-2: equal power, 3-4: water-filling, 5-6: DPC, 7: two mode flags, 8-10: MRT, ZF, RZF, 11-14: MRC, MMSE,
-        // SIC, MAC; the direction flags independent of the mode, so that the errors of the wrong direction are reached
-        const int mode = in.ConsumeIntegralInRange<int>(0, 14);
-        const quadriga_lib::flag_list flags = qdt_flags({{"waterfill", mode == 3 || mode == 4 || mode == 7},
-                                                         {"dpc", mode >= 5 && mode <= 7}, {"mrt", mode == 8},
-                                                         {"zf", mode == 9}, {"rzf", mode == 10}, {"mrc", mode == 11},
-                                                         {"mmse", mode == 12}, {"sic", mode == 13}, {"mac", mode == 14},
+        // 0-2: equal power, 3-4: DPC, 5: two scheme flags, 6-8: MRT, ZF, RZF, 9-12: MRC, MMSE, SIC, MAC; the power and
+        // direction flags independent of the scheme, so that the errors of invalid combinations are reached
+        const int mode = in.ConsumeIntegralInRange<int>(0, 12);
+        const quadriga_lib::flag_list flags = qdt_flags({{"waterfill", in.ConsumeBool()}, {"sumpower", in.ConsumeBool()},
+                                                         {"dpc", mode >= 3 && mode <= 5}, {"mrt", mode == 5 || mode == 6},
+                                                         {"zf", mode == 7}, {"rzf", mode == 8}, {"mrc", mode == 9},
+                                                         {"mmse", mode == 10}, {"sic", mode == 11}, {"mac", mode == 12},
                                                          {"uplink", in.ConsumeBool()}, {"reverse", in.ConsumeBool()},
                                                          {"blind", in.ConsumeBool()}, {"steered", in.ConsumeBool()},
                                                          {"normalize", in.ConsumeBool()}});
@@ -223,8 +223,11 @@ static void run(fz::input &in)
         const arma::vec noise_figure_dB = in.ConsumeBool() ? arma::vec() : make_list(2);
         const double bw = in.ConsumeBool() ? 20.0e6 : bandwidth;
         const arma::umat ind_h = make_ind(n_ch), ind_c = make_ind(ch.size());
-        fz::clean([&] { quadriga_lib::calc_capacity(hm, bw, flags, ind_h, snr_dB, tx_power_dBm, noise_figure_dB); });
-        fz::clean([&] { quadriga_lib::calc_capacity(ch, pilot, bw, flags, ind_c, snr_dB, tx_power_dBm, noise_figure_dB); });
+        arma::Cube<T> pw;
+        arma::Cube<T> *p = in.ConsumeBool() ? &pw : nullptr; // The power output
+        fz::clean([&] { quadriga_lib::calc_capacity(hm, bw, flags, ind_h, snr_dB, tx_power_dBm, noise_figure_dB, p); });
+        fz::clean([&] { quadriga_lib::calc_capacity(ch, pilot, bw, flags, ind_c, snr_dB, tx_power_dBm, noise_figure_dB,
+                                                    p); });
     }
 }
 

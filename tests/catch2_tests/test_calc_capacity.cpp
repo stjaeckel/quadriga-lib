@@ -782,12 +782,8 @@ TEST_CASE("calc_capacity - input validation")
     }
     SECTION("flags")
     {
-        CHECK_THROWS_MATCHES(calc_capacity(hm, NAN, {"waterfill", "dpc"}), std::invalid_argument,
-                             Message("Input 'flags' can hold only one mode flag."));
         CHECK_THROWS_MATCHES(calc_capacity(hm, NAN, {"zf", "rzf"}), std::invalid_argument,
-                             Message("Input 'flags' can hold only one mode flag."));
-        CHECK_THROWS_MATCHES(calc_capacity(hm, NAN, {"dpc", "mrt"}), std::invalid_argument,
-                             Message("Input 'flags' can hold only one mode flag."));
+                             Message("Flags 'zf' and 'rzf' cannot be combined."));
         CHECK_THROWS_AS(calc_capacity(hm, NAN, {"dirty"}), std::invalid_argument);
         CHECK_THROWS_AS(calc_capacity(hm, NAN, {"waterfill", "waterfill"}), std::invalid_argument);
     }
@@ -1881,8 +1877,6 @@ TEST_CASE("calc_capacity - uplink input validation")
     for (const char *m : {"mrc", "mmse", "sic", "mac"})
         CHECK_THROWS_MATCHES(calc_capacity(hm, NAN, {m}), std::invalid_argument,
                              Message("Flag '" + std::string(m) + "' needs 'uplink'."));
-    CHECK_THROWS_MATCHES(calc_capacity(hm, NAN, ul_flags("sic", {"mac"})), std::invalid_argument,
-                         Message("Input 'flags' can hold only one mode flag."));
     CHECK_THROWS_MATCHES(calc_capacity(hm, 1e6, {}, {}, {}, {20.0}, {5.0, 7.0}), std::invalid_argument,
                          Message("Input 'noise_figure_dB' must have one value."));
     CHECK_THROWS_MATCHES(calc_capacity(hm, 1e6, ul_flags(""), cap_ind({{0, 0, 0, 0, 0}, {0, 2, 0, 0, 0}}), {}, {20.0, 17.0}),
@@ -1896,4 +1890,351 @@ TEST_CASE("calc_capacity - uplink input validation")
     CHECK_THROWS_MATCHES(calc_capacity(hb, NAN, ul_flags("", {"reverse"}), same_ut), std::invalid_argument,
                          Message("Entry 1: The channel has another number of UT antennas than an earlier channel of its UT."));
     CHECK_NOTHROW(calc_capacity(hb, NAN, ul_flags(""), same_ut));
+}
+
+// ---- Shared power budget of the uplink ("sumpower") and ZF with water-filling ----
+
+TEST_CASE("calc_capacity - uplink with a shared power budget equals DPC")
+{
+    // Sum-power duality (Vishwanath et al. 2003): the MAC with one budget shared by the UTs has the sum capacity of
+    // the downlink with that power. Groups with fewer and with more UT antennas than BS antennas.
+    using quadriga_lib::calc_capacity;
+    std::mt19937 gen(7);
+    for (int draw = 0; draw < 2; ++draw)
+    {
+        std::vector<arma::cx_mat> G; // Uplink channels [n_bs, n_ut]
+        if (draw == 0)
+            G = {cap_rand(4, 1, gen), cap_rand(4, 2, gen, 0.5), cap_rand(4, 1, gen, 0.2)};
+        else
+            G = {cap_rand(3, 2, gen), cap_rand(3, 2, gen, 0.4), cap_rand(3, 2, gen, 0.1)};
+        const double K = double(G.size());
+        const auto hm = ul_hm(G);
+        for (const double snr : {-5.0, 10.0, 30.0})
+        {
+            // Fixed SNR: each UT brings rho, the pool is K rho
+            const double C_ul = arma::accu(calc_capacity(hm, NAN, ul_flags("mac", {"sumpower"}), {}, {snr}));
+            const double snr_bs = snr + 10.0 * std::log10(K);
+            const double C_dl = arma::accu(calc_capacity(hm, NAN, {"dpc", "reverse"}, {}, {snr_bs}));
+            CHECK(std::abs(C_ul - C_dl) <= 2e-5 * C_dl + 4e-9); // Both stop within 1e-5 of the optimum
+            const double C_own = arma::accu(calc_capacity(hm, NAN, ul_flags("mac"), {}, {snr}));
+            CHECK(C_ul >= C_own * (1.0 - 1e-5)); // Own budgets are one split of the pool
+        }
+
+        // Actual SNR: the pool is the sum of the UT powers, the BS sends that sum; the same noise figure
+        const arma::vec P = {-80.0, -83.0, -86.0};
+        const double P_bs = 10.0 * std::log10(arma::accu(arma::exp10(P / 10.0)));
+        const double C_ul = arma::accu(calc_capacity(hm, 1e6, ul_flags("mac", {"sumpower"}), {}, {}, P, 7.0));
+        const double C_dl = arma::accu(calc_capacity(hm, 1e6, {"dpc", "reverse"}, {}, {}, {P_bs}, 7.0));
+        CHECK(std::abs(C_ul - C_dl) <= 2e-5 * C_dl + 4e-9);
+    }
+
+    // One UT: the pool is its own power, so "sumpower" is water-filling
+    const auto h1 = ul_hm({cap_rand(3, 2, gen)});
+    CHECK(ul_near(ul_vec(calc_capacity(h1, NAN, ul_flags("mac", {"sumpower"}), {}, {10.0})),
+                  ul_vec(calc_capacity(h1, NAN, ul_flags("waterfill"), {}, {10.0})), 1e-9));
+}
+
+TEST_CASE("calc_capacity - uplink with a shared power budget under interference")
+{
+    // Cell 0: BS 0 with two antennas serves the single-antenna UTs 0 and 1; cell 1: BS 1 with two antennas serves UT 2.
+    // Uplink channels [n_bs, 1] for all six BS-UT pairs. The pool is at least as good as the own budgets, the aware
+    // split at least as good as the blind one; there is no duality with the downlink here (other interferers)
+    using quadriga_lib::calc_capacity;
+    std::mt19937 gen(5);
+    std::vector<arma::cx_mat> G;
+    for (int i = 0; i < 6; ++i)
+        G.push_back(cap_rand(2, 1, gen, i == 1 ? 0.3 : 1.0));
+    const arma::umat ind = cap_ind({{0, 0, 0, 0, 0}, {0, 1, 0, 0, 0}, {0, 2, 0, 0, 1},
+                                    {1, 0, 0, 0, 0}, {1, 1, 0, 0, 0}, {1, 2, 0, 0, 1}});
+    const auto hm = ul_hm(G);
+    for (const double snr : {0.0, 20.0})
+    {
+        const arma::vec own = ul_vec(calc_capacity(hm, NAN, ul_flags("mac"), ind, {snr}));
+        const arma::vec pool = ul_vec(calc_capacity(hm, NAN, ul_flags("mac", {"sumpower"}), ind, {snr}));
+        const arma::vec blind = ul_vec(calc_capacity(hm, NAN, ul_flags("mac", {"sumpower", "blind"}), ind, {snr}));
+        REQUIRE(pool.n_elem == 3);
+        CHECK(pool[0] + pool[1] >= (own[0] + own[1]) * (1.0 - 1e-5));
+        CHECK(pool[0] + pool[1] >= (blind[0] + blind[1]) * (1.0 - 1e-5));
+        CHECK(std::abs(pool[2] - own[2]) <= 1e-9 * own[2]); // One UT in cell 1
+    }
+}
+
+TEST_CASE("calc_capacity - ZF with water-filling over its streams")
+{
+    // Unit-norm ZF columns; stream k reaches its user with the gain g_k = rho / [(H H^H)^-1]_kk, the stream powers
+    // water-fill over g_k with the total power 1 (the SNR is in g_k): rate log2(1 + p_k g_k)
+    using quadriga_lib::calc_capacity;
+    std::mt19937 gen(11);
+    const std::vector<arma::cx_mat> H = {cap_rand(1, 4, gen), cap_rand(1, 4, gen, 0.5), cap_rand(1, 4, gen, 0.1)};
+    std::vector<chan_t> ch;
+    arma::cx_mat Hs;
+    for (const auto &h : H)
+        ch.push_back(cap_flat({h})), Hs = arma::join_cols(Hs, h);
+    const arma::cx_mat M = Hs * Hs.t(); // [(H H^H)^-1]_kk = cofactor_kk / det
+    arma::vec d(3);
+    for (arma::uword k = 0; k < 3; ++k)
+    {
+        const arma::uword a = (k + 1) % 3, b = (k + 2) % 3;
+        d[k] = (M(a, a) * M(b, b) - M(a, b) * M(b, a)).real() / std::exp2(cap_logdet3(M));
+    }
+    for (const double snr : {-30.0, 0.0, 10.0, 40.0})
+    {
+        const double rho = std::pow(10.0, snr / 10.0);
+        const arma::vec g = rho / d, p = cap_wf(g, 1.0), ref = arma::log2(1.0 + p % g);
+        const arma::cube r = cap_rate(ch, 2, 1e6, {"zf", "waterfill"}, {}, {snr}, {});
+        REQUIRE(arma::size(r) == arma::size(2, 1, 3));
+        for (arma::uword u = 0; u < 3; ++u)
+            CHECK(cap_close(r(1, 0, u), ref[u], 1e-10));
+        const double zf = arma::accu(cap_rate(ch, 1, 1e6, {"zf"}, {}, {snr}, {}));
+        const double dpc = arma::accu(cap_rate(ch, 1, 1e6, {"dpc"}, {}, {snr}, {}));
+        CHECK(arma::accu(r.row(0)) >= zf - 1e-12);
+        CHECK(arma::accu(r.row(0)) <= dpc * (1.0 + 1.1e-5) + 2e-9);
+        if (snr == -30.0) // All power on the strongest stream
+            CHECK(arma::accu(r.row(0) > 0.0) == 1);
+    }
+
+    // Equal stream gains (orthogonal rows of equal norm): equal powers, the same as "zf"
+    const arma::cx_mat F = cap_dft(4);
+    const std::vector<chan_t> eq = {cap_flat({F.row(0)}), cap_flat({F.row(1)}), cap_flat({F.row(2)})};
+    CHECK(arma::approx_equal(cap_rate(eq, 1, 1e6, {"zf", "waterfill"}, {}, {5.0}, {}),
+                             cap_rate(eq, 1, 1e6, {"zf"}, {}, {5.0}, {}), "reldiff", 1e-10));
+
+    // Interference of BS 1 (two antennas, equal power) at the single-antenna users: the BS water-fills over
+    // g_k / r_k with r_k = 1 + rho / 2 |g'_k|^2; with "blind" over g_k; the rate is log2(1 + p_k g_k / r_k) in both
+    std::vector<chan_t> ci = ch;
+    std::vector<std::vector<arma::uword>> cols = {{0, 0, 0, 0, 0}, {0, 1, 0, 0, 0}, {0, 2, 0, 0, 0}};
+    arma::vec rk(3);
+    const double rho = 10.0;
+    for (arma::uword u = 0; u < 3; ++u)
+    {
+        const arma::cx_mat Gi = cap_rand(1, 2, gen, 0.6);
+        ci.push_back(cap_flat({Gi}));
+        cols.push_back({1, u, 0, 0, 0});
+        rk[u] = 1.0 + rho / 2.0 * arma::accu(arma::square(arma::abs(Gi)));
+    }
+    const arma::vec g = rho / d;
+    const arma::vec pa = cap_wf(g / rk, 1.0), pb = cap_wf(g, 1.0);
+    const arma::cube ra = cap_rate(ci, 1, 1e6, {"zf", "waterfill"}, cap_ind(cols), {10.0}, {});
+    const arma::cube rb = cap_rate(ci, 1, 1e6, {"zf", "waterfill", "blind"}, cap_ind(cols), {10.0}, {});
+    for (arma::uword u = 0; u < 3; ++u)
+    {
+        CHECK(cap_close(ra(0, 0, u), std::log2(1.0 + pa[u] * g[u] / rk[u]), 1e-10));
+        CHECK(cap_close(rb(0, 0, u), std::log2(1.0 + pb[u] * g[u] / rk[u]), 1e-10));
+    }
+    CHECK(arma::accu(ra) > arma::accu(rb));
+
+    // "steered": BS 1 serves the streams [1, 0] and [0, 0.1]; at -20 dB water-filling gives all power to the first, so
+    // BS 1 does not reach UT 0, which it sees on its second antenna only; with equal power it interferes with rho / 2
+    const std::vector<chan_t> cs = {cap_flat({cap_scalar(1.0)}), cap_flat({arma::cx_mat({{cx(0.0), cx(1.0)}})}),
+                                    cap_flat({arma::cx_mat({{cx(1.0), cx(0.0)}})}),
+                                    cap_flat({arma::cx_mat({{cx(0.0), cx(0.1)}})})};
+    const arma::umat is = cap_ind({{0, 0, 0, 0, 0}, {1, 0, 0, 0, 0}, {1, 1, 0, 0, 1}, {1, 2, 0, 0, 1}});
+    const double r2 = 0.01;
+    const double wf_steered = cap_rate(cs, 1, 1e6, {"zf", "waterfill", "steered"}, is, {-20.0}, {})(0, 0, 0);
+    const double eq_steered = cap_rate(cs, 1, 1e6, {"zf", "steered"}, is, {-20.0}, {})(0, 0, 0);
+    CHECK(cap_close(wf_steered, std::log2(1.0 + r2), 1e-10));
+    CHECK(cap_close(eq_steered, std::log2(1.0 + r2 / (1.0 + r2 / 2.0)), 1e-10));
+}
+
+TEST_CASE("calc_capacity - flag combinations")
+{
+    using quadriga_lib::calc_capacity;
+    const arma::cx_mat h = cap_scalar(cx(1.0, 0.0));
+    const std::vector<std::vector<arma::cx_cube>> hm = {cap_flat_h({h}, 1), cap_flat_h({h}, 1)};
+
+    // Redundant: DPC and the MAC already optimize the power
+    CHECK(arma::approx_equal(calc_capacity(hm, NAN, {"dpc", "waterfill"}), calc_capacity(hm, NAN, {"dpc"}), "reldiff",
+                             1e-12));
+    CHECK(arma::approx_equal(calc_capacity(hm, NAN, ul_flags("mac", {"waterfill"})),
+                             calc_capacity(hm, NAN, ul_flags("mac")), "reldiff", 1e-12));
+    CHECK_NOTHROW(calc_capacity(hm, NAN, {"zf", "waterfill", "blind", "steered", "normalize"}));
+    CHECK_NOTHROW(calc_capacity(hm, NAN, ul_flags("mac", {"sumpower", "waterfill", "blind", "steered", "reverse"})));
+
+    // Conflicting: two precoders or receivers
+    CHECK_THROWS_MATCHES(calc_capacity(hm, NAN, {"dpc", "mrt"}), std::invalid_argument,
+                         Message("Flags 'dpc' and 'mrt' cannot be combined."));
+    CHECK_THROWS_MATCHES(calc_capacity(hm, NAN, ul_flags("sic", {"mac"})), std::invalid_argument,
+                         Message("Flags 'sic' and 'mac' cannot be combined."));
+
+    // Not available: no optimal power split for these
+    for (const char *m : {"mrt", "rzf"})
+        CHECK_THROWS_MATCHES(calc_capacity(hm, NAN, {m, "waterfill"}), std::invalid_argument,
+                             Message("Flag 'waterfill' cannot be used with '" + std::string(m) + "'."));
+    for (const char *m : {"mrc", "zf", "mmse"})
+        CHECK_THROWS_MATCHES(calc_capacity(hm, NAN, ul_flags(m, {"waterfill"})), std::invalid_argument,
+                             Message("Flag 'waterfill' cannot be used with '" + std::string(m) + "' in the uplink."));
+    CHECK_THROWS_MATCHES(calc_capacity(hm, NAN, ul_flags("sic", {"waterfill"})), std::invalid_argument,
+                         Message("Flag 'waterfill' cannot be used with 'sic' in the uplink; 'mac' is SIC with "
+                                 "water-filling."));
+    CHECK_THROWS_MATCHES(calc_capacity(hm, NAN, {"sumpower"}), std::invalid_argument,
+                         Message("Flag 'sumpower' needs 'uplink' and 'mac'."));
+    for (const char *m : {"", "waterfill", "mrc", "zf", "mmse", "sic"})
+        CHECK_THROWS_MATCHES(calc_capacity(hm, NAN, ul_flags(m, {"sumpower"})), std::invalid_argument,
+                             Message("Flag 'sumpower' needs 'uplink' and 'mac'."));
+}
+
+TEST_CASE("calc_capacity - Tx power of each served UT")
+{
+    using quadriga_lib::calc_capacity;
+    std::mt19937 gen(3);
+    const double rho = std::pow(10.0, 1.0);
+
+    // DPC: the BC powers add up to rho, or to the BS power in W with tx_power_dBm; the rates stay as without the output
+    const std::vector<chan_t> ch = {cap_flat({cap_rand(1, 4, gen)}), cap_flat({cap_rand(2, 4, gen, 0.5)}),
+                                    cap_flat({cap_rand(1, 4, gen, 0.2)})};
+    const auto hm = cap_hm(ch, 2);
+    arma::cube pw;
+    const arma::cube r = calc_capacity(hm, NAN, {"dpc"}, {}, {10.0}, {}, {}, &pw);
+    REQUIRE(arma::size(pw) == arma::size(r));
+    CHECK(arma::approx_equal(r, calc_capacity(hm, NAN, {"dpc"}, {}, {10.0}), "reldiff", 1e-12));
+    CHECK(pw.min() >= 0.0);
+    for (arma::uword k = 0; k < 2; ++k)
+        CHECK(std::abs(arma::accu(pw.row(k)) - rho) <= 1e-9 * rho);
+    calc_capacity(hm, 1e6, {"dpc"}, {}, {}, {-95.0}, {}, &pw); // rho = 10 over the noise of -105 dBm
+    for (arma::uword k = 0; k < 2; ++k)
+        CHECK(std::abs(arma::accu(pw.row(k)) - std::pow(10.0, -12.5)) <= 1e-9 * std::pow(10.0, -12.5));
+
+    // The channel overload and float give the same powers
+    arma::cube pc;
+    arma::fcube pf;
+    calc_capacity(ch, arma::vec{-0.1, 0.1}, 1e6, {"dpc"}, {}, {10.0}, {}, {}, &pc);
+    std::vector<std::vector<arma::cx_fcube>> hf(hm.size());
+    for (size_t c = 0; c < hm.size(); ++c)
+        hf[c] = {arma::conv_to<arma::cx_fcube>::from(hm[c][0])};
+    calc_capacity(hf, NAN, {"dpc"}, {}, {10.0}, {}, {}, &pf);
+    calc_capacity(hm, NAN, {"dpc"}, {}, {10.0}, {}, {}, &pw);
+    CHECK(arma::approx_equal(pc, pw, "absdiff", 1e-4 * rho));
+    CHECK(arma::approx_equal(arma::conv_to<arma::cube>::from(pf), pw, "absdiff", 1e-3 * rho));
+    calc_capacity(ch, arma::vec{-0.1, 0.1}, 1e6, {"dpc"}, {}, {}, {-95.0}, {}, &pc);
+    calc_capacity(hm, 1e6, {"dpc"}, {}, {}, {-95.0}, {}, &pw);
+    CHECK(arma::approx_equal(pc, pw, "absdiff", 1e-4 * std::pow(10.0, -12.5)));
+
+    // Orthogonal users of equal strength get equal powers; a user with a zero channel gets 0 (DPC and the MAC pool)
+    const arma::cx_mat F = cap_dft(4);
+    const std::vector<chan_t> eq = {cap_flat({F.row(0)}), cap_flat({F.row(1)}),
+                                    cap_flat({arma::cx_mat(1, 4, arma::fill::zeros)}), cap_flat({F.row(2)})};
+    const arma::vec ref = {rho / 3.0, rho / 3.0, 0.0, rho / 3.0};
+    calc_capacity(cap_hm(eq, 1), NAN, {"dpc"}, {}, {10.0}, {}, {}, &pw);
+    CHECK(ul_near(ul_vec(pw), ref, 1e-6));
+    calc_capacity(cap_hm(eq, 1), NAN, {"uplink", "reverse", "mac", "sumpower"}, {}, {10.0}, {}, {}, &pw);
+    CHECK(ul_near(ul_vec(pw), 4.0 * ref, 1e-6)); // Pool of four UTs, the zero channel's power goes to the others
+
+    // MAC: own powers are used in full; the pool adds up to K rho, in W with tx_power_dBm
+    const std::vector<arma::cx_mat> G = {cap_rand(3, 1, gen), cap_rand(3, 2, gen, 0.3), cap_rand(3, 1, gen, 0.1)};
+    calc_capacity(ul_hm(G), NAN, ul_flags("mac"), {}, {10.0}, {}, {}, &pw);
+    CHECK(ul_near(ul_vec(pw), arma::vec(3, arma::fill::value(rho)), 1e-9));
+    calc_capacity(ul_hm(G), NAN, ul_flags("mac", {"sumpower"}), {}, {10.0}, {}, {}, &pw);
+    CHECK(pw.min() >= 0.0);
+    CHECK(std::abs(arma::accu(pw) - 3.0 * rho) <= 3e-9 * rho);
+    calc_capacity(ul_hm(G), 1e6, ul_flags("mac", {"sumpower"}), {}, {}, {20.0, 23.0, 26.0}, {}, &pw);
+    CHECK(std::abs(arma::accu(pw) - 0.1 * (1.0 + std::pow(10.0, 0.3) + std::pow(10.0, 0.6))) <= 1e-9);
+
+    // ZF: rho n_r / S per user with equal power; the water-filled stream powers with "waterfill"
+    calc_capacity(hm, NAN, {"zf"}, {}, {10.0}, {}, {}, &pw);
+    CHECK(ul_near(ul_vec(pw.row(0)), arma::vec{rho / 4.0, rho / 2.0, rho / 4.0}, 1e-12));
+    calc_capacity(hm, NAN, {"zf", "waterfill"}, {}, {-30.0}, {}, {}, &pw);
+    CHECK(arma::accu(pw.row(0) > 0.0) == 1); // All power on the strongest stream
+    CHECK(std::abs(arma::accu(pw.row(0)) - 1e-3) <= 1e-15);
+
+    // Single-link schemes: each UT alone with the full power of its Tx node
+    for (const char *m : {"", "waterfill"})
+    {
+        calc_capacity(hm, NAN, m[0] ? quadriga_lib::flag_list({m}) : quadriga_lib::flag_list(), {}, {10.0}, {}, {}, &pw);
+        CHECK(ul_near(ul_vec(pw), arma::vec(6, arma::fill::value(rho)), 1e-12));
+    }
+}
+
+TEST_CASE("calc_capacity - Tx power in edge cases and the optimality of the shared budget")
+{
+    using quadriga_lib::calc_capacity;
+    std::mt19937 gen(9);
+    const double rho = 10.0;
+    arma::cube pw;
+
+    // KKT conditions of the sum-power MAC: with M = I + sum_u p_u g_u g_u^H, every UT with power has the largest
+    // g_u^H M^-1 g_u, the others at most that; single-antenna UTs at two BS antennas, M^-1 in closed form
+    const std::vector<arma::cx_mat> G = {cap_rand(2, 1, gen), cap_rand(2, 1, gen, 0.5), cap_rand(2, 1, gen, 0.3)};
+    for (const double snr : {0.0, 10.0, 20.0})
+    {
+        calc_capacity(ul_hm(G), NAN, ul_flags("mac", {"sumpower"}), {}, {snr}, {}, {}, &pw);
+        arma::cx_mat M(2, 2, arma::fill::eye);
+        for (arma::uword u = 0; u < 3; ++u)
+            M += pw(0, 0, u) * G[u] * G[u].t();
+        const cx det = M(0, 0) * M(1, 1) - M(0, 1) * M(1, 0);
+        const arma::cx_mat Mi = arma::cx_mat({{M(1, 1), -M(0, 1)}, {-M(1, 0), M(0, 0)}}) / det;
+        arma::vec lambda(3);
+        for (arma::uword u = 0; u < 3; ++u)
+            lambda[u] = arma::cdot(G[u], Mi * G[u]).real();
+        const double l_max = lambda.max(), P = 3.0 * std::pow(10.0, snr / 10.0);
+        for (arma::uword u = 0; u < 3; ++u)
+        {
+            CHECK(lambda[u] <= l_max * (1.0 + 1e-12));
+            if (pw(0, 0, u) > 1e-6 * P)
+                CHECK(lambda[u] >= l_max * (1.0 - 1e-3)); // DPC stop rule: the gap is 1e-5 of the sum
+        }
+    }
+
+    // A UT with a zero channel to its BS, "steered" and "sumpower": it gets no power and is silent at the other BS.
+    // Cell 0: UT 0 (channel 1) and UT 1 (channel 0); cell 1: UT 2 (channel 1); 0.5 to the other BS. UT 0 sends the
+    // pool 2 rho and reaches BS 1 with 0.25, so UT 2 gets log2(1 + rho / (1 + 2 rho 0.25))
+    const std::vector<arma::cx_mat> Gs = {cap_scalar(1.0), cap_scalar(0.0), cap_scalar(0.5),
+                                          cap_scalar(0.5), cap_scalar(0.5), cap_scalar(1.0)};
+    const arma::umat is = cap_ind({{0, 0, 0, 0, 0}, {0, 1, 0, 0, 0}, {0, 2, 0, 0, 1}, {1, 0, 0, 0, 0}, {1, 1, 0, 0, 0},
+                                   {1, 2, 0, 0, 1}});
+    const arma::vec rs = ul_vec(calc_capacity(ul_hm(Gs), NAN, ul_flags("mac", {"sumpower", "steered"}), is, {10.0}));
+    CHECK(std::abs(rs[2] - std::log2(1.0 + rho / (1.0 + 2.0 * rho * 0.25))) <= 1e-9);
+
+    // "sumpower" with "blind": the UTs split the pool without the interference, which gives less here
+    const std::vector<arma::cx_mat> Gb = {cap_rand(2, 1, gen), cap_rand(2, 1, gen, 0.4), cap_rand(2, 1, gen),
+                                          cap_rand(2, 1, gen), cap_rand(2, 1, gen), cap_rand(2, 1, gen)};
+    const arma::umat ib = cap_ind({{0, 0, 0, 0, 0}, {0, 1, 0, 0, 0}, {0, 2, 0, 0, 1}, {1, 0, 0, 0, 0}, {1, 1, 0, 0, 0},
+                                   {1, 2, 0, 0, 1}});
+    const arma::vec aware = ul_vec(calc_capacity(ul_hm(Gb), NAN, ul_flags("mac", {"sumpower"}), ib, {10.0}));
+    const arma::vec blind = ul_vec(calc_capacity(ul_hm(Gb), NAN, ul_flags("mac", {"sumpower", "blind"}), ib, {10.0}));
+    CHECK(aware[0] + aware[1] > blind[0] + blind[1] + 1e-3);
+
+    // Equal power: a UT with two antennas sends rho in the uplink with every receiver; DPC with "blind" splits rho
+    const auto hu = ul_hm({cap_rand(3, 2, gen), cap_rand(3, 1, gen)});
+    for (const char *m : {"mrc", "zf", "mmse", "sic"})
+    {
+        calc_capacity(hu, NAN, ul_flags(m), {}, {10.0}, {}, {}, &pw);
+        CHECK(ul_near(ul_vec(pw), arma::vec{rho, rho}, 1e-12));
+    }
+    const std::vector<chan_t> ci = {cap_flat({cap_H23()}), cap_flat({cap_G22()})};
+    calc_capacity(cap_hm(ci, 1), NAN, {"dpc", "blind"}, cap_ind_two(), {10.0}, {}, {}, &pw);
+    CHECK(std::abs(arma::accu(pw) - rho) <= 1e-9 * rho);
+
+    // Single-user schemes: no power for a zero channel; NaN power where the rate is NaN
+    const std::vector<chan_t> cz = {cap_flat({cap_rand(1, 2, gen)}), cap_flat({arma::cx_mat(1, 2, arma::fill::zeros)})};
+    for (const char *m : {"", "waterfill"})
+    {
+        const quadriga_lib::flag_list f = m[0] ? quadriga_lib::flag_list({m}) : quadriga_lib::flag_list();
+        calc_capacity(cap_hm(cz, 1), NAN, f, {}, {10.0}, {}, {}, &pw);
+        CHECK(ul_near(ul_vec(pw), arma::vec{rho, 0.0}, 1e-12));
+    }
+    arma::cx_mat hn = cap_rand(3, 1, gen);
+    hn(1, 0) = cx(nan_cap, 0.0);
+    for (const char *m : {"", "sic", "mrc", "zf", "mmse"})
+    {
+        const arma::cube rn = calc_capacity(ul_hm({hn, cap_rand(3, 1, gen)}), NAN, ul_flags(m), {}, {10.0}, {}, {}, &pw);
+        CHECK(std::isnan(rn[0]));
+        CHECK(std::isnan(pw[0]));
+        const std::vector<chan_t> cn = {cap_flat({hn}), cap_flat({cap_rand(3, 1, gen)})}; // The channel overload
+        calc_capacity(cn, arma::vec{0.0}, 1e6, ul_flags(m), {}, {10.0}, {}, {}, &pw);
+        CHECK(std::isnan(pw[0]));
+    }
+
+    // Very low SNR: DPC and the shared budget still spend the whole budget
+    const auto hl = ul_hm({cap_rand(3, 1, gen), cap_rand(3, 1, gen, 0.5)});
+    calc_capacity(hl, NAN, {"dpc", "reverse"}, {}, {-110.0}, {}, {}, &pw);
+    CHECK(std::abs(arma::accu(pw) - 1e-11) <= 1e-9 * 1e-11);
+    calc_capacity(hl, NAN, ul_flags("mac", {"sumpower"}), {}, {-110.0}, {}, {}, &pw);
+    CHECK(std::abs(arma::accu(pw) - 2e-11) <= 1e-9 * 2e-11);
+
+    // Carrier blocks of 4096: the power of carrier 4096 is written to its own place
+    const std::vector<chan_t> cb = {cap_flat({cap_rand(1, 3, gen)}), cap_flat({cap_rand(1, 3, gen, 0.3)})};
+    calc_capacity(cb, arma::linspace(0.0, 0.5, 4097), 1e6, {"zf", "waterfill"}, {}, {0.0}, {}, {}, &pw);
+    REQUIRE(pw.n_rows == 4097);
+    CHECK(arma::approx_equal(arma::vec(pw.tube(4096, 0)), arma::vec(pw.tube(0, 0)), "reldiff", 1e-5));
+    CHECK(std::abs(arma::accu(pw.row(4096)) - 1.0) <= 1e-9);
 }

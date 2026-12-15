@@ -118,8 +118,8 @@ class test_case(unittest.TestCase):
         c = [np.log2(mu * 40), np.log2(mu * 10)]
         self.check(self.f(ho, bandwidth=self.B, flags="dpc", tx_power_dBm=20), c, (1, 1, 2), 1e-10)
         self.check(self.f(ho[::-1], bandwidth=self.B, flags="dpc", tx_power_dBm=20), c[::-1], (1, 1, 2), 1e-10)
-        with self.assertRaisesRegex(ValueError, "only one mode flag"):
-            self.f(hm, flags=["dpc", "waterfill"])
+        with self.assertRaisesRegex(ValueError, "^Flags 'dpc' and 'mrt' cannot be combined"):
+            self.f(hm, flags=["dpc", "mrt"])
 
     def test_dpc_blind_steered(self):
         # Rx node 0 (2 antennas) is served by Tx node 0 and receives Tx node 1 (2 antennas), which serves Rx node 1 on
@@ -150,7 +150,7 @@ class test_case(unittest.TestCase):
         ho = [np.array([[1.0, 0.2j]]), np.array([[0.3, 1.0]]), np.array([[1.0, -1.0]])]
         self.assertTrue(np.all(np.isnan(self.f(ho, flags="zf"))))
         self.assertTrue(np.all(np.isfinite(self.f(ho, flags="mrt"))))
-        with self.assertRaisesRegex(ValueError, "only one mode flag"):
+        with self.assertRaisesRegex(ValueError, "^Flags 'zf' and 'rzf' cannot be combined"):
             self.f(hm, flags=["zf", "rzf"])
 
     def test_uplink(self):
@@ -180,6 +180,24 @@ class test_case(unittest.TestCase):
             self.f(hu, flags=["uplink", "dpc"])
         with self.assertRaisesRegex(ValueError, "^Input 'noise_figure_dB' must have one value"):
             self.f(hu, bandwidth=self.B, flags="uplink", tx_power_dBm=20, noise_figure_dB=[5, 7])
+
+    def test_power(self):
+        # return_power adds the Tx power of each served UT, like the rate; the shared uplink budget gives the DPC sum
+        hu = [np.array([[1.0], [0.2j]]), np.array([[0.5j], [1.0]])]  # Uplink channels (n_bs, n_ut)
+        self.assertIsInstance(self.f(hu, flags=["uplink", "mac", "sumpower"]), np.ndarray)
+        rate, power = self.f(hu, flags=["uplink", "mac", "sumpower"], snr_dB=10, return_power=True)
+        self.assertEqual(power.shape, rate.shape)
+        self.assertEqual(power.dtype, np.float64)
+        npt.assert_allclose(power.sum(), 20.0, rtol=1e-9)  # Two UTs with rho = 10 each
+        dl = self.f(hu, flags=["dpc", "reverse"], snr_dB=10 + 10 * np.log10(2))
+        npt.assert_allclose(rate.sum(), dl.sum(), rtol=2e-5)
+        self.assertIsInstance(self.f(hu, flags="uplink", return_power=None), np.ndarray)
+        hd = [np.array([[self.h, self.g]]), np.array([[self.g, -self.h]])]  # ZF with water-filling, 30 dBm = 1 W
+        c = [flat(x) for x in hd]
+        _, power = self.f(c, [0.0], self.B, flags=["zf", "waterfill"], tx_power_dBm=30, return_power=True)
+        npt.assert_allclose(power.sum(), 1.0, rtol=1e-6)
+        with self.assertRaisesRegex(ValueError, "^Flag 'sumpower' needs 'uplink' and 'mac'"):
+            self.f(hu, flags=["uplink", "sumpower"])
 
     def test_inputs_not_modified(self):
         c = [flat([[self.h, self.g]]), flat([[self.g, self.h]])]

@@ -118,7 +118,7 @@ assert_throws( @() quadriga_lib.calc_capacity(), 'Wrong number of input argument
 assert_throws( @() quadriga_lib.calc_capacity( c, grid ), 'Wrong number of input arguments.' );
 assert_throws( @() quadriga_lib.calc_capacity( c, grid, B, [], [], [], [], 9, 1 ), 'Wrong number of input arguments.' );
 assert_throws( @() quadriga_lib.calc_capacity( hm, B, [], [], [], [], 9, 1 ), 'Wrong number of input arguments.' );
-assert_throws( @() out2( hm ), 'Wrong number of output arguments.' );
+assert_throws( @() out3( hm ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.calc_capacity( hm, B, [], ind - 1 ), 'cannot be 0 (1-based index)' );
 ind2 = ind;
 ind2(5, 2) = 2;                                                                % Another serving node in column 2
@@ -145,11 +145,24 @@ assert_throws( @() quadriga_lib.calc_capacity( hm, B, 'sic' ), 'Flag ''sic'' nee
 assert_throws( @() quadriga_lib.calc_capacity( hm, B, [], [], [], 20, [5, 7] ), ...
     'Input ''noise_figure_dB'' must have one value.' );                                                     % C++
 
+%% Second output: the Tx power of each served UT; the shared uplink budget gives the DPC sum
+G = { complex( [1; 0.2j] ), complex( [0.5j; 1] ) };                           % Uplink channels [n_bs, n_ut]
+[ rate, power ] = quadriga_lib.calc_capacity( G, [], {'uplink', 'mac', 'sumpower'}, [], 10 );
+assertEqual( size(power), size(rate) );
+assertElementsAlmostEqual( sum( power(:) ), 20, 'relative', 1e-9 );          % Two UTs with rho = 10 each
+dl = quadriga_lib.calc_capacity( G, [], {'dpc', 'reverse'}, [], 10 + 10 * log10(2) );
+assertElementsAlmostEqual( sum( rate(:) ), sum( dl(:) ), 'relative', 2e-5 );
+c2 = struct( 'coeff', { complex( [h, g] ), complex( [g, -h] ) }, 'delay', { 0, 0 } );     % Two UTs, two BS antennas
+[ ~, power ] = quadriga_lib.calc_capacity( c2, 0, B, {'zf', 'waterfill'}, [], [], 30 );    % 30 dBm = 1 W
+assertElementsAlmostEqual( sum( power(:) ), 1, 'relative', 1e-6 );
+assert_throws( @() quadriga_lib.calc_capacity( G, [], {'uplink', 'sumpower'} ), ...
+    'Flag ''sumpower'' needs ''uplink'' and ''mac''.' );                                                    % C++
+
 end
 
-% Request 2 outputs so that the output-count guard fires
-function out2(varargin)
-[~, ~] = quadriga_lib.calc_capacity( varargin{:} ); %#ok<ASGLU>
+% Request 3 outputs so that the output-count guard fires
+function out3(varargin)
+[~, ~, ~] = quadriga_lib.calc_capacity( varargin{:} ); %#ok<ASGLU>
 end
 
 % Assert that fn() raises an error whose message contains expected (substring).

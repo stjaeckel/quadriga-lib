@@ -422,6 +422,7 @@ void quadriga_lib_channel(py::module_ &m)
           py::arg("snr_dB") = py::none(),
           py::arg("tx_power_dBm") = py::none(),
           py::arg("noise_figure_dB") = py::none(),
+          py::arg("return_power") = false,
           py::arg("strict") = py::none(),
           qd_python_doc("channel.calc_capacity"));
 }
