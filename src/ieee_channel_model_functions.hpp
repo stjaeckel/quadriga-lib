@@ -12,72 +12,43 @@
 #include <complex>
 #include <random>
 #include <cstddef>
-#include <optional>
+#include <cstring>
+#include <limits>
 
 #include "qd_helpers_shared.hpp"
 
-// Generate channel parameters for the IEEE indoor channel models as defined by TGn, TGac, TGah and TGax
-// - Outputs non-zero paths and clusters where the max. n_path_out = n_cluster * n_path (+1) from the IEEE tables (+1 additional LOS cluster, if present)
-// - Sub-path aod and aoa do not include AP or Station orientation
-static void qd_ieee_indoor_param(arma::mat &rx_pos,                      // Output: Station positions, z = 3 m per floor, Size: [3, n_users]
-                                 arma::mat &rx_orientation,              // Output: Station orientation in radians, Size: [3, n_users]
-                                 std::vector<arma::mat> &aod,            // Output: Sub-path departure angles in radians, per user, Size: [n_subpath, n_path_out]
-                                 std::vector<arma::mat> &aoa,            // Output: Sub-path arrival angles in radians, per user, Size: [n_subpath, n_path_out]
-                                 std::vector<arma::mat> &pow,            // Output: Sub-path power, linear, relative to 0 dBm, per user, Size: [n_subpath, n_path_out]
-                                 std::vector<arma::vec> &delay,          // Output: Path delays in seconds, per user, Length: n_path_out
-                                 std::vector<arma::cube> &M,             // Output: Polarization transfer matrix, interleaved complex, col-major, per user, Size: [8, n_subpath, n_path_out]
-                                 std::string ChannelType,                // Channel Model Type (A, B, C, D, E, F) as defined by TGn
-                                 double CarrierFreq_Hz = 5.25e9,         // Carrier frequency in Hz
-                                 double tap_spacing_s = 10.0e-9,         // Taps spacing in seconds, must be equal to 10 ns divided by a power of 2, TGn = 10e-9
-                                 arma::uword n_users = 1,                // Number of users (only for TGac, TGah)
-                                 arma::vec Dist_m = {4.99},              // Distance between TX and RX in meters, length n_users or length 1 (if same for all users)
-                                 arma::uvec n_floors = {0},              // Number of floors for the TGah model, adjusted for each user, max. 4, length n_users or length 1 (if same for all users)
-                                 arma::mat offset_angles = {},           // Offset angles in degree for MU-MIMO channels, empty (TGac auto for n_users > 1), Size: [4, n_users] with rows: AoD LOS, AoD NLOS, AoA LOS, AoA NLOS
-                                 arma::uword n_subpath = 20,             // Number of sub-paths per path and cluster for Laplacian AS mapping
-                                 arma::sword seed = -1,                  // Numeric seed; -1 seeds from the system random device
-                                 double KF_dB_overwrite = NAN,           // Overwrites the default KF in dB; -Inf and Inf allowed
-                                 double XPR_NLOS_dB_overwrite = NAN,     // Overwrites the default NLOS cross-polarization ratio in dB; -Inf and Inf allowed
-                                 double SF_std_dB_LOS_overwrite = NAN,   // Overwrites the default shadow fading STD for LOS channels in dB
-                                 double SF_std_dB_NLOS_overwrite = NAN,  // Overwrites the default shadow fading STD for NLOS channels in dB
-                                 double dBP_m_overwrite = NAN,           // Overwrites the default breakpoint distance in meters
-                                 arma::uvec n_walls = {0},               // Number of walls per user TGax models; [n_users] or [1]
-                                 double wall_loss = 5.0)                 // Penetration loss for a single wall; TGax defines 5.0 (default) or 7.0
+// Parameters of the IEEE indoor channel models (TGn, TGac, TGah, TGax) for get_channels_ieee_indoor
+// - qd_ieee_model_init: the tables of one model with the TGac tap interpolation, the TGah shadow fading and the overrides
+// - qd_ieee_tgac_offsets: the pseudo-random per-user offsets of TGac
+// - qd_ieee_path_loss_dB, qd_ieee_sf_std_dB: the large-scale values of one link
+// - qd_ieee_link_paths: the sub-paths of one link
 
+struct qd_ieee_model
 {
-    // Input validation
-    if (n_users == 0)
-        throw std::invalid_argument("Input 'n_users' cannot be 0.");
+    arma::mat power_clst_dB;      // Cluster power in dB, rows = clusters, cols = taps
+    arma::mat AoD_deg, ASD_deg;   // Departure angles and angular spreads at the AP in degrees
+    arma::mat AoA_deg, ASA_deg;   // Arrival angles and angular spreads at the STA in degrees
+    arma::vec delay_ns;           // Tap delays in ns
+    double dBP_m = 0.0;           // Breakpoint distance in m
+    double SF_std_dB_LOS = 3.0;   // Shadow fading STD of LOS links in dB
+    double SF_std_dB_NLOS = 3.0;  // Shadow fading STD of NLOS links in dB
+    double KF_linear = 1.0;       // K-factor of the first tap of LOS links
+    double XPR_NLOS_linear = 2.0; // Cross-polarization ratio of the NLOS paths
+    double XPR_LOS_linear = 10.0; // Cross-polarization ratio of the LOS path
+    arma::uword bw_factor = 1;    // 10 ns / tap spacing
+};
 
-    if (n_subpath == 0)
-        throw std::invalid_argument("Input 'n_subpath' cannot be 0.");
-
-    if (Dist_m.n_elem == 0)
-        Dist_m = {4.99};
-    if (Dist_m.n_elem != 1 && Dist_m.n_elem != n_users)
-        throw std::invalid_argument("Input 'dist' must have length 1 or n_users.");
-    if (!Dist_m.is_finite())
-        throw std::invalid_argument("Input 'dist' must be finite.");
-    if (arma::any(Dist_m <= 0.0))
-        throw std::invalid_argument("Input 'dist' must be larger than 0.");
-    if (Dist_m.n_elem == 1 && n_users != 1)
-        Dist_m = arma::vec(n_users, arma::fill::value(Dist_m[0]));
-
-    if (n_floors.n_elem == 0)
-        n_floors = {0};
-    if (n_floors.n_elem != 1 && n_floors.n_elem != n_users)
-        throw std::invalid_argument("Input 'n_floors' must have length 1 or n_users.");
-    if (arma::any(n_floors > 4))
-        throw std::invalid_argument("Input 'n_floors' cannot exceed 4.");
-    if (n_floors.n_elem == 1 && n_users != 1)
-        n_floors = arma::uvec(n_users, arma::fill::value(n_floors[0]));
-
-    if (n_walls.n_elem == 0)
-        n_walls = {0};
-    if (n_walls.n_elem != 1 && n_walls.n_elem != n_users)
-        throw std::invalid_argument("Input 'n_walls' must have length 1 or n_users.");
-    if (n_walls.n_elem == 1 && n_users != 1)
-        n_walls = arma::uvec(n_users, arma::fill::value(n_walls[0]));
-
+// Model tables, validated inputs; NaN overrides keep the model defaults
+static qd_ieee_model qd_ieee_model_init(const std::string &ChannelType, // Model "A" to "F"
+                                        double CarrierFreq_Hz,          // Carrier frequency in Hz
+                                        double tap_spacing_s,           // Tap spacing, 10 ns divided by a power of 2
+                                        double KF_dB_overwrite,         // -Inf and Inf allowed
+                                        double XPR_NLOS_dB_overwrite,   // -Inf and Inf allowed
+                                        double XPR_LOS_dB_overwrite,    // -Inf and Inf allowed
+                                        double SF_std_dB_LOS_overwrite,
+                                        double SF_std_dB_NLOS_overwrite,
+                                        double dBP_m_overwrite)
+{
     if (!std::isfinite(CarrierFreq_Hz))
         throw std::invalid_argument("Input 'center_freq' must be finite.");
     if (CarrierFreq_Hz <= 0.1e9)
@@ -91,15 +62,6 @@ static void qd_ieee_indoor_param(arma::mat &rx_pos,                      // Outp
     arma::uword bw_factor = (arma::uword)bw_factor_d; // bandwidth expansion factor
     if ((bw_factor & (bw_factor - 1)) != 0 || std::abs(tap_spacing_ns * bw_factor_d - 10.0) > 1.0e-8)
         throw std::invalid_argument("Input 'tap_spacing' must be equal to 10 ns divided by a power of 2.");
-
-    if (offset_angles.n_elem != 0 && (offset_angles.n_rows != 4 || offset_angles.n_cols != n_users))
-        throw std::invalid_argument("Input 'offset_angles_deg' must be empty or have size [4, n_users].");
-    if (!offset_angles.is_finite())
-        throw std::invalid_argument("Input 'offset_angles_deg' must be finite.");
-    if (!std::isfinite(wall_loss))
-        throw std::invalid_argument("Input 'wall_loss_dB' must be finite.");
-
-    // ---- Scenario parameters ----
 
     // Model parameters as in IEEE 802.11-03/940r4, Appendix C
     arma::mat power_clst_dB;      // Cluster power, rows = clusters, cols = paths
@@ -289,17 +251,20 @@ static void qd_ieee_indoor_param(arma::mat &rx_pos,                      // Outp
         if (std::isnan(value))
             return model_default;
         if (!std::isfinite(value) || value < 0.0 || (positive && value == 0.0))
-            throw std::invalid_argument(std::string("Input '") + name + "' must be NaN (model default) or finite and " +
-                                        (positive ? "> 0." : ">= 0."));
+            throw std::invalid_argument(std::string("Input 'modelpar' must hold NaN (model default) or a finite value ") +
+                                        (positive ? "> 0" : ">= 0") + " for '" + name + "'.");
         return value;
     };
+    double XPR_LOS_linear = 10.0; // 10 dB, TGn eq. (31)
     if (!std::isnan(KF_dB_overwrite))
         KF_linear = std::pow(10.0, 0.1 * KF_dB_overwrite);
     if (!std::isnan(XPR_NLOS_dB_overwrite))
         XPR_NLOS_linear = std::pow(10.0, 0.1 * XPR_NLOS_dB_overwrite);
-    SF_std_dB_LOS = apply_override(SF_std_dB_LOS_overwrite, SF_std_dB_LOS, false, "sf_std_los_dB");
-    SF_std_dB_NLOS = apply_override(SF_std_dB_NLOS_overwrite, SF_std_dB_NLOS, false, "sf_std_nlos_dB");
-    dBP_m = apply_override(dBP_m_overwrite, dBP_m, true, "dist_breakpoint");
+    if (!std::isnan(XPR_LOS_dB_overwrite))
+        XPR_LOS_linear = std::pow(10.0, 0.1 * XPR_LOS_dB_overwrite);
+    SF_std_dB_LOS = apply_override(SF_std_dB_LOS_overwrite, SF_std_dB_LOS, false, "sf_los_dB");
+    SF_std_dB_NLOS = apply_override(SF_std_dB_NLOS_overwrite, SF_std_dB_NLOS, false, "sf_nlos_dB");
+    dBP_m = apply_override(dBP_m_overwrite, dBP_m, true, "d_bp");
 
     // Get the number of paths and clusters
     arma::uword n_cluster = power_clst_dB.n_rows;
@@ -393,19 +358,98 @@ static void qd_ieee_indoor_param(arma::mat &rx_pos,                      // Outp
         n_path = delay_ns.n_elem;
     }
 
-    // ---- Helper functions ----
+    qd_ieee_model m;
+    m.power_clst_dB = power_clst_dB;
+    m.AoD_deg = AoD_deg;
+    m.ASD_deg = ASD_deg;
+    m.AoA_deg = AoA_deg;
+    m.ASA_deg = ASA_deg;
+    m.delay_ns = delay_ns;
+    m.dBP_m = dBP_m;
+    m.SF_std_dB_LOS = SF_std_dB_LOS;
+    m.SF_std_dB_NLOS = SF_std_dB_NLOS;
+    m.KF_linear = KF_linear;
+    m.XPR_NLOS_linear = XPR_NLOS_linear;
+    m.XPR_LOS_linear = XPR_LOS_linear;
+    m.bw_factor = bw_factor;
+    return m;
+}
 
-    // Random number generator; the draws use the portable helpers qd_rng_uniform and qd_rng_normal
-    std::mt19937_64 rng;
-    if (seed != -1)
-        rng.seed(seed);
-    else
+// Pseudo-random per-user offsets in degrees, IEEE 802.11-09/0308r12, A.2 (MATLAB-independent implementation)
+// - Rows: AoD LOS, AoD NLOS, AoA LOS, AoA NLOS; user i gets the i-th value of each sequence; [4, n_users]
+static arma::mat qd_ieee_tgac_offsets(arma::uword n_users)
+{
+    arma::mat out(4, n_users);
+    const arma::uword seeds[4] = {608341199, 1468335517, 266639588, 115415752};
+    const arma::uword a = 16807, mod = 2147483647; // 7^5, 2^31 - 1
+    for (arma::uword r = 0; r < 4; ++r)
     {
-        std::random_device rd;
-        std::seed_seq seq{rd(), rd(), rd(), rd(), rd(), rd(), rd(), rd()};
-        rng.seed(seq);
+        arma::uword s = seeds[r];
+        for (arma::uword i = 0; i < n_users; ++i)
+        {
+            out(r, i) = ((double)s / (double)mod - 0.5) * 360.0;
+            s = (a * s) % mod;
+        }
     }
+    return out;
+}
 
+// Path loss in dB of one link: TGn eq. (1) at the distance d with the floor loss (TGah below 1 GHz, TGax above) and the
+// wall loss (TGax)
+static double qd_ieee_path_loss_dB(const qd_ieee_model &m, double CarrierFreq_Hz, double d, arma::uword n_floors,
+                                   arma::uword n_walls, double wall_loss_dB)
+{
+    double PL = 20.0 * std::log10(4.0 * 3.141592653589793 * CarrierFreq_Hz / qd_speed_of_light);
+    if (d < m.dBP_m)
+        PL += 20.0 * std::log10(d);
+    else
+        PL += 20.0 * std::log10(m.dBP_m) + 35.0 * std::log10(d / m.dBP_m);
+
+    if (CarrierFreq_Hz < 1e9) // TGah, IEEE 802.11-11/0968r4, Table 3
+    {
+        const double floor_loss[5] = {0.0, 12.9, 18.7, 24.4, 27.7};
+        PL += floor_loss[n_floors];
+    }
+    else // TGax, IEEE 802.11-14/0882r4, Section 3.1.1
+    {
+        double nn = (double)n_floors;
+        PL += 18.3 * std::pow(nn, (nn + 2.0) / (nn + 1.0) - 0.46);
+    }
+    PL += wall_loss_dB * (double)n_walls;
+    return PL;
+}
+
+// Shadow fading STD in dB of one link: the value of its LOS state; below 1 GHz on another floor, TGah Table 3
+static double qd_ieee_sf_std_dB(const qd_ieee_model &m, double CarrierFreq_Hz, arma::uword n_floors, bool los)
+{
+    if (CarrierFreq_Hz < 1e9 && n_floors != 0)
+    {
+        const double sf[5] = {0.0, 7.0, 2.8, 1.7, 1.5};
+        return sf[n_floors];
+    }
+    return los ? m.SF_std_dB_LOS : m.SF_std_dB_NLOS;
+}
+
+// Sub-paths of one link; angles in rad in the global frame (the AP faces east), powers include the large-scale gain
+// - Path 0 is the LOS path (one sub-path with power), then the NLOS taps; paths with practically no power are removed
+// - Returns true when path 0 of the output is the LOS path
+// - The LOS path departs at aod_los_deg and arrives from the opposite direction; the NLOS clusters keep their table
+//   angles plus the NLOS offsets, the arrival angles relative to the STA heading
+static bool qd_ieee_link_paths(const qd_ieee_model &mdl,       // Model tables
+                               std::mt19937_64 &rng,           // Random numbers
+                               arma::uword n_subpath,          // Sub-paths per tap
+                               bool has_los,                   // LOS state of the link
+                               double aod_los_deg,             // Direction from the AP to the STA
+                               double heading_deg,             // STA heading
+                               double aod_nlos_offset_deg,     // Added to the NLOS departure angles
+                               double aoa_nlos_offset_deg,     // Added to the NLOS arrival angles
+                               double large_scale_gain,        // Linear gain of path loss and shadow fading
+                               arma::mat &aod,                 // Output: [n_subpath, n_path_out]
+                               arma::mat &aoa,                 // Output: [n_subpath, n_path_out]
+                               arma::mat &pow,                 // Output: [n_subpath, n_path_out]
+                               arma::vec &delay,               // Output: [n_path_out], in s
+                               arma::cube &M)                  // Output: [8, n_subpath, n_path_out]
+{
     const double V_PI = 3.141592653589793;
     const double V_2PI = 6.283185307179586;
     const double V_PI_2 = 1.570796326794897;
@@ -420,24 +464,6 @@ static void qd_ieee_indoor_param(arma::mat &rx_pos,                      // Outp
         if (r < 0)
             r += V_2PI;
         return r - V_PI;
-    };
-
-    // ---- Model functions ----
-
-    // Offset angle generation
-    // see IEEE 802.11-09/0308r12, A.2 – MATLAB-Independent Implementation
-    auto get_offset_angles = [](arma::uword seed, arma::uword nValues, double *ptr)
-    {
-        arma::uword a = 16807;      // (7^5)
-        arma::uword m = 2147483647; // (2^31-1)
-        double md = 1.0 / (double)m;
-
-        for (arma::uword i = 0; i < nValues; ++i)
-        {
-            double rand_variant = (double)seed * md;
-            ptr[i] = (rand_variant - 0.5) * 360.0;
-            seed = (a * seed) % m;
-        }
     };
 
     // Generate N random AoD/AoA angles (independent Laplace with rms AS_tx/AS_rx)
@@ -586,227 +612,112 @@ static void qd_ieee_indoor_param(arma::mat &rx_pos,                      // Outp
         M_local[7] = J.imag();
     };
 
-    // ---- Initialize outputs ----
-
+    const arma::uword n_cluster = mdl.power_clst_dB.n_rows;
+    const arma::uword n_path = mdl.power_clst_dB.n_cols;
     arma::uword n_path_out = 1 + n_cluster * n_path; // +1 is for LOS steering matrix
 
-    rx_pos.zeros(3, n_users);
-    rx_orientation.zeros(3, n_users);
+    aod.zeros(n_subpath, n_path_out);
+    aoa.zeros(n_subpath, n_path_out);
+    pow.zeros(n_subpath, n_path_out);
+    delay.zeros(n_path_out);
+    M.zeros(8, n_subpath, n_path_out);
 
-    aod.clear();
-    aoa.clear();
-    pow.clear();
-    delay.clear();
-    M.clear();
+    // The PDP for all paths and clusters, initialized to 1
+    arma::vec pdp_linear(n_path_out, arma::fill::ones);
 
-    for (arma::uword n = 0; n < n_users; ++n)
+    // The K-factor splits the power of the first tap between the LOS path and the first NLOS cluster (TGn eq. (3));
+    // KF = 0 leaves the LOS path without power, KF = Inf the first NLOS tap; both are removed below
+    double K_los = has_los ? 1.0 / (1.0 + 1.0 / mdl.KF_linear) : 0.0;
+    double K_nlos = has_los ? 1.0 / (1.0 + mdl.KF_linear) : 1.0;
+    pdp_linear[0] = K_los * dB_2_linear(mdl.power_clst_dB[0]);
+
+    // LOS path: one sub-path with power; co-polar entries 1 and -1 (mirror), cross-polar entries over the XPR of the
+    // LOS matrix with random phases (TGn eq. (31), 10 dB); the common scale is set by the normalization of the channel
+    pow.at(0, 0) = 1.0;
+    aod.col(0).fill(aod_los_deg);
+    aoa.col(0).fill(aod_los_deg + 180.0);
     {
-        aod.push_back(arma::mat(n_subpath, n_path_out, arma::fill::zeros));
-        aoa.push_back(arma::mat(n_subpath, n_path_out, arma::fill::zeros));
-        pow.push_back(arma::mat(n_subpath, n_path_out, arma::fill::zeros));
-        delay.push_back(arma::vec(n_path_out, arma::fill::zeros));
-        M.push_back(arma::cube(8, n_subpath, n_path_out, arma::fill::zeros));
+        const double alpha = std::sqrt(1.0 / (1.0 + 1.0 / mdl.XPR_LOS_linear)); // co-pol magnitude, 0 at XPR = 0
+        const double beta = std::sqrt(1.0 / (1.0 + mdl.XPR_LOS_linear));        // cross-pol magnitude, 0 at XPR = Inf
+        const std::complex<double> j21 = std::polar(beta, V_2PI * qd_rng_uniform(rng));
+        const std::complex<double> j12 = std::polar(beta, V_2PI * qd_rng_uniform(rng));
+        M.at(0, 0, 0) = alpha;
+        M.at(2, 0, 0) = j21.real();
+        M.at(3, 0, 0) = j21.imag();
+        M.at(4, 0, 0) = j12.real();
+        M.at(5, 0, 0) = j12.imag();
+        M.at(6, 0, 0) = -alpha;
     }
 
-    // ---- Model steps ----
-
-    // Path loss for each user
-    arma::vec Pathloss_dB(n_users, arma::fill::value(20.0 * std::log10(4.0 * V_PI * CarrierFreq_Hz / 3.0e8)));
-    for (int i_user = 0; i_user < (int)n_users; ++i_user)
-    {
-        if (Dist_m[i_user] < dBP_m)
-            Pathloss_dB[i_user] += 20.0 * std::log10(Dist_m[i_user]);
-        else
-            Pathloss_dB[i_user] += 20.0 * std::log10(dBP_m) + 35.0 * std::log10(Dist_m[i_user] / dBP_m);
-
-        // Add floor attenuation
-        if (CarrierFreq_Hz < 1e9) // TGah model
+    // NLOS paths
+    for (arma::uword i_path = 0; i_path < n_path; ++i_path)
+        for (arma::uword i_clst = 0; i_clst < n_cluster; ++i_clst)
         {
-            // See: IEEE 802.11-968r4 TGah Channel Model, Table 3
-            if (n_floors[i_user] == 1)
-                Pathloss_dB[i_user] += 12.9;
-            else if (n_floors[i_user] == 2)
-                Pathloss_dB[i_user] += 18.7;
-            else if (n_floors[i_user] == 3)
-                Pathloss_dB[i_user] += 24.4;
-            else if (n_floors[i_user] == 4)
-                Pathloss_dB[i_user] += 27.7;
-        }
-        else // TGax model
-        {
-            // See: IEEE 802.11-14/0882r4, Section 3.1.1 Indoor floor and wall penetration loss
-            double nn = (double)n_floors[i_user];
-            Pathloss_dB[i_user] += 18.3 * std::pow(nn, (nn + 2.0) / (nn + 1.0) - 0.46);
-        }
+            arma::uword path_index = i_path * n_cluster + i_clst + 1;
 
-        // Add wall attenuation
-        // See: IEEE 802.11-14/0882r4, Section 3.1.1 Indoor floor and wall penetration loss
-        Pathloss_dB[i_user] += wall_loss * (double)n_walls[i_user];
-    }
+            // Sub-path angles and powers with a Laplacian PAS
+            gen_joint_angles(mdl.ASD_deg(i_clst, i_path), mdl.ASA_deg(i_clst, i_path), n_subpath,
+                             aod.colptr(path_index), aoa.colptr(path_index), pow.colptr(path_index));
 
-    // Generate Shadow Fading for each user
-    arma::vec Shadow_Fading_dB(n_users);
-    for (arma::uword i_user = 0; i_user < n_users; ++i_user)
-    {
-        // Use LOS SF for distances below break point, and NLOS SF above
-        double SF_std_dB = (Dist_m[i_user] < dBP_m) ? SF_std_dB_LOS : SF_std_dB_NLOS;
+            // Cluster angles with the NLOS offsets; the arrival angles turn with the STA heading
+            aod.col(path_index) += mdl.AoD_deg.at(i_clst, i_path) + aod_nlos_offset_deg;
+            aoa.col(path_index) += mdl.AoA_deg.at(i_clst, i_path) + aoa_nlos_offset_deg + heading_deg;
 
-        // Overwrite SF std if user is on a different floor
-        if (CarrierFreq_Hz < 1e9) // TGah model
-        {
-            // See: IEEE 802.11-968r4 TGah Channel Model, Table 3
-            if (n_floors[i_user] == 1)
-                SF_std_dB = 7.0;
-            else if (n_floors[i_user] == 2)
-                SF_std_dB = 2.8;
-            else if (n_floors[i_user] == 3)
-                SF_std_dB = 1.7;
-            else if (n_floors[i_user] == 4)
-                SF_std_dB = 1.5;
+            // Cluster powers; the first NLOS cluster gives power to the LOS path
+            pdp_linear[path_index] = dB_2_linear(mdl.power_clst_dB(i_clst, i_path));
+            if (path_index == 1)
+                pdp_linear[path_index] *= K_nlos;
+
+            // Polarization transfer matrix of each sub-path, with a random phase
+            for (arma::uword i_sub = 0; i_sub < n_subpath; ++i_sub)
+                get_Jones_matrix(mdl.XPR_NLOS_linear, M.slice_colptr(path_index, i_sub));
+
+            delay.at(path_index) = mdl.delay_ns[i_path] * 1.0e-9;
         }
 
-        Shadow_Fading_dB[i_user] = qd_rng_normal(rng); // standard normal sample
-        Shadow_Fading_dB[i_user] *= SF_std_dB;
-    }
+    aod.transform(rad);
+    aoa.transform(rad);
 
-    // Generate offset angles for MU-MIMO
-    // See: TGac IEEE 802.11-09/0308r12, Appendix A – Generation of Pseudorandom Per-User AoA and AoD Offsets for MU-MIMO Channel Model
-    // For 1 user, use TGn angles (AoD_offset = AoA_offset = 0.0)
-    arma::vec AoD_LOS_offset_deg = offset_angles.empty() ? arma::vec(n_users) : offset_angles.row(0).t();
-    arma::vec AoD_NLOS_offset_deg = offset_angles.empty() ? arma::vec(n_users) : offset_angles.row(1).t();
-    arma::vec AoA_LOS_offset_deg = offset_angles.empty() ? arma::vec(n_users) : offset_angles.row(2).t();
-    arma::vec AoA_NLOS_offset_deg = offset_angles.empty() ? arma::vec(n_users) : offset_angles.row(3).t();
+    // Normalize cluster powers to unit-sum-power; the large-scale gain is applied after the selection of the paths
+    pdp_linear /= arma::accu(pdp_linear);
 
-    if (n_users != 1 && offset_angles.empty())
+    const bool los_path = pdp_linear[0] > 1.0e-14;
+
+    // Remove zero-power paths; the threshold applies to the normalized PDP, so the number of paths does not depend on
+    // path loss, shadow fading, floors or walls
+    arma::uword j_path = 0;
+    for (arma::uword i_path = 0; i_path < n_path_out; ++i_path)
     {
-        get_offset_angles(608341199, n_users, AoD_LOS_offset_deg.memptr());
-        get_offset_angles(1468335517, n_users, AoD_NLOS_offset_deg.memptr());
-        get_offset_angles(266639588, n_users, AoA_LOS_offset_deg.memptr());
-        get_offset_angles(115415752, n_users, AoA_NLOS_offset_deg.memptr());
-    }
+        double p_path = pdp_linear[i_path];
+        if (p_path > 1.0e-14)
+        {
+            p_path *= large_scale_gain;
 
-    // User loop (only for TGac, TGn has only one user)
-    for (int i_user = 0; i_user < (int)n_users; ++i_user)
-    {
-        // Calculate relative RX position based on the AoD_LOS_offset_deg and Dist_m
-        double ang = rad(AoD_LOS_offset_deg[i_user]);
-        double *pos = rx_pos.colptr(i_user);
-        pos[0] = std::cos(ang) * Dist_m[i_user]; // x-position
-        pos[1] = std::sin(ang) * Dist_m[i_user]; // y-position
-        pos[2] = 3.0 * (double)n_floors[i_user]; // floor indicator, assuming floor height of 3 meters
+            double *vi = pow.colptr(i_path);
+            double *vo = pow.colptr(j_path);
+            for (arma::uword i_sub = 0; i_sub < n_subpath; ++i_sub)
+                vo[i_sub] = vi[i_sub] * p_path;
 
-        // Calculate the RX heading angles
-        // i.e. how does the RX need to be oriented (Euler angles) so that it sees the TX at the given AoA_LOS_offset_deg
-        double yaw_deg = AoD_LOS_offset_deg[i_user] + 180.0 - AoA_LOS_offset_deg[i_user];
-        double *orientation = rx_orientation.colptr(i_user);
-        orientation[2] = rad(yaw_deg); // heading angle
-
-        // The PDP for all paths and clusters, initialized to 1
-        arma::vec pdp_linear(n_path_out, arma::fill::ones);
-
-        // Add LOS path for small distances below break-point, only when RX is on the same floor
-        // A given KF adds the LOS path; KF = 0 leaves it without power, KF = Inf the first NLOS tap; both are removed below
-        bool has_los = (Dist_m[i_user] < dBP_m && n_floors[i_user] == 0) || !std::isnan(KF_dB_overwrite);
-        double K_los = has_los ? 1.0 / (1.0 + 1.0 / KF_linear) : 0.0;
-        double K_nlos = has_los ? 1.0 / (1.0 + KF_linear) : 1.0;
-        pdp_linear[0] = K_los * dB_2_linear(power_clst_dB[0]);
-
-        // Generate LOS path
-        // - This will generate the MIMO steering matrix in the MIMO processing step
-        pow[i_user].at(0, 0) = 1.0; // Only 1 non-zero sub-path for the LOS
-        aod[i_user].col(0).fill(AoD_LOS_offset_deg[i_user]);
-        aoa[i_user].col(0).fill(AoD_LOS_offset_deg[i_user] + 180.0);
-        M[i_user].at(0, 0, 0) = 1.0;
-        M[i_user].at(6, 0, 0) = -1.0;
-
-        // Generate NLOS paths
-        for (arma::uword i_path = 0; i_path < n_path; ++i_path)
-            for (arma::uword i_clst = 0; i_clst < n_cluster; ++i_clst)
+            if (i_path != j_path)
             {
-                arma::uword path_index = i_path * n_cluster + i_clst + 1;
-
-                // Generate NLOS subpath angles and powers with a Laplacian PAS
-                gen_joint_angles(ASD_deg(i_clst, i_path), ASA_deg(i_clst, i_path), n_subpath,
-                                 aod[i_user].colptr(path_index),
-                                 aoa[i_user].colptr(path_index),
-                                 pow[i_user].colptr(path_index));
-
-                // Apply NLOS offset angles for TGac MU-MIMO to all subpaths
-                aod[i_user].col(path_index) += AoD_deg.at(i_clst, i_path) + AoD_NLOS_offset_deg[i_user];
-                aoa[i_user].col(path_index) += AoA_deg.at(i_clst, i_path) + AoA_NLOS_offset_deg[i_user] + yaw_deg;
-
-                // Calculate cluster-powers
-                pdp_linear[path_index] = dB_2_linear(power_clst_dB(i_clst, i_path));
-                if (path_index == 1) // Reduce power of the 1st NLOS cluster if LOS path is present
-                    pdp_linear[path_index] *= K_nlos;
-
-                // Get the polarization transfer matrices M for each sub-path
-                // This also assigns a random phase to each subpath
-                for (arma::uword i_sub = 0; i_sub < n_subpath; ++i_sub)
-                    get_Jones_matrix(XPR_NLOS_linear, M[i_user].slice_colptr(path_index, i_sub));
-
-                // Set delays
-                delay[i_user].at(path_index) = delay_ns[i_path] * 1.0e-9;
+                std::memcpy(aod.colptr(j_path), aod.colptr(i_path), n_subpath * sizeof(double));
+                std::memcpy(aoa.colptr(j_path), aoa.colptr(i_path), n_subpath * sizeof(double));
+                std::memcpy(M.slice_memptr(j_path), M.slice_memptr(i_path), 8 * n_subpath * sizeof(double));
+                delay.at(j_path) = delay.at(i_path);
             }
-
-        // Transform to radians
-        aod[i_user].transform(rad);
-        aoa[i_user].transform(rad);
-
-        // Normalize cluster powers to unit-sum-power; PL and SF are applied after the selection of the paths
-        pdp_linear /= arma::accu(pdp_linear);
-        const double large_scale_gain = dB_2_linear(-Pathloss_dB[i_user] + Shadow_Fading_dB[i_user]);
-
-        // Remove zero-power paths from the output and scale path powers to include PDP, PL and SF
-        // The threshold applies to the normalized PDP, so the number of paths does not depend on PL, SF, floors or walls
-        arma::uword j_path = 0; // Current non-zero path index, starts at 0
-        for (arma::uword i_path = 0; i_path < n_path_out; ++i_path)
-        {
-            // Get current path power, can be 0
-            double p_path = pdp_linear[i_path];
-
-            // Keep only non-zero paths
-            if (p_path > 1.0e-14)
-            {
-                p_path *= large_scale_gain;
-
-                // Scale sub-path powers to contain the path power
-                double *vi = pow[i_user].colptr(i_path);
-                double *vo = pow[i_user].colptr(j_path);
-                for (arma::uword i_sub = 0; i_sub < n_subpath; ++i_sub)
-                    vo[i_sub] = vi[i_sub] * p_path;
-
-                // Copy sub-path angles and path delay
-                if (i_path != j_path)
-                {
-                    vi = aod[i_user].colptr(i_path);
-                    vo = aod[i_user].colptr(j_path);
-                    std::memcpy(vo, vi, n_subpath * sizeof(double));
-
-                    vi = aoa[i_user].colptr(i_path);
-                    vo = aoa[i_user].colptr(j_path);
-                    std::memcpy(vo, vi, n_subpath * sizeof(double));
-
-                    vi = M[i_user].slice_memptr(i_path);
-                    vo = M[i_user].slice_memptr(j_path);
-                    std::memcpy(vo, vi, 8 * n_subpath * sizeof(double));
-
-                    delay[i_user].at(j_path) = delay[i_user].at(i_path);
-                }
-                ++j_path;
-            }
-        }
-
-        // Resize outputs to correct number of nonzero paths
-        if (j_path != n_path_out)
-        {
-            pow[i_user].resize(n_subpath, j_path);
-            aod[i_user].resize(n_subpath, j_path);
-            aoa[i_user].resize(n_subpath, j_path);
-            M[i_user].resize(8, n_subpath, j_path);
-            delay[i_user].resize(j_path);
+            ++j_path;
         }
     }
+
+    if (j_path != n_path_out)
+    {
+        pow.resize(n_subpath, j_path);
+        aod.resize(n_subpath, j_path);
+        aoa.resize(n_subpath, j_path);
+        M.resize(8, n_subpath, j_path);
+        delay.resize(j_path);
+    }
+    return los_path;
 }
 
 #endif

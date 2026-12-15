@@ -256,7 +256,7 @@ The Python and MATLAB / Octave functions reject unknown keys or fields in the di
 
 The Python index, count and label inputs reject bool values, fractional `Decimal` and `Fraction` values, fractions in object arrays, and complex, string, date and time values with a `ValueError`; before, `np.array([True, False])` was read as the indices 1, 0 and `np.array([1.9], dtype=object)` as the index 1.
 
-The IEEE indoor channels of `get_channels_ieee_indoor` (Python `channel.ieee_indoor`) are named `AP1_STA<i>` for the downlink to user i (from 1) and `STA<i>_AP1` for the uplink, like the layout channels, instead of `user_<i>` (from 0).
+`get_channels_ieee_indoor` (Python `channel.ieee_indoor`) has a new interface like `get_channels_tr38901`: `n_sta` in place of `n_users`, `time_grid` in place of `observation_time` and `update_interval`, grouped inputs (`doppler` with speeds in m/s, `modelpar`), positions (`sta_pos`, `ap_pos`, `sta_angles_deg`) in place of `dist` and `offset_angles_deg`, several APs, flags (also `uplink`) and the outputs `gain_dB` and `chan_ind`. `kf_dB` no longer forces LOS; the flags `los` and `nlos` do. The default STA sees the LOS path at the cluster-1 angles of TGac, and the path loss uses the 3D distance. The channels are named `AP<j>_STA<i>` (uplink `STA<i>_AP<j>`), counted from 1. C++ calls with positional arguments written for the old interface can compile and give other channels; check each call against the new argument order.
 
 ## Repository layout
 

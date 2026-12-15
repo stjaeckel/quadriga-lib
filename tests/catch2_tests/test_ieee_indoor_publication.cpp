@@ -18,10 +18,13 @@
 //     to exp(-j k d)). The report's Doppler figures were computed with an IFFT over time, which mirrors the Doppler
 //     axis, so the published spectra (positive Jakes peak and vehicle spike) are reproduced here with an FFT over
 //     time; the report's script (IFFT over time) shows them at negative frequencies.
-//   - Section 3.4, Table 3-3: the code assigns the four LCG seeds to AoD LOS, AoD NLOS, AoA LOS, AoA NLOS; the
-//     table lists them for AoD LOS, AoA LOS, AoD NLOS, AoA NLOS.
+//   - Section 3.4, Table 3-3: the table swaps rows 2 and 3. The code follows TGac (IEEE 802.11-09/0308r12, App. A.2):
+//     the four LCG seeds give AoD LOS, AoD NLOS, AoA LOS, AoA NLOS.
 //   - Section 3.6: the Jones matrix has no cross-circular coupling (the report claims XPR_circ = XPR).
 //   - Floors add attenuation but no delay (not stated in the report); paths are pruned on the normalised PDP.
+//   - The current interface differs from that of the report: STA positions, a time grid, Doppler speeds in m/s and the
+//     model overrides in one vector; the path loss uses the 3D distance, and a STA on another floor is NLOS (also above
+//     1 GHz, with the NLOS shadow fading).
 
 #include <catch2/catch_test_macros.hpp>
 #include "ieee_channel_model_functions.hpp"
@@ -35,13 +38,35 @@ namespace
     using cx = std::complex<double>;
     const double c0 = 299792458.0;
 
+    // Sub-paths of one link from the model tables (internal helpers); the AP faces east, the STA west
     struct ieee_param
     {
-        arma::mat rx_pos, rx_orientation;
-        std::vector<arma::mat> aod, aoa, pow;
-        std::vector<arma::vec> delay;
-        std::vector<arma::cube> M;
+        arma::mat aod, aoa, pow;
+        arma::vec delay;
+        arma::cube M;
     };
+    ieee_param link_paths(const char *m, double fc, double ts, bool has_los, arma::sword seed, double kf_dB = NAN,
+                          double xpr_dB = NAN)
+    {
+        const qd_ieee_model mdl = qd_ieee_model_init(m, fc, ts, kf_dB, xpr_dB, NAN, NAN, NAN, NAN);
+        std::mt19937_64 rng((unsigned long long)seed);
+        ieee_param p;
+        qd_ieee_link_paths(mdl, rng, 20, has_los, 0.0, 180.0, 0.0, 0.0, 1.0, p.aod, p.aoa, p.pow, p.delay, p.M);
+        return p;
+    }
+
+    // One STA at the distance d east of the AP, z = 0, omni arrays; returns gain_dB
+    double ieee_gain_dB(const char *m, double fc, double d, double n_floors, arma::sword seed, double sf_los, double sf_nlos,
+                        quadriga_lib::channel<double> *c = nullptr, double ts = 10e-9)
+    {
+        static const auto omni = quadriga_lib::generate_antenna<double>("omni");
+        arma::mat g;
+        auto ch = quadriga_lib::get_channels_ieee_indoor(omni, omni, m, fc, 0, seed, {}, ts, 20, n_floors, {}, {}, {},
+                                                         {{d}, {0.0}, {0.0}}, {}, {}, {NAN, NAN, NAN, sf_los, sf_nlos}, &g);
+        if (c != nullptr)
+            *c = ch[0];
+        return g(0, 0);
+    }
 
     double sum_prod(const arma::vec &a, const arma::vec &b) // no BLAS
     {
@@ -122,25 +147,28 @@ namespace
 TEST_CASE("IEEE indoor publication - Sec. 2.2.3 and 3.8: API, tap spacing and snapshots")
 {
     auto omni = quadriga_lib::generate_antenna<double>("omni", 10.0);
+    auto run = [&](const char *m, double ts, arma::uword n_sta, const arma::vec &time_grid, double n_floors = 0.0)
+    {
+        return quadriga_lib::get_channels_ieee_indoor(omni, omni, m, 2.4e9, n_sta, -1, {}, ts, 20, n_floors, {}, time_grid);
+    };
 
     // N_snap = 1 + floor(T_obs / dt)
-    CHECK(quadriga_lib::get_channels_ieee_indoor(omni, omni, "A", 2.4e9, 10e-9, 1, 0.0, 1e-3)[0].n_snap() == 1);
-    CHECK(quadriga_lib::get_channels_ieee_indoor(omni, omni, "A", 2.4e9, 10e-9, 1, 0.0105, 1e-3)[0].n_snap() == 11);
+    CHECK(run("A", 10e-9, 1, {0.0, 1e-3})[0].n_snap() == 1);
+    CHECK(run("A", 10e-9, 1, {0.0105, 1e-3})[0].n_snap() == 11);
 
     // Tap spacing 10 ns / 2^k
-    CHECK_NOTHROW(quadriga_lib::get_channels_ieee_indoor(omni, omni, "A", 2.4e9, 2.5e-9));
-    CHECK_THROWS_AS(quadriga_lib::get_channels_ieee_indoor(omni, omni, "A", 2.4e9, 3e-9), std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::get_channels_ieee_indoor(omni, omni, "A", 2.4e9, 20e-9), std::invalid_argument);
+    CHECK_NOTHROW(run("A", 2.5e-9, 1, {}));
+    CHECK_THROWS_AS(run("A", 3e-9, 1, {}), std::invalid_argument);
+    CHECK_THROWS_AS(run("A", 20e-9, 1, {}), std::invalid_argument);
 
-    // Output length = number of users; floors limited to 4; channel types A-F
-    CHECK(quadriga_lib::get_channels_ieee_indoor(omni, omni, "B", 2.4e9, 10e-9, 3).size() == 3);
-    CHECK_THROWS_AS(quadriga_lib::get_channels_ieee_indoor(omni, omni, "B", 2.4e9, 10e-9, 1, 0.0, 1e-3, 0.0, 1.2, {5.0}, {5}),
-                    std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::get_channels_ieee_indoor(omni, omni, "G"), std::invalid_argument);
+    // Output length = number of STAs; floors limited to 4; channel types A-F
+    CHECK(run("B", 10e-9, 3, {}).size() == 3);
+    CHECK_THROWS_AS(run("B", 10e-9, 1, {}, 5.0), std::invalid_argument);
+    CHECK_THROWS_AS(run("G", 10e-9, 1, {}), std::invalid_argument);
 
     // Fixed seed: deterministic
-    auto a = quadriga_lib::get_channels_ieee_indoor(omni, omni, "D", 2.4e9, 10e-9, 1, 0.0, 1e-3, 0.0, 1.2, {3.0}, {0}, false, {}, 20, 50.0, 17);
-    auto b = quadriga_lib::get_channels_ieee_indoor(omni, omni, "D", 2.4e9, 10e-9, 1, 0.0, 1e-3, 0.0, 1.2, {3.0}, {0}, false, {}, 20, 50.0, 17);
+    auto a = quadriga_lib::get_channels_ieee_indoor(omni, omni, "D", 2.4e9, 1, 17);
+    auto b = quadriga_lib::get_channels_ieee_indoor(omni, omni, "D", 2.4e9, 1, 17);
     CHECK(arma::approx_equal(a[0].coeff[0], b[0].coeff[0], "absdiff", 0.0));
 }
 
@@ -164,39 +192,26 @@ TEST_CASE("IEEE indoor publication - Sec. 3.1, Table 3-1: TGn profiles")
 
     for (auto &t : T)
     {
-        ieee_param p;
-        auto run = [&](double d, double fc = 2.4e9, double sf_los = NAN, double sf_nlos = NAN)
-        {
-            qd_ieee_indoor_param(p.rx_pos, p.rx_orientation, p.aod, p.aoa, p.pow, p.delay, p.M, t.m, fc, 10e-9, 1, {d}, {0}, {},
-                                 20, 5, NAN, NAN, sf_los, sf_nlos);
-        };
-        auto total_dB = [&]()
-        { return 10.0 * std::log10(arma::accu(p.pow[0])); };
-
-        run(t.dBP - 0.01);
-        CHECK(p.pow[0].n_cols == t.n_los);
-        CHECK(std::abs(p.delay[0].max() * 1e9 - t.max_delay_ns) < 1e-9);
-        CHECK(std::abs(arma::accu(p.pow[0].col(0)) / arma::accu(p.pow[0].col(1)) - t.K) < 1e-12); // LOS : NLOS of tap 1
-        run(t.dBP);
-        CHECK(p.pow[0].n_cols == t.n_nlos);
+        quadriga_lib::channel<double> c;
+        ieee_gain_dB(t.m, 2.4e9, t.dBP - 0.01, 0.0, 5, NAN, NAN, &c);
+        CHECK(c.n_path()[0] == t.n_los);
+        const arma::vec d = arma::vectorise(c.delay[0]);
+        CHECK(std::abs((d.max() - d.min()) * 1e9 - t.max_delay_ns) < 1e-6);
+        CHECK(std::abs(c.path_gain[0](0) / c.path_gain[0](1) - t.K) < 1e-12); // LOS : NLOS of tap 1
+        ieee_gain_dB(t.m, 2.4e9, t.dBP, 0.0, 5, NAN, NAN, &c);
+        CHECK(c.n_path()[0] == t.n_nlos);
 
         // SF std: the same seed gives the same standard normal draw Z; an SF override of 1 dB measures Z
         for (double fc : {2.4e9, 0.9e9}) // TGah: 1 dB less below 1 GHz
         {
             double dl = fc < 1e9 ? 1.0 : 0.0;
-            run(1.0, fc, 0.0);
-            double ref = total_dB();
-            run(1.0, fc, 1.0);
-            double z = total_dB() - ref;
-            run(1.0, fc);
-            CHECK(std::abs((total_dB() - ref) / z - (t.sf_los - dl)) < 1e-9);
+            double ref = ieee_gain_dB(t.m, fc, 1.0, 0.0, 5, 0.0, NAN);
+            double z = ieee_gain_dB(t.m, fc, 1.0, 0.0, 5, 1.0, NAN) - ref;
+            CHECK(std::abs((ieee_gain_dB(t.m, fc, 1.0, 0.0, 5, NAN, NAN) - ref) / z - (t.sf_los - dl)) < 1e-9);
 
-            run(100.0, fc, NAN, 0.0);
-            ref = total_dB();
-            run(100.0, fc, NAN, 1.0);
-            z = total_dB() - ref;
-            run(100.0, fc);
-            CHECK(std::abs((total_dB() - ref) / z - (t.sf_nlos - dl)) < 1e-9);
+            ref = ieee_gain_dB(t.m, fc, 100.0, 0.0, 5, NAN, 0.0);
+            z = ieee_gain_dB(t.m, fc, 100.0, 0.0, 5, NAN, 1.0) - ref;
+            CHECK(std::abs((ieee_gain_dB(t.m, fc, 100.0, 0.0, 5, NAN, NAN) - ref) / z - (t.sf_nlos - dl)) < 1e-9);
         }
     }
 }
@@ -204,15 +219,15 @@ TEST_CASE("IEEE indoor publication - Sec. 3.1, Table 3-1: TGn profiles")
 TEST_CASE("IEEE indoor publication - Sec. 3.2: TGac tap interpolation")
 {
     // Model B at 5 ns: tau_{p,i} = tau_p + i T0 / I, powers interpolated linearly in dB within each cluster
-    ieee_param p;
-    qd_ieee_indoor_param(p.rx_pos, p.rx_orientation, p.aod, p.aoa, p.pow, p.delay, p.M, "B", 2.4e9, 5e-9, 1, {20.0}, {0},
-                         {}, 20, 5, NAN, NAN, 0.0, 0.0);
-    arma::vec d = p.delay[0] * 1e9;
-    CHECK(arma::approx_equal(arma::unique(d), arma::regspace<arma::vec>(0.0, 5.0, 80.0), "absdiff", 1e-9));
+    quadriga_lib::channel<double> c;
+    ieee_gain_dB("B", 2.4e9, 20.0, 0.0, 5, 0.0, 0.0, &c, 5e-9);
+    arma::vec d = arma::vectorise(c.delay[0]) * 1e9;
+    d -= d.min();
+    CHECK(arma::approx_equal(arma::unique(d), arma::regspace<arma::vec>(0.0, 5.0, 80.0), "absdiff", 1e-6));
     CHECK(d.n_elem == 22); // cluster 1: 0..40 ns (9 taps), cluster 2: 20..80 ns (13 taps), NLOS
 
     // Cluster 1 at 5 ns (between 0 dB and -5.4 dB) and cluster 2 at 25 ns (between -3.2 and -6.3 dB)
-    arma::vec P = arma::sum(p.pow[0], 0).t();
+    arma::vec P = c.path_gain[0];
     P /= P(0);
     CHECK(std::abs(10.0 * std::log10(P(1)) + 2.7) < 1e-9);
     arma::uvec i25 = arma::find(arma::abs(d - 25.0) < 1e-6);
@@ -222,37 +237,32 @@ TEST_CASE("IEEE indoor publication - Sec. 3.2: TGac tap interpolation")
 
 TEST_CASE("IEEE indoor publication - Sec. 3.3, Table 3-2: path loss and floors")
 {
-    // PL(d) = 20 log10(4 pi fc / c) + 20 log10(d) below dBP, + 20 log10(dBP) + 35 log10(d / dBP) above (c = 3e8);
+    // PL(d) = 20 log10(4 pi fc / c) + 20 log10(d) below dBP, + 20 log10(dBP) + 35 log10(d / dBP) above (c = 299792458 m/s);
     // TGah floor loss L_F and SF std sigma_F below 1 GHz (Table 3-2); above 1 GHz the TGax floor loss
-    // 18.3 n^((n + 2) / (n + 1) - 0.46) applies and the SF std is not changed (not in the report).
-    ieee_param p;
-    auto total_dB = [&](const char *m, double fc, double d, arma::uword nf, arma::sword seed, double sf)
-    {
-        qd_ieee_indoor_param(p.rx_pos, p.rx_orientation, p.aod, p.aoa, p.pow, p.delay, p.M, m, fc, 10e-9, 1, {d}, {nf}, {},
-                             20, seed, NAN, NAN, sf, sf);
-        return 10.0 * std::log10(arma::accu(p.pow[0]));
-    };
-
+    // 18.3 n^((n + 2) / (n + 1) - 0.46) applies (not in the report), and the STA on another floor is NLOS with the NLOS
+    // SF std (4 dB in model B). The STA stays at z = 0, so floors do not change the distance.
     for (double d : {3.0, 9.99, 10.0, 25.0, 50.0})
     {
-        double pl0 = 20.0 * std::log10(4.0 * arma::datum::pi * 2.4e9 / 3.0e8);
+        double pl0 = 20.0 * std::log10(4.0 * arma::datum::pi * 2.4e9 / 299792458.0);
         double pl = d < 10.0 ? pl0 + 20.0 * std::log10(d) : pl0 + 20.0 + 35.0 * std::log10(d / 10.0);
-        CHECK(std::abs(total_dB("D", 2.4e9, d, 0, 5, 0.0) + pl) < 1e-9);
+        CHECK(std::abs(ieee_gain_dB("D", 2.4e9, d, 0.0, 5, 0.0, 0.0) + pl) < 1e-6); // single-precision antenna gain
     }
 
     // L_F and sigma_F from two seeds (two different standard normal draws)
+    auto g = [](double fc, double nf, arma::sword seed, double sf)
+    { return ieee_gain_dB("B", fc, 3.0, nf, seed, sf, sf); };
     const double L_F[4] = {12.9, 18.7, 24.4, 27.7}, S_F[4] = {7.0, 2.8, 1.7, 1.5};
     for (double fc : {0.9e9, 5.25e9})
         for (arma::uword nf = 1; nf <= 4; ++nf)
         {
-            double z1 = total_dB("B", fc, 3.0, 0, 1, 1.0) - total_dB("B", fc, 3.0, 0, 1, 0.0);
-            double z2 = total_dB("B", fc, 3.0, 0, 2, 1.0) - total_dB("B", fc, 3.0, 0, 2, 0.0);
-            double a1 = total_dB("B", fc, 3.0, nf, 1, NAN) - total_dB("B", fc, 3.0, 0, 1, 0.0);
-            double a2 = total_dB("B", fc, 3.0, nf, 2, NAN) - total_dB("B", fc, 3.0, 0, 2, 0.0);
+            double z1 = g(fc, 0.0, 1, 1.0) - g(fc, 0.0, 1, 0.0);
+            double z2 = g(fc, 0.0, 2, 1.0) - g(fc, 0.0, 2, 0.0);
+            double a1 = g(fc, double(nf), 1, NAN) - g(fc, 0.0, 1, 0.0);
+            double a2 = g(fc, double(nf), 2, NAN) - g(fc, 0.0, 2, 0.0);
             double sigma = (a1 - a2) / (z1 - z2), L = z1 * sigma - a1;
             double n = double(nf);
             CHECK(std::abs(L - (fc < 1e9 ? L_F[nf - 1] : 18.3 * std::pow(n, (n + 2.0) / (n + 1.0) - 0.46))) < 1e-9);
-            CHECK(std::abs(sigma - (fc < 1e9 ? S_F[nf - 1] : 3.0)) < 1e-9);
+            CHECK(std::abs(sigma - (fc < 1e9 ? S_F[nf - 1] : 4.0)) < 1e-9);
         }
 }
 
@@ -271,31 +281,34 @@ TEST_CASE("IEEE indoor publication - Sec. 3.4, Table 3-3: MU-MIMO offset angles"
     };
     const arma::uword s1 = 608341199, s2 = 1468335517, s3 = 266639588, s4 = 115415752;
 
-    // Code: rows of offset_angles (AoD LOS, AoD NLOS, AoA LOS, AoA NLOS) use s1, s2, s3, s4.
-    // The report's table assigns s2 to AoA LOS and s3 to AoD NLOS.
+    // TGac App. A.2 and the code: AoD LOS, AoD NLOS, AoA LOS, AoA NLOS use s1, s2, s3, s4 (the report's table swaps
+    // rows 2 and 3)
     arma::mat code_map(4, 3);
     code_map.row(0) = lcg(s1, 3).t();
     code_map.row(1) = lcg(s2, 3).t();
     code_map.row(2) = lcg(s3, 3).t();
     code_map.row(3) = lcg(s4, 3).t();
+    CHECK(arma::approx_equal(qd_ieee_tgac_offsets(3), code_map, "absdiff", 1e-9));
 
+    // Three placed STAs of model B (cluster-1 AoD 225.1 deg, AoA 4.3 deg, TGac B.3.2): the STA at the AoD plus the AoD
+    // LOS offset, heading AoD + 180 - AoA (it sees the AP at the AoA plus the AoA LOS offset). The same STAs at given
+    // positions with the angles of the table give the same channels.
     auto omni = quadriga_lib::generate_antenna<double>("omni", 10.0);
-    auto run = [&](const arma::mat &off)
-    {
-        return quadriga_lib::get_channels_ieee_indoor(omni, omni, "B", 2.4e9, 10e-9, 3, 0.0, 1e-3, 0.0, 1.2, {3.0}, {0}, false,
-                                                      off, 20, 50.0, 3);
-    };
-    auto c_auto = run(arma::mat()), c_code = run(code_map);
+    auto c_auto = quadriga_lib::get_channels_ieee_indoor(omni, omni, "B", 2.4e9, 3, 3);
+    arma::mat pos(2, 3), angles(3, 3);
     for (int u = 0; u < 3; ++u)
     {
-        CHECK(arma::approx_equal(c_auto[u].coeff[0], c_code[u].coeff[0], "absdiff", 0.0));
-
-        // Station at the AoD LOS offset; heading AoD_LOS + 180 - AoA_LOS (station sees the AP at AoA LOS)
         double ang = std::atan2(c_auto[u].rx_pos(1, 0), c_auto[u].rx_pos(0, 0)) * 180.0 / arma::datum::pi;
-        CHECK(std::abs(std::remainder(ang - code_map(0, u), 360.0)) < 1e-9);
+        CHECK(std::abs(std::remainder(ang - 225.1 - code_map(0, u), 360.0)) < 1e-9);
         double yaw = c_auto[u].rx_orientation(2, 0) * 180.0 / arma::datum::pi;
-        CHECK(std::abs(std::remainder(yaw - (code_map(0, u) + 180.0 - code_map(2, u)), 360.0)) < 1e-9);
+        CHECK(std::abs(std::remainder(yaw - (225.1 + code_map(0, u) + 180.0 - 4.3 - code_map(2, u)), 360.0)) < 1e-9);
+        pos.col(u) = c_auto[u].rx_pos.submat(0, 0, 1, 0);
+        angles.col(u) = arma::vec{yaw, code_map(1, u), code_map(3, u)};
     }
+    auto c_code = quadriga_lib::get_channels_ieee_indoor(omni, omni, "B", 2.4e9, 0, 3, {}, 10e-9, 20, {}, {}, {}, {}, pos,
+                                                         {}, angles);
+    for (int u = 0; u < 3; ++u)
+        CHECK(arma::approx_equal(c_auto[u].coeff[0], c_code[u].coeff[0], "absdiff", 1e-9 * arma::abs(c_auto[u].coeff[0]).max()));
     CHECK(std::abs(code_map(0, 0) + 78.0189) < 1e-4); // first AoD LOS offset
 }
 
@@ -303,18 +316,16 @@ TEST_CASE("IEEE indoor publication - Sec. 3.5: sub-path mapping")
 {
     // Weighted RMS of the sub-path deviations equals the cluster angular spread (both ends), weights sum to 1;
     // LOS: one sub-path with all power; K splits the first tap (Sec. 3.5, LOS and NLOS taps).
-    ieee_param p;
-    qd_ieee_indoor_param(p.rx_pos, p.rx_orientation, p.aod, p.aoa, p.pow, p.delay, p.M, "B", 2.4e9, 10e-9, 1, {3.0}, {0}, {},
-                         20, 9, NAN, NAN, 0.0, 0.0);
+    ieee_param p = link_paths("B", 2.4e9, 10e-9, true, 9);
 
     // LOS path
-    CHECK(p.pow[0](0, 0) > 0.0);
-    CHECK(arma::accu(p.pow[0].col(0).tail(19)) == 0.0);
+    CHECK(p.pow(0, 0) > 0.0);
+    CHECK(arma::accu(p.pow.col(0).tail(19)) == 0.0);
 
     // Path 1 = cluster 1, tap 1: AoD 225.1 deg, AoA 4.3 deg (+ 180 deg station yaw), ASD = ASA = 14.4 deg
-    arma::vec w = p.pow[0].col(1) / arma::accu(p.pow[0].col(1));
-    arma::vec dd = p.aod[0].col(1) * 180.0 / arma::datum::pi - 225.1;
-    arma::vec da = p.aoa[0].col(1) * 180.0 / arma::datum::pi - (4.3 + 180.0);
+    arma::vec w = p.pow.col(1) / arma::accu(p.pow.col(1));
+    arma::vec dd = p.aod.col(1) * 180.0 / arma::datum::pi - 225.1;
+    arma::vec da = p.aoa.col(1) * 180.0 / arma::datum::pi - (4.3 + 180.0);
     dd.transform([](double x) { return std::remainder(x, 360.0); });
     da.transform([](double x) { return std::remainder(x, 360.0); });
     CHECK(std::abs(std::sqrt(sum_prod(w, dd % dd)) - 14.4) < 1e-9);
@@ -323,23 +334,21 @@ TEST_CASE("IEEE indoor publication - Sec. 3.5: sub-path mapping")
 
     // kf_dB splits the first tap: LOS : NLOS = 10^(K / 10); -Inf leaves no LOS path and Inf no first NLOS path, and the
     // whole tap goes to the remaining path. Default K = 1: the same tap power.
-    const double P1 = arma::accu(p.pow[0].col(0)) + arma::accu(p.pow[0].col(1));
+    const double P1 = arma::accu(p.pow.col(0)) + arma::accu(p.pow.col(1));
     for (double K_dB : {-10.0, 0.0, 6.0, 20.0})
     {
-        qd_ieee_indoor_param(p.rx_pos, p.rx_orientation, p.aod, p.aoa, p.pow, p.delay, p.M, "B", 2.4e9, 10e-9, 1, {3.0},
-                             {0}, {}, 20, 9, K_dB, NAN, 0.0, 0.0);
-        REQUIRE(p.pow[0].n_cols == 13);
-        double K = arma::accu(p.pow[0].col(0)) / arma::accu(p.pow[0].col(1));
+        p = link_paths("B", 2.4e9, 10e-9, true, 9, K_dB);
+        REQUIRE(p.pow.n_cols == 13);
+        double K = arma::accu(p.pow.col(0)) / arma::accu(p.pow.col(1));
         CHECK(std::abs(K / std::pow(10.0, 0.1 * K_dB) - 1.0) < 1e-12);
     }
     for (double K_dB : {-INFINITY, INFINITY})
     {
-        qd_ieee_indoor_param(p.rx_pos, p.rx_orientation, p.aod, p.aoa, p.pow, p.delay, p.M, "B", 2.4e9, 10e-9, 1, {3.0},
-                             {0}, {}, 20, 9, K_dB, NAN, 0.0, 0.0);
-        REQUIRE(p.pow[0].n_cols == 12);
-        CHECK(std::abs(arma::accu(p.pow[0].col(0)) / P1 - 1.0) < 1e-12);
-        CHECK((arma::accu(p.pow[0].col(0).tail(19)) == 0.0) == (K_dB > 0.0)); // LOS: one sub-path
-        CHECK(arma::all(arma::sum(p.pow[0], 0) > 0.0));
+        p = link_paths("B", 2.4e9, 10e-9, true, 9, K_dB);
+        REQUIRE(p.pow.n_cols == 12);
+        CHECK(std::abs(arma::accu(p.pow.col(0)) / P1 - 1.0) < 1e-12);
+        CHECK((arma::accu(p.pow.col(0).tail(19)) == 0.0) == (K_dB > 0.0)); // LOS: one sub-path
+        CHECK(arma::all(arma::sum(p.pow, 0) > 0.0));
     }
 }
 
@@ -351,17 +360,15 @@ TEST_CASE("IEEE indoor publication - Sec. 3.6: polarisation model")
     // circular polarisations get |alpha + beta|^2 and |alpha - beta|^2 (33.97 = 15.3 dB apart for X = 2).
     for (double X_dB : {10.0 * std::log10(2.0), 10.0})
     {
-        ieee_param p;
-        qd_ieee_indoor_param(p.rx_pos, p.rx_orientation, p.aod, p.aoa, p.pow, p.delay, p.M, "B", 2.4e9, 10e-9, 1, {20.0}, {0},
-                             {}, 20, 4, NAN, X_dB);
+        ieee_param p = link_paths("B", 2.4e9, 10e-9, false, 4, NAN, X_dB);
         double X = std::pow(10.0, 0.1 * X_dB);
         double a = std::sqrt(X / (1.0 + X)), b = std::sqrt(1.0 / (1.0 + X));
         double r = 1.0 / std::sqrt(2.0);
         double e_lin = 0.0, e_quad = 0.0, e_off = 0.0, e_diag = 0.0;
-        for (arma::uword i = 0; i < p.M[0].n_slices; ++i)
-            for (arma::uword s = 0; s < p.M[0].n_cols; ++s)
+        for (arma::uword i = 0; i < p.M.n_slices; ++i)
+            for (arma::uword s = 0; s < p.M.n_cols; ++s)
             {
-                const double *m = p.M[0].slice_colptr(i, s);
+                const double *m = p.M.slice_colptr(i, s);
                 cx J11(m[0], m[1]), J21(m[2], m[3]), J12(m[4], m[5]), J22(m[6], m[7]);
                 e_lin = std::max(e_lin, std::abs(std::norm(J11) / std::norm(J21) - X));
                 e_quad = std::max(e_quad, std::abs(J21 / J11 - cx(0.0, -b / a)) + std::abs(J12 / J11 - cx(0.0, b / a)) +
@@ -388,15 +395,13 @@ TEST_CASE("IEEE indoor publication - Sec. 3.6: polarisation model")
     // XPR = Inf: no cross-polar power; -Inf: only cross-polar power, both entries with unit magnitude
     for (double X_dB : {INFINITY, -INFINITY})
     {
-        ieee_param p;
-        qd_ieee_indoor_param(p.rx_pos, p.rx_orientation, p.aod, p.aoa, p.pow, p.delay, p.M, "B", 2.4e9, 10e-9, 1, {20.0}, {0},
-                             {}, 20, 4, NAN, X_dB);
+        ieee_param p = link_paths("B", 2.4e9, 10e-9, false, 4, NAN, X_dB);
         const double co = X_dB > 0.0 ? 1.0 : 0.0;
         double e = 0.0;
-        for (arma::uword i = 0; i < p.M[0].n_slices; ++i)
-            for (arma::uword s = 0; s < p.M[0].n_cols; ++s)
+        for (arma::uword i = 0; i < p.M.n_slices; ++i)
+            for (arma::uword s = 0; s < p.M.n_cols; ++s)
             {
-                const double *m = p.M[0].slice_colptr(i, s);
+                const double *m = p.M.slice_colptr(i, s);
                 e = std::max(e, std::abs(std::abs(cx(m[0], m[1])) - co) + std::abs(std::abs(cx(m[6], m[7])) - co) +
                                     std::abs(std::abs(cx(m[2], m[3])) - (1.0 - co)) + std::abs(std::abs(cx(m[4], m[5])) - (1.0 - co)));
             }
@@ -410,12 +415,13 @@ TEST_CASE("IEEE indoor publication - Sec. 3.7 and 4.1, Table 4-1: normalisation 
     // the report writes 1 / (2 N_rx N_tx)). With the co-polar omni antennas of Table 4-1, an NLOS tap then keeps
     // alpha^2 = X / (1 + X) = 2/3 of its path gain and the LOS tap all of it. This (and not the interpolation) is
     // why the "TGn" and "TGac" rows of Table 4-1 differ from the reference rows. Models B, C, F are deterministic;
-    // D and E vary with the fluorescent modulation, which is also applied to a static channel.
+    // D and E vary with the fluorescent modulation, which is also applied to a static channel. The LOS path of the report
+    // has no cross-polar power (xpr_los_dB = Inf; default now 10 dB, TGn eq. (31)).
     auto omni = quadriga_lib::generate_antenna<double>("omni", 30.0);
     auto run = [&](const char *m, double ts, arma::sword seed)
     {
-        return quadriga_lib::get_channels_ieee_indoor(omni, omni, m, 2.4e9, ts, 1, 0.0, 1e-3, 0.0, 1.2, {4.99}, {0}, false, {}, 20,
-                                                      50.0, seed)[0];
+        return quadriga_lib::get_channels_ieee_indoor(omni, omni, m, 2.4e9, 1, seed, {}, ts, 20, {}, {}, {}, {}, {}, {}, {},
+                                                      {NAN, NAN, INFINITY})[0];
     };
     auto rds = [](const quadriga_lib::channel<double> &c)
     {
@@ -467,9 +473,8 @@ TEST_CASE("IEEE indoor publication - Sec. 3.7 and 4.1, Table 4-1: normalisation 
                                             {"C", 5e-9, 33.2835, 33.278}, {"D", 5e-9, 49.6120, 49.402}, {"E", 5e-9, 97.2362, 97.249},
                                             {"F", 5e-9, 142.0418, 142.14}})
     {
-        ieee_param p;
-        qd_ieee_indoor_param(p.rx_pos, p.rx_orientation, p.aod, p.aoa, p.pow, p.delay, p.M, t.m, 2.4e9, t.ts);
-        double r = rms_delay_spread(p.delay[0] * 1e9, arma::sum(p.pow[0], 0).t());
+        ieee_param p = link_paths(t.m, 2.4e9, t.ts, true, 1);
+        double r = rms_delay_spread(p.delay * 1e9, arma::sum(p.pow, 0).t());
         CHECK(std::abs(r - t.code) < 5e-4);
         CHECK(std::abs(r - t.reference) < 0.25);
     }
@@ -497,8 +502,8 @@ TEST_CASE("IEEE indoor publication - Sec. 4.2, Table 4-2: 4x4 MIMO NLOS capacity
             arma::cx_mat H(4, 4);
             if (m < 6)
             {
-                auto c = quadriga_lib::get_channels_ieee_indoor(ula, ula, models[m], 2.4e9, 10e-9, 1, 0.0, 1e-3, 0.0, 1.2, {50.0}, {0},
-                                                                false, {}, 20, 50.0, n);
+                auto c = quadriga_lib::get_channels_ieee_indoor(ula, ula, models[m], 2.4e9, 0, n, {}, 10e-9, 20, {}, {}, {}, {},
+                                                                {{50.0}, {0.0}});
                 arma::cx_cube hm;
                 quadriga_lib::freq_response<double>(c[0].coeff[0], c[0].delay[0], pilot,
                                                              100e6, hm);
@@ -540,8 +545,8 @@ TEST_CASE("IEEE indoor publication - Sec. 4.3, Figure 4.2: bell-shaped environme
     double in = 0.0, tot = 0.0, pos = 0.0, neg = 0.0, beyond = 0.0, tot_h = 0.0;
     for (int n = 1; n <= 16; ++n)
     {
-        auto c = quadriga_lib::get_channels_ieee_indoor(omni, omni, "C", 2.4e9, 10e-9, 1, 2.0, dt, 0.0, 1.2, {}, {}, false, {}, 100,
-                                                        50.0, 1234 + n)[0];
+        auto c = quadriga_lib::get_channels_ieee_indoor(omni, omni, "C", 2.4e9, 1, 1234 + n, {}, 10e-9, 100, {}, {}, {2.0, dt},
+                                                        {0.0, 1.2 / 3.6})[0];
         arma::vec S = doppler_spectrum(c, all_taps(c), false), Sh = doppler_spectrum(c, all_taps(c), true);
         arma::uword N = S.n_elem;
         REQUIRE(N == 101);
@@ -571,8 +576,9 @@ TEST_CASE("IEEE indoor publication - Sec. 4.3, Figure 4.3: Jakes Doppler of a mo
     arma::vec S_sum(101, arma::fill::zeros), Sh_sum(101, arma::fill::zeros);
     for (int n = 1; n <= 8; ++n)
     {
-        auto c = quadriga_lib::get_channels_ieee_indoor(omni, omni, "C", 2.4e9, 10e-9, 1, 2.0, dt, 5.0, 0.0, {}, {}, false, {}, 100,
-                                                        50.0, 1234 + n)[0];
+        // STA 4.99 m east of the AP, heading 180 deg (towards the AP)
+        auto c = quadriga_lib::get_channels_ieee_indoor(omni, omni, "C", 2.4e9, 0, 1234 + n, {}, 10e-9, 100, {}, {}, {2.0, dt},
+                                                        {5.0 / 3.6, 0.0}, {{4.99}, {0.0}}, {}, {180.0})[0];
         S_sum += doppler_spectrum(c, all_taps(c), false);
         Sh_sum += doppler_spectrum(c, all_taps(c), true);
     }
@@ -600,8 +606,8 @@ TEST_CASE("IEEE indoor publication - Sec. 4.3, Figure 4.4: Doppler spike of a mo
     double hi = 0.0, fw = 0.0, mirror = 0.0, edge = 0.0;
     for (int n = 1; n <= 12; ++n)
     {
-        auto c = quadriga_lib::get_channels_ieee_indoor(omni, omni, "F", 2.4e9, 10e-9, 1, 1.0, dt, 0.0, 0.089, {}, {}, false, {}, 100,
-                                                        40.0, 1234 + n)[0];
+        auto c = quadriga_lib::get_channels_ieee_indoor(omni, omni, "F", 2.4e9, 1, 1234 + n, {}, 10e-9, 100, {}, {}, {1.0, dt},
+                                                        {0.0, 0.089 / 3.6, 40.0 / 3.6})[0];
         REQUIRE(std::abs(c.delay[0](0, 0, 3) * 1e9 - 20.0) < 1e-6);
         arma::vec S = doppler_spectrum(c, {3}, true);
         arma::uword N = S.n_elem;
@@ -633,8 +639,8 @@ TEST_CASE("IEEE indoor publication - Sec. 4.3, Figure 4.5: fluorescent lights")
     double L[3] = {0.0, 0.0, 0.0}, Lp = 0.0, Ln = 0.0, tot = 0.0;
     for (int n = 1; n <= 12; ++n)
     {
-        auto c = quadriga_lib::get_channels_ieee_indoor(omni, omni, "E", 2.4e9, 10e-9, 1, 0.4, dt, 0.0, 1.2, {}, {}, false, {}, 100,
-                                                        50.0, 1234 + n)[0];
+        auto c = quadriga_lib::get_channels_ieee_indoor(omni, omni, "E", 2.4e9, 1, 1234 + n, {}, 10e-9, 100, {}, {}, {0.4, dt},
+                                                        {0.0, 1.2 / 3.6, NAN, 50.0})[0];
         arma::vec S = doppler_spectrum(c, all_taps(c), true);
         arma::uword N = S.n_elem;
         REQUIRE(N == 501);
@@ -660,8 +666,12 @@ TEST_CASE("IEEE indoor publication - Sec. 3.9: uplink")
     // transposed, positions and orientations swapped, path gains equal.
     auto ap = quadriga_lib::generate_antenna<double>("ula", 1.0, 2.4e9, {}, {1, 3}, {0.5});
     auto sta = quadriga_lib::generate_antenna<double>("ula", 1.0, 2.4e9, {}, {1, 2}, {0.5});
-    auto dl = quadriga_lib::get_channels_ieee_indoor(ap, sta, "D", 2.4e9, 10e-9, 1, 0.003, 1e-3, 3.0, 1.2, {6.0}, {0}, false, {}, 20, 50.0, 8)[0];
-    auto ul = quadriga_lib::get_channels_ieee_indoor(ap, sta, "D", 2.4e9, 10e-9, 1, 0.003, 1e-3, 3.0, 1.2, {6.0}, {0}, true, {}, 20, 50.0, 8)[0];
+    auto run = [&](const quadriga_lib::flag_list &flags)
+    {
+        return quadriga_lib::get_channels_ieee_indoor(ap, sta, "D", 2.4e9, 0, 8, flags, 10e-9, 20, {}, {}, {0.003, 1e-3},
+                                                      {3.0 / 3.6, 1.2 / 3.6}, {{6.0}, {0.0}})[0];
+    };
+    auto dl = run({}), ul = run("uplink");
     REQUIRE(dl.n_snap() == 4);
     double e = 0.0;
     for (arma::uword s = 0; s < 4; ++s)

@@ -846,35 +846,29 @@ namespace quadriga_lib
         std::vector<arma::Col<dtype>> *rx_Doppler = nullptr,           // Optional output: Doppler weights for moving RX, vector (n_snap) of vectors [n_path(+1)]
         int use_kernel = 0);                                           // Kernel of the antenna interpolation: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2
 
-    // Channel generation function for IEEE TGn, TGac, TGax and TGah indoor channel models
-    // - Returns vector of channel objects, length n_users
-    // - Depends on arrayant and channel classes
-    // - 2D model, no elevation angles
+    // Generate the channels of the IEEE 802.11 indoor models TGn, TGac, TGah and TGax in one call
+    // - One channel per STA to its serving AP (highest gain_dB) or, with "all", per AP and STA; outputs as get_channels_tr38901
+    // - 2D model: azimuth angles only, motion in the horizontal plane; the path loss uses the 3D distance
     std::vector<channel<double>> get_channels_ieee_indoor(
-        const arrayant<double> &ap_array,                 // Access point antenna array with 'n_tx' elements (= ports after the port weights)
-        const arrayant<double> &sta_array,                // Mobile station antenna array with 'n_rx' elements (= ports after the port weights)
-        const std::string &channel_type,                  // Channel Model Type (A, B, C, D, E, F) as defined by TGn
-        double center_freq = 5.25e9,                      // Carrier frequency in Hz
-        double tap_spacing = 10.0e-9,                     // Taps spacing in seconds, must be equal to 10 ns divided by a power of 2, TGn = 10e-9
-        arma::uword n_users = 1,                          // Number of user (only for TGac, TGah)
-        double observation_time = 0.0,                    // Channel observation time in seconds (0.0 = static channel)
-        double update_interval = 1.0e-3,                  // Channel update interval in seconds
-        double speed_station_kmh = 0.0,                   // Movement speed of the station in km/h (optional feature, default = 0), movement direction = AoA_offset
-        double speed_env_kmh = 1.2,                       // Movement speed of the environment in km/h (default = 1.2 for TGn) use 0.089 for TGac
-        const double_list &dist = {},                     // Distance between TX and RX in meters, [n_users] or [1]; empty = 4.99 m
-        const uint_list &n_floors = {},                  // Number of floors per user (TGah / TGax), up to 4, [n_users] or [1]; empty = 0; attenuation only, no delay
-        bool uplink = false,                              // Default channel direction is downlink, set uplink to true to get reverse direction (transpose, same Doppler shift)
-        const double_mat &offset_angles_deg = {},         // Offset angles in degree for MU-MIMO channels, [4, n_users], rows: AoD LOS, AoD NLOS, AoA LOS, AoA NLOS; empty = TGac auto
-        arma::uword n_subpath = 20,                       // Number of sub-paths per path and cluster for Laplacian AS mapping
-        double doppler_effect = 50.0,                     // Special Doppler effects in models D, E (fluorescent lights, value = mains freq. in Hz) and F (moving vehicle speed in km/h), >= 0, 0 = off
-        arma::sword seed = -1,                            // Numeric seed, optional, value -1 disabled seed and uses system random device
-        double kf_dB = NAN,                               // Overrides the default KF in dB; NAN = default; -Inf and Inf allowed
-        double xpr_nlos_dB = NAN,                         // Overrides the default cross-polarization ratio in dB for NLOS paths; NAN = default; -Inf and Inf allowed
-        double sf_std_los_dB = NAN,                       // Overrides the default shadow fading STD for LOS channels in dB; NAN = default, else finite and >= 0
-        double sf_std_nlos_dB = NAN,                      // Overrides the default shadow fading STD for NLOS channels in dB; NAN = default, else finite and >= 0
-        double dist_breakpoint = NAN,                     // Overrides the default breakpoint distance in meters; NAN = default, else finite and > 0
-        const uint_list &n_walls = {},                   // Number of walls per user (TGax), [n_users] or [1]; empty = 0
-        double wall_loss_dB = 5.0);                       // Penetration loss for a single wall in dB; TGax defines 5.0 (default) or 7.0
+        const arrayant<double> &ap_array,         // AP antenna array, all APs use it
+        const arrayant<double> &sta_array,        // STA antenna array
+        const std::string &channel_type,          // TGn model "A" to "F"
+        double center_freq = 5.25e9,              // Carrier frequency in [Hz], > 100 MHz; below 1 GHz: TGah
+        arma::uword n_sta = 1,                    // STAs placed at each AP, after those of sta_pos; 0 = only those of sta_pos
+        arma::sword seed = -1,                    // Seed >= 0; -1 = system random device
+        const flag_list &flags = {},              // Options "all", "uplink", "los", "nlos", "nolinkgain"
+        double tap_spacing = 10.0e-9,             // Tap spacing in [s], 10 ns divided by a power of 2 (TGac)
+        arma::uword n_subpath = 20,               // Sub-paths per tap, >= 1
+        const double_mat &n_floors = {},          // Floors between AP and STA, 0 to 4; [1], [n_sta_total] or [n_sta_total, n_ap]; empty = 0
+        const double_mat &n_walls = {},           // Walls between AP and STA (TGax); shapes as n_floors; empty = 0
+        const double_list &time_grid = {},        // {T, dt} in [s], as get_channels_tr38901; empty = one snapshot
+        const double_list &doppler = {},          // {speed_sta, speed_env, speed_vehicle} in [m/s], mains_freq in [Hz]; NaN or missing = TGn value
+        const double_mat &sta_pos = {},           // STA positions in [m], [2 or 3, n_pos]; NaN z = 3 m per floor above the first AP
+        const double_mat &ap_pos = {},            // AP positions in [m], [2 or 3, n_ap]; empty = one AP at the origin
+        const double_mat &sta_angles_deg = {},    // {heading, aod_nlos_offset, aoa_nlos_offset} in [deg] per STA of sta_pos, [1 to 3, n_pos]; NaN = default
+        const double_list &modelpar = {},         // {kf_dB, xpr_nlos_dB, xpr_los_dB, sf_los_dB, sf_nlos_dB, d_bp, wall_loss_dB}; NaN or missing = model default
+        arma::mat *gain_dB = nullptr,             // Output: coupling gain in [dB], [n_sta_total, n_ap]
+        arma::umat *chan_ind = nullptr);          // Output: indices {AP, STA, frequency, link, serving AP} of each channel, [5, n_channel]
 
     // Generate the channels of a CDL model of TR 38.901 clause 7.7.1 or TR 38.811 clause 6.9.1 with real antenna arrays
     // - One channel per realization; the model table is scaled by ds_kf, spread_deg, mean_deg and window first

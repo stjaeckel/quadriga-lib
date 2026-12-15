@@ -453,6 +453,7 @@ static inline double qd_rng_uniform(std::mt19937_64 &rng)
 // passes on
 // Used by:
 // - gbsm_phases.cpp (the "cluster" and "ray" sets)
+// - get_channels_ieee_indoor.cpp (one stream per link)
 // - sos_init.cpp (the rotation)
 static inline arma::sword qd_derive_seed(arma::sword seed, unsigned long long tag)
 {
@@ -472,7 +473,6 @@ static inline arma::sword qd_derive_seed(arma::sword seed, unsigned long long ta
 // Used by:
 // - generate_track.cpp (street_points)
 // - get_channels_ieee_indoor.cpp (get_channels_ieee_indoor)
-// - ieee_channel_model_functions.hpp (qd_ieee_indoor_param)
 static inline double qd_rng_normal(std::mt19937_64 &rng)
 {
     const double u1 = 1.0 - qd_rng_uniform(rng); // (0, 1], avoids log(0)
