@@ -6,7 +6,7 @@
 // (also with outputs that alias inputs), freq_response and freq_response_mf (single and vector forms), with the
 // available kernels; calc_eigenvalues on cubes of equal or different sizes, with any group size, on both sides;
 // calc_capacity on small frequency responses and on channels of these cubes, with a fuzzed channel index, SNR, Tx
-// powers and flags; channel_reverse on a channel of these cubes with fuzzed interaction counts and per-end par_data entries: a valid
+// powers and flags of both directions; channel_reverse on a channel of these cubes with fuzzed interaction counts and per-end par_data entries: a valid
 // channel must not throw, and reversing it twice must give it back
 
 #include "fuzz_target.hpp"
@@ -209,15 +209,18 @@ static void run(fz::input &in)
                 x = in.ConsumeBool() ? double(in.ConsumeIntegralInRange<int>(-30, 60)) : in.value<double>();
             return v;
         };
-        // 0-2: equal power, 3-4: water-filling, 5-6: DPC, 7: two mode flags, 8-10: MRT, ZF, RZF
-        const int mode = in.ConsumeIntegralInRange<int>(0, 10);
+        // 0-2: equal power, 3-4: water-filling, 5-6: DPC, 7: two mode flags, 8-10: MRT, ZF, RZF, 11-14: MRC, MMSE,
+        // SIC, MAC; the direction flags independent of the mode, so that the errors of the wrong direction are reached
+        const int mode = in.ConsumeIntegralInRange<int>(0, 14);
         const quadriga_lib::flag_list flags = qdt_flags({{"waterfill", mode == 3 || mode == 4 || mode == 7},
                                                          {"dpc", mode >= 5 && mode <= 7}, {"mrt", mode == 8},
-                                                         {"zf", mode == 9}, {"rzf", mode == 10},
+                                                         {"zf", mode == 9}, {"rzf", mode == 10}, {"mrc", mode == 11},
+                                                         {"mmse", mode == 12}, {"sic", mode == 13}, {"mac", mode == 14},
+                                                         {"uplink", in.ConsumeBool()}, {"reverse", in.ConsumeBool()},
                                                          {"blind", in.ConsumeBool()}, {"steered", in.ConsumeBool()},
                                                          {"normalize", in.ConsumeBool()}});
         const arma::vec snr_dB = make_list(1), tx_power_dBm = make_list(3);
-        const double noise_figure_dB = in.ConsumeBool() ? 9.0 : in.value<double>();
+        const arma::vec noise_figure_dB = in.ConsumeBool() ? arma::vec() : make_list(2);
         const double bw = in.ConsumeBool() ? 20.0e6 : bandwidth;
         const arma::umat ind_h = make_ind(n_ch), ind_c = make_ind(ch.size());
         fz::clean([&] { quadriga_lib::calc_capacity(hm, bw, flags, ind_h, snr_dB, tx_power_dBm, noise_figure_dB); });

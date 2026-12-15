@@ -91,6 +91,24 @@ ho = { complex( [1, 0.2j] ), complex( [0.3, 1] ), complex( [1, -1] ) };         
 assertTrue( all( isnan( quadriga_lib.calc_capacity( ho, [], 'zf' ) ) ) );
 assertTrue( all( isfinite( quadriga_lib.calc_capacity( ho, [], 'mrt' ) ) ) );
 
+%% Uplink: two single-antenna UTs at one BS antenna with their own powers, BS noise figure 5 dB unless given
+hu = { repmat( complex(h), [1, 1, 2] ), repmat( complex(g), [1, 1, 2] ) };
+alone = log2( 1 + [ rho(20, 5) * abs(h)^2, rho(17, 5) * abs(g)^2 ] );
+rate = quadriga_lib.calc_capacity( hu, B, 'uplink', [], [], [20, 17] );
+assertEqual( size(rate), [2, 1, 2] );
+assertElementsAlmostEqual( squeeze( rate(1, 1, :) ), alone(:), 'relative', 1e-12 );
+sic = [ alone(1); log2( 1 + rho(20, 5) * abs(h)^2 + rho(17, 5) * abs(g)^2 ) - alone(1) ];      % Last UT decoded first
+rate = quadriga_lib.calc_capacity( hu, B, {'uplink', 'mac'}, [], [], [20, 17] );
+assertElementsAlmostEqual( squeeze( rate(1, 1, :) ), sic, 'relative', 1e-12 );
+rate = quadriga_lib.calc_capacity( hu(1), B, 'uplink', [], [], 20, 7 );
+assertElementsAlmostEqual( rate, log2( 1 + rho(20, 7) * abs(h)^2 ) * ones(2, 1), 'relative', 1e-12 );
+assertEqual( quadriga_lib.calc_capacity( hu(1), B, 'uplink', [], [], 20, [] ), ...                   % NF [] = 5 dB
+    quadriga_lib.calc_capacity( hu(1), B, 'uplink', [], [], 20, 5 ) );
+gu = { complex( [1; 0.5j] ), complex( [0.3; 1] ) };                               % Uplink [n_bs, n_ut]
+gd = { gu{1}.', gu{2}.' };
+assertElementsAlmostEqual( quadriga_lib.calc_capacity( gd, [], {'uplink', 'reverse', 'mmse'} ), ...
+    quadriga_lib.calc_capacity( gu, [], {'uplink', 'mmse'} ), 'relative', 1e-12 );
+
 %% Outputs: none
 quadriga_lib.calc_capacity( hm{1} / abs(h) );
 assertElementsAlmostEqual( ans, log2(11) * ones(4, 2), 'relative', 1e-10 ); %#ok<NOANS>
@@ -123,6 +141,9 @@ assert_throws( @() quadriga_lib.calc_capacity( hm, B, 'normalize', [], [], 20 ),
     'Flag ''normalize'' needs a fixed SNR; it cannot be used with ''tx_power_dBm''.' );                     % C++
 assert_throws( @() quadriga_lib.calc_capacity( hm, B, [], [], 10, 20 ), ...
     'Inputs ''snr_dB'' and ''tx_power_dBm'' cannot be given together.' );                                    % C++
+assert_throws( @() quadriga_lib.calc_capacity( hm, B, 'sic' ), 'Flag ''sic'' needs ''uplink''.' );          % C++
+assert_throws( @() quadriga_lib.calc_capacity( hm, B, [], [], [], 20, [5, 7] ), ...
+    'Input ''noise_figure_dB'' must have one value.' );                                                     % C++
 
 end
 

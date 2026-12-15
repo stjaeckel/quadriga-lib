@@ -153,6 +153,34 @@ class test_case(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "only one mode flag"):
             self.f(hm, flags=["zf", "rzf"])
 
+    def test_uplink(self):
+        # Two single-antenna UTs at one BS antenna with their own powers; the BS noise figure is 5 dB unless given
+        r0, r1 = rho(20.0, self.B, 5.0), rho(17.0, self.B, 5.0)
+        a0, a1 = abs(self.h) ** 2, abs(self.g) ** 2
+        hm = [np.full((1, 1, 2, 1), self.h), np.full((1, 1, 2, 1), self.g)]
+        alone = [np.log2(1 + r0 * a0), np.log2(1 + r1 * a1)]
+        self.check(self.f(hm, bandwidth=self.B, flags="uplink", tx_power_dBm=[20, 17]), alone, (2, 1, 2), 1e-12)
+        sic = [alone[0], np.log2(1 + r0 * a0 + r1 * a1) - alone[0]]  # The last UT is decoded first
+        for m in ("sic", "mac"):
+            self.check(self.f(hm, bandwidth=self.B, flags=["uplink", m], tx_power_dBm=[20, 17]), sic, (2, 1, 2), 1e-12)
+        r7 = rho(20.0, self.B, 7.0)
+        for nf in (7, [7.0], np.array([7.0])):
+            self.check(self.f(hm[:1], bandwidth=self.B, flags="uplink", tx_power_dBm=20, noise_figure_dB=nf),
+                       np.log2(1 + r7 * a0), (2, 1, 1), 1e-12)
+        # "reverse": the downlink channels give the same uplink; channel form
+        hu = [np.array([[1.0], [0.5j]]), np.array([[0.3], [1.0]])]
+        hd = [x.T for x in hu]
+        for m in ("mrc", "zf", "mmse"):
+            npt.assert_allclose(self.f(hd, flags=["uplink", "reverse", m]), self.f(hu, flags=["uplink", m]), rtol=1e-12)
+        self.check(self.f([flat(x) for x in hu], [0.0], self.B, flags=["uplink", "mmse"]),
+                   self.f(hu, flags=["uplink", "mmse"])[0, 0], (1, 1, 2))
+        with self.assertRaisesRegex(ValueError, "^Flag 'mac' needs 'uplink'"):
+            self.f(hu, flags="mac")
+        with self.assertRaisesRegex(ValueError, "^Flag 'dpc' cannot be used with 'uplink'"):
+            self.f(hu, flags=["uplink", "dpc"])
+        with self.assertRaisesRegex(ValueError, "^Input 'noise_figure_dB' must have one value"):
+            self.f(hu, bandwidth=self.B, flags="uplink", tx_power_dBm=20, noise_figure_dB=[5, 7])
+
     def test_inputs_not_modified(self):
         c = [flat([[self.h, self.g]]), flat([[self.g, self.h]])]
         coeff = [x["coeff"][0].copy() for x in c]

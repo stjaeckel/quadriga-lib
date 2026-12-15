@@ -1529,3 +1529,371 @@ TEST_CASE("calc_capacity - RZF of parallel channels at a very high SNR")
         }
     }
 }
+
+
+// ---- Uplink ("uplink"): each UT transmits with its own power to its serving BS ----
+
+namespace
+{
+    // Frequency responses with one carrier, one channel per matrix
+    std::vector<std::vector<arma::cx_cube>> ul_hm(const std::vector<arma::cx_mat> &H)
+    {
+        std::vector<std::vector<arma::cx_cube>> out;
+        for (const auto &h : H)
+            out.push_back(cap_flat_h({h}, 1));
+        return out;
+    }
+
+    // Flags "uplink", the mode m (none if empty) and the extra flags
+    quadriga_lib::flag_list ul_flags(const std::string &m, std::vector<std::string> extra = {})
+    {
+        extra.push_back("uplink");
+        if (!m.empty())
+            extra.push_back(m);
+        return quadriga_lib::flag_list(std::move(extra));
+    }
+
+    arma::cx_mat ul_mat(arma::uword n_r, arma::uword n_c, std::initializer_list<cx> v) // Column-major
+    {
+        arma::cx_mat m(n_r, n_c);
+        arma::uword i = 0;
+        for (const cx x : v)
+            m[i++] = x;
+        return m;
+    }
+
+    bool ul_near(const arma::vec &a, const arma::vec &b, double tol)
+    {
+        if (a.n_elem != b.n_elem)
+            return false;
+        for (arma::uword i = 0; i < a.n_elem; ++i)
+            if (!(std::abs(a[i] - b[i]) <= tol * std::max(1.0, std::abs(b[i]))))
+                return false;
+        return true;
+    }
+
+    arma::vec ul_vec(const arma::cube &x) { return arma::vectorise(x); }
+} // namespace
+
+TEST_CASE("calc_capacity - uplink of single-antenna UTs in closed form")
+{
+    // One BS antenna, two single-antenna UTs of one BS (no channel index), the fixed SNR rho = 10 of each UT
+    using quadriga_lib::calc_capacity;
+    const cx g0(0.8, 0.3), g1(0.5, -0.6);
+    const double a0 = std::norm(g0), a1 = std::norm(g1), rho = 10.0;
+    const auto hm = ul_hm({cap_scalar(g0), cap_scalar(g1)});
+    auto r = [&](const std::string &m) { return ul_vec(calc_capacity(hm, NAN, ul_flags(m), {}, {10.0})); };
+
+    // Each UT alone; together, the linear receivers count the other UT as noise; SIC decodes UT 1 first
+    const arma::vec alone = {std::log2(1.0 + rho * a0), std::log2(1.0 + rho * a1)};
+    const arma::vec lin = {std::log2(1.0 + rho * a0 / (1.0 + rho * a1)), std::log2(1.0 + rho * a1 / (1.0 + rho * a0))};
+    const arma::vec sic = {alone[0], std::log2(1.0 + rho * (a0 + a1)) - alone[0]};
+    for (const char *m : {"", "waterfill"})
+        CHECK(ul_near(r(m), alone, 1e-10));
+    for (const char *m : {"mrc", "mmse"})
+        CHECK(ul_near(r(m), lin, 1e-10));
+    for (const char *m : {"sic", "mac"})
+        CHECK(ul_near(r(m), sic, 1e-10));
+    const arma::vec zf = r("zf"); // Two streams at one BS antenna
+    CHECK(zf.n_elem == 2);
+    CHECK((std::isnan(zf[0]) && std::isnan(zf[1])));
+
+    // Tx power per UT; the noise figure of the BS is 5 dB unless given, that of the UT in the downlink 9 dB
+    const arma::vec p = ul_vec(calc_capacity(hm, 1e6, ul_flags(""), {}, {}, {-90.0, -95.0}));
+    CHECK(ul_near(p, {std::log2(1.0 + cap_rho(-90.0, 1e6, 5.0) * a0), std::log2(1.0 + cap_rho(-95.0, 1e6, 5.0) * a1)}, 1e-10));
+    const arma::vec p7 = ul_vec(calc_capacity(hm, 1e6, ul_flags(""), {}, {}, {-90.0, -95.0}, 7.0));
+    CHECK(ul_near(p7, {std::log2(1.0 + cap_rho(-90.0, 1e6, 7.0) * a0), std::log2(1.0 + cap_rho(-95.0, 1e6, 7.0) * a1)}, 1e-10));
+    const arma::vec d = ul_vec(calc_capacity(hm, 1e6, {}, {}, {}, {-90.0}));
+    CHECK(ul_near(d, {std::log2(1.0 + cap_rho(-90.0, 1e6, 9.0) * a0), std::log2(1.0 + cap_rho(-90.0, 1e6, 9.0) * a1)}, 1e-10));
+
+    // A UT with two antennas at one BS antenna sends half its power on each
+    const cx b0(0.3, -0.4), b1(-0.7, 0.2);
+    const auto h2 = ul_hm({ul_mat(1, 2, {b0, b1})});
+    for (const char *m : {"", "mrc", "mmse", "sic"})
+        CHECK(ul_near(ul_vec(calc_capacity(h2, NAN, ul_flags(m), {}, {10.0})),
+                      {std::log2(1.0 + rho * (std::norm(b0) + std::norm(b1)) / 2.0)}, 1e-10));
+    CHECK(ul_near(ul_vec(calc_capacity(h2, NAN, ul_flags("waterfill"), {}, {10.0})),
+                  {std::log2(1.0 + rho * (std::norm(b0) + std::norm(b1)))}, 1e-10));
+    CHECK(std::isnan(calc_capacity(h2, NAN, ul_flags("zf"), {}, {10.0})(0, 0, 0))); // Two streams at one BS antenna
+
+    // One UT with two antennas at three BS antennas: MRC keeps the range of its channel, as MMSE and SIC do
+    const arma::cx_mat G = ul_mat(3, 2, {cx(0.9, 0.1), cx(-0.2, 0.4), cx(0.3, -0.5), cx(0.1, 0.7), cx(0.6, 0.0), cx(-0.4, -0.3)});
+    const double c3 = cap_logdet2(arma::eye<arma::cx_mat>(2, 2) + rho / 2.0 * G.t() * G);
+    for (const char *m : {"", "mrc", "zf", "mmse", "sic"})
+        CHECK(ul_near(ul_vec(calc_capacity(ul_hm({G}), NAN, ul_flags(m), {}, {10.0})), {c3}, 1e-10));
+}
+
+TEST_CASE("calc_capacity - uplink receivers at two BS antennas in closed form")
+{
+    // Two single-antenna UTs, channels g0, g1 [2, 1] to a BS with two antennas, rho = 10
+    using quadriga_lib::calc_capacity;
+    const arma::cx_mat g0 = ul_mat(2, 1, {cx(0.9, 0.2), cx(-0.3, 0.5)}), g1 = ul_mat(2, 1, {cx(0.4, -0.6), cx(0.7, 0.1)});
+    const double rho = 10.0, n0 = arma::norm(g0) * arma::norm(g0), n1 = arma::norm(g1) * arma::norm(g1);
+    const double c01 = std::norm(arma::cdot(g0, g1)); // |g0^H g1|^2
+    const auto hm = ul_hm({g0, g1});
+    auto r = [&](const std::string &m) { return ul_vec(calc_capacity(hm, NAN, ul_flags(m), {}, {10.0})); };
+
+    // MRC: rho |g0|^4 / (|g0|^2 + rho |g0^H g1|^2); MMSE: rho g0^H (I + rho g1 g1^H)^-1 g0; ZF: rho / [(G^H G)^-1]_00
+    const arma::vec mrc = {std::log2(1.0 + rho * n0 * n0 / (n0 + rho * c01)), std::log2(1.0 + rho * n1 * n1 / (n1 + rho * c01))};
+    const arma::vec mmse = {std::log2(1.0 + rho * (n0 - rho * c01 / (1.0 + rho * n1))),
+                            std::log2(1.0 + rho * (n1 - rho * c01 / (1.0 + rho * n0)))};
+    const double det = n0 * n1 - c01;
+    const arma::vec zf = {std::log2(1.0 + rho * det / n1), std::log2(1.0 + rho * det / n0)};
+    const double sum = std::log2(1.0 + rho * (n0 + n1) + rho * rho * det);
+    const arma::vec sic = {std::log2(1.0 + rho * n0), sum - std::log2(1.0 + rho * n0)};
+    CHECK(ul_near(r("mrc"), mrc, 1e-10));
+    CHECK(ul_near(r("mmse"), mmse, 1e-10));
+    CHECK(ul_near(r("zf"), zf, 1e-10));
+    CHECK(ul_near(r("sic"), sic, 1e-10));
+    CHECK(ul_near(r("mac"), sic, 1e-10));
+    CHECK(ul_near(r(""), {std::log2(1.0 + rho * n0), std::log2(1.0 + rho * n1)}, 1e-10));
+
+    // "reverse": the downlink channels g^T give the same uplink; the uplink channels with "reverse" alone give the
+    // downlink of g^T
+    const auto hd = ul_hm({arma::cx_mat(g0.st()), arma::cx_mat(g1.st())});
+    for (const char *m : {"", "waterfill", "mrc", "zf", "mmse", "sic", "mac"})
+        CHECK(ul_near(ul_vec(calc_capacity(hd, NAN, ul_flags(m, {"reverse"}), {}, {10.0})), r(m), 1e-10));
+    for (const char *m : {"", "waterfill", "dpc", "mrt", "zf", "rzf"})
+    {
+        const quadriga_lib::flag_list f = (*m == 0) ? quadriga_lib::flag_list() : quadriga_lib::flag_list(m);
+        const quadriga_lib::flag_list fr = (*m == 0) ? quadriga_lib::flag_list("reverse") : quadriga_lib::flag_list({std::string(m), "reverse"});
+        CHECK(ul_near(ul_vec(calc_capacity(hm, NAN, fr, {}, {10.0})), ul_vec(calc_capacity(hd, NAN, f, {}, {10.0})), 1e-10));
+    }
+
+    // The channel form transposes the frequency responses of freq_response (single precision)
+    const std::vector<chan_t> cu = {cap_flat({g0}), cap_flat({g1})}, cd = {cap_flat({g0.st()}), cap_flat({g1.st()})};
+    CHECK(ul_near(ul_vec(calc_capacity(cd, {0.0, 0.5}, 1e6, ul_flags("mmse", {"reverse"}), {}, {10.0})),
+                  ul_vec(calc_capacity(cu, {0.0, 0.5}, 1e6, ul_flags("mmse"), {}, {10.0})), 1e-5));
+
+    // Orthogonal channels: all modes give each UT its own link
+    const auto ho = ul_hm({ul_mat(2, 1, {cx(0.8, 0.1), cx(0.0, 0.0)}), ul_mat(2, 1, {cx(0.0, 0.0), cx(-0.2, 0.6)})});
+    const arma::vec own = {std::log2(1.0 + rho * 0.65), std::log2(1.0 + rho * 0.40)};
+    for (const char *m : {"", "waterfill", "mrc", "zf", "mmse", "sic", "mac"})
+        CHECK(ul_near(ul_vec(calc_capacity(ho, NAN, ul_flags(m), {}, {10.0})), own, 1e-10));
+}
+
+TEST_CASE("calc_capacity - uplink interference of the UTs of other cells")
+{
+    // Two BSs with one antenna; UTs 0, 1 served by BS 0, UTs 2, 3 by BS 1; all links, gain g[b][u]
+    using quadriga_lib::calc_capacity;
+    const cx g[2][4] = {{cx(0.9, 0.1), cx(0.5, -0.4), cx(0.3, 0.2), cx(-0.1, 0.25)},
+                        {cx(0.2, -0.1), cx(0.15, 0.3), cx(0.8, 0.5), cx(0.6, -0.2)}};
+    std::vector<arma::cx_mat> H;
+    std::vector<std::vector<arma::uword>> cols;
+    for (arma::uword b = 0; b < 2; ++b)
+        for (arma::uword u = 0; u < 4; ++u)
+            H.push_back(cap_scalar(g[b][u])), cols.push_back({b, u, 0, 0, u / 2});
+    const auto hm = ul_hm(H);
+    const arma::umat ind = cap_ind(cols);
+    auto n = [&](arma::uword b, arma::uword u) { return std::norm(g[b][u]); };
+    const double rho = 10.0;
+    auto r = [&](const std::string &m) { return ul_vec(calc_capacity(hm, NAN, ul_flags(m), ind, {10.0})); };
+
+    // Each UT alone: the other cell sends one UT at a time, its mean covariance
+    const double R0 = 1.0 + rho * (n(0, 2) + n(0, 3)) / 2.0, R1 = 1.0 + rho * (n(1, 0) + n(1, 1)) / 2.0;
+    const arma::vec single = {std::log2(1.0 + rho * n(0, 0) / R0), std::log2(1.0 + rho * n(0, 1) / R0),
+                              std::log2(1.0 + rho * n(1, 2) / R1), std::log2(1.0 + rho * n(1, 3) / R1)};
+    CHECK(ul_near(r(""), single, 1e-10));
+    CHECK(ul_near(r("waterfill"), single, 1e-10));
+
+    // All UTs together: the UTs of the other cell all transmit
+    const double M0 = 1.0 + rho * (n(0, 2) + n(0, 3)), M1 = 1.0 + rho * (n(1, 0) + n(1, 1));
+    const arma::vec mmse = {std::log2(1.0 + rho * n(0, 0) / (M0 + rho * n(0, 1))), std::log2(1.0 + rho * n(0, 1) / (M0 + rho * n(0, 0))),
+                            std::log2(1.0 + rho * n(1, 2) / (M1 + rho * n(1, 3))), std::log2(1.0 + rho * n(1, 3) / (M1 + rho * n(1, 2)))};
+    const arma::vec sic = {std::log2(1.0 + rho * n(0, 0) / M0), std::log2(1.0 + rho * n(0, 1) / (M0 + rho * n(0, 0))),
+                           std::log2(1.0 + rho * n(1, 2) / M1), std::log2(1.0 + rho * n(1, 3) / (M1 + rho * n(1, 2)))};
+    CHECK(ul_near(r("mmse"), mmse, 1e-10));
+    CHECK(ul_near(r("mrc"), mmse, 1e-10));
+    CHECK(ul_near(r("sic"), sic, 1e-10));
+    CHECK(ul_near(r("mac"), sic, 1e-10));
+    CHECK(ul_near(ul_vec(calc_capacity(hm, NAN, ul_flags("mac", {"blind"}), ind, {10.0})), sic, 1e-10));
+
+    // Tx power per UT (row 1 of the index)
+    const arma::vec P = {-90.0, -93.0, -96.0, -99.0};
+    arma::vec q(4);
+    for (arma::uword u = 0; u < 4; ++u)
+        q[u] = cap_rho(P[u], 1e6, 5.0);
+    const double Rp = 1.0 + (q[2] * n(0, 2) + q[3] * n(0, 3)) / 2.0;
+    const arma::vec rp = ul_vec(calc_capacity(hm, 1e6, ul_flags(""), ind, {}, P));
+    CHECK(std::abs(rp[0] - std::log2(1.0 + q[0] * n(0, 0) / Rp)) <= 1e-10 * rp[0]);
+    CHECK(std::abs(rp[1] - std::log2(1.0 + q[1] * n(0, 1) / Rp)) <= 1e-10 * rp[1]);
+}
+
+TEST_CASE("calc_capacity - uplink MAC capacity by iterative water-filling")
+{
+    using quadriga_lib::calc_capacity;
+
+    // Three UTs with two antennas at three BS antennas, Tx powers -80, -86, -92 dBm, 1 MHz, NF 5 dB:
+    // G_u(i, j) = (1 + 0.5 cos(u + 2 i + 3 j)) exp(j 0.37 (5 u + 3 i + 7 j)^2). An independent numpy run (projected
+    // gradient ascent, duality gap 3e-16) gives the sum capacity 30.405465287093623 and, with equal power on the UT
+    // antennas, the sum 29.701458858193714
+    std::vector<arma::cx_mat> H;
+    for (int u = 0; u < 3; ++u)
+    {
+        arma::cx_mat G(3, 2);
+        for (int i = 0; i < 3; ++i)
+            for (int j = 0; j < 2; ++j)
+            {
+                const double a = 1.0 + 0.5 * std::cos(double(u + 2 * i + 3 * j)), q = double(5 * u + 3 * i + 7 * j);
+                G(i, j) = std::polar(a, 0.37 * q * q);
+            }
+        H.push_back(G);
+    }
+    const auto hm = ul_hm(H);
+    const arma::vec P = {-80.0, -86.0, -92.0};
+    const double C_mac = arma::accu(calc_capacity(hm, 1e6, ul_flags("mac"), {}, {}, P));
+    const double C_sic = arma::accu(calc_capacity(hm, 1e6, ul_flags("sic"), {}, {}, P));
+    CHECK(std::abs(C_mac - 30.405465287093623) <= 1e-9 * C_mac); // Stop rule 1e-10 C
+    CHECK(std::abs(C_sic - 29.701458858193714) <= 1e-10 * C_sic);
+
+    // With a fixed SNR: equal power <= MAC <= DPC of the same channels with the summed power (sum-power duality)
+    const double s_mac = arma::accu(calc_capacity(hm, NAN, ul_flags("mac"), {}, {10.0}));
+    const double s_sic = arma::accu(calc_capacity(hm, NAN, ul_flags("sic"), {}, {10.0}));
+    const double s_dpc = arma::accu(calc_capacity(hm, NAN, {"dpc", "reverse"}, {}, {10.0 + 10.0 * std::log10(3.0)}));
+    CHECK(s_sic < s_mac);
+    CHECK(s_mac < s_dpc * (1.0 + 1e-5) + 2e-9); // DPC stops up to 1e-5 of its sum below the optimum
+
+    // Two single-antenna UTs at three BS antennas (fewer UT than BS antennas): each sends its full power, so MAC is SIC
+    const auto h3 = ul_hm({ul_mat(3, 1, {cx(0.9, 0.2), cx(-0.3, 0.5), cx(0.1, 0.1)}), ul_mat(3, 1, {cx(0.4, -0.6), cx(0.7, 0.1), cx(0.2, 0.3)})});
+    CHECK(ul_near(ul_vec(calc_capacity(h3, NAN, ul_flags("mac"), {}, {10.0})), ul_vec(calc_capacity(h3, NAN, ul_flags("sic"), {}, {10.0})), 1e-10));
+
+    // One UT: water-filling over its channel
+    const auto h1 = ul_hm({H[0]});
+    CHECK(ul_near(ul_vec(calc_capacity(h1, NAN, ul_flags("mac"), {}, {10.0})),
+                  ul_vec(calc_capacity(h1, NAN, ul_flags("waterfill"), {}, {10.0})), 1e-10));
+
+    // Duality: two single-antenna UTs with mirrored real channels share the summed power equally in the DPC optimum,
+    // so the DPC shares of the reversed channels equal the uplink shares, UT by UT
+    const auto hs = ul_hm({ul_mat(2, 1, {cx(1.0, 0.0), cx(0.4, 0.0)}), ul_mat(2, 1, {cx(0.4, 0.0), cx(1.0, 0.0)})});
+    const arma::vec up = ul_vec(calc_capacity(hs, NAN, ul_flags("mac"), {}, {10.0}));
+    const arma::vec dn = ul_vec(calc_capacity(hs, NAN, {"dpc", "reverse"}, {}, {10.0 + 10.0 * std::log10(2.0)}));
+    CHECK(ul_near(dn, up, 1e-4));
+    CHECK(up[0] > up[1] + 0.1); // UT 0 is decoded last
+
+    // Interference on the first BS antenna, a UT with two antennas G = 0.8 I: aware water-filling moves power to the
+    // second antenna, "blind" splits it equally; the rate counts the interference in both
+    const double rho = 10.0, c2 = 0.81, g2 = 0.64;
+    const std::vector<arma::cx_mat> Hi = {ul_mat(2, 2, {0.8, 0.0, 0.0, 0.8}), ul_mat(2, 1, {0.9, 0.0}), ul_mat(1, 2, {0.2, 0.1}),
+                                          cap_scalar(1.0)};
+    const arma::umat ii = cap_ind({{0, 0, 0, 0, 0}, {0, 1, 0, 0, 1}, {1, 0, 0, 0, 0}, {1, 1, 0, 0, 1}});
+    const arma::vec lambda = {rho * g2 / (1.0 + rho * c2), rho * g2};
+    const arma::vec p = cap_wf(lambda, 1.0);
+    const double aware = std::log2(1.0 + p[0] * lambda[0]) + std::log2(1.0 + p[1] * lambda[1]);
+    const double blind = std::log2(1.0 + lambda[0] / 2.0) + std::log2(1.0 + lambda[1] / 2.0);
+    for (const char *m : {"mac", "waterfill"})
+    {
+        CHECK(std::abs(calc_capacity(ul_hm(Hi), NAN, ul_flags(m), ii, {10.0})(0, 0, 0) - aware) <= 1e-9 * aware);
+        CHECK(std::abs(calc_capacity(ul_hm(Hi), NAN, ul_flags(m, {"blind"}), ii, {10.0})(0, 0, 0) - blind) <= 1e-9 * blind);
+    }
+    CHECK(aware > blind + 0.01);
+}
+
+TEST_CASE("calc_capacity - uplink steered interferers send their water-filled covariance")
+{
+    // BS 0 and UT 0 with one antenna; UT 1 with two antennas reaches BS 1 only on its first antenna and BS 0 only on
+    // its second. Water-filling puts all its power on the first antenna, so with "steered" it does not interfere at BS 0
+    using quadriga_lib::calc_capacity;
+    const std::vector<arma::cx_mat> H = {cap_scalar(1.0), ul_mat(1, 2, {0.0, 1.0}), cap_scalar(0.5), ul_mat(1, 2, {1.0, 0.0})};
+    const auto hm = ul_hm(H);
+    const arma::umat ind = cap_ind({{0, 0, 0, 0, 0}, {0, 1, 0, 0, 1}, {1, 0, 0, 0, 0}, {1, 1, 0, 0, 1}});
+    const double iso = std::log2(1.0 + 10.0 / 6.0), steered = std::log2(11.0), ut1 = std::log2(1.0 + 10.0 / 3.5);
+    for (const char *m : {"waterfill", "mac"})
+    {
+        CHECK(ul_near(ul_vec(calc_capacity(hm, NAN, ul_flags(m), ind, {10.0})), {iso, ut1}, 1e-10));
+        CHECK(ul_near(ul_vec(calc_capacity(hm, NAN, ul_flags(m, {"steered"}), ind, {10.0})), {steered, ut1}, 1e-10));
+    }
+    // Equal power: the default is what the UTs send
+    for (const char *m : {"", "mmse", "sic"})
+        CHECK(ul_near(ul_vec(calc_capacity(hm, NAN, ul_flags(m, {"steered"}), ind, {10.0})),
+                      ul_vec(calc_capacity(hm, NAN, ul_flags(m), ind, {10.0})), 1e-12));
+}
+
+TEST_CASE("calc_capacity - uplink interference of a cell with two water-filling UTs")
+{
+    // BS 0 and UT 0 with one antenna, gain 1; BS 1 with two antennas serves UT 1 and UT 2 with two antennas each over
+    // G_1 = diag(1, 0.5), G_2 = diag(0.5, 0.8); they reach BS 0 over [0.6, 0] and [0, 0.6]; rho = 10.
+    // Water-filling alone puts 0.65 of UT 1's power on its first antenna and 0.378125 of UT 2's (closed form); the
+    // iterative water-filling of the group, 1 and 0 (an independent numpy search), so UT 2 sends on its second antenna.
+    // Each UT alone, the two UTs of BS 1 take turns (weight 1/2); together, both interfere fully
+    using quadriga_lib::calc_capacity;
+    const std::vector<arma::cx_mat> H = {cap_scalar(1.0), ul_mat(1, 2, {0.6, 0.0}), ul_mat(1, 2, {0.0, 0.6}),
+                                         ul_mat(2, 1, {0.3, 0.2}), ul_mat(2, 2, {1.0, 0.0, 0.0, 0.5}), ul_mat(2, 2, {0.5, 0.0, 0.0, 0.8})};
+    const arma::umat ind = cap_ind({{0, 0, 0, 0, 0}, {0, 1, 0, 0, 1}, {0, 2, 0, 0, 1}, {1, 0, 0, 0, 0}, {1, 1, 0, 0, 1}, {1, 2, 0, 0, 1}});
+    const auto hm = ul_hm(H);
+    auto ut0 = [&](const quadriga_lib::flag_list &f) { return calc_capacity(hm, NAN, f, ind, {10.0})(0, 0, 0); };
+    auto rate = [](double R) { return std::log2(1.0 + 10.0 / R); };
+    const double iso = 3.6, alone = 3.6 * (0.65 + 1.0 - 0.378125), group = 3.6 * (1.0 + 1.0);
+    CHECK(std::abs(ut0(ul_flags("waterfill")) - rate(1.0 + iso / 2.0)) <= 1e-10);
+    CHECK(std::abs(ut0(ul_flags("")) - rate(1.0 + iso / 2.0)) <= 1e-10);
+    CHECK(std::abs(ut0(ul_flags("waterfill", {"steered"})) - rate(1.0 + alone / 2.0)) <= 1e-10);
+    CHECK(std::abs(ut0(ul_flags("mac")) - rate(1.0 + iso)) <= 1e-10);
+    CHECK(std::abs(ut0(ul_flags("mac", {"steered"})) - rate(1.0 + group)) <= 1e-6);
+    CHECK(std::abs(ut0(ul_flags("mmse", {"steered"})) - rate(1.0 + iso)) <= 1e-10);
+}
+
+TEST_CASE("calc_capacity - uplink of TR 38.901 channels")
+{
+    // One site with three sectors and two UTs per cell, all links: uplink channels and the reversed downlink give the
+    // same uplink rates; interference lowers the rate of each UT alone
+    const auto bs = quadriga_lib::generate_antenna<double>("3gpp", 10.0, 3.5e9, {}, {2, 2, 1, 1});
+    const auto ut = quadriga_lib::generate_antenna<double>("xpol", 10.0, 3.5e9);
+    arma::umat ind, ind_u;
+    const auto dl = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", {3.5e9}, 2, 17, "all", {}, {0.0}, {}, {}, {}, {}, {},
+                                                       {}, "", NAN, {}, {}, {}, {}, nullptr, nullptr, &ind);
+    const auto ul = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", {3.5e9}, 2, 17, {"all", "uplink"}, {}, {0.0}, {}, {}, {},
+                                                       {}, {}, {}, "", NAN, {}, {}, {}, {}, nullptr, nullptr, &ind_u);
+    REQUIRE(arma::all(arma::vectorise(ind == ind_u)));
+    REQUIRE(ul[0].coeff[0].n_rows == 4); // [n_bs, n_ut]
+    REQUIRE(ul[0].coeff[0].n_cols == 2);
+    const arma::vec grid = arma::linspace(-0.5, 0.5, 12);
+    std::vector<quadriga_lib::channel<double>> serving;
+    arma::uvec keep(ind.n_cols, arma::fill::zeros);
+    for (arma::uword c = 0; c < ind.n_cols; ++c)
+        if (ind(0, c) == ind(4, c))
+            serving.push_back(ul[c]), keep(c) = 1;
+    const arma::umat ind_s = ind.cols(arma::find(keep));
+    for (const char *m : {"", "waterfill", "mrc", "zf", "mmse", "sic", "mac"})
+    {
+        const arma::cube a = quadriga_lib::calc_capacity(ul, grid, 20e6, ul_flags(m), ind, {}, {23.0});
+        const arma::cube b = quadriga_lib::calc_capacity(dl, grid, 20e6, ul_flags(m, {"reverse"}), ind, {}, {23.0});
+        REQUIRE(arma::size(a) == arma::size(12, 1, 6));
+        CHECK(a.is_finite());
+        CHECK(a.min() >= 0.0);
+        CHECK(ul_near(ul_vec(a), ul_vec(b), 1e-4));
+    }
+    const arma::cube all = quadriga_lib::calc_capacity(ul, grid, 20e6, ul_flags(""), ind, {}, {23.0});
+    const arma::cube alone = quadriga_lib::calc_capacity(serving, grid, 20e6, ul_flags(""), ind_s, {}, {23.0});
+    CHECK(arma::all(arma::vectorise(all) < arma::vectorise(alone)));
+}
+
+TEST_CASE("calc_capacity - uplink input validation")
+{
+    using quadriga_lib::calc_capacity;
+    const arma::cx_mat h = cap_scalar(cx(1e-6, 0.0));
+    const std::vector<std::vector<arma::cx_cube>> hm = {cap_flat_h({h}, 2), cap_flat_h({h}, 2)};
+    const arma::umat ind = cap_ind_two();
+
+    CHECK_NOTHROW(calc_capacity(hm, NAN, ul_flags("mac", {"reverse", "blind", "steered", "normalize"}), ind, {3.0}));
+    CHECK_NOTHROW(calc_capacity(hm, NAN, {"dpc", "reverse", "blind", "steered"}, ind, {3.0}));
+    for (const char *m : {"dpc", "mrt", "rzf"})
+        CHECK_THROWS_MATCHES(calc_capacity(hm, NAN, ul_flags(m)), std::invalid_argument,
+                             Message("Flag '" + std::string(m) + "' cannot be used with 'uplink'."));
+    for (const char *m : {"mrc", "mmse", "sic", "mac"})
+        CHECK_THROWS_MATCHES(calc_capacity(hm, NAN, {m}), std::invalid_argument,
+                             Message("Flag '" + std::string(m) + "' needs 'uplink'."));
+    CHECK_THROWS_MATCHES(calc_capacity(hm, NAN, ul_flags("sic", {"mac"})), std::invalid_argument,
+                         Message("Input 'flags' can hold only one mode flag."));
+    CHECK_THROWS_MATCHES(calc_capacity(hm, 1e6, {}, {}, {}, {20.0}, {5.0, 7.0}), std::invalid_argument,
+                         Message("Input 'noise_figure_dB' must have one value."));
+    CHECK_THROWS_MATCHES(calc_capacity(hm, 1e6, ul_flags(""), cap_ind({{0, 0, 0, 0, 0}, {0, 2, 0, 0, 0}}), {}, {20.0, 17.0}),
+                         std::invalid_argument, Message("Input 'tx_power_dBm' must have one value or at least one per UT."));
+
+    // Uplink channels [n_bs, n_ut]: the BS antennas are the rows; with "reverse" the columns
+    const std::vector<std::vector<arma::cx_cube>> hb = {hm[0], cap_flat_h({arma::cx_mat(2, 1, arma::fill::ones)}, 2)};
+    const arma::umat same_bs = cap_ind({{0, 0, 0, 0, 0}, {0, 1, 0, 0, 0}}), same_ut = cap_ind({{0, 0, 0, 0, 0}, {1, 0, 0, 0, 0}});
+    CHECK_THROWS_MATCHES(calc_capacity(hb, NAN, ul_flags(""), same_bs), std::invalid_argument,
+                         Message("Entry 1: The channel has another number of BS antennas than an earlier channel of its BS."));
+    CHECK_THROWS_MATCHES(calc_capacity(hb, NAN, ul_flags("", {"reverse"}), same_ut), std::invalid_argument,
+                         Message("Entry 1: The channel has another number of UT antennas than an earlier channel of its UT."));
+    CHECK_NOTHROW(calc_capacity(hb, NAN, ul_flags(""), same_ut));
+}

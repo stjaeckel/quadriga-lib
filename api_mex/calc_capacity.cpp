@@ -12,16 +12,17 @@ SECTION!*/
 
 /*!MD
 # CALC_CAPACITY
-Calculate the capacity or rate of each served Rx node of a downlink per carrier and snapshot
+Calculate the capacity or rate of each served UT in the downlink or uplink per carrier and snapshot
 
-- For each Rx node (a UT) that a Tx node serves, the function computes how many bit/s/Hz the MIMO downlink can carry
-  at each carrier and snapshot.
-- It takes downlink channels with their index, as the channel functions return them, or frequency responses, e.g.
-  measured ones.
-- The index names the serving Tx node of each Rx node. The channels of the other Tx nodes to that Rx node at the same
-  frequency are interference.
-- The single-link modes (equal power, water-filling) give each Rx node the capacity of its own link. The multi-user
-  modes (DPC, linear precoders) serve the Rx nodes of one Tx node at one frequency together, as a group.
+- Achievable spectral efficiency in bit/s/Hz of each served link of a multi-cell MIMO system, per carrier and
+  snapshot, in the downlink (broadcast channel) or the uplink (multiple-access channel).
+- Single-user schemes evaluate each link alone, with equal power on the transmit antennas or water-filling over the
+  eigenmodes of the channel (Telatar 1999).
+- Multi-user schemes serve the users of a cell jointly: in the downlink by dirty-paper coding (the sum capacity) or by
+  linear precoding (MRT, ZF, RZF), in the uplink by linear receivers (MRC, ZF, MMSE), MMSE with successive
+  interference cancellation, or at the sum capacity of the multiple-access channel.
+- Co-channel interference from the other cells is treated as Gaussian noise; the transmitters and receivers can take
+  its spatial structure into account.
 - The mean over the carriers and snapshots is the ergodic capacity; a percentile is an outage capacity.
 
 ## Usage:
@@ -34,10 +35,10 @@ rate = quadriga_lib.calc_capacity( hmat, bandwidth, flags, chan_ind, snr_dB, tx_
 ```
 
 ## Inputs:
-- **`chan`** — Downlink channels (Rx = UT), as all channel functions return them without `'uplink'`, a struct array of
-  `n_channel` channels (fields in [[channel]]); the channels of one Tx node have the same number of Tx antennas, those
-  of one Rx node the same number of Rx antennas, all the same number of snapshots. Uplink channels give wrong rates;
-  reverse them with [[channel_reverse]] first
+- **`chan`** — Channels, a struct array of `n_channel` channels (fields in [[channel]]): downlink channels (Rx = UT)
+  as all channel functions return them or, with `'uplink'`, uplink channels (Rx = BS) as they return them with
+  `'uplink'`; with `'reverse'`, those of the other direction. The channels of one BS have the same number of BS
+  antennas, those of one UT the same number of UT antennas, all the same number of snapshots
 - **`hmat`** — Frequency responses instead of `chan`, e.g. from [[freq_response]]: a cell array of `n_channel` complex
   arrays `[n_rx, n_tx, n_carrier, n_snap]` or one such array; sizes as for `chan`, all with the same `n_carrier`. The
   form is chosen by the class of the first input
@@ -47,121 +48,194 @@ rate = quadriga_lib.calc_capacity( hmat, bandwidth, flags, chan_ind, snr_dB, tx_
   the noise bandwidth, which must then be > 0. In the `hmat` form, only the noise bandwidth, so it is used only with
   `tx_power_dBm` and may be `[]` otherwise
 - **`flags`** — Options, a char array or a cell array of char arrays
-  ([usage notes](mex_api.html#sec-general-usage-notes)); at most one mode flag; default: none (equal power):
-  - `'waterfill'`: water-filling over the eigenmodes of the channel
-  - `'dpc'`: dirty-paper coding (DPC), the sum capacity of each group of Rx nodes, shared by them
-  - `'mrt'`: linear precoding of each group by maximum ratio transmission; each Rx node gets the rate of its own
-    streams
-  - `'zf'`: linear precoding of each group by zero forcing; NaN where the group cannot be zero-forced (Notes)
-  - `'rzf'`: linear precoding of each group by regularized zero forcing
-  - `'blind'`: the Tx node does not know the interference and water-fills or runs DPC as without it; the rate counts
-    the interference as noise. No effect with equal power and the linear precoders
-  - `'steered'`: in the multi-user modes, interfering Tx nodes transmit with the covariance of their own group (DPC
-    computed without interference, or the precoder) instead of equal power on all antennas; no effect in the other
-    modes
-  - `'normalize'`: fixed SNR per snapshot (Notes), so that only the spatial structure counts, e.g. to compare
-    antenna setups (Wallace et al. 2003); not with `tx_power_dBm`
+  ([usage notes](mex_api.html#sec-general-usage-notes)), in any combination, except that at most one scheme flag
+  (`'waterfill'` to `'mac'` below) can be given; default: the downlink, each UT served alone with equal power on the
+  BS antennas:
+  - `'uplink'`: the uplink, the UTs transmit to their BS (Notes); without a scheme flag, each UT alone with equal
+    power on its antennas. Not with the downlink-only schemes `'dpc'`, `'mrt'` and `'rzf'`
+  - `'reverse'`: transposes each channel before use (reciprocity), so that downlink channels give the uplink and
+    uplink channels the downlink; with all flags
+  - `'normalize'`: fixed SNR per snapshot (Notes), so that only the spatial structure counts, e.g. to compare antenna
+    setups (Wallace et al. 2003); with all flags, not with `tx_power_dBm`
+  - `'waterfill'`: both directions; each UT alone, with water-filling over the eigenmodes of its channel; `'blind'`
+    applies, `'steered'` in the uplink
+  - `'dpc'`: downlink only; dirty-paper coding (DPC), the sum capacity of each group, shared by its UTs; `'blind'` and
+    `'steered'` apply
+  - `'mrt'`, `'rzf'`: downlink only; linear precoding of each group by maximum ratio transmission or regularized zero
+    forcing, each UT gets the rate of its own streams; `'steered'` applies
+  - `'zf'`: both directions; zero-forcing precoder (downlink) or receiver (uplink) of each group; NaN where the group
+    cannot be zero-forced (Notes); `'steered'` applies in the downlink
+  - `'mrc'`, `'mmse'`: uplink only; linear receiver of each group by maximum ratio combining or minimum mean square
+    error, equal power on the UT antennas
+  - `'sic'`: uplink only; MMSE receiver with successive interference cancellation, equal power on the UT antennas
+  - `'mac'`: uplink only; sum capacity of the multiple-access channel (MAC), SIC with the optimal UT covariances;
+    `'blind'` and `'steered'` apply
+  - `'blind'`: the transmitters do not know the interference; they water-fill or run DPC as without it, and the rate
+    counts the interference as noise. Effect with `'waterfill'`, `'dpc'` and `'mac'`, none with the other schemes
+  - `'steered'`: interferers transmit with the covariance of their own scheme instead of equal power on all antennas
+    (Notes). Effect with `'dpc'`, `'mrt'`, `'zf'` and `'rzf'` in the downlink and with `'waterfill'` and `'mac'` in
+    the uplink, none with the others
 - **`chan_ind`** — Index of each channel, 1-based, `[5, n_channel]`, as [[get_channels_tr38901]],
   [[get_channels_from_rays]] and [[get_channels_layout]] return it: Tx node, Rx node, frequency, link (unused),
-  serving Tx node of the Rx node. The serving Tx node of an Rx node needs a channel to it at each of its frequencies.
-  Default: one Tx node serves all channels, each channel to an Rx node of its own, without interference; in the
-  multi-user modes they form one group
-- **`snr_dB`** — Fixed SNR per Rx antenna in dB, one value, not NaN or +Inf, on the channels as given (Notes);
-  -Inf gives the rate 0; default: 10 dB, unless `tx_power_dBm` is given
-- **`tx_power_dBm`** — Total Tx power in dBm for the actual SNR, one value for all Tx nodes or one per Tx node (at
-  least as many values as the largest Tx node in `chan_ind`), not NaN or +Inf; the value -Inf switches a node off;
-  default: fixed SNR
-- **`noise_figure_dB`** — Noise figure of all Rx in dB, finite; used with `tx_power_dBm`; default: 9
+  serving Tx node of the Rx node; the Tx node is the BS and the Rx node the UT, also with `'uplink'`. The serving Tx
+  node of an Rx node needs a channel to it at each of its frequencies. Default: one Tx node serves all channels, each
+  channel to an Rx node of its own, without interference; in the multi-user schemes they form one group
+- **`snr_dB`** — Fixed SNR in dB, one value for all transmitters: the total Tx power over the noise power per Rx
+  antenna, before the channel. The channel coefficients scale it, so it is the SNR at the receiver only for channels
+  with unit mean power (Notes). Not NaN or +Inf; -Inf gives the rate 0; default: 10 dB, unless `tx_power_dBm` is given
+- **`tx_power_dBm`** — Total Tx power in dBm for the actual SNR, of each BS or, with `'uplink'`, of each UT: one value
+  for all, or one value per node, indexed by its number in `chan_ind` (row 1 for the BSs, row 2 for the UTs), so at
+  least the largest number values; not NaN or +Inf; -Inf switches a node off; default: fixed SNR
+- **`noise_figure_dB`** — Noise figure of all Rx in dB, one value, finite; used with `tx_power_dBm`; default: 9 dB
+  (UT) or, with `'uplink'`, 5 dB (BS), the FR1 values of TR 38.901 Table 7.9.6.1-1
 
 ## Output:
 - **`rate`** — Rate in bit/s/Hz, `[n_carrier, n_snap, n_serving]`: one slice per serving channel (the columns of
-  `chan_ind` with the Tx node equal to the serving Tx node), in the order of the channels; in the multi-user modes the
+  `chan_ind` with the Tx node equal to the serving Tx node), in the order of the channels; in the multi-user schemes the
   rate of the Rx node in its group; with `'dpc'`, without `'blind'`, its share of the group's sum capacity, 0 for an
-  Rx node that gets no power at the optimum, often a weak one; MATLAB drops trailing dimensions of 1
+  Rx node that gets no power at the optimum, often a weak one; with `'sic'` and `'mac'`, its share of the sum rate of
+  its group (Notes); MATLAB drops trailing dimensions of 1
 
 ## Notes:
-- **SNR:** $\rho$ is the total Tx power over the noise power per Rx antenna.
-  - Fixed SNR: $\rho = 10^{\mathrm{SNR}/10}$ with $\mathrm{SNR}$ = `snr_dB` for all Tx nodes, on the channels as
-    given; it is the SNR per Rx antenna for channels with $\mathrm{E}\{\lvert h \rvert^2\} = 1$, e.g. TDL channels or
-    normalized matrices; the antenna gains of CDL and `'nolinkgain'` channels add to it. Channels with link gain give
-    rates near 0 here; use `tx_power_dBm` or `'normalize'` for them
-  - With `'normalize'`, all channels of an Rx node at one frequency are divided by $\sqrt{\beta}$, with $\beta$ the
-    mean $\lvert h \rvert^2$ of its serving channel over its antenna pairs and carriers, per snapshot; $\beta = 0$
-    gives the rate 0
-  - Actual SNR: $\rho_b = 10^{(P_b - N)/10}$ for Tx node $b$ with the power $P_b$ in dBm and the noise
-    $N = -174 + 10 \log_{10} B + \mathrm{NF}$ in dBm, $B$ the bandwidth. The channels keep their link gain, so
-    channels generated with `'nolinkgain'` give wrong rates here
-- **Interference:** the other Tx nodes $b'$ transmit with equal power on their $n_{t,b'}$ antennas. With their
-  channels $G_{b'}$ to Rx node $u$, the noise and the interference there have the covariance
+- **SNR:** $\rho$ is the total Tx power over the noise power per Rx antenna; the channel coefficients add the gain of
+  the link.
+  - Fixed SNR (`snr_dB`): $\rho = 10^{\mathrm{SNR}/10}$ for all transmitters, multiplied with the channel coefficients
+    as they are. It is the SNR per Rx antenna for channels with $\mathrm{E}\{\lvert h \rvert^2\} = 1$, e.g. TDL
+    channels or normalized matrices; the antenna gains of CDL and `'nolinkgain'` channels add to it. Channels with
+    link gain give rates near 0 here; use `tx_power_dBm` or `'normalize'` for them
+  - With `'normalize'`, all channels of a UT at one frequency are divided by $\sqrt{\beta}$, with $\beta$ the mean
+    $\lvert h \rvert^2$ of its serving channel over its antenna pairs and carriers, per snapshot; $\beta = 0$ gives
+    the rate 0. In the uplink, this is power control to a fixed SNR at the BS
+  - Actual SNR (`tx_power_dBm`): $\rho_b = 10^{(P_b - N)/10}$ for the transmitter $b$ with the power $P_b$ in dBm and
+    the noise $N = -174 + 10 \log_{10} B + \mathrm{NF}$ in dBm, $B$ the bandwidth. The channels keep their link gain,
+    so channels generated with `'nolinkgain'` give wrong rates here
+- **Downlink interference:** the other BSs $b'$ at the frequency of UT $u$ transmit with equal power on their
+  $n_{t,b'}$ antennas. With their channels $\mathbf{G}_{b'}$ to UT $u$, the noise and the interference there have the
+  covariance
 
-  $$R_u = I + \sum_{b'} \frac{\rho_{b'}}{n_{t,b'}} G_{b'} G_{b'}^H$$
+  $$\mathbf{R}_u = \mathbf{I} + \sum_{b'} \frac{\rho_{b'}}{n_{t,b'}} \mathbf{G}_{b'} \mathbf{G}_{b'}^H$$
 
-  - With `'steered'`, a Tx node $b'$ that serves Rx nodes at that frequency contributes $G_{b'} P_{b'} G_{b'}^H$
-    instead, with the covariance $P_{b'}$ of its group's signal: the sum of the BC covariances $P_u$ of its users
-    (DPC, computed without the interference) or $\frac{\rho_{b'}}{S_{b'}} W_{b'} W_{b'}^H$ (linear precoders); with
-    equal power where all its Rx nodes have zero channels or its ZF cannot zero-force
+  - With `'steered'`, a BS $b'$ that serves UTs at that frequency contributes
+    $\mathbf{G}_{b'} \mathbf{P}_{b'} \mathbf{G}_{b'}^H$ instead, with the covariance $\mathbf{P}_{b'}$ of its group's
+    signal: the sum of the BC covariances $\mathbf{P}_u$ of its UTs (DPC, computed without the interference) or
+    $\frac{\rho_{b'}}{S_{b'}} \mathbf{W}_{b'} \mathbf{W}_{b'}^H$ (linear precoders); with equal power where all its
+    UTs have zero channels or its ZF cannot zero-force
 
-- **Equal power** (no mode flag), for the serving channel $H$ with $n_t$ Tx antennas and the SNR $\rho$ of the serving
-  Tx node:
+- **Equal power** (no scheme flag), for the serving channel $\mathbf{H}$ with $n_t$ Tx antennas and the SNR $\rho$ of
+  its transmitter:
 
-  $$C = \log_2 \operatorname{det} \left( I + \frac{\rho}{n_t} R_u^{-1} H H^H \right)$$
+  $$C = \log_2 \operatorname{det} \left( \mathbf{I} + \frac{\rho}{n_t} \mathbf{R}_u^{-1} \mathbf{H} \mathbf{H}^H
+  \right)$$
 
-- **Water-filling:** $C = \sum_i \log_2 (1 + p_i \lambda_i)$ over the eigenvalues $\lambda_i$ of $H^H R_u^{-1} H$,
-  with the stream powers $p_i = \max(\mu - 1/\lambda_i, 0)$ and $\sum_i p_i = \rho$. With `'blind'`, the powers and
-  the eigenvectors $V$ come from $H^H H$, and the rate is
+- **Water-filling:** $C = \sum_i \log_2 (1 + p_i \lambda_i)$ over the eigenvalues $\lambda_i$ of
+  $\mathbf{H}^H \mathbf{R}_u^{-1} \mathbf{H}$, with the stream powers $p_i = \max(\mu - 1/\lambda_i, 0)$ and
+  $\sum_i p_i = \rho$. With `'blind'`, the powers and the eigenvectors $\mathbf{V}$ come from
+  $\mathbf{H}^H \mathbf{H}$, and the rate is
 
-  $$C = \log_2 \operatorname{det}(I + R_u^{-1} H Q H^H), \quad Q = V \mathrm{diag}(p) V^H$$
+  $$C = \log_2 \operatorname{det} \left( \mathbf{I} + \mathbf{R}_u^{-1} \mathbf{H} \mathbf{Q} \mathbf{H}^H \right),
+  \quad \mathbf{Q} = \mathbf{V} \mathrm{diag}(p_i) \mathbf{V}^H$$
 
-- **DPC:** the users $u = 1 \ldots K$ of a group, numbered in the order of their channels.
-  - Sum capacity of the dual uplink (Vishwanath et al. 2003) on the whitened channels $\tilde H_u = L_u^{-1} H_u$,
-    $R_u = L_u L_u^H$, over positive semidefinite $Q_u$ with $\sum_u \operatorname{tr} Q_u = \rho$:
+- **DPC** (downlink): the UTs $u = 1 \ldots K$ of a group, numbered in the order of their channels.
+  - Sum capacity of the dual uplink (Vishwanath et al. 2003) on the whitened channels
+    $\tilde{\mathbf{H}}_u = \mathbf{L}_u^{-1} \mathbf{H}_u$, $\mathbf{R}_u = \mathbf{L}_u \mathbf{L}_u^H$, over
+    positive semidefinite $\mathbf{Q}_u$ with $\sum_u \operatorname{tr} \mathbf{Q}_u = \rho$:
 
-    $$C = \max \log_2 \operatorname{det} \left( I + \sum_u \tilde H_u^H Q_u \tilde H_u \right)$$
+    $$C = \max \log_2 \operatorname{det} \left( \mathbf{I} + \sum_u \tilde{\mathbf{H}}_u^H \mathbf{Q}_u
+    \tilde{\mathbf{H}}_u \right)$$
 
-  - Shares: user $u$ gets its rate when the first user is encoded first; the shares add up to $C$:
+  - Shares: UT $u$ gets its rate when the first UT is encoded first; the shares add up to $C$:
 
-    $$C_u = \log_2 \operatorname{det} \left( I + \sum_{l \le u} \tilde H_l^H Q_l \tilde H_l \right) -
-    \log_2 \operatorname{det} \left( I + \sum_{l < u} \tilde H_l^H Q_l \tilde H_l \right)$$
+    $$C_u = \log_2 \operatorname{det} \left( \mathbf{I} + \sum_{l \le u} \tilde{\mathbf{H}}_l^H \mathbf{Q}_l
+    \tilde{\mathbf{H}}_l \right) -
+    \log_2 \operatorname{det} \left( \mathbf{I} + \sum_{l < u} \tilde{\mathbf{H}}_l^H \mathbf{Q}_l
+    \tilde{\mathbf{H}}_l \right)$$
 
   - Iteration: sum-power iterative water-filling (Jindal et al. 2005) until the duality gap, a bound on how far $C$ is
     below the maximum, is at most $10^{-5} C + 10^{-9}$, or 300 iterations, after which the gap can be larger. The gap
     bounds $C$ only: the shares and, with `'blind'` or `'steered'`, the rates can deviate more, most at high SNR and
     in groups with nearly parallel channels
-  - With `'blind'`, the iteration runs on $H_u$; the Tx node sends the BC covariances $P_u$ that give these shares
-    without interference, and user $u$ gets
+  - With `'blind'`, the iteration runs on $\mathbf{H}_u$; the BS sends the BC covariances $\mathbf{P}_u$ that give
+    these shares without interference, and UT $u$ gets
 
-    $$C_u = \log_2 \operatorname{det} \left( I + \left( R_u + \sum_{l > u} H_u P_l H_u^H \right)^{-1}
-    H_u P_u H_u^H \right)$$
+    $$C_u = \log_2 \operatorname{det} \left( \mathbf{I} + \left( \mathbf{R}_u + \sum_{l > u} \mathbf{H}_u \mathbf{P}_l
+    \mathbf{H}_u^H \right)^{-1}
+    \mathbf{H}_u \mathbf{P}_u \mathbf{H}_u^H \right)$$
 
-- **Linear precoders:** the $S = \sum_u n_{r,u}$ Rx antennas of a group are its streams. With the channels $H_u$ of
-  its users stacked to $H$ `[S, n_t]` and the SNR $\rho$ of its Tx node, the precoders are
+- **Linear precoders** (downlink): the $S = \sum_u n_{r,u}$ Rx antennas of a group are its streams. With the channels
+  $\mathbf{H}_u$ of its UTs stacked to $\mathbf{H}$ `[S, n_t]` and the SNR $\rho$ of its BS, the precoders are
 
-  $$W_\mathrm{MRT} = H^H, \quad W_\mathrm{ZF} = H^H \left( H H^H \right)^{-1}, \quad
-  W_\mathrm{RZF} = H^H \left( H H^H + \frac{S}{\rho} I \right)^{-1}$$
+  $$\mathbf{W}_\mathrm{MRT} = \mathbf{H}^H, \quad \mathbf{W}_\mathrm{ZF} = \mathbf{H}^H \left( \mathbf{H} \mathbf{H}^H
+  \right)^{-1}, \quad
+  \mathbf{W}_\mathrm{RZF} = \mathbf{H}^H \left( \mathbf{H} \mathbf{H}^H + \frac{S}{\rho} \mathbf{I} \right)^{-1}$$
 
-  - Each column of $W$ is scaled to unit norm and gets the power $\rho/S$ (with MRT and RZF, a zero column from an Rx
-    antenna with a zero channel gets none). User $u$ decodes its streams $W_u$ jointly, with the streams $W_{\bar u}$
-    of the other users as interference:
+  - Each column of $\mathbf{W}$ is scaled to unit norm and gets the power $\rho/S$ (with MRT and RZF, a zero column
+    from an Rx antenna with a zero channel gets none). UT $u$ decodes its streams $\mathbf{W}_u$ jointly, with the
+    streams $\mathbf{W}_{\bar u}$ of the other UTs as interference:
 
-    $$C_u = \log_2 \operatorname{det} \left( I + \frac{\rho}{S} \left( R_u + \frac{\rho}{S} H_u W_{\bar u}
-    W_{\bar u}^H H_u^H \right)^{-1} H_u W_u W_u^H H_u^H \right)$$
+    $$C_u = \log_2 \operatorname{det} \left( \mathbf{I} + \frac{\rho}{S} \left( \mathbf{R}_u + \frac{\rho}{S}
+    \mathbf{H}_u \mathbf{W}_{\bar u}
+    \mathbf{W}_{\bar u}^H \mathbf{H}_u^H \right)^{-1} \mathbf{H}_u \mathbf{W}_u \mathbf{W}_u^H \mathbf{H}_u^H
+    \right)$$
 
-  - ZF needs $S \le n_t$ and linearly independent rows of $H$ (with the rows scaled to unit norm, the smallest
-    eigenvalue of $H H^H$ above $10^{-12} S$); otherwise the slices of the group are NaN at that carrier, also where
-    an Rx antenna has a zero channel. RZF is NaN where nearly parallel channels at an SNR above about 90 dB, with the
-    array gain, make the matrix it inverts too ill-conditioned
-  - RZF also suppresses the interference between the streams of one Rx node, which decodes them jointly anyway; with
-    several Rx antennas per node, MRT can therefore give more at a low SNR
-  - An Rx node whose serving channel is zero at a carrier is left out there and gets the rate 0
+  - ZF needs $S \le n_t$ and linearly independent rows of $\mathbf{H}$ (with the rows scaled to unit norm, the
+    smallest eigenvalue of $\mathbf{H} \mathbf{H}^H$ above $10^{-12} S$); otherwise the slices of the group are NaN at
+    that carrier, also where an Rx antenna has a zero channel. RZF is NaN where nearly parallel channels at an SNR
+    above about 90 dB, with the array gain, make the matrix it inverts too ill-conditioned
+  - RZF also suppresses the interference between the streams of one UT, which decodes them jointly anyway; with
+    several Rx antennas per UT, MRT can therefore give more at a low SNR
+  - A UT whose serving channel is zero at a carrier is left out there and gets the rate 0
 
+- **Uplink** (`'uplink'`): UT $u$ sends with the SNR $\rho_u$ over its channel $\mathbf{G}_u$ `[n_bs, n_t,u]` to its
+  BS.
+  - The UTs $u'$ of the other BSs at that frequency interfere at the BS with equal power on their antennas:
+
+    $$\mathbf{R} = \mathbf{I} + \sum_{u'} w_{u'} \frac{\rho_{u'}}{n_{t,u'}} \mathbf{G}_{u'} \mathbf{G}_{u'}^H$$
+
+    with $w_{u'} = 1$ in the multi-user schemes, where all UTs send at once, and $w_{u'} = 1/K$ in the single-user
+    schemes, where the $K$ UTs of each BS take turns: the mean interference, which gives slightly lower rates than the
+    mean over the turns. With `'steered'`, water-filling UTs send their own covariance instead, computed without
+    interference: with `'waterfill'` that of their own link, with `'mac'` that of their group
+  - Equal power and water-filling: as in the downlink with $\mathbf{H} = \mathbf{G}_u$ and $\mathbf{R}_u = \mathbf{R}$
+  - Multi-user schemes: the UTs of a group send at once with $\mathbf{Q}_u = \frac{\rho_u}{n_{t,u}} \mathbf{I}$ or,
+    with `'mac'`, the water-filled $\mathbf{Q}_u$. With
+    $\mathbf{Z}_u = \mathbf{R} + \sum_{l \ne u} \mathbf{G}_l \mathbf{Q}_l \mathbf{G}_l^H$, MMSE gives
+
+    $$C_u = \log_2 \operatorname{det} \left( \mathbf{I} + \mathbf{Z}_u^{-1} \mathbf{G}_u \mathbf{Q}_u \mathbf{G}_u^H
+    \right)$$
+
+    MRC and ZF filter with the rows $\mathbf{F}_u$ (MRC: a basis of the range of $\mathbf{G}_u$; ZF: the rows of UT
+    $u$ in $(\mathbf{G}^H \mathbf{G})^{-1} \mathbf{G}^H$, $\mathbf{G}$ the stacked channels), and the BS decodes the
+    streams of UT $u$ jointly:
+
+    $$C_u = \log_2 \operatorname{det} \left( \mathbf{F}_u (\mathbf{Z}_u + \mathbf{G}_u \mathbf{Q}_u \mathbf{G}_u^H)
+    \mathbf{F}_u^H \right) -
+    \log_2 \operatorname{det} \left( \mathbf{F}_u \mathbf{Z}_u \mathbf{F}_u^H \right)$$
+
+    ZF needs $\sum_u n_{t,u} \le n_{bs}$ and linearly independent columns of $\mathbf{G}$; otherwise NaN, as in the
+    downlink
+  - SIC and MAC decode the UTs of a group in the reverse order of their columns in `chan_ind`, the last one first.
+    With the whitened channels $\tilde{\mathbf{G}}_u = \mathbf{L}^{-1} \mathbf{G}_u$,
+    $\mathbf{R} = \mathbf{L} \mathbf{L}^H$, the shares add up to the sum rate, as those of DPC:
+
+    $$C_u = \log_2 \operatorname{det} \left( \mathbf{I} + \sum_{l \le u} \tilde{\mathbf{G}}_l \mathbf{Q}_l
+    \tilde{\mathbf{G}}_l^H \right) -
+    \log_2 \operatorname{det} \left( \mathbf{I} + \sum_{l < u} \tilde{\mathbf{G}}_l \mathbf{Q}_l
+    \tilde{\mathbf{G}}_l^H \right)$$
+
+  - MAC: the sum capacity over positive semidefinite $\mathbf{Q}_u$ with $\operatorname{tr} \mathbf{Q}_u = \rho_u$ by
+    iterative water-filling (Yu et al. 2004), each UT in turn, until the duality gap is at most
+    $10^{-10} C + 10^{-12}$, or 300 sweeps; with `'blind'`, the UTs water-fill on $\mathbf{G}_u$ without the
+    interference
+- **`'reverse'`:** each channel matrix is transposed before use, the reciprocal channel of [[channel_reverse]]
 - **Non-finite values** in the channels are not checked; they give NaN in every rate that depends on them: in the
-  multi-user modes usually in all slices of the group, with `'steered'` also in those of the Rx nodes that its Tx node
+  multi-user schemes usually in all slices of the group, with `'steered'` also in those of the UTs that its BS
   interferes
 - **Precision:** computed in double precision; the frequency responses of `chan` in single precision
   ([[freq_response]])
 
 ## See also:
 - [[freq_response]] (frequency response)
+- [[channel_reverse]] (reciprocal channel)
 - [[calc_eigenvalues]] (eigenvalues of the channel covariance)
 - [[get_channels_tr38901]] (channels of the TR 38.901 scenarios with their index)
 MD!*/
@@ -190,7 +264,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     }
     const arma::vec snr_dB = (arg(4) == nullptr) ? arma::vec() : qd_mex_get_Col<double>(arg(4), true, "snr_dB");
     const arma::vec tx_power_dBm = (arg(5) == nullptr) ? arma::vec() : qd_mex_get_Col<double>(arg(5), true, "tx_power_dBm");
-    const double noise_figure_dB = (arg(6) == nullptr) ? 9.0 : qd_mex_get_scalar<double>(arg(6), "noise_figure_dB", 9.0);
+    const arma::vec noise_figure_dB = (arg(6) == nullptr) ? arma::vec() : qd_mex_get_Col<double>(arg(6), true, "noise_figure_dB");
 
     arma::cube rate;
     if (is_chan)

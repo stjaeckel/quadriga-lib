@@ -21,8 +21,10 @@ namespace
     using qd_cxd = std::complex<double>;
     constexpr double qd_cap_nan = std::numeric_limits<double>::quiet_NaN();
 
-    // Mode flags; a call takes at most one
-    const std::vector<std::string> qd_cap_modes = {"waterfill", "dpc", "mrt", "zf", "rzf"};
+    // Mode flags; a call takes at most one. The downlink-only and uplink-only ones
+    const std::vector<std::string> qd_cap_modes = {"waterfill", "dpc", "mrt", "zf", "rzf", "mrc", "mmse", "sic", "mac"};
+    const std::vector<std::string> qd_cap_down_modes = {"dpc", "mrt", "rzf"};
+    const std::vector<std::string> qd_cap_up_modes = {"mrc", "mmse", "sic", "mac"};
 
     // Cholesky factor of the Hermitian positive definite matrix A [n, n] in place (lower triangle, A = L L^H; the upper
     // triangle is left as it was). Returns log2 det A, or NaN if A is not positive definite or not finite.
@@ -191,6 +193,51 @@ namespace
         return V * V.t();
     }
 
+    // Blocks X_u [n_u, m] stacked to Xc [N, m]: if N < m, replaces them by Y_u [n_u, N] with Y Y^H = Xc Xc^H (the rows
+    // of U diag(sqrt(l)) from Xc Xc^H = U diag(l) U^H), so that what depends on Xc only through Xc Xc^H costs O(N^3)
+    // per step instead of O(m^3); false if a value is not finite
+    bool qd_cap_reduce(std::vector<arma::cx_mat> &X)
+    {
+        const arma::uword m = X[0].n_cols;
+        arma::uword N = 0;
+        for (const auto &x : X)
+            N += x.n_rows;
+        if (N >= m)
+            return true;
+        arma::cx_mat Xc(N, m), M, U;
+        arma::uword i = 0;
+        for (const auto &x : X)
+            Xc.rows(i, i + x.n_rows - 1) = x, i += x.n_rows;
+        const double trace = qd_cap_gram(Xc, M);
+        if (!std::isfinite(trace))
+            return false;
+        qd_jacobi_eigenvalues(M, trace, &U);
+        for (arma::uword k = 0; k < N; ++k)
+            U.col(k) *= std::sqrt(std::max(M.at(k, k).real(), 0.0));
+        i = 0;
+        for (auto &x : X)
+            x = U.rows(i, i + x.n_rows - 1), i += x.n_rows;
+        return true;
+    }
+
+    // Rates by successive decoding (uplink, dual uplink of DPC), the last user first: C_u = log2 det(I + sum_{l <= u} G_l Q_l G_l^H) -
+    // log2 det(I + sum_{l < u} G_l Q_l G_l^H) for the (whitened) channels G_u [n_r, n_t,u] and the covariances Q_u
+    arma::vec qd_cap_chain(const std::vector<arma::cx_mat> &G, const std::vector<arma::cx_mat> &Q)
+    {
+        const arma::uword n = G[0].n_rows;
+        arma::vec share(G.size());
+        arma::cx_mat T(n, n, arma::fill::eye);
+        double prev = 0.0;
+        for (arma::uword u = 0; u < G.size(); ++u)
+        {
+            T += G[u] * Q[u] * G[u].t();
+            arma::cx_mat L = qd_cap_herm(T);
+            const double cur = qd_cap_chol(L);
+            share[u] = cur - prev, prev = cur;
+        }
+        return share;
+    }
+
     // Sum capacity of a group of users by dirty-paper coding (DPC), from the dual uplink (Vishwanath et al. 2003):
     // C = max log2 det(I + sum_u H_u^H Q_u H_u) over Q_u >= 0 with sum_u tr Q_u = 1, the channels H_u [n_r, n_t] with
     // the SNR included and, interference-aware, whitened. Sum-power iterative water-filling (Jindal et al. 2005,
@@ -200,8 +247,8 @@ namespace
     // n_t > 0.
     arma::vec qd_cap_dpc(const std::vector<arma::cx_mat> &H_in, std::vector<arma::cx_mat> &Q)
     {
-        const arma::uword K = H_in.size(), n_t = H_in[0].n_cols;
-        arma::vec share(K, arma::fill::zeros), fail(K);
+        const arma::uword K = H_in.size();
+        arma::vec fail(K);
         fail.fill(qd_cap_nan);
         arma::uword N = 0;
         for (const auto &x : H_in)
@@ -218,22 +265,8 @@ namespace
         // M = Hc Hc^H, so F = U diag(sqrt(l)) [N, N] from M = U diag(l) U^H replaces it: each iteration then costs
         // O(min(n_t, N)^3)
         std::vector<arma::cx_mat> H = H_in;
-        if (N < n_t)
-        {
-            arma::cx_mat Hc(N, n_t), M, U;
-            arma::uword i = 0;
-            for (const auto &x : H_in)
-                Hc.rows(i, i + x.n_rows - 1) = x, i += x.n_rows;
-            const double trace = qd_cap_gram(Hc, M);
-            if (!std::isfinite(trace))
-                return fail;
-            qd_jacobi_eigenvalues(M, trace, &U);
-            for (arma::uword k = 0; k < N; ++k)
-                U.col(k) *= std::sqrt(std::max(M.at(k, k).real(), 0.0));
-            i = 0;
-            for (auto &x : H)
-                x = U.rows(i, i + x.n_rows - 1), i += x.n_rows;
-        }
+        if (!qd_cap_reduce(H))
+            return fail;
         const arma::uword r = H[0].n_cols;
         auto cov = [&](const std::vector<arma::cx_mat> &Qx) // I + sum_u H_u^H Q_u H_u
         {
@@ -325,17 +358,11 @@ namespace
             S = cov(Q);
         }
 
-        // Shares by the chain rule: log2 det(I + sum_{l <= u} ...) - log2 det(I + sum_{l < u} ...)
-        arma::cx_mat T(r, r, arma::fill::eye);
-        double prev = 0.0;
+        // Shares by the chain rule of the dual uplink with the channels H_u^H
+        std::vector<arma::cx_mat> Hh(K);
         for (arma::uword u = 0; u < K; ++u)
-        {
-            T += H[u].t() * Q[u] * H[u];
-            arma::cx_mat L = T;
-            const double cur = qd_cap_chol(L);
-            share[u] = cur - prev, prev = cur;
-        }
-        return share;
+            Hh[u] = H[u].t();
+        return qd_cap_chain(Hh, Q);
     }
 
     // Covariances P_u [n_t, n_t] of the broadcast channel H_u [n_r, n_t] that reach the rates of the dual uplink
@@ -429,6 +456,82 @@ namespace
         return W;
     }
 
+    // Uplink sum capacity of the UTs of one BS with a power of 1 each (Yu et al. 2004): max log2 det(I + sum_u G_u Q_u
+    // G_u^H) over Q_u >= 0 with tr Q_u = 1, the channels G_u [n_bs, n_t,u] with the SNR included and, interference-aware,
+    // whitened. Iterative water-filling from Q_u = 0: each UT in turn water-fills against the noise and the others,
+    // until the duality gap sum_u (lambda_max(A_u) - tr(A_u Q_u)) / ln 2 with A_u = G_u^H S^-1 G_u is at most
+    // 1e-10 C + 1e-12 bit or after 300 sweeps. Sets Q [K]; false if a value is not finite. Each UT has an antenna.
+    // The stop is tighter than that of DPC, as a sweep is cheap: at 1e-5, the shares of TR 38.901 UTs deviated by up
+    // to 5 % from those at 1e-10, the sums by 2e-6, and 1e-10 took about 1.4 times the time
+    bool qd_cap_iwf(const std::vector<arma::cx_mat> &G_in, std::vector<arma::cx_mat> &Q)
+    {
+        const arma::uword K = G_in.size();
+        Q.resize(K);
+        std::vector<arma::cx_mat> G(K); // Everything depends on the stacked channel only through Gc^H Gc
+        for (arma::uword u = 0; u < K; ++u)
+        {
+            if (!G_in[u].is_finite())
+                return false;
+            Q[u].zeros(G_in[u].n_cols, G_in[u].n_cols);
+            G[u] = G_in[u].t();
+        }
+        if (!qd_cap_reduce(G))
+            return false;
+        for (auto &x : G)
+            x = arma::cx_mat(x.t());
+
+        // A = G_u^H Sx^-1 G_u with the Cholesky factor L of Sx
+        auto effective = [&](const arma::cx_mat &L, arma::uword u)
+        {
+            arma::cx_mat X = G[u];
+            qd_cap_solve(L, X);
+            return qd_cap_herm(X.t() * X);
+        };
+        const arma::uword r = G[0].n_rows;
+        arma::cx_mat S(r, r, arma::fill::eye);
+        for (int it = 0;; ++it)
+        {
+            arma::cx_mat L = S;
+            const double C = qd_cap_chol(L);
+            if (std::isnan(C))
+                return false;
+            double gap = 0.0;
+            for (arma::uword u = 0; u < K; ++u)
+            {
+                const arma::cx_mat A = effective(L, u);
+                if (!A.is_finite())
+                    return false;
+                gap += qd_cap_eig(A).max() - arma::trace(A * Q[u]).real();
+            }
+            gap /= std::log(2.0);
+            if (!(gap > 1e-10 * C + 1e-12) || it == 300) // Also stops on NaN
+                break;
+            for (arma::uword u = 0; u < K; ++u) // One sweep
+            {
+                const arma::cx_mat S_u = qd_cap_herm(S - G[u] * Q[u] * G[u].t());
+                arma::cx_mat L_u = S_u;
+                if (std::isnan(qd_cap_chol(L_u)))
+                    return false;
+                const arma::cx_mat A = effective(L_u, u);
+                if (!A.is_finite())
+                    return false;
+                arma::cx_mat V;
+                const arma::vec p = qd_cap_waterfill(qd_cap_eig(A, &V));
+                Q[u] = qd_cap_herm(V * arma::diagmat(arma::conv_to<arma::cx_vec>::from(p)) * V.t());
+                S = qd_cap_herm(S_u + G[u] * Q[u] * G[u].t());
+            }
+        }
+        return true;
+    }
+
+    // Covariance V diag(p) V^H [n_t, n_t] of single-link water-filling with the power 1 over H^H H, H [n_r, n_t]
+    arma::cx_mat qd_cap_wf_cov(const arma::cx_mat &H)
+    {
+        arma::cx_mat V;
+        const arma::vec p = qd_cap_waterfill(qd_cap_eig(qd_cap_herm(H.t() * H), &V));
+        return qd_cap_herm(V * arma::diagmat(arma::conv_to<arma::cx_vec>::from(p)) * V.t());
+    }
+
     // Capacity of one served Rx node in [bit/s/Hz] alone with full power (single-link modes): H [n_r, n_t] is the
     // serving channel with the SNR of its Tx node included, R [n_r, n_r] the covariance of the noise and the
     // interference (empty: no interference, R = I). H is changed.
@@ -484,20 +587,40 @@ namespace
         arma::vec rho;                                     // Per channel: SNR of its Tx node, total Tx power over noise
         bool normalize = false, waterfill = false, dpc = false, blind = false, steered = false;
         int linear = 0; // Linear precoder: 0 = none, 1 = "mrt", 2 = "zf", 3 = "rzf"
+
+        // Uplink: the UTs transmit; n_rx and n_tx above are those of the computed direction ("reverse" swaps them).
+        // Receiver: 0 = none (single link), 1 = "mrc", 2 = "zf", 3 = "mmse", 4 = "sic", 5 = "mac"
+        bool uplink = false, reverse = false;
+        int receiver = 0;
+        std::vector<std::vector<arma::uword>> ul_interf; // Uplink, per group: the channels of UTs of other BSs to its BS
+        arma::vec ul_weight;                             // Uplink, per channel: 1 / number of UTs of the UT's own group
     };
 
     // Checks the inputs and builds the plan; n_rx and n_tx per channel
     qd_cap_plan qd_cap_make_plan(const arma::uvec &n_rx, const arma::uvec &n_tx, double bandwidth,
                                  const quadriga_lib::flag_list &flags, const arma::umat &chan_ind,
                                  const quadriga_lib::double_list &snr_dB_in,
-                                 const quadriga_lib::double_list &tx_power_dBm_in, double noise_figure_dB)
+                                 const quadriga_lib::double_list &tx_power_dBm_in,
+                                 const quadriga_lib::double_list &noise_figure_dB_in)
     {
-        flags.check({"waterfill", "dpc", "mrt", "zf", "rzf", "blind", "steered", "normalize"});
+        flags.check({"waterfill", "dpc", "mrt", "zf", "rzf", "mrc", "mmse", "sic", "mac", "blind", "steered", "normalize",
+                     "uplink", "reverse"});
         int n_mode = 0;
         for (const auto &m : qd_cap_modes)
             n_mode += flags.has(m) ? 1 : 0;
         if (n_mode > 1)
             throw std::invalid_argument("Input 'flags' can hold only one mode flag.");
+        const bool uplink = flags.has("uplink"), reverse = flags.has("reverse");
+        for (const auto &m : qd_cap_down_modes)
+            if (uplink && flags.has(m))
+                throw std::invalid_argument("Flag '" + m + "' cannot be used with 'uplink'.");
+        for (const auto &m : qd_cap_up_modes)
+            if (!uplink && flags.has(m))
+                throw std::invalid_argument("Flag '" + m + "' needs 'uplink'.");
+        const arma::vec &noise_figure = noise_figure_dB_in.vec();
+        if (noise_figure.n_elem > 1)
+            throw std::invalid_argument("Input 'noise_figure_dB' must have one value.");
+        const double noise_figure_dB = noise_figure.is_empty() ? (uplink ? 5.0 : 9.0) : noise_figure[0];
 
         const arma::vec &snr_dB = snr_dB_in.vec(), &tx_power_dBm = tx_power_dBm_in.vec();
         if (!snr_dB.is_empty() && !tx_power_dBm.is_empty())
@@ -526,8 +649,14 @@ namespace
         qd_cap_plan pl;
         pl.normalize = flags.has("normalize"), pl.waterfill = flags.has("waterfill"), pl.dpc = flags.has("dpc");
         pl.blind = flags.has("blind"), pl.steered = flags.has("steered");
-        pl.linear = flags.has("mrt") ? 1 : (flags.has("zf") ? 2 : (flags.has("rzf") ? 3 : 0));
-        pl.n_rx = n_rx, pl.n_tx = n_tx;
+        pl.uplink = uplink, pl.reverse = reverse;
+        if (uplink)
+            pl.receiver = flags.has("mrc") ? 1 : flags.has("zf") ? 2 : flags.has("mmse") ? 3 : flags.has("sic") ? 4 : flags.has("mac") ? 5 : 0;
+        else
+            pl.linear = flags.has("mrt") ? 1 : (flags.has("zf") ? 2 : (flags.has("rzf") ? 3 : 0));
+        pl.n_rx = reverse ? n_tx : n_rx, pl.n_tx = reverse ? n_rx : n_tx;
+        const arma::uvec &n_ut = uplink ? pl.n_tx : pl.n_rx, &n_bs = uplink ? pl.n_rx : pl.n_tx; // Antennas per channel
+        const bool bs_ut = uplink || reverse; // Messages name the BS and the UT
         pl.tx = ind ? arma::uvec(chan_ind.row(0).t()) : arma::uvec(n_channel, arma::fill::zeros);
         auto rx = [&](arma::uword c) { return ind ? chan_ind(1, c) : c; };
         auto freq = [&](arma::uword c) { return ind ? chan_ind(2, c) : arma::uword(0); };
@@ -540,12 +669,16 @@ namespace
         std::map<std::pair<arma::uword, arma::uword>, arma::uword> first_of;     // (Rx, frequency) -> first column
         for (arma::uword c = 0; c < n_channel; ++c)
         {
-            if (!rx_ant.emplace(rx(c), n_rx[c]).second && rx_ant[rx(c)] != n_rx[c])
-                throw std::invalid_argument(entry(c) + "The channel has another number of Rx antennas than an earlier "
-                                                       "channel of its Rx node.");
-            if (!tx_ant.emplace(pl.tx[c], n_tx[c]).second && tx_ant[pl.tx[c]] != n_tx[c])
-                throw std::invalid_argument(entry(c) + "The channel has another number of Tx antennas than an earlier "
-                                                       "channel of its Tx node.");
+            if (!rx_ant.emplace(rx(c), n_ut[c]).second && rx_ant[rx(c)] != n_ut[c])
+                throw std::invalid_argument(entry(c) + (bs_ut ? "The channel has another number of UT antennas than an "
+                                                                "earlier channel of its UT."
+                                                              : "The channel has another number of Rx antennas than an "
+                                                                "earlier channel of its Rx node."));
+            if (!tx_ant.emplace(pl.tx[c], n_bs[c]).second && tx_ant[pl.tx[c]] != n_bs[c])
+                throw std::invalid_argument(entry(c) + (bs_ut ? "The channel has another number of BS antennas than an "
+                                                                "earlier channel of its BS."
+                                                              : "The channel has another number of Tx antennas than an "
+                                                                "earlier channel of its Tx node."));
             if (!channel_of.emplace(key3(pl.tx[c], rx(c), freq(c)), c).second)
                 throw std::invalid_argument(entry(c) + "Input 'chan_ind' has another column with the same Tx node, Rx "
                                                        "node and frequency.");
@@ -580,24 +713,38 @@ namespace
         pl.interferers.resize(serving.size());
         pl.slice.set_size(n_channel);
         pl.tx_group.set_size(n_channel);
+        pl.ul_interf.resize(uplink ? pl.groups.size() : 0);
+        pl.ul_weight.zeros(n_channel);
+        std::vector<arma::uword> group_of_slice(serving.size());
+        for (arma::uword g = 0; g < pl.groups.size(); ++g)
+            for (const arma::uword s : pl.groups[g])
+                group_of_slice[s] = g;
         for (arma::uword c = 0; c < n_channel; ++c)
         {
             const auto g = group_of.find(std::make_pair(pl.tx[c], freq(c)));
             pl.tx_group[c] = (g == group_of.end()) ? pl.groups.size() : g->second;
             pl.slice[c] = slice_of.at(std::make_pair(rx(c), freq(c)));
-            if (pl.tx[c] != serv(c))
+            pl.ul_weight[c] = 1.0 / double(pl.groups[group_of_slice[pl.slice[c]]].size());
+            if (pl.tx[c] != serv(c) && !uplink)
                 pl.interferers[pl.slice[c]].push_back(c);
+            if (pl.tx[c] != serv(c) && uplink && g != group_of.end()) // A UT of another BS reaches a BS that serves UTs
+                pl.ul_interf[g->second].push_back(c);
         }
 
         // SNR of the Tx node of each channel: fixed, or the Tx power over the thermal noise in the bandwidth with the
         // noise figure
-        if (!fixed && tx_power_dBm.n_elem != 1 && n_channel != 0 && pl.tx.max() >= tx_power_dBm.n_elem)
-            throw std::invalid_argument("Input 'tx_power_dBm' must have one value or at least one per Tx node.");
+        // The Tx node is the BS (row 0 of the index) in the downlink, the UT (row 1) in the uplink
+        arma::uvec node(n_channel);
+        for (arma::uword c = 0; c < n_channel; ++c)
+            node[c] = uplink ? rx(c) : pl.tx[c];
+        if (!fixed && tx_power_dBm.n_elem != 1 && n_channel != 0 && node.max() >= tx_power_dBm.n_elem)
+            throw std::invalid_argument(uplink ? "Input 'tx_power_dBm' must have one value or at least one per UT."
+                                               : "Input 'tx_power_dBm' must have one value or at least one per Tx node.");
         pl.rho.set_size(n_channel);
         const double noise_dBm = -174.0 + 10.0 * std::log10(bandwidth) + noise_figure_dB;
         for (arma::uword c = 0; c < n_channel; ++c)
             pl.rho[c] = fixed ? std::pow(10.0, (snr_dB.is_empty() ? 10.0 : snr_dB[0]) / 10.0)
-                              : std::pow(10.0, (tx_power_dBm[tx_power_dBm.n_elem == 1 ? 0 : pl.tx[c]] - noise_dBm) / 10.0);
+                              : std::pow(10.0, (tx_power_dBm[tx_power_dBm.n_elem == 1 ? 0 : node[c]] - noise_dBm) / 10.0);
         return pl;
     }
 
@@ -626,6 +773,9 @@ namespace
         if ((pl.dpc || pl.linear != 0) && pl.steered)
             for (const auto &g : pl.groups)
                 bytes += std::pow(double(pl.n_tx[pl.serving[g[0]]]), 2.0) * double(sizeof(qd_cxd));
+        if (pl.uplink && pl.steered && (pl.waterfill || pl.receiver == 5)) // One covariance per UT
+            for (const arma::uword c : pl.serving)
+                bytes += std::pow(double(pl.n_tx[c]), 2.0) * double(sizeof(qd_cxd));
         return bytes;
     }
 
@@ -641,8 +791,13 @@ namespace
             const arma::uword n_r = pl.n_rx[c], n_t = pl.n_tx[c];
             const std::complex<dtype> *p = h[c] + k * n_r * n_t;
             arma::cx_mat H(n_r, n_t, arma::fill::none);
-            for (arma::uword i = 0; i < n_r * n_t; ++i)
-                H[i] = amp[c] * qd_cxd((double)p[i].real(), (double)p[i].imag());
+            if (pl.reverse) // The given channels [n_t, n_r] transposed
+                for (arma::uword r = 0; r < n_r; ++r)
+                    for (arma::uword t = 0; t < n_t; ++t)
+                        H.at(r, t) = amp[c] * qd_cxd((double)p[t + r * n_t].real(), (double)p[t + r * n_t].imag());
+            else
+                for (arma::uword i = 0; i < n_r * n_t; ++i)
+                    H[i] = amp[c] * qd_cxd((double)p[i].real(), (double)p[i].imag());
             return H;
         };
 
@@ -804,9 +959,181 @@ namespace
             }
         };
 
+
+        // ---- Uplink: the UTs of a group send to its BS ----
+
+        // With "steered" and water-filling UTs: the covariance of each UT (slice) at each carrier of the block,
+        // [n_t, n_t] with the trace 1, computed without interference; empty: the UT interferes isotropically
+        const arma::uword n_slice = pl.serving.n_elem;
+        const bool ul_steered = pl.uplink && pl.steered && (pl.waterfill || pl.receiver == 5);
+        std::vector<arma::cx_mat> ul_steer(ul_steered ? n_slice * n_k : 0);
+
+        // Covariance of the noise and the interference at the BS of group g at carrier k: R = I + sum w G Q G^H over
+        // the UTs of other BSs, Q = I / n_t or the steered covariance; w = 1 or, with each UT alone ("single"), 1 / K
+        // with K the UTs of the interferer's own group, which take turns. Empty if no interferer transmits.
+        auto ul_interference = [&](arma::uword g, arma::uword k, bool single)
+        {
+            arma::cx_mat R;
+            for (const arma::uword c_i : pl.ul_interf[g])
+            {
+                if (amp[c_i] == 0.0 || pl.n_tx[c_i] == 0 || pl.n_rx[c_i] == 0) // UT off or without antennas
+                    continue;
+                const arma::cx_mat G = get(c_i, k);
+                if (R.is_empty())
+                    R.eye(G.n_rows, G.n_rows);
+                const double w = single ? pl.ul_weight[c_i] : 1.0;
+                const arma::uword s_i = pl.slice[c_i];
+                if (!ul_steer.empty() && !ul_steer[s_i * n_k + k].is_empty())
+                    R += w * G * ul_steer[s_i * n_k + k] * G.t();
+                else
+                    R += (w / double(G.n_cols)) * G * G.t();
+            }
+            return R;
+        };
+
+        // Pass 1 of "steered" in the uplink: the covariances of the UTs of group g at carrier k without interference
+        auto run_ul_steer = [&](arma::uword g, arma::uword k)
+        {
+            std::vector<arma::uword> slices;
+            std::vector<arma::cx_mat> H, Q;
+            users(g, k, slices, H);
+            if (H.empty())
+                return;
+            if (pl.receiver == 5 && !qd_cap_iwf(H, Q))
+                for (arma::uword u = 0; u < H.size(); ++u)
+                    Q[u].set_size(H[u].n_cols, H[u].n_cols), Q[u].fill(qd_cap_nan);
+            for (arma::uword u = 0; u < H.size(); ++u)
+                ul_steer[slices[u] * n_k + k] = (pl.receiver == 5) ? Q[u] : qd_cap_wf_cov(H[u]);
+        };
+
+        // Uplink rates of group g at carrier k
+        auto run_ul = [&](arma::uword g, arma::uword k)
+        {
+            if (pl.receiver == 0) // Each UT alone; the other cells send one UT at a time
+            {
+                const arma::cx_mat R = ul_interference(g, k, true);
+                for (const arma::uword s : pl.groups[g])
+                {
+                    const arma::uword c = pl.serving[s];
+                    if (amp[c] == 0.0) // UT off, rho = 0 or a zero serving channel with a fixed SNR
+                    {
+                        rate(k_out + k, i_snap, s) = 0.0;
+                        continue;
+                    }
+                    arma::cx_mat H = get(c, k);
+                    rate(k_out + k, i_snap, s) = qd_cap_single(H, R, pl.waterfill, pl.blind);
+                }
+                return;
+            }
+            std::vector<arma::uword> slices;
+            std::vector<arma::cx_mat> H;
+            users(g, k, slices, H);
+            const arma::uword K = slices.size();
+            if (K == 0)
+                return;
+            const arma::uword n_bs = H[0].n_rows;
+            arma::vec r(K);
+            r.fill(qd_cap_nan);
+            auto done = [&]()
+            {
+                for (arma::uword u = 0; u < K; ++u)
+                    rate(k_out + k, i_snap, slices[u]) = r[u];
+            };
+
+            // Whitened channels L^-1 G_u with R = L L^H; equal power Q_u = I / n_t,u
+            const arma::cx_mat R = ul_interference(g, k, false);
+            std::vector<arma::cx_mat> Gw = H, Q(K);
+            if (!R.is_empty())
+            {
+                arma::cx_mat L = R;
+                if (std::isnan(qd_cap_chol(L)))
+                    return done();
+                for (auto &x : Gw)
+                    qd_cap_solve(L, x);
+            }
+            for (arma::uword u = 0; u < K; ++u)
+                Q[u] = arma::eye<arma::cx_mat>(H[u].n_cols, H[u].n_cols) / double(H[u].n_cols);
+
+            if (pl.receiver == 4) // SIC
+                r = qd_cap_chain(Gw, Q);
+            else if (pl.receiver == 5) // MAC capacity: water-filling with ("blind") or without the interference
+            {
+                if (qd_cap_iwf(pl.blind ? H : Gw, Q))
+                    r = qd_cap_chain(Gw, Q);
+            }
+            else if (pl.receiver == 3) // MMSE: log2 det(T) - log2 det(T - G_u Q_u G_u^H), T = I + sum G Q G^H
+            {
+                arma::cx_mat T(n_bs, n_bs, arma::fill::eye);
+                for (arma::uword u = 0; u < K; ++u)
+                    T += Gw[u] * Gw[u].t() / double(H[u].n_cols);
+                arma::cx_mat L = qd_cap_herm(T);
+                const double C = qd_cap_chol(L);
+                for (arma::uword u = 0; u < K; ++u)
+                {
+                    arma::cx_mat M = qd_cap_herm(T - Gw[u] * Gw[u].t() / double(H[u].n_cols));
+                    r[u] = C - qd_cap_chol(M);
+                }
+            }
+            else // MRC, ZF: the BS filters the streams of UT u with the rows F_u and decodes them jointly
+            {
+                std::vector<arma::cx_mat> F(K);
+                arma::cx_mat Z = R.is_empty() ? arma::eye<arma::cx_mat>(n_bs, n_bs) : R;
+                for (arma::uword u = 0; u < K; ++u)
+                    Z += H[u] * H[u].t() / double(H[u].n_cols);
+                if (pl.receiver == 1) // MRC: the range of G_u, F_u = U_r^H with G_u = U_r S V_r^H
+                    for (arma::uword u = 0; u < K; ++u)
+                    {
+                        arma::cx_mat V;
+                        const arma::vec l = qd_cap_eig(qd_cap_herm(H[u].t() * H[u]), &V);
+                        const arma::uvec keep = arma::find(l > 1e-12 * arma::accu(arma::abs(l)));
+                        arma::cx_mat U = H[u] * V.cols(keep);
+                        for (arma::uword i = 0; i < keep.n_elem; ++i)
+                            U.col(i) /= std::sqrt(l[keep[i]]);
+                        F[u] = U.t();
+                    }
+                else // ZF: the rows of (Gn^H Gn)^-1 Gn^H, Gn the stacked channels with columns of unit norm
+                {
+                    arma::cx_mat Gn;
+                    for (const auto &x : H)
+                        Gn = arma::join_rows(Gn, x);
+                    const arma::uword n_s = Gn.n_cols;
+                    if (n_s > n_bs || !Gn.is_finite())
+                        return done();
+                    for (arma::uword i = 0; i < n_s; ++i)
+                    {
+                        const double n = arma::norm(Gn.col(i));
+                        if (n > 0.0)
+                            Gn.col(i) /= n;
+                    }
+                    arma::cx_mat A = qd_cap_herm(Gn.t() * Gn), P = Gn.t();
+                    if (!(qd_cap_eig(A).min() > 1e-12 * double(n_s)) || std::isnan(qd_cap_chol(A)))
+                        return done();
+                    qd_cap_solve(A, P);
+                    qd_cap_solve_h(A, P);
+                    arma::uword i = 0;
+                    for (arma::uword u = 0; u < K; ++u)
+                        F[u] = P.rows(i, i + H[u].n_cols - 1), i += H[u].n_cols;
+                }
+                for (arma::uword u = 0; u < K; ++u)
+                {
+                    if (F[u].is_empty()) // Zero channel within rounding
+                    {
+                        r[u] = 0.0;
+                        continue;
+                    }
+                    arma::cx_mat A = qd_cap_herm(F[u] * Z * F[u].t());
+                    arma::cx_mat B = qd_cap_herm(F[u] * (Z - H[u] * H[u].t() / double(H[u].n_cols)) * F[u].t());
+                    r[u] = qd_cap_chol(A) - qd_cap_chol(B);
+                }
+            }
+            done();
+        };
+
         // Rate of one group at one carrier; each served Rx node alone in the single-link modes
         auto run = [&](arma::uword g, arma::uword k)
         {
+            if (pl.uplink)
+                return run_ul(g, k);
             if (pl.dpc)
                 return run_dpc(g, k);
             if (pl.linear != 0)
@@ -836,12 +1163,13 @@ namespace
         const long long n_task = (long long)(n_k * pl.groups.size());
         bool error = false;
         std::string msg;
-        if (!steer.empty()) // Pass 1 of "steered": all groups, before any interference is evaluated
+        if (!steer.empty() || !ul_steer.empty()) // Pass 1 of "steered": all groups, before any interference is evaluated
         {
 #pragma omp parallel for schedule(dynamic) if (ops > 1.0e4 && n_task > 1)
             for (long long t = 0; t < n_task; ++t)
             {
-                OMP_SAFE_CALL(error, msg, run_steer((arma::uword)t / n_k, (arma::uword)t % n_k));
+                const arma::uword g = (arma::uword)t / n_k, k = (arma::uword)t % n_k;
+                OMP_SAFE_CALL(error, msg, pl.uplink ? run_ul_steer(g, k) : run_steer(g, k));
             }
             if (error)
                 throw std::runtime_error(msg);
@@ -862,16 +1190,17 @@ SECTION!*/
 
 /*!MD
 # calc_capacity
-Calculate the capacity or rate of each served Rx node of a downlink per carrier and snapshot
+Calculate the capacity or rate of each served UT in the downlink or uplink per carrier and snapshot
 
-- For each Rx node (a UT) that a Tx node serves, the function computes how many bit/s/Hz the MIMO downlink can carry
-  at each carrier and snapshot.
-- It takes downlink channels with their index, as the channel functions return them, or frequency responses, e.g.
-  measured ones.
-- The index names the serving Tx node of each Rx node. The channels of the other Tx nodes to that Rx node at the same
-  frequency are interference.
-- The single-link modes (equal power, water-filling) give each Rx node the capacity of its own link. The multi-user
-  modes (DPC, linear precoders) serve the Rx nodes of one Tx node at one frequency together, as a group.
+- Achievable spectral efficiency in bit/s/Hz of each served link of a multi-cell MIMO system, per carrier and
+  snapshot, in the downlink (broadcast channel) or the uplink (multiple-access channel).
+- Single-user schemes evaluate each link alone, with equal power on the transmit antennas or water-filling over the
+  eigenmodes of the channel (Telatar 1999).
+- Multi-user schemes serve the users of a cell jointly: in the downlink by dirty-paper coding (the sum capacity) or by
+  linear precoding (MRT, ZF, RZF), in the uplink by linear receivers (MRC, ZF, MMSE), MMSE with successive
+  interference cancellation, or at the sum capacity of the multiple-access channel.
+- Co-channel interference from the other cells is treated as Gaussian noise; the transmitters and receivers can take
+  its spatial structure into account.
 - The mean over the carriers and snapshots is the ergodic capacity; a percentile is an outage capacity.
 
 ## Declarations:
@@ -884,7 +1213,7 @@ arma::Cube<dtype> quadriga_lib::calc_capacity(
     const arma::umat &chan_ind = {},
     const double_list &snr_dB = {},
     const double_list &tx_power_dBm = {},
-    double noise_figure_dB = 9.0);
+    const double_list &noise_figure_dB = {});
 
 arma::Cube<dtype> quadriga_lib::calc_capacity(
     const std::vector<std::vector<arma::Cube<std::complex<dtype>>>> &hmat,
@@ -893,14 +1222,14 @@ arma::Cube<dtype> quadriga_lib::calc_capacity(
     const arma::umat &chan_ind = {},
     const double_list &snr_dB = {},
     const double_list &tx_power_dBm = {},
-    double noise_figure_dB = 9.0);
+    const double_list &noise_figure_dB = {});
 ```
 
 ## Inputs:
-- **`chan`** — Downlink channels (Rx = UT), see [[channel]], as all channel functions return them without `"uplink"`;
-  the channels of one Tx node have the same number of Tx antennas, those of one Rx node the same number of Rx
-  antennas, all the same number of snapshots. Uplink channels give wrong rates; reverse them with [[channel_reverse]]
-  first; `[n_channel]`
+- **`chan`** — Channels, see [[channel]], `[n_channel]`: downlink channels (Rx = UT) as all channel functions return
+  them or, with `"uplink"`, uplink channels (Rx = BS) as they return them with `"uplink"`; with `"reverse"`, those of
+  the other direction. The channels of one BS have the same number of BS antennas, those of one UT the same number of
+  UT antennas, all the same number of snapshots
 - **`hmat`** — Frequency responses instead of `chan`, e.g. from [[freq_response]]; `[n_channel][n_snap]` cubes
   `[n_rx, n_tx, n_carrier]`, sizes as for `chan`, all with the same `n_carrier`
 - **`pilot_grid`** — Subcarrier positions relative to the bandwidth, finite: 0 = carrier, 1 = carrier + `bandwidth`,
@@ -908,122 +1237,195 @@ arma::Cube<dtype> quadriga_lib::calc_capacity(
 - **`bandwidth`** — Bandwidth in [Hz]: the span of `pilot_grid` (as in [[freq_response]]) and, with `tx_power_dBm`,
   the noise bandwidth, which must then be > 0. In the `hmat` form, only the noise bandwidth, so it is used only with
   `tx_power_dBm`.
-- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); at most one mode flag;
-  default: none (equal power):
-  - `"waterfill"`: water-filling over the eigenmodes of the channel
-  - `"dpc"`: dirty-paper coding (DPC), the sum capacity of each group of Rx nodes, shared by them
-  - `"mrt"`: linear precoding of each group by maximum ratio transmission; each Rx node gets the rate of its own
-    streams
-  - `"zf"`: linear precoding of each group by zero forcing; NaN where the group cannot be zero-forced (Notes)
-  - `"rzf"`: linear precoding of each group by regularized zero forcing
-  - `"blind"`: the Tx node does not know the interference and water-fills or runs DPC as without it; the rate counts
-    the interference as noise. No effect with equal power and the linear precoders
-  - `"steered"`: in the multi-user modes, interfering Tx nodes transmit with the covariance of their own group (DPC
-    computed without interference, or the precoder) instead of equal power on all antennas; no effect in the other
-    modes
-  - `"normalize"`: fixed SNR per snapshot (Notes), so that only the spatial structure counts, e.g. to compare
-    antenna setups (Wallace et al. 2003); not with `tx_power_dBm`
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)), in any combination, except
+  that at most one scheme flag (`"waterfill"` to `"mac"` below) can be given; omitted: the downlink, each UT served
+  alone with equal power on the BS antennas:
+  - `"uplink"`: the uplink, the UTs transmit to their BS (Notes); without a scheme flag, each UT alone with equal
+    power on its antennas. Not with the downlink-only schemes `"dpc"`, `"mrt"` and `"rzf"`
+  - `"reverse"`: transposes each channel before use (reciprocity), so that downlink channels give the uplink and
+    uplink channels the downlink; with all flags
+  - `"normalize"`: fixed SNR per snapshot (Notes), so that only the spatial structure counts, e.g. to compare antenna
+    setups (Wallace et al. 2003); with all flags, not with `tx_power_dBm`
+  - `"waterfill"`: both directions; each UT alone, with water-filling over the eigenmodes of its channel; `"blind"`
+    applies, `"steered"` in the uplink
+  - `"dpc"`: downlink only; dirty-paper coding (DPC), the sum capacity of each group, shared by its UTs; `"blind"` and
+    `"steered"` apply
+  - `"mrt"`, `"rzf"`: downlink only; linear precoding of each group by maximum ratio transmission or regularized zero
+    forcing, each UT gets the rate of its own streams; `"steered"` applies
+  - `"zf"`: both directions; zero-forcing precoder (downlink) or receiver (uplink) of each group; NaN where the group
+    cannot be zero-forced (Notes); `"steered"` applies in the downlink
+  - `"mrc"`, `"mmse"`: uplink only; linear receiver of each group by maximum ratio combining or minimum mean square
+    error, equal power on the UT antennas
+  - `"sic"`: uplink only; MMSE receiver with successive interference cancellation, equal power on the UT antennas
+  - `"mac"`: uplink only; sum capacity of the multiple-access channel (MAC), SIC with the optimal UT covariances;
+    `"blind"` and `"steered"` apply
+  - `"blind"`: the transmitters do not know the interference; they water-fill or run DPC as without it, and the rate
+    counts the interference as noise. Effect with `"waterfill"`, `"dpc"` and `"mac"`, none with the other schemes
+  - `"steered"`: interferers transmit with the covariance of their own scheme instead of equal power on all antennas
+    (Notes). Effect with `"dpc"`, `"mrt"`, `"zf"` and `"rzf"` in the downlink and with `"waterfill"` and `"mac"` in
+    the uplink, none with the others
 - **`chan_ind`** *(optional)* — Index of each channel, 0-based, `[5, n_channel]`, as [[get_channels_tr38901]],
   [[get_channels_from_rays]] and [[get_channels_layout]] return it: Tx node, Rx node, frequency, link (unused),
-  serving Tx node of the Rx node. The serving Tx node of an Rx node needs a channel to it at each of its frequencies.
-  Omitted: one Tx node serves all channels, each channel to an Rx node of its own, without interference; in the
-  multi-user modes they form one group
-- **`snr_dB`** *(optional)* — Fixed SNR per Rx antenna in dB, one value, not NaN or +Inf, on the channels as given
-  (Notes); -Inf gives the rate 0; omitted: 10 dB, unless `tx_power_dBm` is given
-- **`tx_power_dBm`** *(optional)* — Total Tx power in dBm for the actual SNR, one value for all Tx nodes or one per Tx
-  node (at least the largest Tx node in `chan_ind` + 1 values), not NaN or +Inf; -Inf switches a node off; omitted:
-  fixed SNR
-- **`noise_figure_dB`** *(optional)* — Noise figure of all Rx in dB, finite; used with `tx_power_dBm`
+  serving Tx node of the Rx node; the Tx node is the BS and the Rx node the UT, also with `"uplink"`. The serving Tx
+  node of an Rx node needs a channel to it at each of its frequencies. Omitted: one Tx node serves all channels, each
+  channel to an Rx node of its own, without interference; in the multi-user schemes they form one group
+- **`snr_dB`** *(optional)* — Fixed SNR in dB, one value for all transmitters: the total Tx power over the noise power
+  per Rx antenna, before the channel. The channel coefficients scale it, so it is the SNR at the receiver only for
+  channels with unit mean power (Notes). Not NaN or +Inf; -Inf gives the rate 0; omitted: 10 dB, unless `tx_power_dBm`
+  is given
+- **`tx_power_dBm`** *(optional)* — Total Tx power in dBm for the actual SNR, of each BS or, with `"uplink"`, of each
+  UT: one value for all, or one value per node, indexed by its number in `chan_ind` (row 0 for the BSs, row 1 for the
+  UTs), so at least the largest number + 1 values; not NaN or +Inf; -Inf switches a node off; omitted: fixed SNR
+- **`noise_figure_dB`** *(optional)* — Noise figure of all Rx in dB, one value, finite; used with `tx_power_dBm`;
+  omitted: 9 dB (UT) or, with `"uplink"`, 5 dB (BS), the FR1 values of TR 38.901 Table 7.9.6.1-1
 
 ## Returns:
 - Rate in bit/s/Hz, `[n_carrier, n_snap, n_serving]`: one slice per serving channel (the columns of `chan_ind` with
-  the Tx node equal to the serving Tx node), in the order of the channels; in the multi-user modes the rate of the Rx
+  the Tx node equal to the serving Tx node), in the order of the channels; in the multi-user schemes the rate of the Rx
   node in its group; with `"dpc"`, without `"blind"`, its share of the group's sum capacity, 0 for an Rx node that
-  gets no power at the optimum, often a weak one
+  gets no power at the optimum, often a weak one; with `"sic"` and `"mac"`, its share of the sum rate of its group
+  (Notes)
 
 ## Notes:
-- **SNR:** $\rho$ is the total Tx power over the noise power per Rx antenna.
-  - Fixed SNR: $\rho = 10^{\mathrm{SNR}/10}$ with $\mathrm{SNR}$ = `snr_dB` for all Tx nodes, on the channels as
-    given; it is the SNR per Rx antenna for channels with $\mathrm{E}\{\lvert h \rvert^2\} = 1$, e.g. TDL channels or
-    normalized matrices; the antenna gains of CDL and `"nolinkgain"` channels add to it. Channels with link gain give
-    rates near 0 here; use `tx_power_dBm` or `"normalize"` for them
-  - With `"normalize"`, all channels of an Rx node at one frequency are divided by $\sqrt{\beta}$, with $\beta$ the
-    mean $\lvert h \rvert^2$ of its serving channel over its antenna pairs and carriers, per snapshot; $\beta = 0$
-    gives the rate 0
-  - Actual SNR: $\rho_b = 10^{(P_b - N)/10}$ for Tx node $b$ with the power $P_b$ in dBm and the noise
-    $N = -174 + 10 \log_{10} B + \mathrm{NF}$ in dBm, $B$ the bandwidth. The channels keep their link gain, so
-    channels generated with `"nolinkgain"` give wrong rates here
-- **Interference:** the other Tx nodes $b'$ transmit with equal power on their $n_{t,b'}$ antennas. With their
-  channels $G_{b'}$ to Rx node $u$, the noise and the interference there have the covariance
+- **SNR:** $\rho$ is the total Tx power over the noise power per Rx antenna; the channel coefficients add the gain of
+  the link.
+  - Fixed SNR (`snr_dB`): $\rho = 10^{\mathrm{SNR}/10}$ for all transmitters, multiplied with the channel coefficients
+    as they are. It is the SNR per Rx antenna for channels with $\mathrm{E}\{\lvert h \rvert^2\} = 1$, e.g. TDL
+    channels or normalized matrices; the antenna gains of CDL and `"nolinkgain"` channels add to it. Channels with
+    link gain give rates near 0 here; use `tx_power_dBm` or `"normalize"` for them
+  - With `"normalize"`, all channels of a UT at one frequency are divided by $\sqrt{\beta}$, with $\beta$ the mean
+    $\lvert h \rvert^2$ of its serving channel over its antenna pairs and carriers, per snapshot; $\beta = 0$ gives
+    the rate 0. In the uplink, this is power control to a fixed SNR at the BS
+  - Actual SNR (`tx_power_dBm`): $\rho_b = 10^{(P_b - N)/10}$ for the transmitter $b$ with the power $P_b$ in dBm and
+    the noise $N = -174 + 10 \log_{10} B + \mathrm{NF}$ in dBm, $B$ the bandwidth. The channels keep their link gain,
+    so channels generated with `"nolinkgain"` give wrong rates here
+- **Downlink interference:** the other BSs $b'$ at the frequency of UT $u$ transmit with equal power on their
+  $n_{t,b'}$ antennas. With their channels $\mathbf{G}_{b'}$ to UT $u$, the noise and the interference there have the
+  covariance
 
-  $$R_u = I + \sum_{b'} \frac{\rho_{b'}}{n_{t,b'}} G_{b'} G_{b'}^H$$
+  $$\mathbf{R}_u = \mathbf{I} + \sum_{b'} \frac{\rho_{b'}}{n_{t,b'}} \mathbf{G}_{b'} \mathbf{G}_{b'}^H$$
 
-  - With `"steered"`, a Tx node $b'$ that serves Rx nodes at that frequency contributes $G_{b'} P_{b'} G_{b'}^H$
-    instead, with the covariance $P_{b'}$ of its group's signal: the sum of the BC covariances $P_u$ of its users
-    (DPC, computed without the interference) or $\frac{\rho_{b'}}{S_{b'}} W_{b'} W_{b'}^H$ (linear precoders); with
-    equal power where all its Rx nodes have zero channels or its ZF cannot zero-force
+  - With `"steered"`, a BS $b'$ that serves UTs at that frequency contributes
+    $\mathbf{G}_{b'} \mathbf{P}_{b'} \mathbf{G}_{b'}^H$ instead, with the covariance $\mathbf{P}_{b'}$ of its group's
+    signal: the sum of the BC covariances $\mathbf{P}_u$ of its UTs (DPC, computed without the interference) or
+    $\frac{\rho_{b'}}{S_{b'}} \mathbf{W}_{b'} \mathbf{W}_{b'}^H$ (linear precoders); with equal power where all its
+    UTs have zero channels or its ZF cannot zero-force
 
-- **Equal power** (no mode flag), for the serving channel $H$ with $n_t$ Tx antennas and the SNR $\rho$ of the serving
-  Tx node:
+- **Equal power** (no scheme flag), for the serving channel $\mathbf{H}$ with $n_t$ Tx antennas and the SNR $\rho$ of
+  its transmitter:
 
-  $$C = \log_2 \operatorname{det} \left( I + \frac{\rho}{n_t} R_u^{-1} H H^H \right)$$
+  $$C = \log_2 \operatorname{det} \left( \mathbf{I} + \frac{\rho}{n_t} \mathbf{R}_u^{-1} \mathbf{H} \mathbf{H}^H
+  \right)$$
 
-- **Water-filling:** $C = \sum_i \log_2 (1 + p_i \lambda_i)$ over the eigenvalues $\lambda_i$ of $H^H R_u^{-1} H$,
-  with the stream powers $p_i = \max(\mu - 1/\lambda_i, 0)$ and $\sum_i p_i = \rho$. With `"blind"`, the powers and
-  the eigenvectors $V$ come from $H^H H$, and the rate is
+- **Water-filling:** $C = \sum_i \log_2 (1 + p_i \lambda_i)$ over the eigenvalues $\lambda_i$ of
+  $\mathbf{H}^H \mathbf{R}_u^{-1} \mathbf{H}$, with the stream powers $p_i = \max(\mu - 1/\lambda_i, 0)$ and
+  $\sum_i p_i = \rho$. With `"blind"`, the powers and the eigenvectors $\mathbf{V}$ come from
+  $\mathbf{H}^H \mathbf{H}$, and the rate is
 
-  $$C = \log_2 \operatorname{det}(I + R_u^{-1} H Q H^H), \quad Q = V \mathrm{diag}(p) V^H$$
+  $$C = \log_2 \operatorname{det} \left( \mathbf{I} + \mathbf{R}_u^{-1} \mathbf{H} \mathbf{Q} \mathbf{H}^H \right),
+  \quad \mathbf{Q} = \mathbf{V} \mathrm{diag}(p_i) \mathbf{V}^H$$
 
-- **DPC:** the users $u = 1 \ldots K$ of a group, numbered in the order of their channels.
-  - Sum capacity of the dual uplink (Vishwanath et al. 2003) on the whitened channels $\tilde H_u = L_u^{-1} H_u$,
-    $R_u = L_u L_u^H$, over positive semidefinite $Q_u$ with $\sum_u \operatorname{tr} Q_u = \rho$:
+- **DPC** (downlink): the UTs $u = 1 \ldots K$ of a group, numbered in the order of their channels.
+  - Sum capacity of the dual uplink (Vishwanath et al. 2003) on the whitened channels
+    $\tilde{\mathbf{H}}_u = \mathbf{L}_u^{-1} \mathbf{H}_u$, $\mathbf{R}_u = \mathbf{L}_u \mathbf{L}_u^H$, over
+    positive semidefinite $\mathbf{Q}_u$ with $\sum_u \operatorname{tr} \mathbf{Q}_u = \rho$:
 
-    $$C = \max \log_2 \operatorname{det} \left( I + \sum_u \tilde H_u^H Q_u \tilde H_u \right)$$
+    $$C = \max \log_2 \operatorname{det} \left( \mathbf{I} + \sum_u \tilde{\mathbf{H}}_u^H \mathbf{Q}_u
+    \tilde{\mathbf{H}}_u \right)$$
 
-  - Shares: user $u$ gets its rate when the first user is encoded first; the shares add up to $C$:
+  - Shares: UT $u$ gets its rate when the first UT is encoded first; the shares add up to $C$:
 
-    $$C_u = \log_2 \operatorname{det} \left( I + \sum_{l \le u} \tilde H_l^H Q_l \tilde H_l \right) -
-    \log_2 \operatorname{det} \left( I + \sum_{l < u} \tilde H_l^H Q_l \tilde H_l \right)$$
+    $$C_u = \log_2 \operatorname{det} \left( \mathbf{I} + \sum_{l \le u} \tilde{\mathbf{H}}_l^H \mathbf{Q}_l
+    \tilde{\mathbf{H}}_l \right) -
+    \log_2 \operatorname{det} \left( \mathbf{I} + \sum_{l < u} \tilde{\mathbf{H}}_l^H \mathbf{Q}_l
+    \tilde{\mathbf{H}}_l \right)$$
 
   - Iteration: sum-power iterative water-filling (Jindal et al. 2005) until the duality gap, a bound on how far $C$ is
     below the maximum, is at most $10^{-5} C + 10^{-9}$, or 300 iterations, after which the gap can be larger. The gap
     bounds $C$ only: the shares and, with `"blind"` or `"steered"`, the rates can deviate more, most at high SNR and
     in groups with nearly parallel channels
-  - With `"blind"`, the iteration runs on $H_u$; the Tx node sends the BC covariances $P_u$ that give these shares
-    without interference, and user $u$ gets
+  - With `"blind"`, the iteration runs on $\mathbf{H}_u$; the BS sends the BC covariances $\mathbf{P}_u$ that give
+    these shares without interference, and UT $u$ gets
 
-    $$C_u = \log_2 \operatorname{det} \left( I + \left( R_u + \sum_{l > u} H_u P_l H_u^H \right)^{-1}
-    H_u P_u H_u^H \right)$$
+    $$C_u = \log_2 \operatorname{det} \left( \mathbf{I} + \left( \mathbf{R}_u + \sum_{l > u} \mathbf{H}_u \mathbf{P}_l
+    \mathbf{H}_u^H \right)^{-1}
+    \mathbf{H}_u \mathbf{P}_u \mathbf{H}_u^H \right)$$
 
-- **Linear precoders:** the $S = \sum_u n_{r,u}$ Rx antennas of a group are its streams. With the channels $H_u$ of
-  its users stacked to $H$ `[S, n_t]` and the SNR $\rho$ of its Tx node, the precoders are
+- **Linear precoders** (downlink): the $S = \sum_u n_{r,u}$ Rx antennas of a group are its streams. With the channels
+  $\mathbf{H}_u$ of its UTs stacked to $\mathbf{H}$ `[S, n_t]` and the SNR $\rho$ of its BS, the precoders are
 
-  $$W_\mathrm{MRT} = H^H, \quad W_\mathrm{ZF} = H^H \left( H H^H \right)^{-1}, \quad
-  W_\mathrm{RZF} = H^H \left( H H^H + \frac{S}{\rho} I \right)^{-1}$$
+  $$\mathbf{W}_\mathrm{MRT} = \mathbf{H}^H, \quad \mathbf{W}_\mathrm{ZF} = \mathbf{H}^H \left( \mathbf{H} \mathbf{H}^H
+  \right)^{-1}, \quad
+  \mathbf{W}_\mathrm{RZF} = \mathbf{H}^H \left( \mathbf{H} \mathbf{H}^H + \frac{S}{\rho} \mathbf{I} \right)^{-1}$$
 
-  - Each column of $W$ is scaled to unit norm and gets the power $\rho/S$ (with MRT and RZF, a zero column from an Rx
-    antenna with a zero channel gets none). User $u$ decodes its streams $W_u$ jointly, with the streams $W_{\bar u}$
-    of the other users as interference:
+  - Each column of $\mathbf{W}$ is scaled to unit norm and gets the power $\rho/S$ (with MRT and RZF, a zero column
+    from an Rx antenna with a zero channel gets none). UT $u$ decodes its streams $\mathbf{W}_u$ jointly, with the
+    streams $\mathbf{W}_{\bar u}$ of the other UTs as interference:
 
-    $$C_u = \log_2 \operatorname{det} \left( I + \frac{\rho}{S} \left( R_u + \frac{\rho}{S} H_u W_{\bar u}
-    W_{\bar u}^H H_u^H \right)^{-1} H_u W_u W_u^H H_u^H \right)$$
+    $$C_u = \log_2 \operatorname{det} \left( \mathbf{I} + \frac{\rho}{S} \left( \mathbf{R}_u + \frac{\rho}{S}
+    \mathbf{H}_u \mathbf{W}_{\bar u}
+    \mathbf{W}_{\bar u}^H \mathbf{H}_u^H \right)^{-1} \mathbf{H}_u \mathbf{W}_u \mathbf{W}_u^H \mathbf{H}_u^H
+    \right)$$
 
-  - ZF needs $S \le n_t$ and linearly independent rows of $H$ (with the rows scaled to unit norm, the smallest
-    eigenvalue of $H H^H$ above $10^{-12} S$); otherwise the slices of the group are NaN at that carrier, also where
-    an Rx antenna has a zero channel. RZF is NaN where nearly parallel channels at an SNR above about 90 dB, with the
-    array gain, make the matrix it inverts too ill-conditioned
-  - RZF also suppresses the interference between the streams of one Rx node, which decodes them jointly anyway; with
-    several Rx antennas per node, MRT can therefore give more at a low SNR
-  - An Rx node whose serving channel is zero at a carrier is left out there and gets the rate 0
+  - ZF needs $S \le n_t$ and linearly independent rows of $\mathbf{H}$ (with the rows scaled to unit norm, the
+    smallest eigenvalue of $\mathbf{H} \mathbf{H}^H$ above $10^{-12} S$); otherwise the slices of the group are NaN at
+    that carrier, also where an Rx antenna has a zero channel. RZF is NaN where nearly parallel channels at an SNR
+    above about 90 dB, with the array gain, make the matrix it inverts too ill-conditioned
+  - RZF also suppresses the interference between the streams of one UT, which decodes them jointly anyway; with
+    several Rx antennas per UT, MRT can therefore give more at a low SNR
+  - A UT whose serving channel is zero at a carrier is left out there and gets the rate 0
 
+- **Uplink** (`"uplink"`): UT $u$ sends with the SNR $\rho_u$ over its channel $\mathbf{G}_u$ `[n_bs, n_t,u]` to its
+  BS.
+  - The UTs $u'$ of the other BSs at that frequency interfere at the BS with equal power on their antennas:
+
+    $$\mathbf{R} = \mathbf{I} + \sum_{u'} w_{u'} \frac{\rho_{u'}}{n_{t,u'}} \mathbf{G}_{u'} \mathbf{G}_{u'}^H$$
+
+    with $w_{u'} = 1$ in the multi-user schemes, where all UTs send at once, and $w_{u'} = 1/K$ in the single-user
+    schemes, where the $K$ UTs of each BS take turns: the mean interference, which gives slightly lower rates than the
+    mean over the turns. With `"steered"`, water-filling UTs send their own covariance instead, computed without
+    interference: with `"waterfill"` that of their own link, with `"mac"` that of their group
+  - Equal power and water-filling: as in the downlink with $\mathbf{H} = \mathbf{G}_u$ and $\mathbf{R}_u = \mathbf{R}$
+  - Multi-user schemes: the UTs of a group send at once with $\mathbf{Q}_u = \frac{\rho_u}{n_{t,u}} \mathbf{I}$ or,
+    with `"mac"`, the water-filled $\mathbf{Q}_u$. With
+    $\mathbf{Z}_u = \mathbf{R} + \sum_{l \ne u} \mathbf{G}_l \mathbf{Q}_l \mathbf{G}_l^H$, MMSE gives
+
+    $$C_u = \log_2 \operatorname{det} \left( \mathbf{I} + \mathbf{Z}_u^{-1} \mathbf{G}_u \mathbf{Q}_u \mathbf{G}_u^H
+    \right)$$
+
+    MRC and ZF filter with the rows $\mathbf{F}_u$ (MRC: a basis of the range of $\mathbf{G}_u$; ZF: the rows of UT
+    $u$ in $(\mathbf{G}^H \mathbf{G})^{-1} \mathbf{G}^H$, $\mathbf{G}$ the stacked channels), and the BS decodes the
+    streams of UT $u$ jointly:
+
+    $$C_u = \log_2 \operatorname{det} \left( \mathbf{F}_u (\mathbf{Z}_u + \mathbf{G}_u \mathbf{Q}_u \mathbf{G}_u^H)
+    \mathbf{F}_u^H \right) -
+    \log_2 \operatorname{det} \left( \mathbf{F}_u \mathbf{Z}_u \mathbf{F}_u^H \right)$$
+
+    ZF needs $\sum_u n_{t,u} \le n_{bs}$ and linearly independent columns of $\mathbf{G}$; otherwise NaN, as in the
+    downlink
+  - SIC and MAC decode the UTs of a group in the reverse order of their columns in `chan_ind`, the last one first.
+    With the whitened channels $\tilde{\mathbf{G}}_u = \mathbf{L}^{-1} \mathbf{G}_u$,
+    $\mathbf{R} = \mathbf{L} \mathbf{L}^H$, the shares add up to the sum rate, as those of DPC:
+
+    $$C_u = \log_2 \operatorname{det} \left( \mathbf{I} + \sum_{l \le u} \tilde{\mathbf{G}}_l \mathbf{Q}_l
+    \tilde{\mathbf{G}}_l^H \right) -
+    \log_2 \operatorname{det} \left( \mathbf{I} + \sum_{l < u} \tilde{\mathbf{G}}_l \mathbf{Q}_l
+    \tilde{\mathbf{G}}_l^H \right)$$
+
+  - MAC: the sum capacity over positive semidefinite $\mathbf{Q}_u$ with $\operatorname{tr} \mathbf{Q}_u = \rho_u$ by
+    iterative water-filling (Yu et al. 2004), each UT in turn, until the duality gap is at most
+    $10^{-10} C + 10^{-12}$, or 300 sweeps; with `"blind"`, the UTs water-fill on $\mathbf{G}_u$ without the
+    interference
+- **`"reverse"`:** each channel matrix is transposed before use, the reciprocal channel of [[channel_reverse]]
 - **Non-finite values** in the channels are not checked; they give NaN in every rate that depends on them: in the
-  multi-user modes usually in all slices of the group, with `"steered"` also in those of the Rx nodes that its Tx node
+  multi-user schemes usually in all slices of the group, with `"steered"` also in those of the UTs that its BS
   interferes
 - **Precision:** computed in double precision; [[freq_response]] computes the frequency responses of `chan` in single
   precision
 
 ## See also:
 - [[freq_response]] (frequency response)
+- [[channel_reverse]] (reciprocal channel)
 - [[calc_eigenvalues]] (eigenvalues of the channel covariance)
 - [[get_channels_tr38901]] (channels of the TR 38.901 scenarios with their index)
 MD!*/
@@ -1036,7 +1438,7 @@ arma::Cube<dtype> quadriga_lib::calc_capacity(const std::vector<channel<dtype>> 
                                               const arma::umat &chan_ind,
                                               const double_list &snr_dB,
                                               const double_list &tx_power_dBm,
-                                              double noise_figure_dB)
+                                              const double_list &noise_figure_dB)
 {
     if (chan.empty())
         throw std::invalid_argument("Input 'chan' cannot be empty.");
@@ -1138,7 +1540,7 @@ arma::Cube<dtype> quadriga_lib::calc_capacity(const std::vector<std::vector<arma
                                               const arma::umat &chan_ind,
                                               const double_list &snr_dB,
                                               const double_list &tx_power_dBm,
-                                              double noise_figure_dB)
+                                              const double_list &noise_figure_dB)
 {
     if (hmat.empty())
         throw std::invalid_argument("Input 'hmat' cannot be empty.");
@@ -1195,19 +1597,19 @@ arma::Cube<dtype> quadriga_lib::calc_capacity(const std::vector<std::vector<arma
 template arma::Cube<float> quadriga_lib::calc_capacity(const std::vector<channel<float>> &chan, const double_list &pilot_grid,
                                                        double bandwidth, const flag_list &flags, const arma::umat &chan_ind,
                                                        const double_list &snr_dB, const double_list &tx_power_dBm,
-                                                       double noise_figure_dB);
+                                                       const double_list &noise_figure_dB);
 
 template arma::Cube<double> quadriga_lib::calc_capacity(const std::vector<channel<double>> &chan, const double_list &pilot_grid,
                                                         double bandwidth, const flag_list &flags, const arma::umat &chan_ind,
                                                         const double_list &snr_dB, const double_list &tx_power_dBm,
-                                                        double noise_figure_dB);
+                                                        const double_list &noise_figure_dB);
 
 template arma::Cube<float> quadriga_lib::calc_capacity(const std::vector<std::vector<arma::Cube<std::complex<float>>>> &hmat,
                                                        double bandwidth, const flag_list &flags, const arma::umat &chan_ind,
                                                        const double_list &snr_dB, const double_list &tx_power_dBm,
-                                                       double noise_figure_dB);
+                                                       const double_list &noise_figure_dB);
 
 template arma::Cube<double> quadriga_lib::calc_capacity(const std::vector<std::vector<arma::Cube<std::complex<double>>>> &hmat,
                                                         double bandwidth, const flag_list &flags, const arma::umat &chan_ind,
                                                         const double_list &snr_dB, const double_list &tx_power_dBm,
-                                                        double noise_figure_dB);
+                                                        const double_list &noise_figure_dB);
