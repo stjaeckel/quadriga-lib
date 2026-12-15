@@ -59,8 +59,11 @@ std::vector<channel<double>> quadriga_lib::get_channels_ieee_indoor(
 - **`n_sta`** *(optional)* — STAs placed at each AP (Notes), after those of `sta_pos`; 0 = only those of `sta_pos`
 - **`seed`** *(optional)* — Seed of the random numbers; the same seed gives the same channels on all platforms;
   -1 = the system random device
-- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)), see **Flags** under Notes;
-  default: none
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
+  - `"all"`: the channels to all APs, not only to the serving AP
+  - `"uplink"`: the uplink, with the STA as Tx (Notes)
+  - `"los"`, `"nlos"`: all links LOS (also beyond the breakpoint and on other floors) or NLOS; not both
+  - `"nolinkgain"`: the channels without path loss, floor and wall loss and shadow fading; `gain_dB` keeps them
 - **`tap_spacing`** *(optional)* — Tap spacing in s, 10 ns divided by a power of 2; below 10 ns, the taps are
   interpolated (TGac)
 - **`n_subpath`** *(optional)* — Sub-paths per tap, >= 1
@@ -155,16 +158,6 @@ auto c4 = quadriga_lib::get_channels_ieee_indoor(ap, sta, "D", 5.0e9, 0, 1, "nlo
 ```
 
 ## Notes:
-- **Flags** (input `flags`):
-
-  | Flag | Effect |
-  | --- | --- |
-  | all | Returns the channels to all APs, not only to the serving AP. |
-  | uplink | Returns the uplink, with the STA as Tx (Notes). |
-  | los | Sets all links to LOS, also beyond the breakpoint and on other floors. |
-  | nlos | Sets all links to NLOS; not together with `"los"`. |
-  | nolinkgain | Leaves path loss, floor and wall loss and shadow fading out of the channels; `gain_dB` keeps them. |
-
 - **Model defaults** (TGn Tables I and II; below 1 GHz both shadow fading values are 1 dB lower, TGah); XPR NLOS
   3 dB, XPR LOS 10 dB, LOS shadow fading 3 dB for all models:
 
@@ -206,7 +199,8 @@ auto c4 = quadriga_lib::get_channels_ieee_indoor(ap, sta, "D", 5.0e9, 0, 1, "nlo
   - models D and E modulate three taps with the fluorescent light, also in a single snapshot (at a random phase);
     model F adds a vehicle reflection to one tap: 14 % of its power at 40 km/h (TGn eq. (24) at 1.2 km/h
     environment speed; with 2 or more sub-paths per tap)
-- **Several APs**: each link has its own random draws, so it gets the same channel with or without `"all"`; the NLOS offsets of a STA apply to all its links
+- **Several APs**: each link has its own random draws, so it gets the same channel with or without `"all"`; the NLOS
+  offsets of a STA apply to all its links
 - **Uplink**: the transposed downlink (reciprocal channel, the same Doppler shift):
   - the two ends are swapped in all members and the name
   - `chan_ind` and `gain_dB` keep the downlink meaning
