@@ -283,8 +283,8 @@ class TestGetChannelsMultifreq(unittest.TestCase):
             ant, ant, tx_pos, ori, rx_pos, ori, fbs, lbs, pg_mat, pl_vec, M_multi, fi, fo, flags=["absolute"]))
 
         self.assertEqual(cr.shape[3], 1)  # single freq_new
-        npt.assert_allclose(cr[:, :, :, 0], cr_ref, atol=1e-10, rtol=0)
-        npt.assert_allclose(ci[:, :, :, 0], ci_ref, atol=1e-10, rtol=0)
+        npt.assert_allclose(cr[:, :, :, 0], cr_ref, atol=1e-6, rtol=0)
+        npt.assert_allclose(ci[:, :, :, 0], ci_ref, atol=1e-6, rtol=0)
         npt.assert_allclose(dl[:, :, :, 0], dl_ref, atol=1e-14, rtol=0)
 
     # ---- Delay calculation with custom propagation speed ----

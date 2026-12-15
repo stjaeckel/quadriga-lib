@@ -86,7 +86,7 @@ class test_case(unittest.TestCase):
         npt.assert_array_equal(active_path_out, [True, True, True, True])
         # Path pair (i_1, i_2) at index i_1 * n_path_2 + i_2; first codebook entry uses element 0 only
         g = np.sqrt(np.outer([0.2, 0.1], [0.5, 0.3])).ravel()
-        npt.assert_allclose(coeff.ravel(), g, atol=1e-14, rtol=0)
+        npt.assert_allclose(coeff.ravel(), g, atol=1e-6, rtol=0)
         d1 = np.array([20.0, np.sqrt(200.0) + np.sqrt(600.0)])
         d2 = np.array([20.0, np.sqrt(800.0) + 20.0])
         npt.assert_allclose(delay.ravel() * C0, np.add.outer(d1, d2).ravel(), atol=1e-9, rtol=0)

@@ -45,8 +45,8 @@ Interpolate the polarimetric field pattern of an antenna array at given azimuth 
   positions of the selected elements
 - **`freq_new`** — Target frequencies in Hz, positive and finite; selects the multi-frequency mode; ascending or
   descending order is fastest; `[n_freq]`; default: the center frequencies of the entries in order
-- **`use_kernel`** — Kernel: 0 = auto, 1 = GENERIC, 2 = AVX2 (error if unavailable or if the pattern has more than
-  $2^{31} - 1$ samples); other values raise an error; default: 0
+- **`use_kernel`** — Kernel: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2 (error if unavailable or if the
+  pattern has more than $2^{30} - 1$ samples); other values raise an error; default: 0
 
 ## Outputs:
 - **`V`** — Complex e-theta (vertical) field; `[n_out, n_ang]`, multi-frequency mode `[n_out, n_ang, n_freq]`
@@ -74,7 +74,7 @@ Interpolate the polarimetric field pattern of an antenna array at given azimuth 
 - **Kernels**: GENERIC computes in double precision; AVX2 in single precision, with angle errors of up to about 2e-6
   rad, near a pole of the local frame about 2e-7 / d rad at a distance d (in rad). The field error follows from the
   angle error and the slope of the pattern: about 2e-6 of the peak for smooth patterns, up to 2e-4 within 1e-3 rad of
-  a pole. Auto selects GENERIC
+  a pole
 
 ## See also:
 - [[apply_port_weights]] (patterns per port instead of per element)

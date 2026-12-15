@@ -303,12 +303,12 @@ TEST_CASE("Gains - Phase matches get_channels_spherical, EM mode")
             arma::cx_cube cxA, cxB;
             arma::cube dlA, dlB;
 
-            // A: phase supplied by the generator
+            // A: phase supplied by the generator (GENERIC kernel: the same arithmetic in A, B and C)
             quadriga_lib::get_channels_spherical<double>(tx_ant, rx_ant,
                                                          {cs.T(0), cs.T(1), cs.T(2)}, {0.0, 0.0, 0.0},
                                                          {cs.R(0), cs.R(1), cs.R(2)}, {0.0, 0.0, 0.0},
                                                          fbs, lbs, pg, plen, M_plain,
-                                                         cxA, dlA, freq, {});
+                                                         cxA, dlA, freq, {}, {}, nullptr, nullptr, nullptr, nullptr, 1);
             const arma::cube crA = arma::real(cxA), ciA = arma::imag(cxA);
 
             // B: phase already in M, generator phase disabled
@@ -316,7 +316,7 @@ TEST_CASE("Gains - Phase matches get_channels_spherical, EM mode")
                                                          {cs.T(0), cs.T(1), cs.T(2)}, {0.0, 0.0, 0.0},
                                                          {cs.R(0), cs.R(1), cs.R(2)}, {0.0, 0.0, 0.0},
                                                          fbs, lbs, pg, plen, M_phase,
-                                                         cxB, dlB, 0.0, {});
+                                                         cxB, dlB, 0.0, {}, {}, nullptr, nullptr, nullptr, nullptr, 1);
             const arma::cube crB = arma::real(cxB), ciB = arma::imag(cxB);
 
             REQUIRE(crA.n_elem == crB.n_elem);
@@ -331,7 +331,7 @@ TEST_CASE("Gains - Phase matches get_channels_spherical, EM mode")
                                                          {cs.T(0), cs.T(1), cs.T(2)}, {0.0, 0.0, 0.0},
                                                          {cs.R(0), cs.R(1), cs.R(2)}, {0.0, 0.0, 0.0},
                                                          fbs, lbs, pg, plen, M_plain,
-                                                         cxC, dlC, 0.0, {});
+                                                         cxC, dlC, 0.0, {}, {}, nullptr, nullptr, nullptr, nullptr, 1);
             const arma::cube crC = arma::real(cxC), ciC = arma::imag(cxC);
             CHECK(arma::abs(ciA - ciC).max() > 1e-6);
 

@@ -47,7 +47,7 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation at
   - `'absolute'`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it
   - `'losfirst'`: put the LOS path into an added slot 1, with zero power if there is none
 - **`propagation_speed`** — Wave speed in m/s, > 0; default: 299792458
-- **`use_kernel`** — Kernel of the antenna interpolation: 0 = auto (GENERIC in this version), 1 = GENERIC, 2 = AVX2
+- **`use_kernel`** — Kernel of the antenna interpolation: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2
   (single-precision arithmetic; error if unavailable); default: 0
 
 ## Outputs:

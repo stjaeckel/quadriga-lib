@@ -161,9 +161,9 @@ class test_case(unittest.TestCase):
         self.assertEqual(len(c2), 6)
         for c in range(6):
             p = [np.sum(np.abs(x[c]["coeff"][0]) ** 2) for x in (c0, c1, c2)]
-            npt.assert_allclose(10 * np.log10(p[1] / p[0]), -(7.8 if c < 3 else 3.3), rtol=0, atol=1e-9)
-            npt.assert_allclose(10 * np.log10(p[2] / p[0]), -7.8, rtol=0, atol=1e-9)
-        npt.assert_allclose(g1, g0 - 7.8, rtol=0, atol=1e-9)
+            npt.assert_allclose(10 * np.log10(p[1] / p[0]), -(7.8 if c < 3 else 3.3), rtol=0, atol=2e-5)
+            npt.assert_allclose(10 * np.log10(p[2] / p[0]), -7.8, rtol=0, atol=2e-5)
+        npt.assert_allclose(g1, g0 - 7.8, rtol=0, atol=2e-5)
         ref = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", fc, **kw)[0]
         for bs, ut_a in (([self.bs], (self.ut,)), ([self.bs, self.bs], [self.ut, self.ut])):
             ch = quadriga_lib.channel.tr38901(bs, ut_a, "UMa", fc, **kw)[0]

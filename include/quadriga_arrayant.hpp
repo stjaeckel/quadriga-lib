@@ -208,7 +208,7 @@ namespace quadriga_lib
 
     // Interpolate the polarimetric field pattern of the elements at given azimuth and elevation angles
     // - Angles [1, n_ang]: the same for all outputs (planar wave); [n_out, n_ang]: one angle per output (spherical wave)
-    // - Kernel GENERIC computes in the precision of dtype, AVX2 in single precision also for double; auto selects GENERIC
+    // - Kernel GENERIC computes in the precision of dtype, AVX2 in single precision also for double; auto selects AVX2 if available
     template <typename dtype>
     void interpolate_pattern(
         const arrayant<dtype> &ant,                                 // Arrayant with n_elements elements

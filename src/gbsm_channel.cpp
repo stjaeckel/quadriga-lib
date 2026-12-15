@@ -930,7 +930,7 @@ quadriga_lib::channel<double> qd_gbsm_channel(const quadriga_lib::arrayant<doubl
             arma::cube de;
             const arma::cx_mat Ge = Gt.empty() ? arma::cx_mat() : arma::cx_mat(Gt.cols(nf_ix));
             get_channels_spherical<double>(tx_array, rx_array, nf_T, To, nf_R, Ro, nf_sc, nf_sc, nf_g, nf_L, nf_M, ce, de, fc,
-                                           abs_flags, Ge, nullptr, nullptr, nullptr, nullptr, 1);
+                                           abs_flags, Ge);
             for (arma::uword j = 0; j < nf_ix.n_elem; ++j)
                 u_c[t].slice(nf_ix(j)) = ce.slice(j), u_dl[t].slice(nf_ix(j)) = de.slice(j);
         };
@@ -1013,7 +1013,7 @@ quadriga_lib::channel<double> qd_gbsm_channel(const quadriga_lib::arrayant<doubl
             const arma::vec g = (n_kept > 0) ? arma::vec(pg.col(0)) : arma::vec();
             const arma::vec To = c.tx_orientation.col(t), Ro = c.rx_orientation.col(t);
             get_channels_spherical<double>(tx_array, rx_array, T, To, R, Ro, fbs, lbs, g, pl, M, cc, dl, fc,
-                                           abs_flags, tx_gain(To), nullptr, nullptr, nullptr, nullptr, 1);
+                                           abs_flags, tx_gain(To));
             if (with_gr)
                 gr_pos.col(t) = fbs.col(i_gr(0));
         }

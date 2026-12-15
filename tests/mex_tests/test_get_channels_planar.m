@@ -34,7 +34,7 @@ assertElementsAlmostEqual( dn, d0, 'absolute', 1e-18 );
 
 amp = abs(coeff).^2;
 assertElementsAlmostEqual( amp(:,:,1), [1,4;4,16], 'absolute', 1e-13 );
-assertElementsAlmostEqual( amp(:,:,2), [0.25,1;1,4], 'absolute', 1e-13 );
+assertElementsAlmostEqual( amp(:,:,2), [0.25,1;1,4], 'absolute', 1e-5 );
 
 C = 299792458.0;
 d0 = 20.0;
@@ -48,7 +48,7 @@ assertElementsAlmostEqual( delay(:,:,1), [d0,d1;d1,d0]/C, 'absolute', 1e-13 );
 assertElementsAlmostEqual( delay(:,:,2), [e0,e2;e1,e3]/C, 'absolute', 1.2e-10 );
 
 Doppler = cos(aoa(2)) * cos(eoa(2));
-assertElementsAlmostEqual( rx_Doppler, [-1, Doppler], 'absolute', 1e-13 );
+assertElementsAlmostEqual( rx_Doppler, [-1, Doppler], 'absolute', 1e-5 );
 
 % Rectangular coupling: real port weights equal complex port weights with a zero imaginary part
 ant_a = ant;

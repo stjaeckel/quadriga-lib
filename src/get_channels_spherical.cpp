@@ -176,8 +176,7 @@ void quadriga_lib::get_channels_spherical(
   [[gbsm_channel]]); finite; omitted or empty: 1 (Notes); `[n_tx_elements, n_path]`; vector form: one
   matrix for all snapshots
 - **`use_kernel`** *(optional)* — Kernel of the antenna interpolation and of the coefficient computation: 0 = auto
-  (GENERIC in this version), 1 = GENERIC, 2 = AVX2 (single-precision arithmetic, also for `double`; throws if
-  unavailable)
+  (AVX2 if available), 1 = GENERIC, 2 = AVX2 (single-precision arithmetic, also for `double`; throws if unavailable)
 
 ## Outputs:
 - **`coeff`** — Channel coefficients; `[n_rx, n_tx, n_out]` with

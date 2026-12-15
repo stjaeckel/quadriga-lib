@@ -193,7 +193,7 @@ TEST_CASE("Get Channels Spherical - Ground reflection uses the image of each Tx 
         }
     CHECK(d_len < 1e-9);
     CHECK(d_ang < 1e-12);
-    CHECK(d_c < 1e-9);
+    CHECK(d_c < 1e-6);
     CHECK(d_poly < 1e-9);
 
     // A point at the specular point with a longer path is no ground reflection: the extra length goes into the FBS-LBS
@@ -1279,7 +1279,7 @@ TEST_CASE("Get Channels Spherical - Phase with center frequency")
         coeff_0, delay_0, 0.0, "absolute");
 
     // Amplitudes should match
-    CHECK(std::abs(std::abs(coeff_f.at(0, 0, 0)) - std::abs(coeff_0.at(0, 0, 0))) < 1.0e-10);
+    CHECK(std::abs(std::abs(coeff_f.at(0, 0, 0)) - std::abs(coeff_0.at(0, 0, 0))) < 1.0e-6);
 
     // Delays should match
     CHECK(std::abs(delay_f.at(0, 0, 0) - delay_0.at(0, 0, 0)) < 1.0e-14);
@@ -1796,10 +1796,10 @@ TEST_CASE("Get Channels Spherical - losfirst layout")
                                                  cc, dl, 1e9, {"absolute", "losfirst"});
     REQUIRE(cc.n_slices == 4);
     arma::vec p = arma::vectorise(arma::square(arma::abs(cc)));
-    CHECK(std::abs(p(0) - 1.0) < 1e-9);  // LOS moved to slot 0
-    CHECK(std::abs(p(1) - 0.5) < 1e-9);  // input path 0
+    CHECK(std::abs(p(0) - 1.0) < 1e-6);  // LOS moved to slot 0
+    CHECK(std::abs(p(1) - 0.5) < 1e-6);  // input path 0
     CHECK(p(2) == 0.0);                  // original slot of the LOS path: zero power
-    CHECK(std::abs(p(3) - 0.25) < 1e-9); // input path 2
+    CHECK(std::abs(p(3) - 0.25) < 1e-6); // input path 2
     CHECK(std::abs(dl(0) * C - 50.0) < 1e-6);
     CHECK(std::abs(dl(2) * C - 50.0) < 1e-6);
 
@@ -1810,9 +1810,9 @@ TEST_CASE("Get Channels Spherical - losfirst layout")
     REQUIRE(cc.n_slices == 4);
     p = arma::vectorise(arma::square(arma::abs(cc)));
     CHECK(p(0) == 0.0); // zero-power LOS path
-    CHECK(std::abs(p(1) - 0.5) < 1e-9);
-    CHECK(std::abs(p(2) - 1.0) < 1e-9);
-    CHECK(std::abs(p(3) - 0.25) < 1e-9);
+    CHECK(std::abs(p(1) - 0.5) < 1e-6);
+    CHECK(std::abs(p(2) - 1.0) < 1e-6);
+    CHECK(std::abs(p(3) - 0.25) < 1e-6);
     CHECK(std::abs(dl(0) * C - 50.0) < 1e-6);
 }
 
@@ -1965,6 +1965,34 @@ TEST_CASE("Get Channels Spherical - AVX2 with the receiver directly above the tr
         return;
     get_channels_spherical_vertical_link_check<float>();
     get_channels_spherical_vertical_link_check<double>();
+}
+
+// use_kernel = 0 runs AVX2 (interpolation and coefficients) where available, else GENERIC
+template <typename dtype>
+static void get_channels_spherical_auto_kernel_check()
+{
+    const int expected = quadriga_lib::quadriga_lib_has_AVX2() ? 2 : 1;
+    const auto tx = quadriga_lib::generate_antenna<dtype>("3GPP", 1.0, 3.5e9, {}, {2, 2});
+    const auto rx = quadriga_lib::generate_antenna<dtype>("xpol", 10.0);
+    arma::Mat<dtype> fbs = {{10, -20, 30}, {15, 25, -5}, {2, 8, 1}};
+    const arma::Col<dtype> gain = {1.0, 0.5, 0.25}, len(3, arma::fill::zeros);
+    arma::Mat<dtype> M(8, 3, arma::fill::zeros);
+    M.row(0).ones(), M.row(6).fill(dtype(-1.0));
+
+    arma::Cube<std::complex<dtype>> c0, c1;
+    arma::Cube<dtype> d0, d1;
+    quadriga_lib::get_channels_spherical<dtype>(tx, rx, {0, 0, 25}, {0, 0, 0}, {30, 20, 1.5}, {0, 0, 0}, fbs, fbs, gain, len, M,
+                                                c0, d0, 3.5e9, {}, {}, nullptr, nullptr, nullptr, nullptr, 0);
+    quadriga_lib::get_channels_spherical<dtype>(tx, rx, {0, 0, 25}, {0, 0, 0}, {30, 20, 1.5}, {0, 0, 0}, fbs, fbs, gain, len, M,
+                                                c1, d1, 3.5e9, {}, {}, nullptr, nullptr, nullptr, nullptr, expected);
+    REQUIRE(c0.n_elem == c1.n_elem);
+    CHECK(arma::abs(c0 - c1).max() == dtype(0));
+}
+
+TEST_CASE("Get Channels Spherical - auto runs AVX2 where available, else GENERIC")
+{
+    get_channels_spherical_auto_kernel_check<float>();
+    get_channels_spherical_auto_kernel_check<double>();
 }
 
 TEST_CASE("Get Channels Spherical - 0 paths with losfirst")

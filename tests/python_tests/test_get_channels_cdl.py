@@ -92,7 +92,7 @@ class test_case(unittest.TestCase):
         v = np.array([3.0, -4.0, 2.0])
         chan = quadriga_lib.channel.cdl(self.iso, self.iso, "CDL-D", 2e9, seed=3, time_grid=[2e-3, 1e-3], rx_velocity=v)
         h = np.array([c[0, 0, 0] for c in chan[0]["coeff"]])
-        npt.assert_allclose(np.abs(h), np.sqrt(P), rtol=1e-9)
+        npt.assert_allclose(np.abs(h), np.sqrt(P), rtol=1e-6)
         el = np.deg2rad(8.5)
         u = np.array([-np.cos(el), 0.0, np.sin(el)])
         k0 = 2 * np.pi * 2e9 / 299792458.0

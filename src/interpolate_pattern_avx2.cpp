@@ -664,7 +664,7 @@ void qd_interpolate_pattern_AVX2(const dtype *e_theta, const dtype *e_phi,
     // Two-level loop: outer over angles (OMP), inner over elements (AVX2, 8 elements/vector)
     if (!per_angle_rotation && !per_element_angles && n_out >= 8)
     {
-        avx2_for((long long)n_ang, n_ang >= 4 && n_ang * n_out >= 512, true, [&](long long a)
+        avx2_for((long long)n_ang, n_ang > 1 && n_ang * n_out >= 256, true, [&](long long a)
         {
             // Output base pointers for this angle's column (column-major: column a starts at offset a*n_out)
             dtype *out_v = p_v + 2 * a * n_out;
@@ -1031,7 +1031,7 @@ void qd_interpolate_pattern_AVX2(const dtype *e_theta, const dtype *e_phi,
     // Two-level loop without angle hoisting (sincos computed per vector iteration)
     else
     {
-        avx2_for((long long)n_ang, n_ang >= 4 && n_ang * n_out >= 512, true, [&](long long a)
+        avx2_for((long long)n_ang, n_ang > 1 && n_ang * n_out >= 256, true, [&](long long a)
         {
             // Output base pointers for this angle's column
             dtype *out_v = p_v + 2 * a * n_out;

@@ -86,7 +86,7 @@ class TestGetChannelsPlanar(unittest.TestCase):
         # Power = |coeff|^2
         amp = coeff_re ** 2 + coeff_im ** 2
         npt.assert_almost_equal(amp[:, :, 0], np.array([[1, 4], [4, 16]]), decimal=13)
-        npt.assert_almost_equal(amp[:, :, 1], np.array([[0.25, 1], [1, 4]]), decimal=13)
+        npt.assert_almost_equal(amp[:, :, 1], np.array([[0.25, 1], [1, 4]]), decimal=6)
 
         d0 = 20.0
         e0 = math.sqrt(9 ** 2 + 10 ** 2) + math.sqrt(9 ** 2 + 20 ** 2 + 10 ** 2)
@@ -97,7 +97,7 @@ class TestGetChannelsPlanar(unittest.TestCase):
         npt.assert_almost_equal(delay[:, :, 1], np.array([[e0, e2], [e1, e3]]) / C, decimal=10)
 
         doppler = math.cos(aoa[1]) * math.cos(eoa[1])
-        npt.assert_almost_equal(rx_Doppler, np.array([-1.0, doppler]), decimal=13)
+        npt.assert_almost_equal(rx_Doppler, np.array([-1.0, doppler]), decimal=6)
         self.assertEqual(rx_Doppler.shape, (2,))
 
     def test_center_freq_nan_is_zero(self):
@@ -211,7 +211,7 @@ class TestGetChannelsPlanar(unittest.TestCase):
             _, _, _, dop = re_im(channel.planar(
                 ant, ant, [0, 0, 0], [0, 0, 0], [100, 0, 0], [0, 0, 0], np.zeros(1), np.zeros(1), np.array([aoa_v]),
                 np.array([eoa_v]), path_gain, path_length, M, 0.0, flags=["absolute"]))
-            npt.assert_almost_equal(dop[0], math.cos(aoa_v) * math.cos(eoa_v), decimal=12)
+            npt.assert_almost_equal(dop[0], math.cos(aoa_v) * math.cos(eoa_v), decimal=6)
 
     # ---- center_freq = 0 disables phase ----
 
@@ -505,7 +505,8 @@ class test_zero_paths_fake_los(unittest.TestCase):
 
 
 class test_use_kernel(unittest.TestCase):
-    # use_kernel (before i_freq) reaches C++: 0 gives the default result, 1 agrees within single precision, 3 raises from C++
+    # use_kernel (before i_freq) reaches C++: 0 gives the default result (AVX2 where available), 1 agrees within single
+    # precision, 3 raises from C++
     def test(self):
         ang = np.array([0.1, 0.5])
         args = (xpol(), xpol(), [0, 0, 10], [0, 0, 0], [50, 0, 1.5], [0, 0, 0], ang, ang, -ang, ang, np.ones(2),
@@ -513,8 +514,15 @@ class test_use_kernel(unittest.TestCase):
         ref = re_im(channel.planar(*args))
         for a, b in zip(re_im(channel.planar(*args, use_kernel=0)), ref):
             npt.assert_array_equal(a, b)  # 0 is the default
-        for a, b in zip(re_im(channel.planar(*args, use_kernel=1)), ref):
+        res = re_im(channel.planar(*args, use_kernel=1))
+        for a, b in zip(res, ref):
             npt.assert_allclose(a, b, rtol=0, atol=1e-5 * np.abs(b).max())  # GENERIC: within single precision
+        try:
+            for a, b in zip(re_im(channel.planar(*args, use_kernel=2)), ref):
+                npt.assert_array_equal(a, b)  # Auto selects AVX2 where available
+            self.assertFalse(np.array_equal(res[0], ref[0]))  # 1 reaches C++: GENERIC differs from AVX2
+        except ValueError as e:
+            self.assertIn("'use_kernel' cannot be 2", str(e))
         with self.assertRaises(ValueError) as ctx:
             channel.planar(*args, use_kernel=3)
         self.assertIn("'use_kernel' must be 0, 1 or 2", str(ctx.exception))

@@ -4,9 +4,14 @@
 
 // quadriga_lib_has_AVX2 and the internal runtime_AVX2_Check agree with the CPU features reported by the GCC/clang
 // builtins and give the same answer from many threads. The AVX2 kernels themselves are tested in their own suites.
+// The automatic kernel choice of the antenna interpolation takes AVX2 where it is available.
 
 #include <catch2/catch_test_macros.hpp>
 #include "quadriga_lib.hpp"
+#include "qd_helpers_arrayant.hpp"
+
+#include <climits>
+#include <stdexcept>
 
 #ifdef BUILD_WITH_AVX2
 bool runtime_AVX2_Check(); // src/runtime_AVX2_Check_avx2.cpp
@@ -48,4 +53,16 @@ TEST_CASE("quadriga_lib_has_CUDA - same value from many threads")
     for (int i = 0; i < 64; ++i)
         n_differ += (quadriga_lib::quadriga_lib_has_CUDA() != expected) ? 1 : 0;
     CHECK(n_differ == 0);
+}
+
+TEST_CASE("qd_interpolate_pattern_kernel - auto takes AVX2 where available and GENERIC for oversized patterns")
+{
+    const bool avx2 = quadriga_lib::quadriga_lib_has_AVX2();
+    const unsigned long long too_large = (unsigned long long)INT_MAX / 2ULL + 1ULL;
+    CHECK(qd_interpolate_pattern_kernel(0, 1000ULL) == (avx2 ? 2 : 1));
+    CHECK(qd_interpolate_pattern_kernel(0, (unsigned long long)INT_MAX / 2ULL) == (avx2 ? 2 : 1));
+    CHECK(qd_interpolate_pattern_kernel(0, too_large) == 1); // int32 gather offsets of the AVX2 kernel
+    CHECK(qd_interpolate_pattern_kernel(1, 1000ULL) == 1);
+    if (avx2)
+        CHECK_THROWS_AS(qd_interpolate_pattern_kernel(2, too_large), std::invalid_argument);
 }

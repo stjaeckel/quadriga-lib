@@ -76,8 +76,8 @@ void quadriga_lib::interpolate_pattern(
 - **`element_pos`** *(optional)* — Element positions in local antenna coordinates, used for `dist`; empty: the columns
   `i_element` of `ant.element_pos`, zeros if that is empty; vector form: checked for its size only, since no output
   depends on the positions; `[3, n_out]`; `[1, 3]` is one position
-- **`use_kernel`** *(optional)* — Kernel: 0 = auto, 1 = GENERIC, 2 = AVX2 (throws if unavailable or if the pattern has
-  more than `INT_MAX / 2` samples); other values throw
+- **`use_kernel`** *(optional)* — Kernel: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2 (throws if unavailable or if
+  the pattern has more than `INT_MAX / 2` samples); other values throw
 
 ## Outputs:
 - **`V`** — e-theta (vertical) field; `[n_out, n_ang]`, vector form `[n_out, n_ang, n_freq]`
@@ -120,7 +120,7 @@ quadriga_lib::interpolate_pattern(speaker, azimuth, elevation, Vf, Hf, freq);
 - **Kernels**: GENERIC computes in the precision of `dtype`; AVX2 in single precision also for `double`, with angle errors
   of up to about 2e-6 rad, near a pole of the local frame about 2e-7 / d rad at a distance d (in rad). The field error
   follows from the angle error and the slope of the pattern: about 2e-6 of the peak for smooth patterns, up to 2e-4
-  within 1e-3 rad of a pole. Auto selects GENERIC
+  within 1e-3 rad of a pole
 - **Exceptions**: `std::invalid_argument` for an invalid `ant` or `arrayant_vec`, sizes that do not match, element
   indices `>= n_elements`, an unknown or unavailable kernel, and outputs that are an input, a data member of `ant` or
   another output, or share memory with one; vector form also for an empty `arrayant_vec`, target frequencies that are

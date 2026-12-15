@@ -108,7 +108,7 @@ TEST_CASE("Channel - Effective Path Gain")
 
     p = quadriga_lib::calc_channel_gain(c);
     CHECK(std::abs(0.1 * arma::sum(q1) - p.at(0)) < 1e-12 * p.at(0)); // Relative: sums of random powers
-    CHECK(std::abs(0.2 * arma::sum(q2) - p.at(1)) < 1e-12 * p.at(1)); // Relative: sums of random powers
+    CHECK(std::abs(0.2 * arma::sum(q2) - p.at(1)) < 1e-5 * p.at(1)); // Relative: single-precision antenna interpolation (AVX2)
 
     CHECK(c.is_valid().empty());
 }

@@ -68,10 +68,10 @@ static inline void qd_arrayant_vec_check_freq(const std::vector<quadriga_lib::ar
 }
 
 // Resolves the kernel selector 'use_kernel' of the arrayant interpolation functions to the kernel that runs: 1
-// (GENERIC) for 0 (auto) and 1, 2 (AVX2) for 2. Throws std::invalid_argument for other values, and for 2 when the
-// AVX2 kernel is not available (BUILD_WITH_AVX2 and the CPU check) or when a pattern cube has more than INT_MAX / 2
-// samples (int32 gather offsets of the interleaved real and imaginary parts); n_pattern_values: number of samples of
-// the largest pattern cube
+// (GENERIC) or 2 (AVX2); 0 (auto) takes AVX2 when it is available and the patterns fit its int32 gather offsets (at
+// most INT_MAX / 2 samples, interleaved real and imaginary parts), else GENERIC. Throws std::invalid_argument for
+// other values, and for 2 when the AVX2 kernel is not available (BUILD_WITH_AVX2 and the CPU check) or the pattern
+// does not fit; n_pattern_values: number of samples of the largest pattern cube
 // Used by:
 // - get_channels_multifreq.cpp (get_channels_multifreq)
 // - get_channels_planar.cpp (get_channels_planar)
@@ -81,8 +81,9 @@ static inline void qd_arrayant_vec_check_freq(const std::vector<quadriga_lib::ar
 // - qd_helpers_channel.hpp (qd_channels_vec_check)
 static inline int qd_interpolate_pattern_kernel(int use_kernel, unsigned long long n_pattern_values)
 {
-    const int kernel = qd_kernel_auto_avx2(use_kernel == 0 ? 1 : use_kernel); // Auto selects GENERIC
-    if (kernel == 2 && n_pattern_values > (unsigned long long)INT_MAX / 2ULL)
+    const bool fits = n_pattern_values <= (unsigned long long)INT_MAX / 2ULL;
+    const int kernel = qd_kernel_auto_avx2(use_kernel == 0 && !fits ? 1 : use_kernel);
+    if (kernel == 2 && !fits)
         throw std::invalid_argument("AVX2 kernel requested, but the antenna pattern has more than INT_MAX / 2 samples.");
     return kernel;
 }

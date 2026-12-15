@@ -757,11 +757,11 @@ TEST_CASE("get_channels_tr38901 - one UT array per frequency gives the grip loss
     for (size_t c = 0; c < 6; ++c)
     {
         CHECK(c1[c].name == c0[c].name);
-        CHECK(std::abs(10.0 * std::log10(power(c1[c]) / power(c0[c])) + loss_dB[c / 3]) < 1e-9);
-        CHECK(std::abs(10.0 * std::log10(power(c2[c]) / power(c0[c])) + loss_dB[0]) < 1e-9);
+        CHECK(std::abs(10.0 * std::log10(power(c1[c]) / power(c0[c])) + loss_dB[c / 3]) < 2e-5);
+        CHECK(std::abs(10.0 * std::log10(power(c2[c]) / power(c0[c])) + loss_dB[0]) < 2e-5);
     }
     REQUIRE(arma::size(g1) == arma::size(g0));
-    CHECK(arma::approx_equal(g1, g0 - loss_dB[0], "absdiff", 1e-9));
+    CHECK(arma::approx_equal(g1, g0 - loss_dB[0], "absdiff", 2e-5));
 }
 
 TEST_CASE("get_channels_tr38901 - one array, or the same array per frequency, give the same channels")

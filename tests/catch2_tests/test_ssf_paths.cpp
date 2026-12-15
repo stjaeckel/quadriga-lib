@@ -166,11 +166,11 @@ namespace
         if (spherical)
             quadriga_lib::get_channels_spherical<double>(a, a, {T(0), T(1), T(2)}, {0.0, 0.0, 0.0}, {R(0), R(1), R(2)},
                                                          {0.0, 0.0, 0.0}, o.fbs, o.lbs, g, o.len, M, cc,
-                                                         dl, f);
+                                                         dl, f, {}, {}, nullptr, nullptr, nullptr, nullptr, 1);
         else
             quadriga_lib::get_channels_planar<double>(a, a, {T(0), T(1), T(2)}, {0.0, 0.0, 0.0}, {R(0), R(1), R(2)},
                                                       {0.0, 0.0, 0.0}, o.aod, o.eod, o.aoa, o.eoa, g, o.len, M,
-                                                      cc, dl, f);
+                                                      cc, dl, f, {}, {}, nullptr, 1);
         arma::cx_vec c(cc.n_slices);
         for (arma::uword p = 0; p < cc.n_slices; ++p)
             c(p) = cc(0, 0, p);

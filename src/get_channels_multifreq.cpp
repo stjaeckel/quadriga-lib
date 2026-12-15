@@ -145,7 +145,7 @@ void quadriga_lib::get_channels_multifreq(
   - `"absolute"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it
   - `"losfirst"`: put the LOS path into an added slot 0, with zero power if there is none
 - **`propagation_speed`** *(optional)* — Wave speed in m/s, > 0
-- **`use_kernel`** *(optional)* — Kernel of the antenna interpolation: 0 = auto (GENERIC in this version), 1 = GENERIC,
+- **`use_kernel`** *(optional)* — Kernel of the antenna interpolation: 0 = auto (AVX2 if available), 1 = GENERIC,
   2 = AVX2 (single-precision arithmetic, also for `double`; throws if unavailable)
 
 ## Outputs:
@@ -206,8 +206,12 @@ void quadriga_lib::get_channels_multifreq(const std::vector<quadriga_lib::arraya
     const dtype Tx = p_tp[0], Ty = p_tp[1], Tz = p_tp[2];
     const dtype Rx = p_rp[0], Ry = p_rp[1], Rz = p_rp[2];
 
-    // Kernel of the antenna interpolation, checked before any early return (the pattern size of AVX2 per call)
-    const int kernel = qd_interpolate_pattern_kernel(use_kernel, 0);
+    // Kernel of the antenna interpolation, checked before any early return; auto and AVX2 need the largest pattern
+    unsigned long long n_pattern_values = 0ULL;
+    for (const auto *vec : {&tx_array, &rx_array})
+        for (const auto &a : *vec)
+            n_pattern_values = std::max(n_pattern_values, (unsigned long long)a.e_theta.n_elem);
+    const int kernel = qd_interpolate_pattern_kernel(use_kernel, n_pattern_values);
     flags.check({"absolute", "losfirst"});
     const bool absolute = flags.has("absolute"), losfirst = flags.has("losfirst");
 

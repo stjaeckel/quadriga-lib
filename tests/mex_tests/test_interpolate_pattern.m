@@ -22,10 +22,10 @@ s = sin([0, 1, 2] * pi/8);
 assertEqual( size(V), [2, 3] );
 assertEqual( size(H), [2, 3] );
 assertTrue( isa(V, 'double') && isa(gamma, 'double') );
-assertElementsAlmostEqual( V, [ -2, -1, 0; c ] + 1j * [ -1, -0.5, 0; s ], 'absolute', 1e-14 );
-assertElementsAlmostEqual( H, [ 3, 2.5, 2; 0, 0, 0 ] + 1j * [ 6, 5, 4; 0, 0, 0 ], 'absolute', 1e-14 );
+assertElementsAlmostEqual( V, [ -2, -1, 0; c ] + 1j * [ -1, -0.5, 0; s ], 'absolute', 1e-5 );
+assertElementsAlmostEqual( H, [ 3, 2.5, 2; 0, 0, 0 ] + 1j * [ 6, 5, 4; 0, 0, 0 ], 'absolute', 1e-5 );
 assertElementsAlmostEqual( dist, zeros(2, 3), 'absolute', 1e-14 );
-assertElementsAlmostEqual( az_loc, [ az; az ], 'absolute', 1e-14 );
+assertElementsAlmostEqual( az_loc, [ az; az ], 'absolute', 1e-5 );
 assertElementsAlmostEqual( el_loc, [ el; el ], 'absolute', 1e-14 );
 assertElementsAlmostEqual( gamma, zeros(2, 3), 'absolute', 1e-14 );
 
@@ -49,18 +49,18 @@ assertFalse( isfield( ant_o, 'note' ) || isfield( ant_o, 'strict' ) );
 
 %% Optional inputs: orientation (heading -pi/8 adds pi/8 to the local azimuth)
 [ V_o, ~, ~, az_o ] = quadriga_lib.interpolate_pattern( ant, az, el, [], [0; 0; -pi/8] );
-assertElementsAlmostEqual( az_o, [ az; az ] + pi/8, 'absolute', 1e-14 );
-assertElementsAlmostEqual( real(V_o(2, :)), cos([0, 1, 2] * pi/8 + pi/16), 'absolute', 1e-14 );
+assertElementsAlmostEqual( az_o, [ az; az ] + pi/8, 'absolute', 1e-5 );
+assertElementsAlmostEqual( real(V_o(2, :)), cos([0, 1, 2] * pi/8 + pi/16), 'absolute', 1e-5 );
 assertEqual( quadriga_lib.interpolate_pattern( ant, az, el, [], [] ), V );
 ori = zeros(3, 2, 3);
 ori(3, 2, :) = -pi/8;                                                                    % Per output and angle
 [ ~, ~, ~, az_o2 ] = quadriga_lib.interpolate_pattern( ant, az, el, [], ori );
-assertElementsAlmostEqual( az_o2, [ az; az + pi/8 ], 'absolute', 1e-14 );
+assertElementsAlmostEqual( az_o2, [ az; az + pi/8 ], 'absolute', 1e-5 );
 
 %% Optional inputs: element_pos (distance from the wavefront plane, minus the projection onto the direction)
 pos = [ 1, 0; 0, 2; 0, 0 ];
 [ ~, ~, dist_p ] = quadriga_lib.interpolate_pattern( ant, [0, pi/2], [0, 0], [], [], pos );
-assertElementsAlmostEqual( dist_p, [ -1, 0; 0, -2 ], 'absolute', 1e-14 );
+assertElementsAlmostEqual( dist_p, [ -1, 0; 0, -2 ], 'absolute', 1e-6 );
 ant_p = ant;
 ant_p.element_pos = pos;
 [ ~, ~, dist_a ] = quadriga_lib.interpolate_pattern( ant_p, [0, pi/2], [0, 0] );  % Positions of the arrayant
@@ -68,10 +68,11 @@ assertEqual( dist_a, dist_p );
 [ ~, ~, dist_e ] = quadriga_lib.interpolate_pattern( ant_p, [0, pi/2], [0, 0], [], [], [] );
 assertEqual( dist_e, dist_p );
 
-%% Optional inputs: use_kernel
+%% Optional inputs: use_kernel (auto = AVX2 where available)
 assertEqual( quadriga_lib.interpolate_pattern( ant, az, el, [], [], [], [], [] ), V );
-assertEqual( quadriga_lib.interpolate_pattern( ant, az, el, [], [], [], [], 1 ), V );
-assertEqual( quadriga_lib.interpolate_pattern( ant, az, el, [], [], [], [], true ), V ); % Logical 1 = GENERIC
+V_g = quadriga_lib.interpolate_pattern( ant, az, el, [], [], [], [], 1 );
+assertElementsAlmostEqual( V_g, V, 'absolute', 1e-6 );                                % Single precision
+assertEqual( quadriga_lib.interpolate_pattern( ant, az, el, [], [], [], [], true ), V_g ); % Logical 1 = GENERIC
 has_avx2 = true;
 try
     V_k = quadriga_lib.interpolate_pattern( ant, az, el, [], [], [], [], 2 );
@@ -80,7 +81,9 @@ catch ME
     assertTrue( ~isempty(strfind(ME.message, '''use_kernel'' cannot be 2')) ); %#ok<STREMP>
 end
 if has_avx2
-    assertElementsAlmostEqual( V_k, V, 'absolute', 1e-6 );                           % Single precision
+    assertEqual( V_k, V );
+else
+    assertEqual( V_g, V );
 end
 
 %% Multi-frequency mode: struct array with two entries (the second one is twice the first)

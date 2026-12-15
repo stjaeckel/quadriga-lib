@@ -421,8 +421,8 @@ TEST_CASE("generate_antenna 3GPP - kept elements with coupling equal the combine
             V_kept.row(j) += cpl(e, j) * Vp.row(e), H_kept.row(j) += cpl(e, j) * Hp.row(e);
     const arma::cx_mat V_comb = Vc % ph_c, H_comb = Hc % ph_c;
     const double peak = std::max(arma::abs(V_kept).max(), arma::abs(H_kept).max());
-    CHECK(arma::abs(V_kept - V_comb).max() < 1e-12 * peak);
-    CHECK(arma::abs(H_kept - H_comb).max() < 1e-12 * peak);
+    CHECK(arma::abs(V_kept - V_comb).max() < 5e-6 * peak);
+    CHECK(arma::abs(H_kept - H_comb).max() < 5e-6 * peak);
 }
 
 TEST_CASE("generate_antenna 3GPP - a positive electrical tilt points the beam down")

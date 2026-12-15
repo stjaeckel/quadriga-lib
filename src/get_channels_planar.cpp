@@ -101,7 +101,7 @@ void quadriga_lib::get_channels_planar(
   coefficients of its element pairs before the port weights (e.g. the visibility regions of
   [[gbsm_channel]]); finite; omitted or empty: 1 (Notes); `[n_tx_elements, n_path]`; vector form: one
   matrix for all snapshots
-- **`use_kernel`** *(optional)* — Kernel of the antenna interpolation: 0 = auto (GENERIC in this version), 1 = GENERIC,
+- **`use_kernel`** *(optional)* — Kernel of the antenna interpolation: 0 = auto (AVX2 if available), 1 = GENERIC,
   2 = AVX2 (single-precision arithmetic, also for `double`; throws if unavailable)
 
 ## Outputs:
@@ -294,8 +294,24 @@ void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_a
     if (tx_array.element_pos.n_elem != 0ULL)
         std::memcpy(element_pos_interp.memptr(), tx_array.element_pos.memptr(), 3ULL * n_tx * sizeof(dtype));
 
+    // Projected element distances [n_elements, n_path] in the precision of dtype; the AVX2 interpolation gives them
+    // in single precision, which limits the element phases of distant elements
+    auto project = [n_path](const arma::Mat<dtype> &pos, const dtype *ori, const arma::Mat<dtype> &az,
+                            const arma::Mat<dtype> &el, arma::Mat<dtype> &P)
+    {
+        arma::Mat<dtype> R(3, 3, arma::fill::none), D(3, n_path, arma::fill::none);
+        qd_rotation_matrix(ori, R.memptr());
+        for (arma::uword a = 0ULL; a < n_path; ++a)
+        {
+            const dtype c = std::cos(el[a]);
+            D(0, a) = c * std::cos(az[a]), D(1, a) = c * std::sin(az[a]), D(2, a) = std::sin(el[a]);
+        }
+        P = -(R * pos).t() * D;
+    };
+
     qd_interpolate_pattern_dispatch<dtype>(tx_array, AOD, EOD, i_element, tx_ori, element_pos_interp,
-                                           Vt, Ht, &Pt, nullptr, nullptr, nullptr, kernel);
+                                           Vt, Ht, nullptr, nullptr, nullptr, nullptr, kernel);
+    project(element_pos_interp, p_to, AOD, EOD, Pt);
 
     i_element = arma::regspace<arma::uvec>(0, n_rx - 1);
     element_pos_interp.zeros(3ULL, n_rx);
@@ -303,8 +319,9 @@ void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_a
         std::memcpy(element_pos_interp.memptr(), rx_array.element_pos.memptr(), 3ULL * n_rx * sizeof(dtype));
 
     qd_interpolate_pattern_dispatch<dtype>(rx_array, AOA, EOA, i_element, rx_ori, element_pos_interp,
-                                           Vr, Hr, &Pr, rx_Doppler == nullptr ? nullptr : &AOA_loc,
+                                           Vr, Hr, nullptr, rx_Doppler == nullptr ? nullptr : &AOA_loc,
                                            rx_Doppler == nullptr ? nullptr : &EOA_loc, nullptr, kernel);
+    project(element_pos_interp, p_ro, AOA, EOA, Pr);
 
     element_pos_interp.reset();
 

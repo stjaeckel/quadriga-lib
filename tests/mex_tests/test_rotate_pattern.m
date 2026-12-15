@@ -34,7 +34,7 @@ assertEqual(s0, 81);
 o = [0.2; 0.3; -0.4];
 out = quadriga_lib.rotate_pattern(ant, o, 3);
 [az, el] = meshgrid(ant.azimuth_grid, ant.elevation_grid);
-[V, H] = quadriga_lib.interpolate_pattern(ant, az(:).', el(:).', 1, o);
+[V, H] = quadriga_lib.interpolate_pattern(ant, az(:).', el(:).', 1, o, [], [], 1); % GENERIC, as rotate_pattern
 assertElementsAlmostEqual( real(out.e_theta(:)), real(V(:)), 'absolute', 1e-12 );
 assertElementsAlmostEqual( imag(out.e_theta(:)), imag(V(:)), 'absolute', 1e-12 );
 assertElementsAlmostEqual( real(out.e_phi(:)), real(H(:)), 'absolute', 1e-12 );

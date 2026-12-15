@@ -101,8 +101,8 @@ class TestGetChannelsSpherical(unittest.TestCase):
 
         # Amplitude
         amp = cr ** 2 + ci ** 2
-        npt.assert_almost_equal(amp[:, :, 0], [[1, 4], [4, 16]], decimal=11)
-        npt.assert_almost_equal(amp[:, :, 1], [[0.25, 1], [1, 4]], decimal=11)
+        npt.assert_almost_equal(amp[:, :, 0], [[1, 4], [4, 16]], decimal=5)
+        npt.assert_almost_equal(amp[:, :, 1], [[0.25, 1], [1, 4]], decimal=5)
 
         # Delays
         d0 = 20.0
@@ -569,7 +569,7 @@ class TestGetChannelsSpherical(unittest.TestCase):
             0.0, flags=["absolute"]))
 
         # Amplitudes match
-        self.assertAlmostEqual(amp2(cr_f, ci_f)[0, 0, 0], amp2(cr_0, ci_0)[0, 0, 0], places=8)
+        self.assertAlmostEqual(amp2(cr_f, ci_f)[0, 0, 0], amp2(cr_0, ci_0)[0, 0, 0], places=6)
         # Delays match
         self.assertAlmostEqual(d_f[0, 0, 0], d_0[0, 0, 0], places=12)
         # Phase matches wavenumber * fmod(dist, wavelength)
@@ -829,12 +829,10 @@ class TestGetChannelsSpherical(unittest.TestCase):
         for k in range(2, 7):
             npt.assert_allclose(res[k], ref[k], atol=1e-12, rtol=0)
         try:
-            res = re_im(channel.spherical(*args, angles=True, use_kernel=2))
-            scale = np.abs(ref[0]).max()
-            for k in (0, 1):  # Single precision
-                npt.assert_allclose(res[k], ref[k], atol=1e-5 * scale, rtol=0)
-            for k in range(2, 7):  # Delays and angles do not depend on the kernel
-                npt.assert_allclose(res[k], ref[k], atol=1e-12, rtol=0)
+            res2 = re_im(channel.spherical(*args, angles=True, use_kernel=2))
+            for a, b in zip(res2, ref):
+                npt.assert_array_equal(a, b)  # Auto selects AVX2 where available
+            self.assertFalse(np.array_equal(res[0], ref[0]))  # 1 reaches C++: GENERIC differs from AVX2
         except ValueError as e:
             self.assertIn("'use_kernel' cannot be 2", str(e))
         with self.assertRaises(ValueError) as ctx:

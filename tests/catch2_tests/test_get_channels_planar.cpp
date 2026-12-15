@@ -271,9 +271,9 @@ TEST_CASE("Get Channels Planar - losfirst layout")
     REQUIRE(cc.n_slices == 4);
     arma::vec p = arma::vectorise(arma::square(arma::abs(cc)));
     CHECK(std::abs(p(0) - 1.0) < 1e-9);
-    CHECK(std::abs(p(1) - 0.5) < 1e-9);
+    CHECK(std::abs(p(1) - 0.5) < 1e-6);
     CHECK(p(2) == 0.0);
-    CHECK(std::abs(p(3) - 0.25) < 1e-9);
+    CHECK(std::abs(p(3) - 0.25) < 1e-6);
     CHECK(std::abs(dl(0) * C - 50.0) < 1e-6);
     CHECK(std::abs(dl(2) * C - 50.0) < 1e-6);
 
@@ -284,9 +284,9 @@ TEST_CASE("Get Channels Planar - losfirst layout")
     REQUIRE(cc.n_slices == 4);
     p = arma::vectorise(arma::square(arma::abs(cc)));
     CHECK(p(0) == 0.0);
-    CHECK(std::abs(p(1) - 0.5) < 1e-9);
+    CHECK(std::abs(p(1) - 0.5) < 1e-6);
     CHECK(std::abs(p(2) - 1.0) < 1e-9);
-    CHECK(std::abs(p(3) - 0.25) < 1e-9);
+    CHECK(std::abs(p(3) - 0.25) < 1e-6);
     CHECK(std::abs(dl(0) * C - 50.0) < 1e-6);
     CHECK(std::abs(dl(2) * C - 55.0) < 1e-6);
 }
@@ -503,7 +503,31 @@ TEST_CASE("Get Channels Planar - center_freq: NaN is 0, negative and Inf throw")
                       "Input 'center_freq' must be finite and >= 0, or NaN (no delay phase).");
 }
 
-TEST_CASE("Get Channels Planar - AVX2 interpolation agrees with GENERIC, auto is GENERIC")
+TEST_CASE("Get Channels Planar - element phases of distant elements do not depend on the kernel")
+{
+    // Elements 100 m from the array origin at 28 GHz: the element phases come from the projected distances, which the
+    // channel function computes in double for both kernels (single precision would give about 0.015 rad)
+    if (!quadriga_lib::quadriga_lib_has_AVX2())
+        return;
+    auto tx = quadriga_lib::generate_antenna<double>("omni", 10.0);
+    quadriga_lib::copy_element(tx, 0, {1, 2});
+    tx.element_pos = {{0.0, 100.0, -70.0}, {0.0, -60.0, 80.0}, {0.0, 30.0, 10.0}};
+    const auto rx = quadriga_lib::generate_antenna<double>("omni", 10.0);
+    const arma::vec aod = {0.3, -1.2, 2.1}, eod = {0.1, -0.4, 0.2}, aoa = {-2.8, 1.9, -1.0}, eoa = {-0.1, 0.4, -0.2};
+    const arma::vec gain(3, arma::fill::ones), len = {300.0, 350.0, 420.0};
+    arma::mat M(8, 3, arma::fill::zeros);
+    M.row(0).ones(), M.row(6).fill(-1.0);
+    arma::cx_cube c1, c2;
+    arma::cube d1, d2;
+    quadriga_lib::get_channels_planar<double>(tx, rx, {0, 0, 10}, {0.2, 0.1, 0.5}, {250, 0, 1.5}, {0, 0, 0}, aod, eod, aoa, eoa,
+                                              gain, len, M, c1, d1, 28e9, {}, {}, nullptr, 1);
+    quadriga_lib::get_channels_planar<double>(tx, rx, {0, 0, 10}, {0.2, 0.1, 0.5}, {250, 0, 1.5}, {0, 0, 0}, aod, eod, aoa, eoa,
+                                              gain, len, M, c2, d2, 28e9, {}, {}, nullptr, 2);
+    CHECK(arma::abs(c2 - c1).max() < 1e-5);
+    CHECK(arma::abs(d2 - d1).max() < 1e-15);
+}
+
+TEST_CASE("Get Channels Planar - AVX2 interpolation agrees with GENERIC, auto is AVX2 where available")
 {
     auto tx = quadriga_lib::generate_antenna<double>("custom", 5.0, NAN, {90.0, 90.0});
     quadriga_lib::copy_element(tx, 0, {1});
@@ -534,8 +558,9 @@ TEST_CASE("Get Channels Planar - AVX2 interpolation agrees with GENERIC, auto is
         quadriga_lib::get_channels_planar<double>(tx, rx, {0, 0, 10}, {0, 0.1, 0.5}, {50, 0, 1.5}, {0, 0, 2.0},
                                                   aod, eod, aoa, eoa, gain, len, M, cc[k], dl[k], 3e9, {}, {}, &dop[k], k);
     }
-    CHECK(arma::approx_equal(cc[0], cc[1], "absdiff", 0.0));
-    CHECK(arma::approx_equal(dl[0], dl[1], "absdiff", 0.0));
+    const int k_auto = avx2 ? 2 : 1;
+    CHECK(arma::approx_equal(cc[0], cc[k_auto], "absdiff", 0.0));
+    CHECK(arma::approx_equal(dl[0], dl[k_auto], "absdiff", 0.0));
     if (avx2)
     {
         CHECK(arma::abs(cc[2] - cc[1]).max() < 1e-5 * arma::abs(cc[1]).max());

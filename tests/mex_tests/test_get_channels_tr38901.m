@@ -136,9 +136,9 @@ assertEqual( size( c1 ), [ 1, 6 ] );
 loss = [ 7.8, 7.8, 7.8, 3.3, 3.3, 3.3 ];
 for n = 1 : 6
     ratio = sum( abs( c1(n).coeff(:) ).^2 ) / sum( abs( c0(n).coeff(:) ).^2 );
-    assertElementsAlmostEqual( 10 * log10( ratio ), -loss(n), 'absolute', 1e-9 );
+    assertElementsAlmostEqual( 10 * log10( ratio ), -loss(n), 'absolute', 2e-5 );
 end
-assertElementsAlmostEqual( g1, g0 - 7.8, 'absolute', 1e-9 );
+assertElementsAlmostEqual( g1, g0 - 7.8, 'absolute', 2e-5 );
 c2 = quadriga_lib.get_channels_tr38901( [ bs, bs ], [ ut, ut ], 'UMa', [ 3.5e9, 28e9 ], 1, 5, [], [], 0 );
 c3 = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', [ 3.5e9, 28e9 ], 1, 5, [], [], 0 );
 for n = 1 : 6

@@ -366,9 +366,9 @@ TEST_CASE("Complex API - Patterns, channel coefficients, frequency response and 
     arma::cx_mat V, H;
     quadriga_lib::interpolate_pattern<double>(ant, az, el, V, H);
     REQUIRE(V.n_rows == 2);
-    CHECK(std::abs(V(0, 0) - 1.0) < 1e-12);
-    CHECK(std::abs(V(1, 0)) < 1e-12);
-    CHECK(std::abs(H(0, 0)) < 1e-12);
+    CHECK(std::abs(V(0, 0) - 1.0) < 1e-7);
+    CHECK(std::abs(V(1, 0)) < 1e-7);
+    CHECK(std::abs(H(0, 0)) < 1e-7);
     CHECK(std::abs(H(1, 0) - 1.0) < 1e-12);
 
     // Two single-bounce paths between the xpol arrays; coefficients come as one complex cube

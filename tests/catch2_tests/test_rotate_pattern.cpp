@@ -900,7 +900,7 @@ TEST_CASE("rotate_pattern - the rotated pattern equals interpolate_pattern with 
             az(k) = ant.azimuth_grid(a), el(k) = ant.elevation_grid(e);
     const arma::cube O(o.memptr(), 3, 1, 1);
     arma::cx_mat V, H;
-    quadriga_lib::interpolate_pattern(ant, az, el, V, H, {}, O);
+    quadriga_lib::interpolate_pattern<double>(ant, az, el, V, H, {}, O, {}, nullptr, nullptr, nullptr, nullptr, 1); // GENERIC, as rotate_pattern
     for (unsigned usage : {0u, 3u})
     {
         auto rot = ant;

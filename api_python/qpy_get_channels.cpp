@@ -210,7 +210,7 @@ coeff, delay, rx_Doppler = quadriga_lib.channel.planar( tx_array, rx_array, tx_p
 - **`tx_element_gain`** — Complex gain of each Tx element for each input path, a factor on the coefficients of its
   element pairs before the port weights (e.g. the visibility regions of [[gbsm.channel]]); finite (Notes);
   `(n_tx_elements, n_path)`; vector form: the same for all snapshots; default: `None` = 1
-- **`use_kernel`** — Kernel of the antenna interpolation: 0 = auto (GENERIC in this version), 1 = GENERIC, 2 = AVX2
+- **`use_kernel`** — Kernel of the antenna interpolation: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2
   (single-precision arithmetic; raises if unavailable); `int`; default: 0
 - **`i_freq`** — 0-based frequency index into `path_gain`, `polmat` and `center_freq`, below `n_freq`; default: 0
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
@@ -396,8 +396,8 @@ coeff, delay, aod, eod, aoa, eoa = quadriga_lib.channel.spherical( ..., angles=T
   `(n_tx_elements, n_path)`; vector form: the same for all snapshots; default: `None` = 1
 - **`angles`** — Also return the angles; `False` saves their memory and, with port weights, the time to compute them for
   the ports; default: `False`
-- **`use_kernel`** — Kernel of the antenna interpolation and of the coefficient computation: 0 = auto (GENERIC in this
-  version), 1 = GENERIC, 2 = AVX2 (single-precision arithmetic; raises if unavailable); `int`; default: 0
+- **`use_kernel`** — Kernel of the antenna interpolation and of the coefficient computation: 0 = auto (AVX2 if
+  available), 1 = GENERIC, 2 = AVX2 (single-precision arithmetic; raises if unavailable); `int`; default: 0
 - **`i_freq`** — 0-based frequency index into `path_gain`, `polmat` and `center_freq`, below `n_freq`; default: 0
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
@@ -586,7 +586,7 @@ coeff, delay = quadriga_lib.channel.multifreq( tx_array, rx_array, tx_pos, tx_or
   - `"absolute"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it
   - `"losfirst"`: put the LOS path into an added slot 0, with zero power if there is none
 - **`propagation_speed`** — Wave speed in m/s, > 0; default: 299792458.0
-- **`use_kernel`** — Kernel of the antenna interpolation: 0 = auto (GENERIC in this version), 1 = GENERIC, 2 = AVX2
+- **`use_kernel`** — Kernel of the antenna interpolation: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2
   (single-precision arithmetic; raises if unavailable); `int`; default: 0
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`

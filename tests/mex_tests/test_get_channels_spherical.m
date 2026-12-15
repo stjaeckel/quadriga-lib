@@ -50,8 +50,8 @@ assertElementsAlmostEqual( eoa(:,:,1), [0,0;0,0], 'absolute', 1e-14 );
 assertElementsAlmostEqual( eoa(:,:,2), [alpha,alpha;beta,beta], 'absolute', 1e-13 );
 
 amp = abs(coeff).^2;
-assertElementsAlmostEqual( amp(:,:,1), [1,4;4,16], 'absolute', 1e-13 );
-assertElementsAlmostEqual( amp(:,:,2), [0.25,1;1,4], 'absolute', 1e-13 );
+assertElementsAlmostEqual( amp(:,:,1), [1,4;4,16], 'absolute', 1e-5 );
+assertElementsAlmostEqual( amp(:,:,2), [0.25,1;1,4], 'absolute', 1e-5 );
 
 C = 299792458.0;
 d0 = 20.0;
@@ -64,7 +64,7 @@ e3 = (sqrt(11.0 * 11.0 + 10.0 * 10.0) + sqrt(11.0 * 11.0 + 20.0 * 20.0 + 10.0 * 
 assertElementsAlmostEqual( delay(:,:,1), [d0,d1;d1,d0]/C, 'absolute', 1e-13 );
 assertElementsAlmostEqual( delay(:,:,2), [e0,e2;e1,e3]/C, 'absolute', 1e-13 );
 
-% Kernel selection (input 15): 0 = auto is the default; 1 = GENERIC and 2 = AVX2 agree within single precision
+% Kernel selection (input 15): 0 = auto is the default (AVX2 where available); 1 = GENERIC agrees within single precision
 args = { ant, ant, [0;0;1], [0,0,0], [20;0;1], [0,0,0], fbs_pos, fbs_pos, path_gain, path_length, M, 2997924580.0, 'absolute' };
 c_1 = quadriga_lib.get_channels_spherical( args{:}, [], 1 );
 assertElementsAlmostEqual( c_1, coeff, 'absolute', 1e-5 );
@@ -73,7 +73,8 @@ assertEqual( quadriga_lib.get_channels_spherical( args{:}, [] ), coeff );
 assertElementsAlmostEqual( quadriga_lib.get_channels_spherical( args{:}, [], true ), coeff, 'absolute', 1e-5 );   % Logical true = 1
 try
     c_2 = quadriga_lib.get_channels_spherical( args{:}, [], 2 );
-    assertElementsAlmostEqual( c_2, coeff, 'absolute', 1e-5 );              % Single precision
+    assertEqual( c_2, coeff );                                              % Auto selects AVX2 where available
+    assertFalse( isequal( c_1, coeff ) );                                   % 1 reaches C++: GENERIC differs
 catch ME
     if isempty(strfind(ME.message, '''use_kernel'' cannot be 2'))  %#ok<STREMP>
         rethrow(ME);

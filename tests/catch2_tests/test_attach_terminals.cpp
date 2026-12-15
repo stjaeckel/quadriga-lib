@@ -18,9 +18,10 @@
 //    over the LOS distance to the wrap image (large scale) or the length |rx - tx| + c delay of each ray (RSRP)
 //  - serving node: brute-force maximum over the gains, ties to the lowest index
 //  - grip loss: the same layout without a grip, the loss of TR 38.901 Table 7.6.14.2-2 as numbers in the case
-// Tolerances: 4.4e-12 dB (1e-12 relative of the linear value) where the oracle takes the same arithmetic; the closed
-// forms of the 3GPP element are compared within 0.01 dB for the linear interpolation of the 1 deg pattern grid (largest
-// error found 0.0013 dB).
+// Tolerances: 4.4e-12 dB (1e-12 relative of the linear value) where the oracle takes the same arithmetic; 2e-5 dB
+// where the antenna interpolation runs in single precision (AVX2, the default kernel) on one side only (largest
+// deviation found 3.1e-6 dB); the closed forms of the 3GPP element are compared within 0.01 dB for the linear
+// interpolation of the 1 deg pattern grid (largest error found 0.0013 dB).
 // Fixtures: qd_test_layout.hpp (point drops, sites of a side, wrap images, message of a throw).
 
 #include <catch2/catch_test_macros.hpp>
@@ -46,6 +47,7 @@ using plmap = std::unordered_map<std::string, std::vector<double>>;
 using rays_t = std::vector<std::vector<quadriga_lib::gbsm_rays>>;
 const double deg = 0.017453292519943295, pi = 3.14159265358979323846, c0 = 299792458.0;
 const double tol12 = 4.4e-12; // 1e-12 relative of a linear value, in dB
+const double tol_ant = 2e-5;  // single-precision antenna interpolation (AVX2, the default kernel), in dB
 const double tol_grid = 0.01; // interpolation of the 1 deg grid of the 3GPP element, in dB
 
 // Overrides of all sites: 4 NLOS clusters of 4 rays keep the random sets small; the oracles apply the same
@@ -263,7 +265,7 @@ TEST_CASE("attach_terminals - the large-scale gain is the link gain plus the LOS
                         CHECK(g(t, i) < 0.0);
                         continue;
                     }
-                    CHECK(std::abs(g(t, i) - (link_gain(L, l, k) + 10.0 * std::log10(0.5))) < tol12);
+                    CHECK(std::abs(g(t, i) - (link_gain(L, l, k) + 10.0 * std::log10(0.5))) < tol_ant);
                 }
             CHECK(qd_layout_same_int(srv, argmax_rows(g)));
             for (arma::uword t = 0; t < 4; ++t)
@@ -409,7 +411,7 @@ TEST_CASE("attach_terminals - RSRP equals the sum of the ray powers and differs 
             for (arma::uword i = 0; i < 3; ++i)
             {
                 const arma::uword l = link_of(L.links, site_of_node(i), t);
-                CHECK(std::abs(g(t, i) - (link_gain(L, l, k) + rsrp_xpol(rays[l][qd ? 0 : k], qd ? k : 0))) < tol12);
+                CHECK(std::abs(g(t, i) - (link_gain(L, l, k) + rsrp_xpol(rays[l][qd ? 0 : k], qd ? k : 0))) < tol_ant);
             }
         CHECK(qd_layout_same_int(srv, argmax_rows(g)));
         for (arma::uword t = 0; t < 3; ++t)
@@ -546,7 +548,7 @@ TEST_CASE("attach_terminals - large scale: oxygen absorption over the distance t
                         CHECK(h(t, i) == -arma::datum::inf);
                         continue;
                     }
-                    CHECK(std::abs(g(t, i) - (link_gain(L, l, k) + 10.0 * std::log10(0.5))) < tol12);
+                    CHECK(std::abs(g(t, i) - (link_gain(L, l, k) + 10.0 * std::log10(0.5))) < tol_ant);
                     const arma::vec v = L.rx.pos.col(t) - site_pos(L, l);
                     CHECK(std::abs(h(t, i) - g(t, i) + alpha[k] * arma::norm(v) / 1000.0) < 1e-10);
                 }
@@ -583,8 +585,8 @@ TEST_CASE("attach_terminals - RSRP: oxygen absorption over the length of each ra
                 {
                     const arma::uword l = link_of(L.links, site_of_node(i), t), f = qd ? k : 0;
                     const quadriga_lib::gbsm_rays &y = rays[l][qd ? 0 : k];
-                    CHECK(std::abs(g(t, i) - (link_gain(L, l, k) + rsrp_xpol(y, f))) < tol12);
-                    CHECK(std::abs(h(t, i) - (link_gain(L, l, k) + rsrp_xpol(y, f, alpha[k]))) < tol12);
+                    CHECK(std::abs(g(t, i) - (link_gain(L, l, k) + rsrp_xpol(y, f))) < tol_ant);
+                    CHECK(std::abs(h(t, i) - (link_gain(L, l, k) + rsrp_xpol(y, f, alpha[k]))) < tol_ant);
                     // NLOS: the rays are longer than the LOS distance
                     const double los = alpha[k] * arma::norm(y.rx_pos - y.tx_pos) / 1000.0;
                     if (t != 1)
@@ -671,7 +673,7 @@ TEST_CASE("attach_terminals - a terminal with several panels takes its best pane
         double az, el;
         direction(L.rx.pos.col(1), L.tx.pos.col(i), az, el);
         const double b = element(el, az - L.rx.orientation(2, 1)); // panel 1; panel 0 gives 1
-        CHECK(std::abs(g(0, i) - (link_gain(L, l, 0) + 10.0 * std::log10(std::max(1.0, b)))) < (b > 1.0 ? tol_grid : tol12));
+        CHECK(std::abs(g(0, i) - (link_gain(L, l, 0) + 10.0 * std::log10(std::max(1.0, b)))) < (b > 1.0 ? tol_grid : tol_ant));
         CHECK((b > 1.0) == (i == 2)); // the element panel gives the value toward BS2
     }
     CHECK(std::abs(g(1, 0) - g(1, 1)) < 1e-12 * std::abs(g(1, 0))); // the same computation for both sectors: a tie
@@ -911,7 +913,7 @@ TEST_CASE("attach_terminals and get_channels_from_rays - the grip loss of each b
             REQUIRE(arma::size(pa) == arma::size(pb));
             INFO("channel " << c << ", band " << k);
             CHECK(pa.max() > 0.0);
-            CHECK(arma::abs(pb - s * pa).max() <= 1e-12 * pa.max());
+            CHECK(arma::abs(pb - s * pa).max() <= 1e-5 * pa.max());
         }
     }
     CHECK((both[0] && both[1]));
@@ -924,7 +926,7 @@ TEST_CASE("attach_terminals and get_channels_from_rays - the grip loss of each b
             const arma::uvec sb = quadriga_lib::attach_terminals(B, qdt_flags({{"rsrp", rule == "rsrp"}}), {0, k}, rays, nullptr, &gb);
             INFO(rule << ", band " << k);
             CHECK(qd_layout_same_int(sa, sb));
-            CHECK(arma::abs(gb - ga + loss_dB[k]).max() < 1e-9);
+            CHECK(arma::abs(gb - ga + loss_dB[k]).max() < tol_ant);
         }
 
     // Not evaluated: the generic antenna would drop the loss, so both functions throw
@@ -1061,7 +1063,7 @@ TEST_CASE("attach_terminals - a port of a large panel: both rules equal the full
                     for (arma::uword k = 0; k < ch.coeff[0].n_slices; ++k)
                         for (arma::uword r = 0; r < ch.coeff[0].n_rows; ++r)
                             s += std::norm(ch.coeff[0](r, p, k));
-                    CHECK(std::abs(g(t, i) - 10.0 * std::log10(0.5 * s)) < tol12);
+                    CHECK(std::abs(g(t, i) - 10.0 * std::log10(0.5 * s)) < tol_ant);
 
                     // LOS gain of one unit path with the full array
                     double az = 0.0, el = 0.0;
@@ -1074,7 +1076,7 @@ TEST_CASE("attach_terminals - a port of a large panel: both rules equal the full
                                                               arma::vec{el}, arma::vec{az + pi}, arma::vec{-el}, arma::vec{1.0},
                                                               arma::vec{arma::norm(R - T)}, M, cf, dl, 3.5e9);
                     const double los = 0.5 * (std::norm(cf(0, p, 0)) + std::norm(cf(1, p, 0)));
-                    CHECK(std::abs(h(t, i) - lg - 10.0 * std::log10(los)) < tol12);
+                    CHECK(std::abs(h(t, i) - lg - 10.0 * std::log10(los)) < tol_ant);
                 }
             CHECK(qd_layout_same_int(srv, argmax_rows(g)));
             CHECK(qd_layout_same_int(srv_ls, argmax_rows(h)));

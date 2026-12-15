@@ -59,7 +59,7 @@ P = 10^( 0.1 * pdB(1) ) / sum( 10.^( 0.1 * pdB ) );
 v = [ 3, -4, 2 ];
 chan = quadriga_lib.get_channels_cdl( iso, iso, 'CDL-D', 2e9, 1, 3, [], [2e-3, 1e-3], [], v );
 h = squeeze( chan.coeff(1, 1, 1, :) );
-assertElementsAlmostEqual( abs( h ), sqrt( P ) * ones( 3, 1 ), 'relative', 1e-9 );
+assertElementsAlmostEqual( abs( h ), sqrt( P ) * ones( 3, 1 ), 'relative', 1e-6 );
 u = [ -cosd( 8.5 ), 0, sind( 8.5 ) ];
 k0 = 2 * pi * 2e9 / 299792458;
 assertElementsAlmostEqual( h / h(1), exp( 1j * k0 * ( u * v' ) * [ 0; 1e-3; 2e-3 ] ), 'absolute', 1e-9 );

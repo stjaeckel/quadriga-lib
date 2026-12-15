@@ -57,8 +57,8 @@ V, H = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, elevation, 
 - **`fast_access`** — Require the pattern arrays to be float64 and Fortran-contiguous, so that they are read without a
   copy; raises otherwise. With `False`, such arrays are read without a copy as well and others are copied; default:
   `False`
-- **`use_kernel`** — Kernel: 0 = auto, 1 = GENERIC, 2 = AVX2 (raises if unavailable or if the pattern has more than
-  $2^{31} - 1$ samples); other values raise; `int`; default: 0
+- **`use_kernel`** — Kernel: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2 (raises if unavailable or if the
+  pattern has more than $2^{30} - 1$ samples); other values raise; `int`; default: 0
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 
@@ -88,7 +88,7 @@ V, H = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, elevation, 
 - **Kernels**: GENERIC computes in double precision; AVX2 in single precision, with angle errors of up to about 2e-6
   rad, near a pole of the local frame about 2e-7 / d rad at a distance d (in rad). The field error follows from the
   angle error and the slope of the pattern: about 2e-6 of the peak for smooth patterns, up to 2e-4 within 1e-3 rad of
-  a pole. Auto selects GENERIC
+  a pole
 
 ## See also:
 - [[apply_port_weights]] (patterns per port instead of per element)

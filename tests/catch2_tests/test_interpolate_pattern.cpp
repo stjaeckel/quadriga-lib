@@ -1203,7 +1203,7 @@ TEST_CASE("interpolate_pattern - use_kernel selects the kernel")
     const auto az = random_angles<double>(rnd, 1, 20, -2.5, 2.5), el = random_angles<double>(rnd, 1, 20, -1.0, 1.0);
     const auto r0 = run(ant, az, el, {}, {}, {}, 0);
     const auto r1 = run(ant, az, el, {}, {}, {}, 1);
-    CHECK(identical(r0, r1)); // Auto selects GENERIC
+    CHECK(identical(r0, run(ant, az, el, {}, {}, {}, quadriga_lib::quadriga_lib_has_AVX2() ? 2 : 1))); // Auto selects AVX2 where available
 
     if (quadriga_lib::quadriga_lib_has_AVX2())
     {
@@ -1520,7 +1520,7 @@ TEST_CASE("interpolate_pattern (vector) - the neighbouring entries are found for
     const arma::vec freq = arma::linspace(50.0, 15000.0, 100);
 
     arma::cx_mat V, H;
-    quadriga_lib::interpolate_pattern<double>(vec.back(), az, el, V, H);
+    quadriga_lib::interpolate_pattern<double>(vec.back(), az, el, V, H, {}, {}, {}, nullptr, nullptr, nullptr, nullptr, 1);
     CHECK(arma::abs(V).max() > 0.1); // Not a trivial (zero) result
     const auto r = run(vec, az, el, freq);
     REQUIRE(r.V.n_slices == 100);
@@ -1632,14 +1632,14 @@ TEST_CASE("interpolate_pattern (vector) - pre-sized outputs are written in place
     std::vector<const std::complex<double> *> ptr;
     for (arma::cx_cube *c : outs)
         c->set_size(4, 3, 2), c->fill(cx_nan), ptr.push_back(c->memptr());
-    quadriga_lib::interpolate_pattern<double>(vec, az, el, V, H, freq);
+    quadriga_lib::interpolate_pattern<double>(vec, az, el, V, H, freq, {}, {}, {}, 1);
     for (size_t i = 0; i < outs.size(); ++i)
         CHECK(outs[i]->memptr() == ptr[i]);
     CHECK(identical(r, ref));
 
     for (arma::cx_cube *c : outs)
         c->set_size(4, 2, 3), c->fill(cx_nan);
-    quadriga_lib::interpolate_pattern<double>(vec, az, el, V, H, freq);
+    quadriga_lib::interpolate_pattern<double>(vec, az, el, V, H, freq, {}, {}, {}, 1);
     CHECK(identical(r, ref));
 }
 
@@ -1648,7 +1648,7 @@ TEST_CASE("interpolate_pattern (vector) - use_kernel selects the kernel")
     const ant_vec vec = scaled_entries({1.0e9, 2.0e9}, {1.0, 2.0});
     const arma::mat az = {{0.3, -1.1, 0.7}}, el = {{0.2, -0.5, 0.1}};
     const arma::vec freq = {1.0e9, 1.6e9};
-    CHECK(identical(run(vec, az, el, freq, {}, {}, 0), run(vec, az, el, freq, {}, {}, 1)));
+    CHECK(identical(run(vec, az, el, freq, {}, {}, 0), run(vec, az, el, freq, {}, {}, quadriga_lib::quadriga_lib_has_AVX2() ? 2 : 1)));
     if (quadriga_lib::quadriga_lib_has_AVX2())
     {
         const auto r2 = run(vec, az, el, freq, {}, {}, 2);

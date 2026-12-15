@@ -272,7 +272,7 @@ TEST_CASE("channel_reverse - the reversed paths give the uplink of get_channels_
     quadriga_lib::get_channels_spherical(S, A, r.tx_pos, r.tx_orientation, r.rx_pos, r.rx_orientation, r.fbs_pos[0],
                                          r.lbs_pos[0], r.path_gain[0], r.path_length[0], r.polmat[0], cu, du, 3.5e9, "absolute");
     REQUIRE(cu.n_rows == cd.n_cols);
-    const double tol = 1e-12 * arma::abs(cd).max(); // Same arithmetic in the other order
+    const double tol = 1e-6 * arma::abs(cd).max(); // Single-precision antenna interpolation (AVX2) in the other order
     for (arma::uword p = 0; p < 4; ++p)
     {
         CHECK(arma::approx_equal(arma::cx_mat(cu.slice(p)), arma::cx_mat(r.coeff[0].slice(p)), "absdiff", tol));

@@ -65,7 +65,7 @@ class test_case(unittest.TestCase):
             self.assertEqual(x.shape, (2, 3))
             self.assertEqual(x.dtype, np.float64)
         for x, ref in zip(res, (self.V_re, self.V_im, self.H_re, self.H_im)):
-            npt.assert_allclose(x, ref, atol=1e-14, rtol=0)
+            npt.assert_allclose(x, ref, atol=5e-6, rtol=0)
 
     def test_keyword_arguments(self):
         ori = np.array([[0.1], [0.2], [0.3]])
@@ -98,20 +98,20 @@ class test_case(unittest.TestCase):
         # Heading -pi/8 adds pi/8 to the local azimuth
         res = re_im(quadriga_lib.arrayant.interpolate_pattern(self.ant, self.az, self.el, orientation=[[0.0], [0.0], [-np.pi / 8]],
                                                 local_angles=True))
-        npt.assert_allclose(res[4], np.vstack([self.az, self.az]) + np.pi / 8, atol=1e-14, rtol=0)
-        npt.assert_allclose(res[0][1], np.cos(np.arange(3) * np.pi / 8 + np.pi / 16), atol=1e-14, rtol=0)
+        npt.assert_allclose(res[4], np.vstack([self.az, self.az]) + np.pi / 8, atol=1e-6, rtol=0)
+        npt.assert_allclose(res[0][1], np.cos(np.arange(3) * np.pi / 8 + np.pi / 16), atol=1e-6, rtol=0)
         # Per output and angle
         ori = np.zeros((3, 2, 3))
         ori[2, 1, :] = -np.pi / 8
         res = re_im(quadriga_lib.arrayant.interpolate_pattern(self.ant, self.az, self.el, orientation=ori, local_angles=True))
-        npt.assert_allclose(res[4], np.vstack([self.az, self.az + np.pi / 8]), atol=1e-14, rtol=0)
+        npt.assert_allclose(res[4], np.vstack([self.az, self.az + np.pi / 8]), atol=1e-6, rtol=0)
 
     def test_element_pos_and_dist(self):
         pos = np.array([[1.0, 0.0], [0.0, 2.0], [0.0, 0.0]])
         az, el = np.array([[0.0, np.pi / 2]]), np.zeros((1, 2))
         res = re_im(quadriga_lib.arrayant.interpolate_pattern(self.ant, az, el, element_pos=pos, dist=True))
         self.assertEqual(len(res), 5)
-        npt.assert_allclose(res[4], [[-1.0, 0.0], [0.0, -2.0]], atol=1e-14, rtol=0)
+        npt.assert_allclose(res[4], [[-1.0, 0.0], [0.0, -2.0]], atol=1e-6, rtol=0)
         # Default: the positions of the arrayant, zeros if it has none
         ant_p = dict(self.ant, element_pos=pos)
         npt.assert_array_equal(re_im(quadriga_lib.arrayant.interpolate_pattern(ant_p, az, el, dist=True))[4], res[4])
@@ -120,7 +120,7 @@ class test_case(unittest.TestCase):
     def test_local_angles(self):
         res = re_im(quadriga_lib.arrayant.interpolate_pattern(self.ant, self.az, self.el, local_angles=True))
         self.assertEqual(len(res), 7)
-        npt.assert_allclose(res[4], np.vstack([self.az, self.az]), atol=1e-14, rtol=0)
+        npt.assert_allclose(res[4], np.vstack([self.az, self.az]), atol=1e-6, rtol=0)
         npt.assert_allclose(res[5], np.vstack([self.el, self.el]), atol=1e-14, rtol=0)
         npt.assert_allclose(res[6], np.zeros((2, 3)), atol=1e-14, rtol=0)
         res8 = re_im(quadriga_lib.arrayant.interpolate_pattern(self.ant, self.az, self.el, dist=True, local_angles=True))

@@ -1511,7 +1511,7 @@ TEST_CASE("get_channels_multifreq - a positive tilt points down (3GPP TR 38.901)
     quadriga_lib::get_channels_spherical<double>(pair, pair, {0.0, 0.0, 10.0}, {-q, 0.5, 0.2}, {10.0, 0.0, 0.0},
                                                  {0.3, -0.4, arma::datum::pi}, pos, pos, g, length, M1, cs, sd, freq(0));
     CHECK(arma::approx_equal(dl[0], sd, "absdiff", 1e-15));
-    CHECK(arma::approx_equal(cc[0], cs, "absdiff", 1e-9));
+    CHECK(arma::approx_equal(cc[0], cs, "absdiff", 1e-6));
 }
 
 TEST_CASE("Multifreq - outputs that share memory with inputs or other outputs throw")
@@ -1580,9 +1580,10 @@ TEST_CASE("Get Channels Multifreq - Position and orientation shapes")
         }
 }
 
-TEST_CASE("Get Channels Multifreq - AVX2 interpolation agrees with GENERIC, auto is GENERIC")
+TEST_CASE("Get Channels Multifreq - AVX2 interpolation agrees with GENERIC, auto is AVX2 where available")
 {
-    // AVX2 antenna interpolation agrees with GENERIC; auto selects GENERIC (identical results); invalid values throw
+    // AVX2 antenna interpolation agrees with GENERIC; auto selects AVX2 where available, else GENERIC (identical
+    // results); invalid values throw
     auto tx = quadriga_lib::generate_antenna<double>("custom", 5.0, NAN, {90.0, 90.0});
     auto tx2 = quadriga_lib::generate_antenna<double>("custom", 5.0, NAN, {70.0, 70.0});
     const auto rx = quadriga_lib::generate_antenna<double>("xpol", 10.0);
@@ -1613,7 +1614,7 @@ TEST_CASE("Get Channels Multifreq - AVX2 interpolation agrees with GENERIC, auto
     }
     for (arma::uword f = 0; f < freq_new.n_elem; ++f)
     {
-        CHECK(arma::approx_equal(cc[0][f], cc[1][f], "absdiff", 0.0));
+        CHECK(arma::approx_equal(cc[0][f], cc[avx2 ? 2 : 1][f], "absdiff", 0.0));
         if (!avx2)
             continue;
         CHECK(arma::abs(cc[2][f] - cc[1][f]).max() < 1e-5 * arma::abs(cc[1][f]).max());

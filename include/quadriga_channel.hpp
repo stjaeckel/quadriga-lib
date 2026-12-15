@@ -674,7 +674,7 @@ namespace quadriga_lib
         arma::Cube<dtype> *eod = nullptr,       // Optional output: Elevation of Departure angles in [rad], Size [n_rx, n_tx, n_path]
         arma::Cube<dtype> *aoa = nullptr,       // Optional output: Azimuth of Arrival angles in [rad], Size [n_rx, n_tx, n_path]
         arma::Cube<dtype> *eoa = nullptr,       // Optional output: Elevation of Arrival angles in [rad], Size [n_rx, n_tx, n_path]
-        int use_kernel = 0);                    // Kernel of antenna interpolation and coefficients: 0 = auto, 1 = GENERIC, 2 = AVX2
+        int use_kernel = 0);                    // Kernel of antenna interpolation and coefficients: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2
 
     // Calculate channel coefficients for spherical waves for several snapshots
     // - Calls get_channels_spherical for each snapshot, snapshots in parallel (OpenMP)
@@ -702,7 +702,7 @@ namespace quadriga_lib
         std::vector<arma::Cube<dtype>> *eod = nullptr,                 // Optional output: Elevation of Departure angles in [rad], vector (n_snap) of tensors [n_rx, n_tx, n_path]
         std::vector<arma::Cube<dtype>> *aoa = nullptr,                 // Optional output: Azimuth of Arrival angles in [rad], vector (n_snap) of tensors [n_rx, n_tx, n_path]
         std::vector<arma::Cube<dtype>> *eoa = nullptr,                 // Optional output: Elevation of Arrival angles in [rad], vector (n_snap) of tensors [n_rx, n_tx, n_path]
-        int use_kernel = 0);                                           // Kernel of antenna interpolation and coefficients: 0 = auto, 1 = GENERIC, 2 = AVX2
+        int use_kernel = 0);                                           // Kernel of antenna interpolation and coefficients: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2
 
     // Calculate channel coefficients for spherical waves across multiple frequencies
     // - Extends get_channels_spherical to support frequency-dependent antenna patterns, path gains, and Jones matrices
@@ -734,7 +734,7 @@ namespace quadriga_lib
         std::vector<arma::Cube<dtype>> &delay,                         // Output: delays [s], length [n_freq_new], each [n_rx, n_tx, n_path]
         const flag_list &flags = {},                                   // Options "absolute" (LOS delay in all paths), "losfirst" (slot 0 = LOS path); default: none
         double propagation_speed = 299792458.0,                        // Wave propagation speed [m/s]
-        int use_kernel = 0);                                           // Kernel of the antenna interpolation: 0 = auto (GENERIC), 1 = GENERIC, 2 = AVX2
+        int use_kernel = 0);                                           // Kernel of the antenna interpolation: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2
 
     // Calculate channels for Intelligent Reflective Surfaces (IRS)
     // - IRS is provided as a 3rd antenna array model comprised of 'n_irs' elements
@@ -780,7 +780,7 @@ namespace quadriga_lib
         const arrayant<dtype> &irs_array_2 = arrayant<dtype>(),     // Optional input: Transmit IRS for the second segment with 'n_irs' elements; empty = irs_array
         const std::vector<bool> &active_path = std::vector<bool>(), // Optional input: Switch to activate individual paths, ignores threshold_dB
         std::vector<bool> *active_path_out = nullptr,               // Optional output: Paths in the output, [n_path_1 * n_path_2]
-        int use_kernel = 0);                                        // Kernel of both segments (get_channels_spherical): 0 = auto (GENERIC), 1 = GENERIC, 2 = AVX2
+        int use_kernel = 0);                                        // Kernel of both segments (get_channels_spherical): 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2
 
     // Calculate channel coefficients for planar waves
     // - Interpolates the transmit antenna pattern (including orientation and polarization)
@@ -815,7 +815,7 @@ namespace quadriga_lib
         const flag_list &flags = {},            // Options "absolute" (LOS delay in all paths), "losfirst" (slot 0 = LOS path); default: none
         const arma::Mat<std::complex<dtype>> &tx_element_gain = {}, // Optional: complex gain per Tx element and input path, before the port weights; [n_tx_elem, n_path]; empty = 1
         arma::Col<dtype> *rx_Doppler = nullptr, // Optional output: Doppler weights for moving RX, vector of length 'n_path(+1)'
-        int use_kernel = 0);                    // Kernel of the antenna interpolation: 0 = auto (GENERIC), 1 = GENERIC, 2 = AVX2
+        int use_kernel = 0);                    // Kernel of the antenna interpolation: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2
 
     // Calculate channel coefficients for planar waves for several snapshots
     // - Calls get_channels_planar for each snapshot, snapshots in parallel (OpenMP)
@@ -842,7 +842,7 @@ namespace quadriga_lib
         const flag_list &flags = {},                                   // Options "absolute" (LOS delay in all paths), "losfirst" (slot 0 = LOS path); default: none
         const arma::Mat<std::complex<dtype>> &tx_element_gain = {},                    // Optional: complex gain per Tx element and input path, before the port weights; [n_tx_elem, n_path], the same for all snapshots; empty = 1
         std::vector<arma::Col<dtype>> *rx_Doppler = nullptr,           // Optional output: Doppler weights for moving RX, vector (n_snap) of vectors [n_path(+1)]
-        int use_kernel = 0);                                           // Kernel of the antenna interpolation: 0 = auto (GENERIC), 1 = GENERIC, 2 = AVX2
+        int use_kernel = 0);                                           // Kernel of the antenna interpolation: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2
 
     // Channel generation function for IEEE TGn, TGac, TGax and TGah indoor channel models
     // - Returns vector of channel objects, length n_users

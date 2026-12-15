@@ -59,7 +59,7 @@ assertTrue( isa(par.gr_pos, 'single') && isequal( size(par.gr_pos), [3, 1] ) );
 [ c2, p2 ] = quadriga_lib.gbsm_channel( tx, rx, rays );
 assertEqual( p2.link_gain_dB, 0 );
 assertEqual( quadriga_lib.gbsm_channel( tx, rx, rays, [], [], [], [], [], [], [], [], [] ), c2 );   % [] = omitted
-assertElementsAlmostEqual( c2.coeff * 10^(-90/20), chan.coeff, 'absolute', 1e-12 * max( abs( chan.coeff(:) ) ) );
+assertElementsAlmostEqual( c2.coeff * 10^(-90/20), chan.coeff, 'absolute', 1e-5 * max( abs( chan.coeff(:) ) ) );
 [ c2, p2 ] = quadriga_lib.gbsm_channel( tx, rx, rays, [], [], -90 );
 assertEqual( c2.coeff, chan.coeff );
 assertEqual( p2, par );
@@ -100,7 +100,7 @@ L = zeros( numel( rays.path_type ), 1 );
 L(1) = 20;                                                               % ray_loss_dB on the LOS ray
 c0 = quadriga_lib.gbsm_channel( tx, rx, rays, 'rays', [], -90 );
 c9 = quadriga_lib.gbsm_channel( tx, rx, rays, 'rays', [], -90, [], [], [], [], [], L );
-assertElementsAlmostEqual( c9.coeff(:, :, 1), 0.1 * c0.coeff(:, :, 1), 'absolute', 1e-12 * max( abs( c0.coeff(:) ) ) );
+assertElementsAlmostEqual( c9.coeff(:, :, 1), 0.1 * c0.coeff(:, :, 1), 'absolute', 1e-5 * max( abs( c0.coeff(:) ) ) );
 assertEqual( c9.coeff(:, :, 2:end), c0.coeff(:, :, 2:end) );
 
 %% Outputs: 0 to 2

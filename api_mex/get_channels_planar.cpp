@@ -55,7 +55,7 @@ Calculate MIMO channel coefficients and delays for planar wave propagation
 - **`tx_element_gain`** — Complex gain of each Tx element for each input path, a factor on the coefficients of its
   element pairs before the port weights (e.g. the visibility regions of [[gbsm_channel]]); finite (Notes);
   `[n_tx_elements, n_path]`; vector form: the same for all snapshots; default: `[]` = 1
-- **`use_kernel`** — Kernel of the antenna interpolation: 0 = auto (GENERIC in this version), 1 = GENERIC, 2 = AVX2
+- **`use_kernel`** — Kernel of the antenna interpolation: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2
   (single-precision arithmetic; error if unavailable); default: 0
 
 ## Outputs:

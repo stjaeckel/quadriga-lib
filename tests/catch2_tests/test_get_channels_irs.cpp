@@ -791,10 +791,10 @@ TEST_CASE("Get Channels IRS - Each element reflects once")
     CHECK(std::abs(std::arg(cc(0)) - arma::datum::pi / 6.0) < 1e-12);
 }
 
-TEST_CASE("Get Channels IRS - AVX2 in both segments agrees with GENERIC, auto is GENERIC")
+TEST_CASE("Get Channels IRS - AVX2 in both segments agrees with GENERIC, auto is AVX2 where available")
 {
-    // The kernel reaches both segments: AVX2 agrees with GENERIC; auto selects GENERIC (identical results); invalid
-    // values throw
+    // The kernel reaches both segments: AVX2 agrees with GENERIC; auto selects AVX2 where available, else GENERIC
+    // (identical results); invalid values throw
     const auto tx = quadriga_lib::generate_antenna<double>("custom", 5.0, NAN, {90.0, 90.0});
     const auto rx = quadriga_lib::generate_antenna<double>("xpol", 10.0);
     auto irs = quadriga_lib::generate_antenna<double>("omni", 10.0);
@@ -823,7 +823,7 @@ TEST_CASE("Get Channels IRS - AVX2 in both segments agrees with GENERIC, auto is
                                                3e9, {}, nullptr, nullptr, nullptr, nullptr, {}, {}, nullptr, k);
     }
     REQUIRE(cc[1].n_slices == 12);
-    CHECK(arma::approx_equal(cc[0], cc[1], "absdiff", 0.0));
+    CHECK(arma::approx_equal(cc[0], cc[avx2 ? 2 : 1], "absdiff", 0.0));
     if (avx2)
     {
         CHECK(arma::abs(cc[2] - cc[1]).max() < 1e-5 * arma::abs(cc[1]).max());

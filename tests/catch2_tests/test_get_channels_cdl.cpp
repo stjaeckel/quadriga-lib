@@ -206,7 +206,7 @@ TEST_CASE("get_channels_cdl - LOS of CDL-D and a constructed LOS row against the
         REQUIRE(ch[0].n_snap() == 5);
         const arma::cx_cube ref = cdl_los(tx, rx, P, 0.0, -8.5 * cdl_d2r, -cdl_pi, 8.5 * cdl_d2r, 0.0, cdl_tx_ori, cdl_rx_ori,
                                           tv, rv, times);
-        CHECK(cdl_rel_err(cdl_path(ch[0], 0), ref) < 1e-9);
+        CHECK(cdl_rel_err(cdl_path(ch[0], 0), ref) < 5e-6);
     }
 
     // Constructed LOS row with a delay of 37.3 ns (internal function), both ends moving
@@ -216,7 +216,7 @@ TEST_CASE("get_channels_cdl - LOS of CDL-D and a constructed LOS row against the
     REQUIRE(ch.size() == 1);
     const arma::cx_cube ref = cdl_los(tx, rx, 0.6, 32.0 * cdl_d2r, 21.0 * cdl_d2r, -151.0 * cdl_d2r, -11.0 * cdl_d2r, tau,
                                       cdl_tx_ori, cdl_rx_ori, cdl_tx_v, cdl_rx_v, times);
-    CHECK(cdl_rel_err(cdl_path(ch[0], 0), ref) < 1e-9);
+    CHECK(cdl_rel_err(cdl_path(ch[0], 0), ref) < 5e-6);
 
     // Without the delay phase exp(-j 2 pi fc tau), the check fails
     const arma::cx_cube ref0 = cdl_los(tx, rx, 0.6, 32.0 * cdl_d2r, 21.0 * cdl_d2r, -151.0 * cdl_d2r, -11.0 * cdl_d2r, 0.0,
@@ -229,7 +229,7 @@ TEST_CASE("get_channels_cdl - LOS of CDL-D and a constructed LOS row against the
     for (arma::uword s = 0; s < 5; ++s)
         for (arma::uword r = 0; r < 2; ++r)
             for (arma::uword q = 0; q < 4; ++q)
-                CHECK(std::abs(ch[0].delay[s](r, q, 0) - (tau - (cdl_dot(ut, Pt.col(q)) + cdl_dot(ur, Pr.col(r))) / cdl_c0)) < 1e-17);
+                CHECK(std::abs(ch[0].delay[s](r, q, 0) - (tau - (cdl_dot(ut, Pt.col(q)) + cdl_dot(ur, Pr.col(r))) / cdl_c0)) < 1e-15);
 
     // Positions: both ends start at the origin and move with their velocities
     for (arma::uword s = 0; s < 5; ++s)
@@ -262,14 +262,14 @@ TEST_CASE("get_channels_cdl - Array response and Doppler shift of fading rows")
         // Plane wave with unit power and no polarisation: cdl_los of V elements gives V_r V_t (H = 0)
         const arma::cx_cube ref = cdl_los(tx, rx, 1.0, aod, eod, aoa, eoa, 0.0, none, none, cdl_tx_v, cdl_rx_v, times);
         const arma::cx_cube h_rel = h / h(0, 0, 0), ref_rel = ref / ref(0, 0, 0);
-        CHECK(cdl_rel_err(h_rel, ref_rel) < 1e-9);
+        CHECK(cdl_rel_err(h_rel, ref_rel) < 5e-6);
         CHECK(cdl_rel_err(arma::conj(ref_rel), ref_rel) > 0.1); // Conjugated array phases would fail
 
         // Delay per port pair: the mean over the rays, all with the same direction
         const arma::vec ut = cdl_dir(aod, eod), ur = cdl_dir(aoa, eoa);
         for (arma::uword r = 0; r < 2; ++r)
             for (arma::uword q = 0; q < 3; ++q)
-                CHECK(std::abs(ch[0].delay[2](r, q, n) - (t.delay[n] - (cdl_dot(ut, tx.element_pos.col(q)) + cdl_dot(ur, rx.element_pos.col(r))) / cdl_c0)) < 1e-17);
+                CHECK(std::abs(ch[0].delay[2](r, q, n) - (t.delay[n] - (cdl_dot(ut, tx.element_pos.col(q)) + cdl_dot(ur, rx.element_pos.col(r))) / cdl_c0)) < 1e-15);
     }
 
     // With widths, the delay of a port pair is the mean over the rays of their travel times across the arrays; with
@@ -487,9 +487,9 @@ TEST_CASE("get_channels_cdl - Rays beyond the poles")
                                               cdl_tx_v, cdl_rx_v, cdl_tx_ori, cdl_rx_ori);
             const auto c2 = qd_link_level_cdl(tx, rx, cdl_table({{0, 20e-9, 0.8, aod_f, aoa_f, eod_f, eoa_f}}), cdl_fc, 1, 1, times,
                                               cdl_tx_v, cdl_rx_v, cdl_tx_ori, cdl_rx_ori);
-            CHECK(cdl_rel_err(cdl_path(c1[0], 0), sign * cdl_path(c2[0], 0)) < 1e-9);
+            CHECK(cdl_rel_err(cdl_path(c1[0], 0), sign * cdl_path(c2[0], 0)) < 5e-6);
             for (arma::uword s = 0; s < 3; ++s)
-                CHECK(arma::approx_equal(c1[0].delay[s], c2[0].delay[s], "absdiff", 1e-17));
+                CHECK(arma::approx_equal(c1[0].delay[s], c2[0].delay[s], "absdiff", 1e-15));
         }
 
     // A fading row of width 0 at EOD 100 and EOA 300 deg: the array phases and the Doppler shift, relative to the first
@@ -501,7 +501,7 @@ TEST_CASE("get_channels_cdl - Rays beyond the poles")
     const arma::cx_cube h = cdl_path(c[0], 0);
     const arma::cx_cube ref = cdl_los(tv, rv, 1.0, (az_t + 180.0) * cdl_d2r, 80.0 * cdl_d2r, az_r * cdl_d2r, -60.0 * cdl_d2r,
                                       0.0, {}, {}, cdl_tx_v, cdl_rx_v, times);
-    CHECK(cdl_rel_err(h / h(0, 0, 0), ref / ref(0, 0, 0)) < 1e-9);
+    CHECK(cdl_rel_err(h / h(0, 0, 0), ref / ref(0, 0, 0)) < 5e-6);
 }
 
 TEST_CASE("get_channels_cdl - Output layout")
@@ -654,7 +654,7 @@ TEST_CASE("get_channels_cdl - Seeds and realisations")
             REQUIRE(moving[d].n_snap() > 1);
             REQUIRE(moving[d].coeff[0].n_slices == still[d].coeff[0].n_slices);
             CHECK(arma::abs(still[d].coeff[0]).max() > 0.0);
-            CHECK(arma::approx_equal(moving[d].coeff[0], still[d].coeff[0], "absdiff", 1e-12));
+            CHECK(arma::approx_equal(moving[d].coeff[0], still[d].coeff[0], "absdiff", 1e-6));
             CHECK(arma::approx_equal(moving[d].delay[0], still[d].delay[0], "absdiff", 1e-18));
         }
     }
@@ -862,7 +862,7 @@ TEST_CASE("get_channels_cdl - corr against the closed form")
         CAPTURE(n);
         const arma::cx_mat ref = cdl_iso_cov(pt, t.angles(n, 0), t.angles(n, 2), 5.0, 7.0);
         CHECK(std::abs(ref(0, 1)) < 0.9); // The widths decorrelate the elements
-        CHECK(arma::approx_equal(corr.slice(n), ref, "absdiff", 1e-12));
+        CHECK(arma::approx_equal(corr.slice(n), ref, "absdiff", 1e-6));
     }
 
     // Mirrored: one Tx element and two Rx elements displaced in all three directions, so that both arrival widths
@@ -876,7 +876,7 @@ TEST_CASE("get_channels_cdl - corr against the closed form")
         CAPTURE(n);
         const arma::cx_mat ref = cdl_iso_cov(pr, t.angles(n, 1), t.angles(n, 3), 11.0, 9.0);
         CHECK(std::abs(ref(0, 1)) < 0.9);
-        CHECK(arma::approx_equal(corr.slice(n), ref, "absdiff", 1e-12));
+        CHECK(arma::approx_equal(corr.slice(n), ref, "absdiff", 1e-6));
     }
 
     // Widths 0: all rays of a row share one direction, so each slice is v v^H (rank 1); 3 x 2 elements at arbitrary
@@ -891,7 +891,7 @@ TEST_CASE("get_channels_cdl - corr against the closed form")
     {
         CAPTURE(n);
         const arma::cx_vec v = corr.slice(n).col(0) / std::sqrt(std::real(corr(0, 0, n)));
-        CHECK(std::abs(corr(0, 0, n) - 1.0) < 1e-12);
+        CHECK(std::abs(corr(0, 0, n) - 1.0) < 1e-6);
         CHECK(arma::approx_equal(corr.slice(n), v * v.t(), "absdiff", 1e-12));
     }
 }
@@ -972,9 +972,9 @@ TEST_CASE("get_channels_cdl - corr of the LOS path, invariance and use with get_
     const arma::cx_mat l = ch[0].coeff[0].slice(0) / std::sqrt(ch[0].path_gain[0][0]);
     const arma::cx_cube ref = cdl_los(tx, rx, 1.0, 0.0, -8.5 * cdl_d2r, -cdl_pi, 8.5 * cdl_d2r, 0.0, cdl_tx_ori, cdl_rx_ori,
                                       {}, {}, arma::vec{0.0});
-    CHECK(cdl_rel_err(arma::cx_cube(l.memptr(), 2, 4, 1), ref) < 1e-9);
+    CHECK(cdl_rel_err(arma::cx_cube(l.memptr(), 2, 4, 1), ref) < 5e-6);
     const arma::cx_vec v = arma::vectorise(ref.slice(0));
-    CHECK(arma::approx_equal(corr.slice(0), v * v.t(), "absdiff", 1e-9));
+    CHECK(arma::approx_equal(corr.slice(0), v * v.t(), "absdiff", 1e-6));
 
     // The channels do not change when corr is requested; corr does not depend on the seed, n_drop, the time grid,
     // the velocities or the uplink
