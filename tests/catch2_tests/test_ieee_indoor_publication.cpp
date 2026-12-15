@@ -354,42 +354,28 @@ TEST_CASE("IEEE indoor publication - Sec. 3.5: sub-path mapping")
 
 TEST_CASE("IEEE indoor publication - Sec. 3.6: polarisation model")
 {
-    // M = g [alpha, j beta; -j beta, alpha], alpha^2 = 1 / (1 + 1 / X), beta^2 = 1 / (1 + X): linear XPR = X exactly,
-    // quadrature between co- and cross-polar terms, axial ratio sqrt(X).
-    // The report also claims XPR_circ = X. In the code U M U^H is diagonal (no cross-circular coupling); the two
-    // circular polarisations get |alpha + beta|^2 and |alpha - beta|^2 (33.97 = 15.3 dB apart for X = 2).
+    // Each sub-path: co-polar entries of magnitude 1, cross-polar entries 1 / sqrt(X) (the stronger polarisation carries
+    // the path power, TGn eq. (31), TGac clause 6), with four independent random phases; so V-V and H-H of a sub-path
+    // are uncorrelated (TGac clause 6: correlation 0 for orthogonally polarised elements).
     for (double X_dB : {10.0 * std::log10(2.0), 10.0})
     {
         ieee_param p = link_paths("B", 2.4e9, 10e-9, false, 4, NAN, X_dB);
-        double X = std::pow(10.0, 0.1 * X_dB);
-        double a = std::sqrt(X / (1.0 + X)), b = std::sqrt(1.0 / (1.0 + X));
-        double r = 1.0 / std::sqrt(2.0);
-        double e_lin = 0.0, e_quad = 0.0, e_off = 0.0, e_diag = 0.0;
+        const double X = std::pow(10.0, 0.1 * X_dB);
+        double e = 0.0;
+        cx corr = 0.0;
+        double n = 0.0;
         for (arma::uword i = 0; i < p.M.n_slices; ++i)
             for (arma::uword s = 0; s < p.M.n_cols; ++s)
             {
                 const double *m = p.M.slice_colptr(i, s);
                 cx J11(m[0], m[1]), J21(m[2], m[3]), J12(m[4], m[5]), J22(m[6], m[7]);
-                e_lin = std::max(e_lin, std::abs(std::norm(J11) / std::norm(J21) - X));
-                e_quad = std::max(e_quad, std::abs(J21 / J11 - cx(0.0, -b / a)) + std::abs(J12 / J11 - cx(0.0, b / a)) +
-                                              std::abs(J22 / J11 - 1.0));
-                // U = [1, j; 1, -j] / sqrt(2): C = U M U^H
-                cx U[2][2] = {{r, cx(0, r)}, {r, cx(0, -r)}}, Mm[2][2] = {{J11, J12}, {J21, J22}}, C[2][2];
-                for (int x = 0; x < 2; ++x)
-                    for (int y = 0; y < 2; ++y)
-                    {
-                        C[x][y] = 0.0;
-                        for (int k = 0; k < 2; ++k)
-                            for (int l = 0; l < 2; ++l)
-                                C[x][y] += U[x][k] * Mm[k][l] * std::conj(U[y][l]);
-                    }
-                e_off = std::max(e_off, std::abs(C[0][1]) + std::abs(C[1][0]));
-                e_diag = std::max(e_diag, std::abs(std::abs(C[0][0]) - (a + b)) + std::abs(std::abs(C[1][1]) - (a - b)));
+                e = std::max(e, std::abs(std::abs(J11) - 1.0) + std::abs(std::abs(J22) - 1.0) +
+                                    std::abs(std::abs(J21) - 1.0 / std::sqrt(X)) + std::abs(std::abs(J12) - 1.0 / std::sqrt(X)));
+                corr += J11 * std::conj(J22);
+                n += 1.0;
             }
-        CHECK(e_lin < 1e-9);
-        CHECK(e_quad < 1e-12);
-        CHECK(e_off < 1e-12);
-        CHECK(e_diag < 1e-12);
+        CHECK(e < 1e-12);
+        CHECK(std::abs(corr) / n < 0.25); // about 260 sub-paths: standard error 0.06
     }
 
     // XPR = Inf: no cross-polar power; -Inf: only cross-polar power, both entries with unit magnitude
@@ -408,57 +394,42 @@ TEST_CASE("IEEE indoor publication - Sec. 3.6: polarisation model")
         CHECK(e < 1e-12);
     }
 }
-
 TEST_CASE("IEEE indoor publication - Sec. 3.7 and 4.1, Table 4-1: normalisation and RMS delay spread")
 {
-    // Sec. 3.7: the tap power is normalised with a dual-polarised probe (power = 1/2 sum over the 2 x 2 probe links;
-    // the report writes 1 / (2 N_rx N_tx)). With the co-polar omni antennas of Table 4-1, an NLOS tap then keeps
-    // alpha^2 = X / (1 + X) = 2/3 of its path gain and the LOS tap all of it. This (and not the interpolation) is
-    // why the "TGn" and "TGac" rows of Table 4-1 differ from the reference rows. Models B, C, F are deterministic;
-    // D and E vary with the fluorescent modulation, which is also applied to a static channel. The LOS path of the report
-    // has no cross-polar power (xpr_los_dB = Inf; default now 10 dB, TGn eq. (31)).
+    // Sec. 3.7: the co-polarised links carry the path gain on average (TGn eq. (31), TGac clause 6), so the co-polar
+    // omni antennas of Table 4-1 see the delay spread of the model (sub-path powers, below): the reference rows
+    // "11n [4]" and "11ac [4]". The report's "TGn" and "TGac" rows came from a normalisation of each realisation over
+    // all four probe links, which left an NLOS tap 2/3 of its power. The LOS path of the report has no cross-polar
+    // power (xpr_los_dB = Inf).
     auto omni = quadriga_lib::generate_antenna<double>("omni", 30.0);
     auto run = [&](const char *m, double ts, arma::sword seed)
     {
         return quadriga_lib::get_channels_ieee_indoor(omni, omni, m, 2.4e9, 1, seed, {}, ts, 20, {}, {}, {}, {}, {}, {}, {},
                                                       {NAN, NAN, INFINITY})[0];
     };
-    auto rds = [](const quadriga_lib::channel<double> &c)
-    {
-        arma::vec p = arma::vectorise(arma::square(arma::abs(c.coeff[0])));
-        return rms_delay_spread(arma::vectorise(c.delay[0]) * 1e9, p);
-    };
-
-    {
-        auto c = run("B", 10e-9, 1);
-        arma::vec p = arma::vectorise(arma::square(arma::abs(c.coeff[0])));
-        CHECK(std::abs(p(0) / c.path_gain[0](0) - 1.0) < 1e-9);
-        for (arma::uword i = 1; i < p.n_elem; ++i)
-            CHECK(std::abs(p(i) / c.path_gain[0](i) - 2.0 / 3.0) < 1e-9);
-    }
-
-    // Published "TGn" / "TGac" rows (rounded to the printed digits), deterministic models
+    // The delay spread of the mean power-delay profile over 200 single-snapshot realisations; the taps fade
+    // (exponential power, relative spread 1), so the mean tap powers are within a few % of the model and the delay
+    // spread within about 1.5 %. D and E also carry the fluorescent modulation (zero mean).
     struct pub
     {
         const char *m;
-        double ts, value, rounding;
+        double ts, value;
     };
-    for (auto &t : std::vector<pub>{{"B", 10e-9, 15.436, 5e-4}, {"C", 10e-9, 33.122, 5e-4}, {"F", 10e-9, 148.69, 5e-3},
-                                    {"B", 5e-9, 15.924, 5e-4}, {"C", 5e-9, 33.198, 5e-4}, {"F", 5e-9, 142.06, 5e-3}})
+    for (auto &t : std::vector<pub>{{"B", 10e-9, 15.6466}, {"C", 10e-9, 33.4393}, {"D", 10e-9, 50.1626}, {"E", 10e-9, 98.9842},
+                                    {"F", 10e-9, 148.8037}, {"B", 5e-9, 15.9281}, {"C", 5e-9, 33.2835}, {"F", 5e-9, 142.0418}})
     {
-        CHECK(std::abs(rds(run(t.m, t.ts, 1)) - t.value) <= t.rounding);
-        CHECK(std::abs(rds(run(t.m, t.ts, 2)) - t.value) <= t.rounding);
-    }
-
-    // Models D and E: the published value is one realisation. Mean of 40 realisations here; per-realisation std
-    // measured over 1000: D 0.92 / 0.93 ns, E 0.64 / 0.62 ns (10 / 5 ns). Check |published - mean| below 3 std of
-    // the difference (std * sqrt(1 + 1/40)).
-    for (auto &t : std::vector<pub>{{"D", 10e-9, 49.538, 0.92}, {"D", 5e-9, 48.502, 0.93}, {"E", 10e-9, 98.334, 0.64}, {"E", 5e-9, 96.832, 0.62}})
-    {
-        double m = 0.0;
-        for (int s = 1; s <= 40; ++s)
-            m += rds(run(t.m, t.ts, s)) / 40.0;
-        CHECK(std::abs(t.value - m) < 3.0 * t.rounding * std::sqrt(1.0 + 1.0 / 40.0));
+        arma::vec pdp, d;
+        for (int s = 1; s <= 200; ++s)
+        {
+            auto c = run(t.m, t.ts, s);
+            const arma::vec p = arma::vectorise(arma::square(arma::abs(c.coeff[0])));
+            if (s == 1)
+                pdp = p / 200.0, d = arma::vectorise(c.delay[0]) * 1e9;
+            else
+                pdp += p / 200.0;
+        }
+        INFO("model " << t.m << ", tap spacing " << t.ts);
+        CHECK(std::abs(rms_delay_spread(d, pdp) / t.value - 1.0) < 0.04);
     }
 
     // Model level (sub-path powers, no antennas): exact values of the code, and the reference rows "11n [4]" and

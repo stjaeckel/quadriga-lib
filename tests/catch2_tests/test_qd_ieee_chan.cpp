@@ -94,12 +94,6 @@ TEST_CASE("IEEE Chan - A + 1user + Xpol")
     // Both paths should have equal power at KF = 0 dB
     CHECK(std::abs(chan[0].path_gain[0][0] - chan[0].path_gain[0][1]) < 1e-20);
 
-    // Path gain from the coefficients: sum of |h|² over the 2x2 entries, halved
-    arma::cube vc = arma::square(arma::abs(chan[0].coeff[0]));
-    arma::vec vv = arma::sum(arma::mat(vc.memptr(), 2 * 2, 2), 0).t();
-    vv *= 0.5;
-    CHECK(arma::all(arma::abs(chan[0].path_gain[0] - vv) < 1e-20));
-
     // Tx should be at the origin, facing east
     CHECK(arma::all(chan[0].tx_pos.col(0) == arma::vec{0.0, 0.0, 0.0}));
     CHECK(arma::all(chan[0].tx_orientation.col(0) == arma::vec{0.0, 0.0, 0.0}));
@@ -1196,19 +1190,6 @@ TEST_CASE("IEEE Chan - The snapshot mean of the path gain is the model power")
     const double pg_1 = mean_gain(0.0, 1), pg_100 = mean_gain(99e-3, 100);
     CHECK(pg_1 > 0.0);
     CHECK(std::abs(pg_100 - pg_1) < 1e-6 * pg_1);
-
-    // In each snapshot, the path gain is the power of the coefficients over both polarizations: with dual-polarized
-    // arrays at both ends, the summed power over the 2 x 2 links is twice the path gain
-    auto xpol = quadriga_lib::generate_antenna<double>("xpol");
-    auto ch = quadriga_lib::get_channels_ieee_indoor(xpol, xpol, "B", 5.25e9, 1, -1, {}, 10e-9, 20, {}, {}, {9e-3, 1e-3},
-                                                     {3.0 / 3.6});
-    REQUIRE(ch[0].coeff.size() == 10);
-    for (size_t s = 0; s < 10; ++s)
-        for (arma::uword p = 0; p < ch[0].coeff[s].n_slices; ++p)
-        {
-            const double pc = arma::accu(arma::square(arma::abs(ch[0].coeff[s].slice(p)))), pg = ch[0].path_gain[s](p);
-            CHECK(std::abs(pc - 2.0 * pg) <= 1e-10 * 2.0 * pg);
-        }
 }
 
 TEST_CASE("IEEE Chan - Several APs: order, names, chan_ind and gain_dB")
@@ -1816,7 +1797,6 @@ TEST_CASE("IEEE Chan - A link's channel does not depend on 'all' and on other AP
         if (ci3(0, c3) < 2)
             CHECK(same(ch3[c3], ch[ci3(1, c3) * 2 + ci3(0, c3)]));
 }
-
 TEST_CASE("IEEE Chan - Each link draws its own shadow fading")
 {
     // A STA between two APs at the same distance: equal path loss, so different gains come only from independent
@@ -1846,4 +1826,111 @@ TEST_CASE("IEEE Chan - The two cross-polar entries of the LOS path have independ
         d(seed - 1) = std::arg(H(1, 0) * std::conj(H(0, 1)));
     }
     CHECK(d.max() - d.min() > 0.1);
+}
+
+TEST_CASE("IEEE Chan - TGn: co-polarized links carry the path gain on average, taps fade")
+{
+    // TGn eq. (3), (31), TGac clause 6: each tap is Rayleigh-faded with the table power as its mean; the co-polarized
+    // entries carry the tap power, the cross-polarized ones the tap power over the XPR (2 for NLOS), and the four
+    // entries fade independently. Model B at 20 m (NLOS), single snapshots, 200 seeds; the pooled ratios have a
+    // standard error of about 0.02, a single tap power a relative spread of 1 (exponential distribution).
+    auto xpol = quadriga_lib::generate_antenna<double>("xpol");
+    double co = 0.0, cross = 0.0, pg = 0.0, corr_re = 0.0, corr_im = 0.0, n_corr = 0.0;
+    arma::vec p1(200); // Power of the first tap at V-V over its path gain
+    for (int seed = 1; seed <= 200; ++seed)
+    {
+        auto c = quadriga_lib::get_channels_ieee_indoor(xpol, xpol, "B", 5.25e9, 1, seed, {}, 10e-9, 20, {}, {}, {}, {},
+                                                        {{20.0}, {0.0}})[0];
+        for (arma::uword p = 0; p < c.coeff[0].n_slices; ++p)
+        {
+            const arma::cx_mat H = c.coeff[0].slice(p);
+            co += 0.5 * (std::norm(H(0, 0)) + std::norm(H(1, 1)));
+            cross += 0.5 * (std::norm(H(1, 0)) + std::norm(H(0, 1)));
+            pg += c.path_gain[0](p);
+            const std::complex<double> r = H(0, 0) * std::conj(H(1, 1)) / std::sqrt(std::norm(H(0, 0)) * std::norm(H(1, 1)));
+            corr_re += r.real(), corr_im += r.imag(), n_corr += 1.0;
+        }
+        p1(seed - 1) = std::norm(c.coeff[0](0, 0, 0)) / c.path_gain[0](0);
+    }
+    CHECK(std::abs(co / pg - 1.0) < 0.1);
+    CHECK(std::abs(cross / pg - 0.5) < 0.05);
+    CHECK(std::abs(std::complex<double>(corr_re, corr_im)) / n_corr < 0.1); // V-V and H-H uncorrelated
+    CHECK(std::abs(arma::mean(p1) - 1.0) < 0.25);
+    CHECK(arma::stddev(p1) > 0.6); // the tap power fades from snapshot to snapshot (before: 0)
+}
+
+TEST_CASE("IEEE Chan - TGn: the LOS path has no environment Doppler")
+{
+    // TGn clause 4.7.1: the component at f = 0 is the K-factor part; the LOS path stays constant without STA motion
+    auto omni = quadriga_lib::generate_antenna<double>("omni");
+    for (arma::sword seed : {1, 2, 3})
+    {
+        auto c = quadriga_lib::get_channels_ieee_indoor(omni, omni, "D", 5.25e9, 1, seed, {}, 10e-9, 20, {}, {},
+                                                        {0.05, 1e-3}, {0.0, NAN, NAN, 0.0}, {}, {}, {}, {arma::datum::inf})[0];
+        const std::complex<double> h0 = c.coeff[0](0, 0, 0);
+        double dev = 0.0;
+        for (const auto &cf : c.coeff)
+            dev = std::max(dev, std::abs(cf(0, 0, 0) - h0));
+        CHECK(dev < 1e-10 * std::abs(h0));
+    }
+}
+
+TEST_CASE("IEEE Chan - TGn: power share of the vehicle spike in model F")
+{
+    // TGn eq. (24) with B = 0.5, evaluated at the TGn environment speed of 1.2 km/h: the spike holds
+    // r / (1 + r) of the tap power, r = 0.5 (v_vehicle / 300) / (1.2 km/h / 3) = 1/6 at 40 km/h, i.e. 14.3 %.
+    // Measured as the share of the Doppler spectrum of tap 3 (20 ns) within 15 % of the spike frequency; one
+    // realization spreads by about 0.035 (20 sub-paths, 2 s), the mean over 12 by about 0.01.
+    auto omni = quadriga_lib::generate_antenna<double>("omni");
+    const double fc = 5.25e9, dt = 0.5e-3, f_spike = 40.0 / 3.6 / (299792458.0 / fc);
+    double share = 0.0;
+    const int n_seed = 12;
+    for (int seed = 1; seed <= n_seed; ++seed)
+    {
+        auto c = quadriga_lib::get_channels_ieee_indoor(omni, omni, "F", fc, 1, seed, {}, 10e-9, 20, {}, {},
+                                                        {2.0 - dt, dt}, {}, {{40.0}, {0.0}})[0];
+        const arma::vec d = arma::vectorise(c.delay[0]);
+        const arma::uvec i3 = arma::find(arma::abs(d - d.min() - 20e-9) < 1e-12);
+        REQUIRE(i3.n_elem == 1);
+        const arma::uword n = c.n_snap();
+        arma::cx_vec x(n);
+        for (arma::uword s = 0; s < n; ++s)
+            x(s) = c.coeff[s](0, 0, i3(0));
+        const arma::vec S = arma::square(arma::abs(arma::fft(x)));
+        double in = 0.0;
+        for (arma::uword k = 0; k < n; ++k)
+        {
+            const double f = (k < n / 2 ? double(k) : double(k) - double(n)) / (double(n) * dt);
+            if (std::abs(f - f_spike) < 0.15 * f_spike)
+                in += S(k);
+        }
+        share += in / arma::accu(S) / n_seed;
+    }
+    CHECK(share > 0.10);
+    CHECK(share < 0.20);
+}
+
+TEST_CASE("IEEE Chan - Model F with one sub-path has no vehicle spike")
+{
+    // The spike needs a split of the tap into vehicle and static sub-paths: with one sub-path per tap there is none
+    auto omni = quadriga_lib::generate_antenna<double>("omni");
+    const double fc = 5.25e9, dt = 0.5e-3, f_spike = 40.0 / 3.6 / (299792458.0 / fc);
+    auto c = quadriga_lib::get_channels_ieee_indoor(omni, omni, "F", fc, 1, 1, {}, 10e-9, 1, {}, {}, {0.5 - dt, dt}, {},
+                                                    {{40.0}, {0.0}})[0];
+    const arma::vec d = arma::vectorise(c.delay[0]);
+    const arma::uvec i3 = arma::find(arma::abs(d - d.min() - 20e-9) < 1e-12);
+    REQUIRE(i3.n_elem == 1);
+    const arma::uword n = c.n_snap();
+    arma::cx_vec x(n);
+    for (arma::uword s = 0; s < n; ++s)
+        x(s) = c.coeff[s](0, 0, i3(0));
+    const arma::vec S = arma::square(arma::abs(arma::fft(x)));
+    double in = 0.0;
+    for (arma::uword k = 0; k < n; ++k)
+    {
+        const double f = (k < n / 2 ? double(k) : double(k) - double(n)) / (double(n) * dt);
+        if (std::abs(f - f_spike) < 0.15 * f_spike)
+            in += S(k);
+    }
+    CHECK(in / arma::accu(S) < 0.01);
 }

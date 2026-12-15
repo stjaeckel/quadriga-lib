@@ -452,7 +452,6 @@ static bool qd_ieee_link_paths(const qd_ieee_model &mdl,       // Model tables
 {
     const double V_PI = 3.141592653589793;
     const double V_2PI = 6.283185307179586;
-    const double V_PI_2 = 1.570796326794897;
 
     auto dB_2_linear = [](double x)
     { return std::pow(10.0, x * 0.1); };
@@ -572,44 +571,27 @@ static bool qd_ieee_link_paths(const qd_ieee_model &mdl,       // Model tables
         rms_correct(aoa, rx_zero, AS_rx_deg);
     };
 
-    // NLOS Jones matrix (linear basis) with common random path phase.
-    // Input: XPR (linear H↔V cross-pol ratio, 0 to Inf). Uses maximal quadrature (±90°) to include linear→circular leakage.
-    auto get_Jones_matrix = [&](double XPR_lin,  // Cross-polarization ratio, linear scale
-                                double *M_local) // Output: interleaved Re,Im; col-major: (J11,J21 ; J12,J22), rows rx, columns tx, length 8
+    // Magnitudes of the co- and cross-polar entries for an XPR (linear, 0 to Inf): the stronger one is 1, so the
+    // co-polarized links carry the path power (TGn eq. (31), TGac clause 6); for XPR < 1 the cross-polarized ones
+    auto pol_magnitudes = [](double XPR_lin, double &co, double &cross)
     {
-        const double alpha = std::sqrt(1.0 / (1.0 + 1.0 / XPR_lin)); // co-pol magnitude, 0 at XPR = 0, 1 at Inf
-        const double beta = std::sqrt(1.0 / (1.0 + XPR_lin));        // cross-pol magnitude
+        co = std::min(1.0, std::sqrt(XPR_lin));
+        cross = std::min(1.0, 1.0 / std::sqrt(XPR_lin));
+    };
 
-        const double phi0 = V_2PI * qd_rng_uniform(rng);  // common path phase
-        const double theta = V_2PI * qd_rng_uniform(rng); // Shared absolute phase for both columns
-
-        const double Delta = V_PI_2;            // ±90° for max lin→circ mixing
-        const double theta_a = theta;           // J_11 (rx V, tx V)
-        const double theta_c = theta_a - Delta; // J_21 (rx H, tx V)
-        const double theta_d = theta;           // J_22 (rx H, tx H), same absolute phase as J_11
-        const double theta_b = theta_d + Delta; // J_12 (rx V, tx H)
-
-        const std::complex<double> g = std::polar(1.0, phi0);
-
-        // J_11
-        std::complex<double> J = g * std::polar(alpha, theta_a);
-        M_local[0] = J.real();
-        M_local[1] = J.imag();
-
-        // J_21
-        J = g * std::polar(beta, theta_c);
-        M_local[2] = J.real();
-        M_local[3] = J.imag();
-
-        // J_12
-        J = g * std::polar(beta, theta_b);
-        M_local[4] = J.real();
-        M_local[5] = J.imag();
-
-        // J_22
-        J = g * std::polar(alpha, theta_d);
-        M_local[6] = J.real();
-        M_local[7] = J.imag();
+    // NLOS Jones matrix of one sub-path: four independent random phases (TGn eq. (31) with uncorrelated entries,
+    // TGac clause 6); interleaved Re, Im; col-major (J11, J21; J12, J22), rows rx, columns tx, length 8
+    auto get_Jones_matrix = [&](double XPR_lin, double *M_local)
+    {
+        double co, cross;
+        pol_magnitudes(XPR_lin, co, cross);
+        const double mag[4] = {co, cross, cross, co};
+        for (int k = 0; k < 4; ++k)
+        {
+            const std::complex<double> J = std::polar(mag[k], V_2PI * qd_rng_uniform(rng));
+            M_local[2 * k] = J.real();
+            M_local[2 * k + 1] = J.imag();
+        }
     };
 
     const arma::uword n_cluster = mdl.power_clst_dB.n_rows;
@@ -631,14 +613,14 @@ static bool qd_ieee_link_paths(const qd_ieee_model &mdl,       // Model tables
     double K_nlos = has_los ? 1.0 / (1.0 + mdl.KF_linear) : 1.0;
     pdp_linear[0] = K_los * dB_2_linear(mdl.power_clst_dB[0]);
 
-    // LOS path: one sub-path with power; co-polar entries 1 and -1 (mirror), cross-polar entries over the XPR of the
-    // LOS matrix with random phases (TGn eq. (31), 10 dB); the common scale is set by the normalization of the channel
+    // LOS path: one sub-path with power; co-polar entries 1 and -1 (mirror), cross-polar entries with the XPR of the
+    // LOS matrix and random phases (TGn eq. (31), 10 dB)
     pow.at(0, 0) = 1.0;
     aod.col(0).fill(aod_los_deg);
     aoa.col(0).fill(aod_los_deg + 180.0);
     {
-        const double alpha = std::sqrt(1.0 / (1.0 + 1.0 / mdl.XPR_LOS_linear)); // co-pol magnitude, 0 at XPR = 0
-        const double beta = std::sqrt(1.0 / (1.0 + mdl.XPR_LOS_linear));        // cross-pol magnitude, 0 at XPR = Inf
+        double alpha, beta;
+        pol_magnitudes(mdl.XPR_LOS_linear, alpha, beta);
         const std::complex<double> j21 = std::polar(beta, V_2PI * qd_rng_uniform(rng));
         const std::complex<double> j12 = std::polar(beta, V_2PI * qd_rng_uniform(rng));
         M.at(0, 0, 0) = alpha;

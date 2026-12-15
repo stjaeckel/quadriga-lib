@@ -942,8 +942,8 @@ Model overrides; omitted values or NaN keep the model default (Notes):
   - STAs in order: those of `sta_pos`, then the `n_sta` of AP 1, those of AP 2, …; names `"AP<j>_STA<i>"`
     (from 1; uplink `"STA<i>_AP<j>"`)
   - per snapshot `coeff` and `delay` `(n_sta_port, n_ap_port, n_path)` (downlink; `"uplink"` swaps the first two)
-    and `path_gain` `(n_path,)`: path loss, shadow fading and tap power without antennas; its mean over
-    the snapshots is the power of the model
+    and `path_gain` `(n_path,)`: the expected path power (path loss, shadow fading, tap power) without
+    antennas; co-polarized links receive it on average
 - **`gain_dB`** — Coupling gain of each STA from each AP in dB: path loss, floor and wall loss, shadow
   fading and the gains of a LOS path through both arrays (first AP port with non-zero weights, averaged over the STA
   ports), without small-scale fading; the serving AP of a STA is the column with the highest value;
@@ -1021,13 +1021,18 @@ chan, gain_dB, chan_ind = qd.channel.ieee_indoor( ap, sta, "D", 5.0e9, n_sta=0, 
   - plus `n_walls` times `wall_loss_dB` at all frequencies (TGax)
   - below 1 GHz on another floor, the TGah floor values replace the shadow fading, also the overrides `sf_los_dB` and
     `sf_nlos_dB`
+- **Fading and polarization** (TGn eq. (3) and (31), TGac clause 6):
+  - each tap fades around its table power, also in a single snapshot
+  - co-polarized links receive the path power on average, cross-polarized ones the power over the XPR; the four
+    entries of each sub-path have independent phases
 - **Time evolution**:
-  - each sub-path turns with the Doppler shift of the STA motion plus a random environment Doppler (bell-shaped
-    spectrum, TGn)
+  - each NLOS sub-path turns with the Doppler shift of the STA motion plus a random environment Doppler
+    (bell-shaped spectrum, TGn); the LOS path only with that of the STA motion (TGn clause 4.7.1)
   - the STA moves along its heading; moving toward the AP or a scatterer gives a positive Doppler shift, as
     [[channel.spherical]]
   - models D and E modulate three taps with the fluorescent light, also in a single snapshot (at a random phase);
-    model F adds a vehicle reflection to one tap
+    model F adds a vehicle reflection to one tap: 14 % of its power at 40 km/h (TGn eq. (24) at 1.2 km/h
+    environment speed; with 2 or more sub-paths per tap)
 - **Several APs**: each link has its own random draws, so it gets the same channel with or without `"all"`; the NLOS offsets of a STA apply to all its links
 - **Uplink**: the transposed downlink (reciprocal channel, the same Doppler shift):
   - the two ends are swapped in all members and the name

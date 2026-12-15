@@ -126,8 +126,8 @@ Model overrides; omitted values or NaN keep the model default (Notes):
   - STAs in order: those of `sta_pos`, then the `n_sta` of AP 1, those of AP 2, …; names `"AP<j>_STA<i>"`
     (from 1; uplink `"STA<i>_AP<j>"`)
   - per snapshot `coeff` and `delay` `[n_sta_port, n_ap_port, n_path]` (downlink; `"uplink"` swaps the first two)
-    and `path_gain` `[n_path]`: path loss, shadow fading and tap power without antennas; its mean over
-    the snapshots is the power of the model
+    and `path_gain` `[n_path]`: the expected path power (path loss, shadow fading, tap power) without
+    antennas; co-polarized links receive it on average
 
 ## Example:
 ```
@@ -194,13 +194,18 @@ auto c4 = quadriga_lib::get_channels_ieee_indoor(ap, sta, "D", 5.0e9, 0, 1, "nlo
   - plus `n_walls` times `wall_loss_dB` at all frequencies (TGax)
   - below 1 GHz on another floor, the TGah floor values replace the shadow fading, also the overrides `sf_los_dB` and
     `sf_nlos_dB`
+- **Fading and polarization** (TGn eq. (3) and (31), TGac clause 6):
+  - each tap fades around its table power, also in a single snapshot
+  - co-polarized links receive the path power on average, cross-polarized ones the power over the XPR; the four
+    entries of each sub-path have independent phases
 - **Time evolution**:
-  - each sub-path turns with the Doppler shift of the STA motion plus a random environment Doppler (bell-shaped
-    spectrum, TGn)
+  - each NLOS sub-path turns with the Doppler shift of the STA motion plus a random environment Doppler
+    (bell-shaped spectrum, TGn); the LOS path only with that of the STA motion (TGn clause 4.7.1)
   - the STA moves along its heading; moving toward the AP or a scatterer gives a positive Doppler shift, as
     [[get_channels_spherical]]
   - models D and E modulate three taps with the fluorescent light, also in a single snapshot (at a random phase);
-    model F adds a vehicle reflection to one tap
+    model F adds a vehicle reflection to one tap: 14 % of its power at 40 km/h (TGn eq. (24) at 1.2 km/h
+    environment speed; with 2 or more sub-paths per tap)
 - **Several APs**: each link has its own random draws, so it gets the same channel with or without `"all"`; the NLOS offsets of a STA apply to all its links
 - **Uplink**: the transposed downlink (reciprocal channel, the same Doppler shift):
   - the two ends are swapped in all members and the name
@@ -519,11 +524,12 @@ quadriga_lib::get_channels_ieee_indoor(const quadriga_lib::arrayant<double> &ap_
     std::vector<arma::mat> aod(n_chan), aoa(n_chan), pow(n_chan); // [n_subpath, n_path_out] per link
     std::vector<arma::vec> delay(n_chan);                         // [n_path_out] per link
     std::vector<arma::cube> M(n_chan);                            // [8, n_subpath, n_path_out] per link
+    std::vector<bool> los_path(n_chan, false);                    // Path 0 is the LOS path
     for (arma::uword c = 0; c < n_chan; ++c)
     {
         const arma::uword s = link_sta[c], a = link_ap[c];
         std::mt19937_64 rng_ssp = link_rng(s, a, 1);
-        qd_ieee_link_paths(mdl, rng_ssp, n_subpath, los(s, a) == 1, aod_los_deg(s, a), heading_deg[s], aod_nlos_off[s],
+        los_path[c] = qd_ieee_link_paths(mdl, rng_ssp, n_subpath, los(s, a) == 1, aod_los_deg(s, a), heading_deg[s], aod_nlos_off[s],
                            aoa_nlos_off[s], nolinkgain ? 1.0 : lsp_gain(s, a), aod[c], aoa[c], pow[c], delay[c], M[c]);
     }
 
@@ -560,9 +566,6 @@ quadriga_lib::get_channels_ieee_indoor(const quadriga_lib::arrayant<double> &ap_
     std::vector<quadriga_lib::channel<double>> result;
     result.reserve(n_chan);
 
-    // Get a cross-polarized probe antenna to compute the antenna-neutral power after complex-sum of the sub-paths
-    auto probe_antenna = quadriga_lib::generate_antenna("xpol", 15.0);
-    arma::uword n_probe = probe_antenna.n_elements();
 
     // Constants for Doppler calculation
     const double v_station = speed_sta;                    // Speed of the station
@@ -576,7 +579,7 @@ quadriga_lib::get_channels_ieee_indoor(const quadriga_lib::arrayant<double> &ap_
 
     // Switches for Doppler effects
     bool use_fluor = mains_freq > 0.0 && (channel_type == "D" || channel_type == "E");
-    bool use_vehicle = speed_vehicle > 0.0 && (channel_type == "F");
+    bool use_vehicle = speed_vehicle > 0.0 && (channel_type == "F") && n_subpath > 1; // The spike needs 2 sub-paths
 
     // Doppler components due to fluorescent lights
     arma::vec g(n_snap);
@@ -703,14 +706,17 @@ quadriga_lib::get_channels_ieee_indoor(const quadriga_lib::arrayant<double> &ap_
         }
 
         // Obtain the subpaths that are reflected from the vehicle in model F
-        // - Split the vehicle-reflected taps into 2 groups 1) reflected from vehicle (33%) and 2) reflected from static objects (67%)
-        // - Ratio between vehicle reflected paths and the rests should be 2-4 dB (~33% reflected from vehicle)
+        // - Split the vehicle-reflected taps into sub-paths reflected from the vehicle and from static objects
+        // - Power share of the vehicle r / (1 + r) from TGn eq. (24) with B = 0.5 at the TGn environment speed of 1.2 km/h:
+        //   r = B (f_spike / 300) / (f_d / 3), i.e. 1/6 (14 %) at 40 km/h
         std::vector<std::vector<bool>> vehicle_reflected; // Nested boolean mask, initially empty
         if (use_vehicle)
         {
             vehicle_reflected.resize(n_path_out); // Initialize as empty vectors
 
-            const double dB_target = 3.0; // Ps - Pv ≈ 3 dB
+            const double r_spike = 0.5 * (v_spike / 300.0) / ((1.2 / 3.6) / 3.0);
+            const double share = r_spike / (1.0 + r_spike);
+            const double dB_target = 10.0 * std::log10((1.0 - share) / share); // Ps - Pv in dB
             const int N_TRIES = 30;
 
             for (arma::uword i_mod_path = 0; i_mod_path < mod_paths.n_elem; ++i_mod_path)
@@ -722,8 +728,8 @@ quadriga_lib::get_channels_ieee_indoor(const quadriga_lib::arrayant<double> &ap_
                 arma::uvec base_idx = arma::regspace<arma::uvec>(0, n_subpath - 1), best_idx;
                 double best_err = INFINITY;
 
-                // number of vehicle subpaths ≈ 1/3 of total (at least 1)
-                arma::uword k = std::max<arma::uword>(1, (n_subpath + 1) / 3);
+                // number of vehicle sub-paths for the share (at least 1)
+                arma::uword k = std::max<arma::uword>(1, (arma::uword)std::round(share * (double)n_subpath));
 
                 for (int it = 0; it < N_TRIES; ++it)
                 {
@@ -766,6 +772,11 @@ quadriga_lib::get_channels_ieee_indoor(const quadriga_lib::arrayant<double> &ap_
         std::vector<double> f_env(n_subpath * n_path_out);
         for (arma::uword j_sub = 0; j_sub < f_env.size(); ++j_sub)
         {
+            if (los_path[i_user] && j_sub < n_subpath) // The LOS part has no environment Doppler (TGn clause 4.7.1)
+            {
+                f_env[j_sub] = 0.0;
+                continue;
+            }
             if (use_vehicle)
             {
                 arma::uword i_path = j_sub / n_subpath; // which tap this subpath belongs to
@@ -801,7 +812,7 @@ quadriga_lib::get_channels_ieee_indoor(const quadriga_lib::arrayant<double> &ap_
             f_env[j_sub] = f; // Hz
         }
 
-        // Get the reference power without antennas by summing over all sub-paths
+        // The expected power of each path without antennas: the sum of its sub-path powers
         arma::vec pow_reference = arma::sum(pow[i_user], 0).t();
 
         // Compute path length from the path delays and the 3-D distance
@@ -820,86 +831,20 @@ quadriga_lib::get_channels_ieee_indoor(const quadriga_lib::arrayant<double> &ap_
         arma::cube coeff_delay;   // Size: [n_rx, n_tx, n_subpath * n_path_out]
         arma::vec Doppler_Jakes;  // Length: [n_subpath * n_path_out]
 
-        // Compute coefficients for the first snapshot for the probe antenna
-        quadriga_lib::get_channels_planar(probe_antenna, probe_antenna, arma::vec{Tx, Ty, Tz}, arma::vec{Tb, Tt, Th},
-                                          arma::vec{Rx, Ry, Rz}, arma::vec{Rb, Rt, Rh},
-                                          aod_user, eox, aoa_user, eox, path_gain_user, path_length, M_user,
-                                          coeff_cplx, coeff_delay, center_freq, {}, {}, &Doppler_Jakes);
-
-        // Calculate the power after summing over the sub-paths
-        arma::mat pow_dynamic(n_path_out, n_snap, arma::fill::zeros);
-        std::complex<double> *p_coeff_cplx = coeff_cplx.memptr();
-        double *p_Doppler_Jakes = Doppler_Jakes.memptr();
-
-#pragma omp parallel for if (n_snap_ll > 1 && (arma::uword)n_snap_ll * n_path_out * n_probe * n_probe * n_subpath >= 32768)
-        for (long long i_snap = 0; i_snap < n_snap_ll; ++i_snap)
-            for (arma::uword i_path = 0; i_path < n_path_out; ++i_path)
-            {
-                // Power over all MIMO sublinks
-                double pow_path = 0.0;
-                for (arma::uword i_link = 0; i_link < n_probe * n_probe; ++i_link)
-                {
-                    // Complex sum over all sub-paths with applied Doppler drift
-                    std::complex<double> cf_sub_sum(0.0, 0.0);
-                    for (arma::uword i_sub = 0; i_sub < n_subpath; ++i_sub)
-                    {
-                        arma::uword j_sub = i_path * n_subpath + i_sub;           // Linear subpath index
-                        arma::uword j_coeff = j_sub * n_probe * n_probe + i_link; // Linear coefficient index
-
-                        double mu_j = p_Doppler_Jakes[j_sub];          // cos(az)*cos(el) in [-1,1]
-                        double f_stat_j = (v_station / lambda) * mu_j; // Jakes
-                        double f_env_j = f_env[j_sub];                 // TGn bell/Cauchy
-                        double f_tot_j = f_stat_j + f_env_j;
-                        double t_snap = double(i_snap) * update_interval;
-
-                        // Positive Doppler (approaching) = exp(+j 2 pi f t), as the coefficients are proportional to exp(-j k d)
-                        double phase = V_2PI * f_tot_j * t_snap;
-                        std::complex<double> phasor{std::cos(phase), std::sin(phase)};
-
-                        std::complex<double> cf = p_coeff_cplx[j_coeff] * phasor;
-                        cf_sub_sum += cf;
-                    }
-                    // Add powers of all MIMO sublinks
-                    pow_path += std::norm(cf_sub_sum);
-                }
-
-                // Half the path power due to dual-polarized excitation of the channel
-                pow_path *= 0.5;
-                pow_dynamic(i_path, i_snap) = pow_path;
-            }
-
-        // Scale each path so that its power, averaged over the snapshots, is the model power
-        arma::vec amplitude_scale = arma::sqrt(pow_reference / arma::mean(pow_dynamic, 1));
-        double *p_amplitude_scale = amplitude_scale.memptr();
-
-        // Fluorescent modulation
+        // Fluorescent modulation depth (TGn eq. (29), (30)): the modulation energy of the modulated taps over the
+        // energy of the channel equals the drawn I/C; with the expected path powers
         double alpha_fluor = 0.0;
         if (use_fluor)
         {
-            // RNG for IEEE 802.11-03/940r4, eq. (29)
             double X = 0.0203 + 0.0107 * qd_rng_normal(rng); // Draw I/C = X^2, with X ~ N(0.0203, 0.0107^2)
-            double IC = X * X;    // Linear
-            double C_total = 0.0; // Total carrier energy C over all snapshots & all paths
-            double denom = 0.0;   // Denominator: sum |g[n]|^2 * |c_p[n]|^2 over modulated taps
-
+            double IC = X * X;                                // Linear
+            double P_mod = 0.0;
             for (arma::uword i_path = 0; i_path < n_path_out; ++i_path)
-            {
-                double scale2 = p_amplitude_scale[i_path] * p_amplitude_scale[i_path];
-                for (arma::uword i_snap = 0; i_snap < n_snap; ++i_snap)
-                {
-                    double p = pow_dynamic(i_path, i_snap) * scale2; // |c_p(t)|^2
-                    C_total += p;
-
-                    if (mod_paths_mask[i_path])
-                    {
-                        double g2 = g[i_snap] * g[i_snap]; // |g(t)|^2
-                        denom += g2 * p;
-                    }
-                }
-            }
-
-            if (denom > 0.0)
-                alpha_fluor = std::sqrt(IC * C_total / denom);
+                if (mod_paths_mask[i_path])
+                    P_mod += pow_reference[i_path];
+            const double g2 = arma::accu(arma::square(g)); // Sum of |g(t)|^2 over the snapshots
+            if (P_mod > 0.0 && g2 > 0.0)
+                alpha_fluor = std::sqrt(IC * arma::accu(pow_reference) * (double)n_snap / (P_mod * g2));
         }
 
         // Compute coefficients for the first snapshot for the actual antennas
@@ -949,7 +894,8 @@ quadriga_lib::get_channels_ieee_indoor(const quadriga_lib::arrayant<double> &ap_
         }
 
         // Process actual coefficients
-        p_coeff_cplx = coeff_cplx.memptr();
+        const std::complex<double> *p_coeff_cplx = coeff_cplx.memptr();
+        const double *p_Doppler_Jakes = Doppler_Jakes.memptr();
 
 #pragma omp parallel if (n_snap_ll > 1 && (arma::uword)n_snap_ll * n_rx * n_tx * n_path_out >= 128)
         {
@@ -992,8 +938,6 @@ quadriga_lib::get_channels_ieee_indoor(const quadriga_lib::arrayant<double> &ap_
                             cf_sub_sum *= mod_factor;
                         }
 
-                        // Apply amplitude correction to all coefficients
-                        cf_sub_sum *= p_amplitude_scale[i_path];
 
                         p_cf[i_path * n_rx * n_tx + i_link] = cf_sub_sum;
                     }
@@ -1003,12 +947,8 @@ quadriga_lib::get_channels_ieee_indoor(const quadriga_lib::arrayant<double> &ap_
                 if (n_bytes != 0)
                     std::memcpy(chan_user.delay[i_snap].memptr(), coeff_delay.memptr(), n_bytes);
 
-                // Store path loss
-                double *p_pow_dynamic = pow_dynamic.colptr(i_snap);
-                for (arma::uword i_path = 0; i_path < n_path_out; ++i_path)
-                    p_pow_dynamic[i_path] *= p_amplitude_scale[i_path] * p_amplitude_scale[i_path];
-
-                chan_user.path_gain[i_snap] = pow_dynamic.col(i_snap); // copies arma::vec
+                // Path gain: the expected power of each path without antennas
+                chan_user.path_gain[i_snap] = pow_reference;
             }
         }
 
