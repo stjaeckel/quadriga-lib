@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="270" viewBox="0 0 1000 270" font-family="DejaVu Sans, Verdana, sans-serif" font-size="18" fill="#222222"><defs><marker id="mk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#222222"/></marker><marker id="mkb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="24" markerHeight="28" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#222222"/></marker></defs>
+<rect width="1000" height="270" fill="white"/>
+<text x="20" y="24" font-weight="bold">Uplink: the UTs send to the BS at once</text>
+<text x="40" y="71" font-style="italic">s₁</text><line x1="65" y1="65" x2="120" y2="65" stroke="#222222" stroke-width="2" marker-end="url(#mk)"/>
+<rect x="125" y="48" width="70" height="34" rx="8" fill="#e8f1fa" stroke="#222222" stroke-width="2"/><text x="160.0" y="71.0" text-anchor="middle" font-size="16">UT 1</text>
+<line x1="195" y1="65" x2="400" y2="65" stroke="#999999" stroke-width="1"/>
+<line x1="195" y1="65" x2="400" y2="110" stroke="#999999" stroke-width="1"/>
+<line x1="195" y1="65" x2="400" y2="155" stroke="#999999" stroke-width="1"/>
+<line x1="195" y1="65" x2="400" y2="200" stroke="#999999" stroke-width="1"/>
+<text x="40" y="116" font-style="italic">s₂</text><line x1="65" y1="110" x2="120" y2="110" stroke="#222222" stroke-width="2" marker-end="url(#mk)"/>
+<rect x="125" y="93" width="70" height="34" rx="8" fill="#e8f1fa" stroke="#222222" stroke-width="2"/><text x="160.0" y="116.0" text-anchor="middle" font-size="16">UT 2</text>
+<line x1="195" y1="110" x2="400" y2="65" stroke="#999999" stroke-width="1"/>
+<line x1="195" y1="110" x2="400" y2="110" stroke="#999999" stroke-width="1"/>
+<line x1="195" y1="110" x2="400" y2="155" stroke="#999999" stroke-width="1"/>
+<line x1="195" y1="110" x2="400" y2="200" stroke="#999999" stroke-width="1"/>
+<text x="40" y="161" font-style="italic">s₃</text><line x1="65" y1="155" x2="120" y2="155" stroke="#222222" stroke-width="2" marker-end="url(#mk)"/>
+<rect x="125" y="138" width="70" height="34" rx="8" fill="#e8f1fa" stroke="#222222" stroke-width="2"/><text x="160.0" y="161.0" text-anchor="middle" font-size="16">UT 3</text>
+<line x1="195" y1="155" x2="400" y2="65" stroke="#999999" stroke-width="1"/>
+<line x1="195" y1="155" x2="400" y2="110" stroke="#999999" stroke-width="1"/>
+<line x1="195" y1="155" x2="400" y2="155" stroke="#999999" stroke-width="1"/>
+<line x1="195" y1="155" x2="400" y2="200" stroke="#999999" stroke-width="1"/>
+<text x="40" y="206" font-style="italic">s₄</text><line x1="65" y1="200" x2="120" y2="200" stroke="#222222" stroke-width="2" marker-end="url(#mk)"/>
+<rect x="125" y="183" width="70" height="34" rx="8" fill="#e8f1fa" stroke="#222222" stroke-width="2"/><text x="160.0" y="206.0" text-anchor="middle" font-size="16">UT 4</text>
+<line x1="195" y1="200" x2="400" y2="65" stroke="#999999" stroke-width="1"/>
+<line x1="195" y1="200" x2="400" y2="110" stroke="#999999" stroke-width="1"/>
+<line x1="195" y1="200" x2="400" y2="155" stroke="#999999" stroke-width="1"/>
+<line x1="195" y1="200" x2="400" y2="200" stroke="#999999" stroke-width="1"/>
+<rect x="405" y="45" width="70" height="170" rx="8" fill="#fff3e6" stroke="#222222" stroke-width="2"/><text x="440.0" y="130.0" text-anchor="middle" font-size="16">BS</text><text x="440.0" y="152.0" text-anchor="middle" font-size="14">8 ports</text>
+<text x="500" y="118" font-size="14" text-anchor="middle">+ n</text><line x1="475" y1="130" x2="526" y2="130" stroke="#222222" stroke-width="8" marker-end="url(#mkb)"/>
+<text x="500" y="160" font-size="13" text-anchor="middle">8</text><rect x="530" y="45" width="190" height="170" rx="8" fill="#fff3e6" stroke="#222222" stroke-width="2"/><text x="625.0" y="130.0" text-anchor="middle" font-size="16">receiver</text><text x="625.0" y="152.0" text-anchor="middle" font-size="14">MRC, ZF, MMSE, SIC</text>
+<line x1="720" y1="65" x2="790" y2="65" stroke="#222222" stroke-width="2" marker-end="url(#mk)"/>
+<text x="800" y="71" font-style="italic">ŝ₁</text>
+<line x1="720" y1="110" x2="790" y2="110" stroke="#222222" stroke-width="2" marker-end="url(#mk)"/>
+<text x="800" y="116" font-style="italic">ŝ₂</text>
+<line x1="720" y1="155" x2="790" y2="155" stroke="#222222" stroke-width="2" marker-end="url(#mk)"/>
+<text x="800" y="161" font-style="italic">ŝ₃</text>
+<line x1="720" y1="200" x2="790" y2="200" stroke="#222222" stroke-width="2" marker-end="url(#mk)"/>
+<text x="800" y="206" font-style="italic">ŝ₄</text>
+<text x="300" y="255" text-anchor="middle" font-size="15" fill="#555555">the same channels, transposed: Hᵀ</text>
+</svg>
