@@ -831,7 +831,7 @@ quadriga_lib::channel<double> qd_gbsm_channel(const quadriga_lib::arrayant<doubl
                 msg = what;
             }
         };
-#pragma omp parallel for
+#pragma omp parallel for num_threads(qd_omp_threads())
         for (int i = 0; i < n; ++i)
         {
             try

@@ -38,7 +38,7 @@ static inline arma::Col<dtype> qd_compact(const arma::Col<dtype> &data,
     const arma::u32 *p_ind = ind.memptr();
     dtype *__restrict p_out = out.memptr();
 
-#pragma omp parallel for schedule(static) if (n_ind >= 51200)
+#pragma omp parallel for schedule(static) if (n_ind >= 51200) num_threads(qd_omp_threads())
     for (long long i = 0; i < n_ind; ++i)
         p_out[i] = p_data[p_ind[i]];
 
@@ -61,7 +61,7 @@ static inline std::vector<dtype> qd_compact(const std::vector<dtype> &data,
     const arma::u32 *p_ind = ind.memptr();
     dtype *__restrict p_out = out.data();
 
-#pragma omp parallel for schedule(static) if (n_ind >= 51200)
+#pragma omp parallel for schedule(static) if (n_ind >= 51200) num_threads(qd_omp_threads())
     for (long long i = 0; i < n_ind; ++i)
         p_out[i] = p_data[p_ind[i]];
 
@@ -92,7 +92,7 @@ static inline arma::Mat<dtype> qd_compact(const arma::Mat<dtype> &data,
 
     if (compact_rows) // strided gather within each column
     {
-#pragma omp parallel for schedule(static) if (n_ind * n_cols >= 51200)
+#pragma omp parallel for schedule(static) if (n_ind * n_cols >= 51200) num_threads(qd_omp_threads())
         for (long long i = 0; i < n_ind; ++i)
         {
             const long long src = (long long)p_ind[i];
@@ -102,7 +102,7 @@ static inline arma::Mat<dtype> qd_compact(const arma::Mat<dtype> &data,
     }
     else // whole columns are contiguous, copy them in one block
     {
-#pragma omp parallel for schedule(static) if (n_ind * n_rows >= 51200)
+#pragma omp parallel for schedule(static) if (n_ind * n_rows >= 51200) num_threads(qd_omp_threads())
         for (long long i = 0; i < n_ind; ++i)
             std::memcpy(p_out + i * n_rows,
                         p_data + (long long)p_ind[i] * n_rows,
@@ -134,7 +134,7 @@ static inline void qd_commit(outT &out, const dtype *src, arma::uword k, arma::u
 
     constexpr long long block = 256; // 256 rays x 9 floats = 9 kB, fits L1
 
-#pragma omp parallel for schedule(static) if (n * kk >= 32768)
+#pragma omp parallel for schedule(static) if (n * kk >= 32768) num_threads(qd_omp_threads())
     for (long long b = 0; b < n; b += block)
     {
         const long long e = (b + block < n) ? b + block : n;
@@ -387,7 +387,7 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(const arma::fmat &mesh,
 
     // Every path, since the per-frequency update of the interaction passes indexes each path by frequency
     int bad_path = 0;
-#pragma omp parallel for schedule(static) reduction(| : bad_path) if (n_ray >= 65536)
+#pragma omp parallel for schedule(static) reduction(| : bad_path) if (n_ray >= 65536) num_threads(qd_omp_threads())
     for (long long i = 0; i < (long long)n_ray; ++i)
         bad_path |= (paths[(size_t)i].n_freq() != n_freq ? 1 : 0) | (paths[(size_t)i].is_scalar() != scalar_mode ? 2 : 0);
     if (bad_path & 1)
@@ -446,7 +446,7 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(const arma::fmat &mesh,
         // Face indices within the mesh, and a first face wherever the ray hit
         int bad_ind = 0;
         const arma::u32 *p_ni_in = n_interact_in.memptr(), *p_fi_in = fbs_ind_in.memptr(), *p_si_in = sbs_ind_in.memptr();
-#pragma omp parallel for schedule(static) reduction(| : bad_ind) if (n_ray >= 65536)
+#pragma omp parallel for schedule(static) reduction(| : bad_ind) if (n_ray >= 65536) num_threads(qd_omp_threads())
         for (long long i = 0; i < (long long)n_ray; ++i)
             bad_ind |= (p_fi_in[i] > n_mesh ? 1 : 0) | (p_si_in[i] > n_mesh ? 2 : 0) | (p_ni_in[i] != 0u && p_fi_in[i] == 0u ? 4 : 0);
         if (bad_ind & 1)
@@ -568,7 +568,7 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(const arma::fmat &mesh,
         // The induction variable must be signed for OpenMP 2.0; the reduction variables need not be.
         const arma::u32 *p_ni_m = p_ni->memptr();
 
-#pragma omp parallel for schedule(static) reduction(+ : n_hit, n_subdiv, n_keep) if (n_ray >= 51200)
+#pragma omp parallel for schedule(static) reduction(+ : n_hit, n_subdiv, n_keep) if (n_ray >= 51200) num_threads(qd_omp_threads())
         for (long long i = 0; i < (long long)n_ray; ++i)
         {
             const bool hit = p_ni_m[i] != 0u;
@@ -658,7 +658,7 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(const arma::fmat &mesh,
         float *p_acc = L.accP();
 
         // Update path storage, state words, directions
-#pragma omp parallel for schedule(static) if (n_subdiv >= 64)
+#pragma omp parallel for schedule(static) if (n_subdiv >= 64) num_threads(qd_omp_threads())
         for (long long i_subdiv = 0; i_subdiv < (long long)n_subdiv; ++i_subdiv)
         {
             const arma::uword i_ray = p_subdiv_ind[i_subdiv]; // Ray index, full ray set
@@ -810,7 +810,7 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(const arma::fmat &mesh,
             const unsigned *rU = i ? sbs_ind.memptr() : fbs_ind.memptr();
             short *wS = buf.memptr();
 
-#pragma omp parallel for schedule(static) if (n_active >= 51200)
+#pragma omp parallel for schedule(static) if (n_active >= 51200) num_threads(qd_omp_threads())
             for (long long i_int = 0; i_int < (long long)n_active; ++i_int)
             {
                 unsigned i_XBS = rU[i_int];                   // FBS or SBS index
@@ -857,7 +857,7 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(const arma::fmat &mesh,
             const float *p_fbs = fbsN.memptr();
             float *p_gain = pre_interaction_gains.memptr();
 
-#pragma omp parallel for schedule(static) if (n_active >= 4096)
+#pragma omp parallel for schedule(static) if (n_active >= 4096) num_threads(qd_omp_threads())
             for (long long i_int = 0; i_int < (long long)n_active; ++i_int)
             {
                 size_t iY = (size_t)i_int + n_active;
@@ -949,7 +949,7 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(const arma::fmat &mesh,
             const float *p_refN = acc_refN.memptr();
             const float *p_geoN = (i_freq == 0) ? acc_geoN.memptr() : nullptr;
 
-#pragma omp parallel for schedule(static) if (n_rays >= 2048)
+#pragma omp parallel for schedule(static) if (n_rays >= 2048) num_threads(qd_omp_threads())
             for (long long i_ray = 0; i_ray < (long long)n_rays; ++i_ray)
             {
                 const size_t i_out = (size_t)i_ray;
@@ -966,7 +966,7 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(const arma::fmat &mesh,
             }
         };
 
-#pragma omp parallel for schedule(static) if (n_rays >= 256)
+#pragma omp parallel for schedule(static) if (n_rays >= 256) num_threads(qd_omp_threads())
         for (long long i_ray = 0; i_ray < (long long)n_rays; ++i_ray)
         {
             const size_t i_out = (size_t)i_ray;
@@ -1055,7 +1055,7 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(const arma::fmat &mesh,
 
             const float *p_xpr_freq = polmatN.memptr();
 
-#pragma omp parallel for schedule(static) if (n_rays >= 2048)
+#pragma omp parallel for schedule(static) if (n_rays >= 2048) num_threads(qd_omp_threads())
             for (long long i_ray = 0; i_ray < (long long)n_rays; ++i_ray)
             {
                 const size_t iX = (size_t)p_keep_ind[i_ray];

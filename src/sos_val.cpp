@@ -41,7 +41,7 @@ static void qd_sos_split_pos(const arma::Mat<dtype> &pos, std::vector<double> &s
             if (c < n_cols)
             {
                 const dtype *p = pos.colptr(c);
-#pragma omp parallel for if (n_pos_ll > 65536)
+#pragma omp parallel for if (n_pos_ll > 65536) num_threads(qd_omp_threads())
                 for (long long i = 0; i < n_pos_ll; ++i)
                     q[i] = (double)p[i];
             }
@@ -59,7 +59,7 @@ static void qd_sos_weights(const arma::Mat<dtype> &phase, std::vector<double> &w
     wc.resize(phase.n_elem), ws.resize(phase.n_elem);
     const dtype *p = phase.memptr();
     double *pc = wc.data(), *ps = ws.data();
-#pragma omp parallel for if (n > 16384)
+#pragma omp parallel for if (n > 16384) num_threads(qd_omp_threads())
     for (long long i = 0; i < n; ++i)
         pc[i] = a * std::cos((double)p[i]), ps[i] = a * std::sin((double)p[i]);
 }
@@ -97,7 +97,7 @@ static void qd_sos_parallel_ranges(arma::uword n, Fn fn)
 {
     const arma::uword block = 4096;
     const long long n_block = (long long)((n + block - 1) / block);
-#pragma omp parallel for if (n_block > 4)
+#pragma omp parallel for if (n_block > 4) num_threads(qd_omp_threads())
     for (long long i_block = 0; i_block < n_block; ++i_block)
     {
         const arma::uword i0 = (arma::uword)i_block * block, i1 = (n - i0 < block) ? n : i0 + block;

@@ -128,7 +128,7 @@ dtype quadriga_lib::sos_calc_mse(const arma::Mat<dtype> &spatial_freq,
     // Squared errors of all test directions; the order of the parallel sum depends on the number of threads
     double err = 0.0;
     const long long n_test_ll = (long long)n_test;
-#pragma omp parallel for reduction(+ : err) if (n_test > 1)
+#pragma omp parallel for reduction(+ : err) if (n_test > 1) num_threads(qd_omp_threads())
     for (long long i_test = 0; i_test < n_test_ll; ++i_test)
         for (arma::uword s = 0; s < n_acf; ++s)
         {
@@ -188,7 +188,7 @@ dtype quadriga_lib::sos_calc_mse(const arma::Mat<dtype> &spatial_freq,
         acf_tail->set_size(4);
         const double mult[4] = {2.0, 4.0, 10.0, 20.0};
         arma::mat tail(n_test, 4, arma::fill::none);
-#pragma omp parallel for if (n_test > 1)
+#pragma omp parallel for if (n_test > 1) num_threads(qd_omp_threads())
         for (long long i_test = 0; i_test < n_test_ll; ++i_test)
             for (arma::uword k = 0; k < 4; ++k)
                 tail.at((arma::uword)i_test, k) = acf_dir((arma::uword)i_test, mult[k] * d_max);

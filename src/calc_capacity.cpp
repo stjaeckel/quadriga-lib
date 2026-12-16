@@ -1266,7 +1266,7 @@ namespace
         std::string msg;
         if (!steer.empty() || !ul_steer.empty()) // Pass 1 of "steered": all groups, before any interference is evaluated
         {
-#pragma omp parallel for schedule(dynamic) if (ops > 1.0e4 && n_task > 1)
+#pragma omp parallel for schedule(dynamic) if (ops > 1.0e4 && n_task > 1) num_threads(qd_omp_threads())
             for (long long t = 0; t < n_task; ++t)
             {
                 const arma::uword g = (arma::uword)t / n_k, k = (arma::uword)t % n_k;
@@ -1275,7 +1275,7 @@ namespace
             if (error)
                 throw std::runtime_error(msg);
         }
-#pragma omp parallel for schedule(dynamic) if (ops > 1.0e4 && n_task > 1)
+#pragma omp parallel for schedule(dynamic) if (ops > 1.0e4 && n_task > 1) num_threads(qd_omp_threads())
         for (long long t = 0; t < n_task; ++t)
         {
             OMP_SAFE_CALL(error, msg, run((arma::uword)t / n_k, (arma::uword)t % n_k));

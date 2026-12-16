@@ -190,7 +190,7 @@ void quadriga_lib::ray_point_intersect(const arma::Mat<dtype> &points,
         float *p_dirA = dirA.memptr();
         float *p_invDotA = invDotA.memptr();
 
-#pragma omp parallel for if (n_ray_i >= 8192)
+#pragma omp parallel for if (n_ray_i >= 8192) num_threads(qd_omp_threads())
         for (int i_ray = 0; i_ray < n_ray_i; ++i_ray)
         {
             // Load origin, relative to the reference point
@@ -412,7 +412,7 @@ void quadriga_lib::ray_point_intersect(const arma::Mat<dtype> &points,
         for (size_t i_point = 0; i_point < n_point_t; ++i_point) // Serial, so that a size error is not thrown inside the parallel region
             p_out[i_point].set_size(p_off[i_point + 1] - p_off[i_point]);
 
-#pragma omp parallel for schedule(static) if (n_point_l >= 4096)
+#pragma omp parallel for schedule(static) if (n_point_l >= 4096) num_threads(qd_omp_threads())
         for (long long i_point = 0; i_point < n_point_l; ++i_point)
         {
             unsigned n_local = p_off[i_point + 1] - p_off[i_point];

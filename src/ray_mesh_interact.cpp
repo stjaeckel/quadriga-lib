@@ -2859,7 +2859,7 @@ void quadriga_lib::ray_mesh_interact(int interaction_type,
     else // Identity map: only the index range is left to check, and that is a reduction
     {
         int bad = 0;
-#pragma omp parallel for schedule(static) reduction(| : bad) if (n_ray >= 51200)
+#pragma omp parallel for schedule(static) reduction(| : bad) if (n_ray >= 51200) num_threads(qd_omp_threads())
         for (long long i_ray = 0; i_ray < (long long)n_ray; ++i_ray) // Ray loop
         {
             if (p_fbs_ind[i_ray] > n_mesh) // Invalid, must be 1 ... n_mesh (1-based index)
@@ -2955,7 +2955,7 @@ void quadriga_lib::ray_mesh_interact(int interaction_type,
                             p_fbs_angleN, p_thicknessN, p_edge_lengthN, p_normal_vecN, p_path_dirN,
                             p_out_typeN, p_ray_indN, (size_t)nXPR};
 
-#pragma omp parallel for schedule(static) if (n_ray >= 64)
+#pragma omp parallel for schedule(static) if (n_ray >= 64) num_threads(qd_omp_threads())
     for (long long i_ray = 0; i_ray < (long long)n_ray; ++i_ray) // Ray loop
     {
         if (compact && p_fbs_ind[i_ray] == 0) // Compact stream, skip non-hits
@@ -3632,7 +3632,7 @@ void quadriga_lib::ray_state_update(int interaction_type,
 
     const double fGHz = qd_material_fGHz((double)center_freq, is_scalar);
 
-#pragma omp parallel for schedule(static) if (n_rayN >= 64)
+#pragma omp parallel for schedule(static) if (n_rayN >= 64) num_threads(qd_omp_threads())
     for (long long i_ev = 0; i_ev < (long long)n_rayN; ++i_ev) // Interaction loop (compact set)
     {
         const size_t i_rayN = (size_t)i_ev;                                    // compact-set index

@@ -218,7 +218,7 @@ void quadriga_lib::generate_diffraction_paths(const arma::Mat<dtype> &orig,
     // Constants
     double lambda_div_8 = 0.125 * (scalar_mode ? qd_speed_of_sound : qd_speed_of_light) / (double)center_freq; // lambda / 8
 
-#pragma omp parallel for schedule(static) if (n_pos >= 64)
+#pragma omp parallel for schedule(static) if (n_pos >= 64) num_threads(qd_omp_threads())
     for (long long i = 0; i < (long long)n_pos; ++i)
     {
         // Calculate ellipsoid orientation and length of the semi-major axis

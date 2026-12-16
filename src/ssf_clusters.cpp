@@ -708,7 +708,7 @@ void quadriga_lib::ssf_clusters(const std::unordered_map<std::string, double> &s
     // Exceptions (only std::bad_alloc can occur) must not leave the parallel region
     bool omp_failed = false;
     std::string omp_error;
-#pragma omp parallel for if (n_link >= 8)
+#pragma omp parallel for if (n_link >= 8) num_threads(qd_omp_threads())
     for (long long i = 0; i < (long long)n_link; ++i)
     {
         OMP_SAFE_CALL(omp_failed, omp_error, one_link((arma::uword)i));

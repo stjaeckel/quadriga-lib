@@ -10,6 +10,7 @@
 #endif
 
 #include "quadriga_lib_avx2_functions.hpp"
+#include "qd_omp_threads.hpp"
 #include "fastmath_avx2.h"
 
 // Number of positions per block (one AVX2 vector) and number of sinusoids summed in single precision
@@ -172,7 +173,7 @@ void qd_SOS_AVX2(const double *fx, const double *fy, const double *fz,
     // Buffers are allocated before the parallel region, so that a failed allocation throws where it can be
     // caught: the packed weights in single precision, and per thread the cosines and sines of one tile
 #ifdef _OPENMP
-    const int n_threads = omp_get_max_threads();
+    const int n_threads = qd_omp_threads();
 #else
     const int n_threads = 1;
 #endif

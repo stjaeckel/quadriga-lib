@@ -180,7 +180,7 @@ arma::Col<dtype> quadriga_lib::sos_acf_estimate(const arma::Mat<dtype> &spatial_
         for (arma::uword r0 = 0; r0 < n_rows; r0 += block)
         {
             const long long r1 = (long long)std::min(n_rows, r0 + block);
-#pragma omp parallel for if (n_rows > 256)
+#pragma omp parallel for if (n_rows > 256) num_threads(qd_omp_threads())
             for (long long i_row = (long long)r0; i_row < r1; ++i_row)
             {
                 const arma::uword i = (arma::uword)i_row;

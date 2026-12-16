@@ -3,6 +3,7 @@
 // Part of quadriga-lib — see LICENSE for terms.
 
 #include "quadriga_lib.hpp"
+#include "qd_omp_threads.hpp"
 #include "qd_helpers_site.hpp"
 
 #include <algorithm>
@@ -144,7 +145,7 @@ void quadriga_lib::ray_subdivide_flag(const arma::fmat &mesh,
 
     int bad = 0; // Out-of-range face index, reported after the parallel region
 
-#pragma omp parallel for schedule(static) reduction(| : bad) if (n_ray >= 4096)
+#pragma omp parallel for schedule(static) reduction(| : bad) if (n_ray >= 4096) num_threads(qd_omp_threads())
     for (long long i_ray = 0; i_ray < (long long)n_ray; ++i_ray) // Ray loop
     {
         const size_t iRx = (size_t)i_ray;

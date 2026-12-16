@@ -191,6 +191,10 @@ endif()
 # External include directories
 message(STATUS "Armadillo Include dir: ${ARMADILLO_INCLUDE_DIRS}")
 
+# Armadillo's own OpenMP regions (element-wise functions and matrix products from 320 elements, up to 8 threads)
+# gave no speed-up in the library, ignore thread_count and stall like a full team when another process takes a CPU
+add_compile_definitions(ARMA_DONT_USE_OPENMP)
+
 # --- Components to build ---
 set(BUILD_MATLAB ${ENABLE_MATLAB})
 set(BUILD_OCTAVE ${ENABLE_OCTAVE})

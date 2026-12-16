@@ -15,6 +15,7 @@ const char *qd_python_doc(const char *key); // Docstrings from the doc blocks, g
 #include "qpy_acdf.cpp"
 #include "qpy_calc_rotation_matrix.cpp"
 #include "qpy_interp.cpp"
+#include "qpy_thread_count.cpp"
 
 void quadriga_lib_tools(py::module_ &m)
 {
@@ -70,4 +71,8 @@ void quadriga_lib_tools(py::module_ &m)
           py::arg("x_new").none(false),
           py::arg("y_new") = py::none(),
           qd_python_doc("tools.interp"));
+
+    m.def("thread_count", &thread_count,
+          py::arg("n_threads") = py::none(),
+          qd_python_doc("tools.thread_count"));
 }

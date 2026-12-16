@@ -8,6 +8,7 @@
 #include <immintrin.h>
 
 #include "quadriga_lib_avx2_functions.hpp"
+#include "qd_omp_threads.hpp"
 #include "quadriga_lib_generic_functions.hpp"
 
 #if defined(_MSC_VER) // Windows
@@ -69,7 +70,7 @@ void qd_RPI_AVX2(const float *Px, const float *Py, const float *Pz,    // Point 
     const __m256 r_slack = _mm256_set1_ps(1.0e-5f); // Small value for numeric stability
 
 #ifdef _OPENMP
-    const int n_threads = omp_get_max_threads();
+    const int n_threads = qd_omp_threads();
 #else
     const int n_threads = 1;
 #endif
@@ -77,7 +78,7 @@ void qd_RPI_AVX2(const float *Px, const float *Py, const float *Pz,    // Point 
     // Per-thread staging of the packed hit records
     qd_RPI_staging stage(n_threads);
 
-#pragma omp parallel if (n_ray_l > 1 && n_ray_l * n_point_l >= 131072)
+#pragma omp parallel num_threads(n_threads) if (n_ray_l > 1 && n_ray_l * n_point_l >= 131072)
     {
 #ifdef _OPENMP
         const size_t i_thread = (size_t)omp_get_thread_num();

@@ -143,7 +143,7 @@ void quadriga_lib::sos_map(const arma::Mat<dtype> &spatial_freq,
         arma::Mat<dtype> val;
         quadriga_lib::sos_val<dtype>(spatial_freq, phase, pos, val, sos_rotation, flags, {}, 1.0, use_kernel);
         const long long n_gen_ll = (long long)n_gen;
-#pragma omp parallel for if (n_pos * n_gen > 65536)
+#pragma omp parallel for if (n_pos * n_gen > 65536) num_threads(qd_omp_threads())
         for (long long g = 0; g < n_gen_ll; ++g)
             std::memcpy(map[(arma::uword)g].memptr(), val.colptr((arma::uword)g), n_pos * sizeof(dtype));
     }

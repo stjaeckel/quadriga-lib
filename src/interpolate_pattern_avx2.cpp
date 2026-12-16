@@ -6,6 +6,7 @@
 // instructions as weak symbols, which the linker may then pick for callers in other objects
 
 #include "quadriga_lib_avx2_functions.hpp"
+#include "qd_omp_threads.hpp"
 
 #include <immintrin.h>
 #include <cfloat>
@@ -497,13 +498,13 @@ namespace
     {
         if (parallel && dynamic)
         {
-#pragma omp parallel for schedule(dynamic, 1)
+#pragma omp parallel for schedule(dynamic, 1) num_threads(qd_omp_threads())
             for (long long i = 0; i < n; ++i)
                 body(i);
         }
         else if (parallel)
         {
-#pragma omp parallel for schedule(static)
+#pragma omp parallel for schedule(static) num_threads(qd_omp_threads())
             for (long long i = 0; i < n; ++i)
                 body(i);
         }

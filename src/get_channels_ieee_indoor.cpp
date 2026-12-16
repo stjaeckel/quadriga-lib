@@ -891,7 +891,7 @@ quadriga_lib::get_channels_ieee_indoor(const quadriga_lib::arrayant<double> &ap_
         const std::complex<double> *p_coeff_cplx = coeff_cplx.memptr();
         const double *p_Doppler_Jakes = Doppler_Jakes.memptr();
 
-#pragma omp parallel if (n_snap_ll > 1 && (arma::uword)n_snap_ll * n_rx * n_tx * n_path_out >= 128)
+#pragma omp parallel if (n_snap_ll > 1 && (arma::uword)n_snap_ll * n_rx * n_tx * n_path_out >= 128) num_threads(qd_omp_threads())
         {
 #pragma omp for
             for (long long i_snap = 0; i_snap < n_snap_ll; ++i_snap)

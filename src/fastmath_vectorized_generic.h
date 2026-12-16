@@ -36,7 +36,7 @@ void qd_SINCOS_GENERIC(const dtype * x,
                        size_t n_val)
 {
     const long long n_val_ll = (long long)n_val;
-#pragma omp parallel for schedule(static) if (n_val_ll >= QD_OMP_THRESHOLD)
+#pragma omp parallel for schedule(static) if (n_val_ll >= QD_OMP_THRESHOLD) num_threads(qd_omp_threads())
     for (long long i = 0; i < n_val_ll; ++i)
     {
         const float xi = (float)qd_range_reduce_2pi((double)x[i]);
@@ -51,7 +51,7 @@ void qd_SIN_GENERIC(const dtype * x,
                     size_t n_val)
 {
     const long long n_val_ll = (long long)n_val;
-#pragma omp parallel for schedule(static) if (n_val_ll >= QD_OMP_THRESHOLD)
+#pragma omp parallel for schedule(static) if (n_val_ll >= QD_OMP_THRESHOLD) num_threads(qd_omp_threads())
     for (long long i = 0; i < n_val_ll; ++i)
     {
         const float xi = (float)qd_range_reduce_2pi((double)x[i]);
@@ -65,7 +65,7 @@ void qd_COS_GENERIC(const dtype * x,
                     size_t n_val)
 {
     const long long n_val_ll = (long long)n_val;
-#pragma omp parallel for schedule(static) if (n_val_ll >= QD_OMP_THRESHOLD)
+#pragma omp parallel for schedule(static) if (n_val_ll >= QD_OMP_THRESHOLD) num_threads(qd_omp_threads())
     for (long long i = 0; i < n_val_ll; ++i)
     {
         const float xi = (float)qd_range_reduce_2pi((double)x[i]);
@@ -79,7 +79,7 @@ void qd_ASIN_GENERIC(const dtype * x,
                      size_t n_val)
 {
     const long long n_val_ll = (long long)n_val;
-#pragma omp parallel for schedule(static) if (n_val_ll >= QD_OMP_THRESHOLD)
+#pragma omp parallel for schedule(static) if (n_val_ll >= QD_OMP_THRESHOLD) num_threads(qd_omp_threads())
     for (long long i = 0; i < n_val_ll; ++i)
     {
         const float xi = (float)x[i];
@@ -93,7 +93,7 @@ void qd_ACOS_GENERIC(const dtype * x,
                      size_t n_val)
 {
     const long long n_val_ll = (long long)n_val;
-#pragma omp parallel for schedule(static) if (n_val_ll >= QD_OMP_THRESHOLD)
+#pragma omp parallel for schedule(static) if (n_val_ll >= QD_OMP_THRESHOLD) num_threads(qd_omp_threads())
     for (long long i = 0; i < n_val_ll; ++i)
     {
         const float xi = (float)x[i];
@@ -108,7 +108,7 @@ void qd_ATAN2_GENERIC(const dtype * y,
                       size_t n_val)
 {
     const long long n_val_ll = (long long)n_val;
-#pragma omp parallel for schedule(static) if (n_val_ll >= QD_OMP_THRESHOLD)
+#pragma omp parallel for schedule(static) if (n_val_ll >= QD_OMP_THRESHOLD) num_threads(qd_omp_threads())
     for (long long i = 0; i < n_val_ll; ++i)
     {
         const float yi = (float)y[i];
@@ -124,7 +124,7 @@ void qd_SLERP_GENERIC(const dtype *A, const dtype *B, // Sources, interleaved co
                       size_t n_val)
 {
     const long long n_val_ll = (long long)n_val;
-#pragma omp parallel for schedule(static) if (n_val_ll >= QD_OMP_THRESHOLD)
+#pragma omp parallel for schedule(static) if (n_val_ll >= QD_OMP_THRESHOLD) num_threads(qd_omp_threads())
     for (long long i = 0; i < n_val_ll; ++i)
     {
         float xr, xi;
@@ -145,7 +145,7 @@ void qd_GEO2CART_GENERIC(const dtype *az, const dtype *el, const dtype *len,
     const long long n_val_ll = (long long)n_val;
     if (len)
     {
-#pragma omp parallel for schedule(static) if (n_val_ll >= QD_OMP_THRESHOLD)
+#pragma omp parallel for schedule(static) if (n_val_ll >= QD_OMP_THRESHOLD) num_threads(qd_omp_threads())
         for (long long i = 0; i < n_val_ll; ++i)
         {
             const dtype azi = az[i], eli = el[i], leni = len[i];
@@ -166,7 +166,7 @@ void qd_GEO2CART_GENERIC(const dtype *az, const dtype *el, const dtype *len,
     }
     else
     {
-#pragma omp parallel for schedule(static) if (n_val_ll >= QD_OMP_THRESHOLD)
+#pragma omp parallel for schedule(static) if (n_val_ll >= QD_OMP_THRESHOLD) num_threads(qd_omp_threads())
         for (long long i = 0; i < n_val_ll; ++i)
         {
             const dtype azi = az[i], eli = el[i];
@@ -192,7 +192,7 @@ void qd_CART2GEO_GENERIC(const dtype * x, const dtype * y, const dtype * z,
                          dtype * az, dtype * el, dtype * len, size_t n_val)
 {
     const long long n_val_ll = (long long)n_val;
-#pragma omp parallel for schedule(static) if (n_val_ll >= QD_OMP_THRESHOLD)
+#pragma omp parallel for schedule(static) if (n_val_ll >= QD_OMP_THRESHOLD) num_threads(qd_omp_threads())
     for (long long i = 0; i < n_val_ll; ++i)
     {
         dtype xi = x[i], yi = y[i], zi = z[i];

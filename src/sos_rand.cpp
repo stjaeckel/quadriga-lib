@@ -122,13 +122,13 @@ static void qd_sos_rand_impl(const quadriga_lib::double_list &dist_decorr_in, co
             dtype *dst = val.colptr(group[k]);
             if (imax == 0)
             {
-#pragma omp parallel for if (n_pos_ll > 65536)
+#pragma omp parallel for if (n_pos_ll > 65536) num_threads(qd_omp_threads())
                 for (long long p = 0; p < n_pos_ll; ++p)
                     dst[p] = (dtype)src[p];
             }
             else
             {
-#pragma omp parallel for if (n_pos_ll > 65536)
+#pragma omp parallel for if (n_pos_ll > 65536) num_threads(qd_omp_threads())
                 for (long long p = 0; p < n_pos_ll; ++p)
                 {
                     double i = std::ceil(src[p] * (double)imax);

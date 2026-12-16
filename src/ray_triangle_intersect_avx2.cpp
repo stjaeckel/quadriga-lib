@@ -4,6 +4,7 @@
 
 #include <immintrin.h>
 #include "quadriga_lib_avx2_functions.hpp"
+#include "qd_omp_threads.hpp"
 
 // ---- Double-to-float load helpers ------------------------------------------
 
@@ -305,7 +306,7 @@ void qd_RTI_AVX2<float>(const float *Tx, const float *Ty, const float *Tz, // Fi
     const __m256i i0p = _mm256_setr_epi32(1, 0, 3, 2, 5, 4, 7, 6);
     const __m256i iX = _mm256_set_epi32(0, 1, 2, 3, 0, 1, 2, 3);
 
-#pragma omp parallel if (n_ray_int >= 64)
+#pragma omp parallel if (n_ray_int >= 64) num_threads(qd_omp_threads())
     {
         // Per-thread storage for sub-mesh hit indicators, reused across ray iterations
         qd_avx2_buffer sub_mesh_hit(n_sub_pad, sizeof(int));
@@ -486,7 +487,7 @@ void qd_RTI_AVX2<double>(const double *Tx, const double *Ty, const double *Tz, /
     {
         E1x = (float *)edge_cache.ptr, E1y = E1x + n_mesh, E1z = E1y + n_mesh;
         E2x = E1z + n_mesh, E2y = E2x + n_mesh, E2z = E2y + n_mesh;
-#pragma omp parallel for if (n_mesh_int >= 65536)
+#pragma omp parallel for if (n_mesh_int >= 65536) num_threads(qd_omp_threads())
         for (int i = 0; i < n_mesh_int; ++i)
         {
             E1x[i] = float(Ux[i] - Tx[i]), E1y[i] = float(Uy[i] - Ty[i]), E1z[i] = float(Uz[i] - Tz[i]);
@@ -494,7 +495,7 @@ void qd_RTI_AVX2<double>(const double *Tx, const double *Ty, const double *Tz, /
         }
     }
 
-#pragma omp parallel if (n_ray_int >= 64)
+#pragma omp parallel if (n_ray_int >= 64) num_threads(qd_omp_threads())
     {
         // Per-thread storage for sub-mesh hit indicators, reused across ray iterations
         qd_avx2_buffer sub_mesh_hit(n_sub_pad, sizeof(int));

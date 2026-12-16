@@ -478,7 +478,7 @@ static void qd_mesh2vert_list(const arma::Mat<dtype> &mesh, // mesh, Size: [ n_m
     std::vector<char> non_finite(n_blk, 0); // Per object, set when a coordinate is NaN or infinite
 
     // Weld each object independently; objects never share vertices
-#pragma omp parallel for schedule(dynamic) if (n_blk > 1 && n_mesh >= 64)
+#pragma omp parallel for schedule(dynamic) if (n_blk > 1 && n_mesh >= 64) num_threads(qd_omp_threads())
     for (long long b = 0; b < (long long)n_blk; ++b)
     {
         const size_t bb = (size_t)b;
@@ -568,7 +568,7 @@ static void qd_mesh2vert_list(const arma::Mat<dtype> &mesh, // mesh, Size: [ n_m
     const arma::uword n_vert = offs[n_blk];
     vert_list.set_size(n_vert, 3);
 
-#pragma omp parallel for schedule(dynamic) if (n_blk > 1 && n_vert >= 8192)
+#pragma omp parallel for schedule(dynamic) if (n_blk > 1 && n_vert >= 8192) num_threads(qd_omp_threads())
     for (long long b = 0; b < (long long)n_blk; ++b)
     {
         const size_t bb = (size_t)b;

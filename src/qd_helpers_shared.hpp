@@ -22,6 +22,8 @@
 #include <utility>
 #include <vector>
 
+#include "qd_omp_threads.hpp"
+
 #if BUILD_WITH_AVX2
 #include "quadriga_lib_avx2_functions.hpp"
 #endif
@@ -93,7 +95,7 @@ static inline void qd_batch_loop(size_t n, bool parallel, const char *prefix, F 
     };
     if (parallel)
     {
-#pragma omp parallel
+#pragma omp parallel num_threads(qd_omp_threads())
         {
             scratch_type scratch{};
 #pragma omp for schedule(dynamic)

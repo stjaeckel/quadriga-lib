@@ -66,6 +66,7 @@ POSITIONAL_OPTIONAL = {
     "tools.acdf": ("bins",),
     "tools.fast_geo2cart": ("len",),
     "tools.interp": ("y_new",),
+    "tools.thread_count": ("n_threads",),
 }
 
 SUBMODULES = sorted(n for n in dir(quadriga_lib) if type(getattr(quadriga_lib, n)) is type(quadriga_lib))

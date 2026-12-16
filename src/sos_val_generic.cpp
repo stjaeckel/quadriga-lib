@@ -3,6 +3,7 @@
 // Part of quadriga-lib — see LICENSE for terms.
 
 #include "quadriga_lib_generic_functions.hpp"
+#include "qd_omp_threads.hpp"
 
 #include <cmath>
 #include <vector>
@@ -29,7 +30,7 @@ void qd_SOS_GENERIC(const double *fx, const double *fy, const double *fz,
     // Cosine and sine of all sinusoids at one position, shared by all generators; one slice per thread.
     // Allocated before the parallel region, so that a failed allocation throws where it can be caught.
 #ifdef _OPENMP
-    const int n_threads = omp_get_max_threads();
+    const int n_threads = qd_omp_threads();
 #else
     const int n_threads = 1;
 #endif

@@ -41,6 +41,9 @@ namespace quadriga_lib
     // Check if CUDA is supported
     bool quadriga_lib_has_CUDA();
 
+    // Read or set the number of threads of the library: empty = read, 0 = automatic, 1 or more = fixed
+    int thread_count(const uint_list &n_threads = {});
+
     // Initialize rays; float only; returns n_ray; min 190 byte per ray
     arma::uword ray_init(
         arma::uword n_ray_target,                            // Target number of rays

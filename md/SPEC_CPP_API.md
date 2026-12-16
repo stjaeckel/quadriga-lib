@@ -52,6 +52,7 @@ These conventions are defaults that keep the library consistent, not rules to sa
 
 ## OpenMP
 - Parallelize only loops that dominate the run time. Every parallel region is switched by a measured size limit (its `if` clause, or the `parallel` argument of `qd_batch_loop`), so that small calls stay serial: the size at which the default thread count is at least 2x faster than serial on an idle machine, or, where the measured sizes do not reach that point, the size at which the serial work takes about 20 µs at the measured cost per item. The loop variable is signed (`int`, `long long`) for MSVC.
+- Every parallel region takes its team size from `qd_omp_threads()` (clause `num_threads(qd_omp_threads())`, `src/qd_omp_threads.hpp`), which follows `thread_count` and leaves CPUs free with the default OpenMP thread count; per-thread buffers are sized by the same value. Armadillo's own OpenMP is switched off (`ARMA_DONT_USE_OPENMP` in `CMakeLists.txt`).
 - Exceptions must not leave a parallel region: run batches with `qd_batch_loop` and wrap other throwing calls in `OMP_SAFE_CALL` (`src/qd_helpers_shared.hpp`). The result must not depend on the number of threads beyond rounding: outputs keep their order and their values agree within the tolerance of the arithmetic. A reduction may differ in the last bits with the order of its terms; a test compares parallel and serial runs with a tolerance, not for bit-identity.
 
 ## AVX2 and CUDA kernels

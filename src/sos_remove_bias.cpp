@@ -205,7 +205,7 @@ void quadriga_lib::sos_remove_bias(const arma::Mat<dtype> &spatial_freq,
     std::vector<double> zr(n_sin, 0.0), zi(n_sin, 0.0);
     const long long n_sin_ll = (long long)n_sin;
     const bool recip = two_devices && reciprocal;
-#pragma omp parallel for if (n_sin * n_pos > 4096)
+#pragma omp parallel for if (n_sin * n_pos > 4096) num_threads(qd_omp_threads())
     for (long long i_sin = 0; i_sin < n_sin_ll; ++i_sin)
     {
         const arma::uword n = (arma::uword)i_sin;
@@ -231,7 +231,7 @@ void quadriga_lib::sos_remove_bias(const arma::Mat<dtype> &spatial_freq,
     // Offset for each generator from (zr, zi), applied to the phases
     arma::vec off(n_gen), mean(n_gen);
     const long long n_gen_ll = (long long)n_gen;
-#pragma omp parallel for if (n_sin * n_gen > 4096)
+#pragma omp parallel for if (n_sin * n_gen > 4096) num_threads(qd_omp_threads())
     for (long long i_gen = 0; i_gen < n_gen_ll; ++i_gen)
     {
         const arma::uword g = (arma::uword)i_gen;

@@ -3,6 +3,7 @@
 // Part of quadriga-lib — see LICENSE for terms.
 
 #include "quadriga_lib_generic_functions.hpp"
+#include "qd_omp_threads.hpp"
 
 #include <cmath>
 #include <cstddef>
@@ -63,7 +64,7 @@ void qd_interpolate_pattern_GENERIC(const dtype *e_theta, const dtype *e_phi,
         el_diff[a] = one / (p_elevation_grid[a] - p_elevation_grid[a - 1]);
 
     // Spherical interpolation of the pattern data; MSVC needs an "int" loop index for parallel for
-#pragma omp parallel for if (n_ang > 1 && n_ang * n_out >= 256)
+#pragma omp parallel for if (n_ang > 1 && n_ang * n_out >= 256) num_threads(qd_omp_threads())
     for (int a_i32 = 0; a_i32 < (int)n_ang; ++a_i32)
     {
         const size_t a = (size_t)a_i32;

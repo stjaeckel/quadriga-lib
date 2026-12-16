@@ -3,6 +3,7 @@
 // Part of quadriga-lib — see LICENSE for terms.
 
 #include "fastmath_vectorized_avx2.h"
+#include "qd_omp_threads.hpp"
 #include "fastmath_avx2.h"
 
 #include <immintrin.h>
@@ -91,7 +92,7 @@ template <bool do_sin, bool do_cos>
 static inline void qd_sincos_ps_vectors(const float *x, float *s, float *c, long long n_vec)
 {
     const long long n_blk = (n_vec + QD_SPLIT_BLOCK - 1) / QD_SPLIT_BLOCK;
-#pragma omp parallel for schedule(static) if (n_vec >= QD_OMP_THRESHOLD)
+#pragma omp parallel for schedule(static) if (n_vec >= QD_OMP_THRESHOLD) num_threads(qd_omp_threads())
     for (long long b = 0; b < n_blk; ++b)
         qd_sincos_ps_range<do_sin, do_cos>(x, s, c, b * QD_SPLIT_BLOCK, ((b + 1) * QD_SPLIT_BLOCK < n_vec ? (b + 1) * QD_SPLIT_BLOCK : n_vec));
 }
@@ -129,7 +130,7 @@ void qd_SINCOS_AVX2(const double *x,
 {
     const long long n_vec = (long long)n_val >> 3;
 
-#pragma omp parallel for schedule(static) if (n_vec >= QD_OMP_THRESHOLD)
+#pragma omp parallel for schedule(static) if (n_vec >= QD_OMP_THRESHOLD) num_threads(qd_omp_threads())
     for (long long i = 0; i < n_vec; ++i)
     {
         const size_t off = (static_cast<size_t>(i) << 3);
@@ -185,7 +186,7 @@ void qd_SIN_AVX2(const double *x,
 {
     const long long n_vec = (long long)n_val >> 3;
 
-#pragma omp parallel for schedule(static) if (n_vec >= QD_OMP_THRESHOLD)
+#pragma omp parallel for schedule(static) if (n_vec >= QD_OMP_THRESHOLD) num_threads(qd_omp_threads())
     for (long long i = 0; i < n_vec; ++i)
     {
         const size_t off = (static_cast<size_t>(i) << 3);
@@ -238,7 +239,7 @@ void qd_COS_AVX2(const double *x,
 {
     const long long n_vec = (long long)n_val >> 3;
 
-#pragma omp parallel for schedule(static) if (n_vec >= QD_OMP_THRESHOLD)
+#pragma omp parallel for schedule(static) if (n_vec >= QD_OMP_THRESHOLD) num_threads(qd_omp_threads())
     for (long long i = 0; i < n_vec; ++i)
     {
         const size_t off = (static_cast<size_t>(i) << 3);
@@ -269,7 +270,7 @@ void qd_ASIN_AVX2(const float *x,
 {
     const long long n_vec = (long long)n_val >> 3;
 
-#pragma omp parallel for schedule(static) if (n_vec >= QD_OMP_THRESHOLD)
+#pragma omp parallel for schedule(static) if (n_vec >= QD_OMP_THRESHOLD) num_threads(qd_omp_threads())
     for (long long i = 0; i < n_vec; ++i)
     {
         const size_t off = (static_cast<size_t>(i) << 3);
@@ -296,7 +297,7 @@ void qd_ASIN_AVX2(const double *x,
 {
     const long long n_vec = (long long)n_val >> 3;
 
-#pragma omp parallel for schedule(static) if (n_vec >= QD_OMP_THRESHOLD)
+#pragma omp parallel for schedule(static) if (n_vec >= QD_OMP_THRESHOLD) num_threads(qd_omp_threads())
     for (long long i = 0; i < n_vec; ++i)
     {
         const size_t off = (static_cast<size_t>(i) << 3);
@@ -330,7 +331,7 @@ void qd_ACOS_AVX2(const float *x,
 {
     const long long n_vec = (long long)n_val >> 3;
 
-#pragma omp parallel for schedule(static) if (n_vec >= QD_OMP_THRESHOLD)
+#pragma omp parallel for schedule(static) if (n_vec >= QD_OMP_THRESHOLD) num_threads(qd_omp_threads())
     for (long long i = 0; i < n_vec; ++i)
     {
         const size_t off = (static_cast<size_t>(i) << 3);
@@ -357,7 +358,7 @@ void qd_ACOS_AVX2(const double *x,
 {
     const long long n_vec = (long long)n_val >> 3;
 
-#pragma omp parallel for schedule(static) if (n_vec >= QD_OMP_THRESHOLD)
+#pragma omp parallel for schedule(static) if (n_vec >= QD_OMP_THRESHOLD) num_threads(qd_omp_threads())
     for (long long i = 0; i < n_vec; ++i)
     {
         const size_t off = (static_cast<size_t>(i) << 3);
@@ -392,7 +393,7 @@ void qd_ATAN2_AVX2(const float *y,
 {
     const long long n_vec = (long long)n_val >> 3;
 
-#pragma omp parallel for schedule(static) if (n_vec >= QD_OMP_THRESHOLD)
+#pragma omp parallel for schedule(static) if (n_vec >= QD_OMP_THRESHOLD) num_threads(qd_omp_threads())
     for (long long i = 0; i < n_vec; ++i)
     {
         const size_t off = (static_cast<size_t>(i) << 3);
@@ -422,7 +423,7 @@ void qd_ATAN2_AVX2(const double *y,
 {
     const long long n_vec = (long long)n_val >> 3;
 
-#pragma omp parallel for schedule(static) if (n_vec >= QD_OMP_THRESHOLD)
+#pragma omp parallel for schedule(static) if (n_vec >= QD_OMP_THRESHOLD) num_threads(qd_omp_threads())
     for (long long i = 0; i < n_vec; ++i)
     {
         const size_t off = (static_cast<size_t>(i) << 3);
@@ -496,7 +497,7 @@ void qd_SLERP_AVX2(const dtype *A, const dtype *B, const dtype *w, float *X, siz
 {
     const long long n_vec = (long long)n_val >> 3;
 
-#pragma omp parallel for schedule(static) if (n_vec >= QD_OMP_THRESHOLD)
+#pragma omp parallel for schedule(static) if (n_vec >= QD_OMP_THRESHOLD) num_threads(qd_omp_threads())
     for (long long i = 0; i < n_vec; ++i)
     {
         const size_t off = (static_cast<size_t>(i) << 3);
@@ -602,7 +603,7 @@ void qd_GEO2CART_AVX2(const float *az, const float *el, const float *len,
     const bool has_len = (len != nullptr);
 
     const long long n_blk = (n_vec + QD_SPLIT_BLOCK - 1) / QD_SPLIT_BLOCK;
-#pragma omp parallel for schedule(static) if (n_vec >= QD_OMP_THRESHOLD)
+#pragma omp parallel for schedule(static) if (n_vec >= QD_OMP_THRESHOLD) num_threads(qd_omp_threads())
     for (long long b = 0; b < n_blk; ++b)
         qd_geo2cart_ps_range(az, el, len, x, y, z, sAZ, cAZ, sEL, cEL, b * QD_SPLIT_BLOCK,
                              ((b + 1) * QD_SPLIT_BLOCK < n_vec ? (b + 1) * QD_SPLIT_BLOCK : n_vec));
@@ -666,7 +667,7 @@ void qd_GEO2CART_AVX2(const double *az, const double *el, const double *len,
         _mm256_storeu_pd(dst + 4, _mm256_cvtps_pd(_mm256_extractf128_ps(v, 1)));
     };
 
-#pragma omp parallel for schedule(static) if (n_vec >= QD_OMP_THRESHOLD)
+#pragma omp parallel for schedule(static) if (n_vec >= QD_OMP_THRESHOLD) num_threads(qd_omp_threads())
     for (long long i = 0; i < n_vec; ++i)
     {
         const size_t off = (static_cast<size_t>(i) << 3);
@@ -766,7 +767,7 @@ void qd_CART2GEO_AVX2(const float *x, const float *y, const float *z,
 {
     const long long n_vec = (long long)n_val >> 3;
 
-#pragma omp parallel for schedule(static) if (n_vec >= QD_OMP_THRESHOLD)
+#pragma omp parallel for schedule(static) if (n_vec >= QD_OMP_THRESHOLD) num_threads(qd_omp_threads())
     for (long long i = 0; i < n_vec; ++i)
     {
         const size_t off = (static_cast<size_t>(i) << 3);
@@ -812,7 +813,7 @@ void qd_CART2GEO_AVX2(const double *x, const double *y, const double *z,
 {
     const long long n_vec = (long long)n_val >> 3;
 
-#pragma omp parallel for schedule(static) if (n_vec >= QD_OMP_THRESHOLD)
+#pragma omp parallel for schedule(static) if (n_vec >= QD_OMP_THRESHOLD) num_threads(qd_omp_threads())
     for (long long i = 0; i < n_vec; ++i)
     {
         const size_t off = (static_cast<size_t>(i) << 3);

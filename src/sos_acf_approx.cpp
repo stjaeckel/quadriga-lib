@@ -90,7 +90,7 @@ arma::Cube<dtype> quadriga_lib::sos_acf_approx(const arma::Mat<dtype> &spatial_f
         double *pc = C[d].data(), *ps = S[d].data();
         const dtype *pf = spatial_freq.colptr(d);
         const long long n_grid_ll = (long long)n_grid;
-#pragma omp parallel for if (n_sin * n_grid > 4096)
+#pragma omp parallel for if (n_sin * n_grid > 4096) num_threads(qd_omp_threads())
         for (long long i_grid = 0; i_grid < n_grid_ll; ++i_grid)
         {
             const arma::uword k = (arma::uword)i_grid;
@@ -128,7 +128,7 @@ arma::Cube<dtype> quadriga_lib::sos_acf_approx(const arma::Mat<dtype> &spatial_f
             const double *Cb = C[second[s]].data(), *Sb = S[second[s]].data();
             dtype *out = acf_approx.slice_memptr(s);
 
-#pragma omp parallel for if (n_half_ll * n_grid * n_sin >= 32768)
+#pragma omp parallel for if (n_half_ll * n_grid * n_sin >= 32768) num_threads(qd_omp_threads())
             for (long long i_col = 0; i_col < n_half_ll; ++i_col)
             {
                 const arma::uword c = (arma::uword)i_col;

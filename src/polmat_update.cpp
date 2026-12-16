@@ -392,14 +392,13 @@ void quadriga_lib::polmat_update(arma::Mat<dtype> &polmat,
     // runs the updates in order anyway, so the check is skipped then.
     // Signed counter for OpenMP 2.0 (MSVC), which forbids an unsigned loop variable.
     const long long N = (long long)n_rayU;
-    bool run_parallel = n_rayU >= (arma::uword)QD_XPR_OMP_MIN;
-#if defined(_OPENMP)
-    if (run_parallel && p_idx && omp_get_max_threads() > 1)
+    const int n_threads = qd_omp_threads(); // Read once: the check below must hold for the team that runs the loop
+    bool run_parallel = n_threads > 1 && n_rayU >= (arma::uword)QD_XPR_OMP_MIN;
+    if (run_parallel && p_idx)
         run_parallel = !has_duplicate_index(p_idx, n_rayU, n_ray);
-#endif
     if (run_parallel)
     {
-#pragma omp parallel for schedule(static)
+#pragma omp parallel for schedule(static) num_threads(n_threads)
         for (long long i = 0; i < N; ++i)
             process((arma::uword)i);
     }

@@ -114,6 +114,7 @@ test:   all moxunit-lib
 	bash tests/check_mex_symbol_versions.sh $(CMAKE_BUILD_DIR)
 	bash tests/check_exports.sh $(CMAKE_BUILD_DIR)
 	bash tests/check_mex_call_qd.sh
+	bash tests/check_omp_regions.sh
 	OMP_WAIT_POLICY=$${OMP_WAIT_POLICY:-passive} time $(CMAKE_BUILD_DIR)/test_bin
 ifeq ($(octave),ON)
 ifneq ($(OCTAVE_VERSION),)

@@ -657,7 +657,7 @@ std::vector<quadriga_lib::gbsm_rays> quadriga_lib::ssf_rays(const std::unordered
     // 1.7 to 2.2 times faster than serial at 4 links (1.7 at 3)
     bool omp_failed = false;
     std::string omp_error;
-#pragma omp parallel for if (n_link >= 4)
+#pragma omp parallel for if (n_link >= 4) num_threads(qd_omp_threads())
     for (long long l = 0; l < (long long)n_link; ++l)
     {
         OMP_SAFE_CALL(omp_failed, omp_error, one_link((arma::uword)l));
