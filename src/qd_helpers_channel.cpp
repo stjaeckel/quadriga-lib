@@ -272,7 +272,7 @@ void qd_xf_order(const qd_xf_stat &a, const qd_xf_stat &b, double f, bool new_we
         Sb.add(x, 1.0);
     std::vector<double> q(qd_xf_n_eval);
     std::vector<std::array<double, 5>> T(qd_xf_n_eval);
-    std::array<double, 5> T2{};
+    std::array<double, 5> T2{}, T2_min{0.0, 1e-12, 1e-12, 1e-12, 1e-12};
     const double pi = arma::datum::pi;
     for (arma::uword i = 0; i < qd_xf_n_eval; ++i)
     {
@@ -283,6 +283,7 @@ void qd_xf_order(const qd_xf_stat &a, const qd_xf_stat &b, double f, bool new_we
         T[i] = qd_xf_spreads(M, n_m);
         for (int j = 0; j < n_m; ++j)
             T2[(size_t)j] += T[i][(size_t)j] * T[i][(size_t)j] / (double)qd_xf_n_eval;
+        T2_min[0] += 1e-12 * M.m2 / std::max(M.m0, 1e-300) / (double)qd_xf_n_eval;
     }
     std::vector<double> ua, ub;
     auto cost = [&](const std::vector<arma::uword> &A, const std::vector<arma::uword> &B)
@@ -302,8 +303,9 @@ void qd_xf_order(const qd_xf_stat &a, const qd_xf_stat &b, double f, bool new_we
                 err[(size_t)j] += (Y[(size_t)j] - T[i][(size_t)j]) * (Y[(size_t)j] - T[i][(size_t)j]) / (double)qd_xf_n_eval;
         }
         double c = 0.0;
-        for (int j = 0; j < n_m; ++j)
-            c += err[(size_t)j] / std::max(T2[(size_t)j], 1e-300);
+        for (int j = 0; j < n_m; ++j) // A zero spread of the superposition is zero for every order: leave out its rounding noise
+            if (T2[(size_t)j] > T2_min[(size_t)j])
+                c += err[(size_t)j] / T2[(size_t)j];
         return c;
     };
     auto improve = [&](std::vector<arma::uword> &O, bool old)
