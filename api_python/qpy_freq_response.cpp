@@ -97,7 +97,7 @@ hmat = quadriga_lib.channel.freq_response( coeff, delay, pilot_grid, bandwidth, 
 - **`delay`** — Delays in s; list of `n_snap` arrays `(n_rx, n_tx, n_path)` or `(1, 1, n_path)`, or
   `(n_rx, n_tx, n_path, n_snap)` or `(1, 1, n_path, n_snap)`
 - **`pilot_grid`** — Subcarrier positions relative to the bandwidth, finite: 0 = carrier, 1 = carrier + `bandwidth`;
-  `(n_carrier,)`; `np.linspace(0, 1, n)` gives `n` evenly spaced carriers
+  `(n_carrier,)`; `np.linspace(-0.5, 0.5, n)` gives `n` evenly spaced carriers, centered on the carrier frequency
 - **`bandwidth`** — Bandwidth in Hz, finite and >= 0
 - **`i_snap`** — 0-based indices of the snapshots to compute; `(n_out,)`; default: `None` (all snapshots)
 - **`use_kernel`** — Kernel: 0 = auto (AVX2 if available, else GENERIC), 1 = GENERIC, 2 = AVX2 (raises if

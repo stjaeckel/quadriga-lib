@@ -55,9 +55,9 @@ Generate the channels of a CDL model of TR 38.901 or TR 38.811 with real antenna
   or arrival (Rx) direction; default: `[]` (0)
 - **`tx_orientation`**, **`rx_orientation`** — Euler angles (bank, tilt, heading) of the arrays in rad, 3 values;
   default: `[]` (0)
-- **`spread_deg`** — Cluster angular spreads `[ASD, ASA, ESD, ESA]` in degrees, >= 0 (TR 38.901 Annex A.5): the angles
-  are scaled around their mean to reach them; a spread the model cannot reach throws; NaN or missing: not scaled;
-  default: `[]`
+- **`spread_deg`** — Cluster angular spreads `[ASD, ASA, ESD, ESA]` in degrees, >= 0 (TR 38.901 Annex A.5; definition
+  `'38.901'` of [[calc_angular_spread]]): the angles are scaled around their mean to reach them;
+  a spread the model cannot reach throws; NaN or missing: not scaled; default: `[]`
 - **`mean_deg`** — Cluster mean angles `[AOD, AOA, EOD, EOA]` in degrees (eq. 7.7-5); a mean without a spread shifts the
   angles; NaN or missing: the model mean; NTN models: the EOD entry is minus the satellite elevation (Notes); default:
   `[]`

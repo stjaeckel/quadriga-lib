@@ -53,7 +53,7 @@ void quadriga_lib::freq_response(
   least one
 - **`delay`** — Delays in s; `[n_rx, n_tx, n_path]` or `[1, 1, n_path]`; vector form: one cube per snapshot
 - **`pilot_grid`** — Subcarrier positions relative to the bandwidth, finite: 0 = carrier, 1 = carrier + `bandwidth`;
-  `[n_carrier]`, at least one
+  -0.5 to 0.5 is a band centered on the carrier; `[n_carrier]`, at least one
 - **`bandwidth`** — Bandwidth in Hz, finite and >= 0
 - **`i_snap`** *(optional)* — Vector form: 0-based indices of the snapshots to compute, each below `n_snap`; omitted =
   all; `[n_out]`

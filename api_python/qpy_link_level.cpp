@@ -56,9 +56,9 @@ chan, corr = quadriga_lib.channel.cdl( ..., return_corr=True )
   or arrival (Rx) direction; default: None (0)
 - **`tx_orientation`**, **`rx_orientation`** — Euler angles (bank, tilt, heading) of the arrays in rad, 3 values;
   default: None (0)
-- **`spread_deg`** — Cluster angular spreads `[ASD, ASA, ESD, ESA]` in degrees, >= 0 (TR 38.901 Annex A.5): the angles
-  are scaled around their mean to reach them; a spread the model cannot reach raises; nan or missing: not scaled;
-  default: None
+- **`spread_deg`** — Cluster angular spreads `[ASD, ASA, ESD, ESA]` in degrees, >= 0 (TR 38.901 Annex A.5; definition
+  `"38.901"` of [[calc_angular_spread]]): the angles are scaled around their mean to reach them;
+  a spread the model cannot reach raises; nan or missing: not scaled; default: None
 - **`mean_deg`** — Cluster mean angles `[AOD, AOA, EOD, EOA]` in degrees (eq. 7.7-5); a mean without a spread shifts the
   angles; nan or missing: the model mean; NTN models: the EOD entry is minus the satellite elevation (Notes); default:
   None

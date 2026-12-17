@@ -72,9 +72,9 @@ std::vector<channel<double>> quadriga_lib::get_channels_cdl(
   departure (Tx) or arrival (Rx) direction; omitted = 0
 - **`tx_orientation`**, **`rx_orientation`** *(optional)* — Euler angles (bank, tilt, heading) of the arrays in rad,
   `[3, 1]`; omitted = 0
-- **`spread_deg`** *(optional)* — Cluster angular spreads `{ASD, ASA, ESD, ESA}` in degrees, >= 0 (TR 38.901 Annex A.5):
-  the angles are scaled around their mean to reach them; a spread the model cannot reach throws; NaN or missing: not
-  scaled
+- **`spread_deg`** *(optional)* — Cluster angular spreads `{ASD, ASA, ESD, ESA}` in degrees, >= 0 (TR 38.901 Annex A.5;
+  definition `"38.901"` of [[calc_angular_spread]]): the angles are scaled around their mean to reach them;
+  a spread the model cannot reach throws; NaN or missing: not scaled
 - **`mean_deg`** *(optional)* — Cluster mean angles `{AOD, AOA, EOD, EOA}` in degrees (eq. 7.7-5); a mean without a
   spread shifts the angles; NaN or missing: the model mean; NTN models: the EOD entry is minus the satellite elevation
   (Notes)

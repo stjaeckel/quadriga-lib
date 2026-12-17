@@ -12,7 +12,8 @@ SECTION!*/
 The functions of this section create, inspect, transform and store antenna and acoustic arrays. They share one data
 structure, [[arrayant]]: complex polarimetric patterns of the elements on an azimuth
 and elevation grid, the element positions and the port weights. The channel functions take it as transmit and receive
-antenna.<br><br>
+antenna. The [tutorials](tutorials.html) introduce patterns, polarization and arrays (series "Modeling antennas for radio
+channel simulations", in Python).<br><br>
 
 **Terms**:
 

@@ -2325,9 +2325,9 @@ arma::cube quadriga_lib::get_link_lsp(
 - **`i_link`** *(optional)* — Propagation links, 0-based, without repetition; omitted = all; `[n_out]`
 
 ## Returns:
-- Large-scale parameters per link and frequency, in the order of [[lsp_generate]]: delay spread DS in [s], K-factor KF
-  and shadow fading SF as power ratios, the spreads ASD, ASA, ESD and ESA in [deg], and the cross-polarization ratio
-  XPR as a power ratio; `[n_out, n_freq, 8]`
+- Large-scale parameters per link and frequency, in the order of [[lsp_generate]]. Last dimension: 0 = delay
+  spread DS in [s]; 1 = K-factor KF and 2 = shadow fading SF as power ratios; 3 to 6 = the spreads ASD, ASA, ESD
+  and ESA in [deg]; 7 = cross-polarization ratio XPR as a power ratio; `[n_out, n_freq, 8]`
 
 ## Example:
 ```

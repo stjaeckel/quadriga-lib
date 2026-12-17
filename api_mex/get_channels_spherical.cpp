@@ -32,10 +32,14 @@ given per port pair: `n_tx` and `n_rx` count the ports of the arrays, after thei
   correlated with a matrix from [[spatial_correlation]]
 
 The paths come from a ray tracer (e.g. [[qrt_file_read]]), from the geometry-based stochastic model, or from the user.
-For complete channels of a network layout, see [[get_channels_layout]].<br><br>
+For complete channels of a network layout, see [[get_channels_layout]]. The [tutorials](tutorials.html) explain the
+channel models step by step (series "Introduction to wireless channel modeling", in Python).<br><br>
 
 **Terms**:
 
+- **Path**: one entry of the dimension `n_path`: a path of a ray tracer, or a ray, cluster or tap of a statistical
+  model; a tap is the sum of rays with nearly the same delay. Terms of the models:
+  [GBSM](mex_api.html#sec-geometry-based-stochastic-model)
 - **Path gain**: the linear power gain of a path without antennas, `[n_path, 1]`
 - **Path length**: the length of a path from the Tx to the Rx phase center in m, which sets its delay
 - **Polarization transfer matrix** `polmat`: the Jones matrix of each path, `[8, n_path]` with interleaved real and
