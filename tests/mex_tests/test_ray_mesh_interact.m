@@ -41,10 +41,10 @@ assertElementsAlmostEqual( thicknessN, [2;2], 'absolute', 1e-6 );
 assertEqual( size(edge_lengthN), [2 1] );                          % value checked in the beam test below
 assertElementsAlmostEqual( normal_vecN, [-1,0,0,1,0,0 ; 1,0,0,-1,0,0], 'absolute', 1e-6 );
 
-% Transmission sweep with explicitly empty ray tube (trivec/tridir are args 10/11)
+% Transmission sweep with explicitly empty ray tube (trivec/tridir are args 11/12)
 [ origN, destN, ~, ~, gainN, xprmatN, trivecN, tridirN, ...
     fbs_angleN, thicknessN, ~, normal_vecN ] = ...
-    quadriga_lib.ray_mesh_interact( 1, 10e9, orig, dest, mesh, mtl_ind, mtl_st, fbs_ind, sbs_ind, [], [] );
+    quadriga_lib.ray_mesh_interact( 1, 10e9, orig, dest, mesh, mtl_ind, mtl_st, fbs_ind, sbs_ind, {}, [], [] );
 assertElementsAlmostEqual( origN, [-1.0, 0, 0.5; 1.0, 0, -0.5], 'absolute', 1e-6 );
 assertElementsAlmostEqual( destN, dest, 'absolute', 5e-6 );
 assertElementsAlmostEqual( gainN, [1;1], 'absolute', 1e-6 );
@@ -64,7 +64,7 @@ tridir_sph(2) = 1*pi/180;   % v1 elevation
 tridir_sph(5) = 1*pi/180;   % v3 azimuth
 
 [ origN, destN, ~, ~, gainN, xprmatN, trivecN, tridir_sphN, ~, ~, edge_lengthN ] = ...
-    quadriga_lib.ray_mesh_interact( 0, 10e9, orig_b, dest_b, mesh, mtl_ind, mtl_st, fbs_ind_b, sbs_ind_b, ...
+    quadriga_lib.ray_mesh_interact( 0, 10e9, orig_b, dest_b, mesh, mtl_ind, mtl_st, fbs_ind_b, sbs_ind_b, {}, ...
     trivec_b, tridir_sph );
 
 a = tan(1*pi/180) * 9.0 + 0.2;
@@ -83,7 +83,7 @@ tridir_crt = [ cos(tridir_sph(2))*cos(tridir_sph(1)), cos(tridir_sph(2))*sin(tri
                cos(tridir_sph(4))*cos(tridir_sph(3)), cos(tridir_sph(4))*sin(tridir_sph(3)), sin(tridir_sph(4)), ...
                cos(tridir_sph(6))*cos(tridir_sph(5)), cos(tridir_sph(6))*sin(tridir_sph(5)), sin(tridir_sph(6)) ];
 [ ~, ~, ~, ~, ~, ~, ~, tridir_crtN ] = ...
-    quadriga_lib.ray_mesh_interact( 0, 10e9, orig_b, dest_b, mesh, mtl_ind, mtl_st, fbs_ind_b, sbs_ind_b, ...
+    quadriga_lib.ray_mesh_interact( 0, 10e9, orig_b, dest_b, mesh, mtl_ind, mtl_st, fbs_ind_b, sbs_ind_b, {}, ...
     trivec_b, tridir_crt );
 expc = [ cos(sphN(2))*cos(sphN(1)), cos(sphN(2))*sin(sphN(1)), sin(sphN(2)), ...
          cos(sphN(4))*cos(sphN(3)), cos(sphN(4))*sin(sphN(3)), sin(sphN(4)), ...
@@ -129,7 +129,7 @@ orig_a = [0.5, 0.1, 0.0]; dest_a = [2.0, 1.6, 0.0];   % inside, 45 deg on East f
 trivec_a = [0.0, -0.1, 0.2, 0.0, -0.1, -0.2, 0.0, 0.2, 0.0];
 tridir_a = (pi/180) * [45.0, 0.0, 45.0, 0.0, 45.0, 0.0];
 [ ~, ~, ~, ~, gainN ] = quadriga_lib.ray_mesh_interact( 0, 10e9, orig_a, dest_a, mesh, ...
-    mtl_alpha_ind, mtl_alpha_st, fbs_ind_a, sbs_ind_a, trivec_a, tridir_a );
+    mtl_alpha_ind, mtl_alpha_st, fbs_ind_a, sbs_ind_a, {}, trivec_a, tridir_a );
 eta1 = 1.5; eta2 = 1.0;
 cos_th2 = sqrt(1 - (eta1/eta2) * sin(45*pi/180)^2);
 n1 = sqrt(eta1); n2 = sqrt(eta2);
@@ -146,7 +146,7 @@ orig_p = [-2.0, 0.0, 0.5]; dest_p = [ 2.0, 0.0, 0.5];
 trivec_p = [0.0, -0.01, 0.01, 0.0, -0.01, -0.01, 0.0, 0.01, 0.0];
 tridir_p = zeros(1,6);
 [ ~, ~, ~, ~, gainN ] = quadriga_lib.ray_mesh_interact( 1, 10e9, orig_p, dest_p, mesh, ...
-    mtl_att_ind, mtl_att_st, fbs_ind_p, sbs_ind_p, trivec_p, tridir_p );
+    mtl_att_ind, mtl_att_st, fbs_ind_p, sbs_ind_p, {}, trivec_p, tridir_p );
 assertElementsAlmostEqual( gainN, 1e-3, 'absolute', 1e-9 );
 
 % fRef parameterization equivalence: same physical material at fRef = 1 GHz vs 2 GHz
@@ -159,9 +159,9 @@ orig_e = [-1.5, 0.0, 0.0]; dest_e = [ 0.0, 0.0, 1.5];
 trivec_e = [0.0, -0.1, 0.2, 0.0, -0.1, -0.2, 0.0, 0.2, 0.0];
 tridir_e = (pi/180) * [0.0, 45.0, 0.0, 45.0, 0.0, 45.0];
 [ oNa, dNa, ~, ~, gNa, xNa ] = quadriga_lib.ray_mesh_interact( 2, 10e9, orig_e, dest_e, mesh, ...
-    mtl_A_ind, mtl_A_st, fbs_ind_e, sbs_ind_e, trivec_e, tridir_e );
+    mtl_A_ind, mtl_A_st, fbs_ind_e, sbs_ind_e, {}, trivec_e, tridir_e );
 [ oNb, dNb, ~, ~, gNb, xNb ] = quadriga_lib.ray_mesh_interact( 2, 10e9, orig_e, dest_e, mesh, ...
-    mtl_B_ind, mtl_B_st, fbs_ind_e, sbs_ind_e, trivec_e, tridir_e );
+    mtl_B_ind, mtl_B_st, fbs_ind_e, sbs_ind_e, {}, trivec_e, tridir_e );
 assertElementsAlmostEqual( gNa, gNb, 'absolute', 1e-12 );
 assertElementsAlmostEqual( xNa, xNb, 'absolute', 1e-12 );
 assertElementsAlmostEqual( oNa, oNb, 'absolute', 1e-12 );
@@ -235,15 +235,15 @@ assertTrue( fbs_ind_c(2) == 0 );   % ray 2 really misses
 
 % 'compact': missed ray dropped, ray_indN maps survivors to 1-based input indices
 [ origN, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, out_typeN, ~, ray_indN ] = ...
-    quadriga_lib.ray_mesh_interact( 0, 10e9, orig_c, dest_c, mesh, mtl_c_ind, mtl_c_st, fbs_ind_c, sbs_ind_c, ...
-    [], [], 'compact' );
+    quadriga_lib.ray_mesh_interact( 0, 10e9, orig_c, dest_c, mesh, mtl_c_ind, mtl_c_st, fbs_ind_c, sbs_ind_c, 'compact', ...
+    [], [] );
 assertEqual( size(origN,1), 2 );
 assertEqual( double(ray_indN(:)), [1;3] );
 
 % Without 'compact': all rays retained in input order; the missed ray passes through untouched
 [ origN, ~, ~, ~, gainN, xprmatN, ~, ~, ~, ~, ~, ~, out_typeN, ~, ray_indN ] = ...
     quadriga_lib.ray_mesh_interact( 0, 10e9, orig_c, dest_c, mesh, mtl_c_ind, mtl_c_st, ...
-    fbs_ind_c, sbs_ind_c, [], [], {} );
+    fbs_ind_c, sbs_ind_c, {}, [], [] );
 assertEqual( size(origN,1), 3 );
 assertEqual( numel(gainN), 3 );
 assertEqual( size(xprmatN), [8 3] );
@@ -317,7 +317,7 @@ catch ME
 end
 
 try % 13 inputs (too many, maximum is 12)
-    quadriga_lib.ray_mesh_interact( 1, 10e9, orig, dest, mesh, mtl_ind, mtl_st, fbs_ind, sbs_ind, [], [], 'compact', 99 );
+    quadriga_lib.ray_mesh_interact( 1, 10e9, orig, dest, mesh, mtl_ind, mtl_st, fbs_ind, sbs_ind, 'compact', [], [], 99 );
     error('moxunit:exceptionNotRaised', 'Expected an error!');
 catch ME
     expectedErrorMessage = 'Wrong number of input arguments.';
@@ -449,7 +449,7 @@ catch ME
 end
 
 try % missing tridir
-    quadriga_lib.ray_mesh_interact( 0, 10e9, orig, dest, mesh, mtl_ind, mtl_st, fbs_ind, sbs_ind, trivec );
+    quadriga_lib.ray_mesh_interact( 0, 10e9, orig, dest, mesh, mtl_ind, mtl_st, fbs_ind, sbs_ind, {}, trivec );
     error('moxunit:exceptionNotRaised', 'Expected an error!');
 catch ME
     expectedErrorMessage = 'In order to use ray tubes, both ''trivec'' and ''tridir'' must be given.';
@@ -459,7 +459,7 @@ catch ME
 end
 
 try % missing trivec
-    quadriga_lib.ray_mesh_interact( 0, 10e9, orig, dest, mesh, mtl_ind, mtl_st, fbs_ind, sbs_ind, [], tridir );
+    quadriga_lib.ray_mesh_interact( 0, 10e9, orig, dest, mesh, mtl_ind, mtl_st, fbs_ind, sbs_ind, {}, [], tridir );
     error('moxunit:exceptionNotRaised', 'Expected an error!');
 catch ME
     expectedErrorMessage = 'In order to use ray tubes, both ''trivec'' and ''tridir'' must be given.';
@@ -469,7 +469,7 @@ catch ME
 end
 
 try % wrong trivec (row mismatch)
-    quadriga_lib.ray_mesh_interact( 2, 10e9, orig, dest, mesh, mtl_ind, mtl_st, fbs_ind, sbs_ind, trivec(1,:), tridir );
+    quadriga_lib.ray_mesh_interact( 2, 10e9, orig, dest, mesh, mtl_ind, mtl_st, fbs_ind, sbs_ind, {}, trivec(1,:), tridir );
     error('moxunit:exceptionNotRaised', 'Expected an error!');
 catch ME
     expectedErrorMessage = 'Number of rows in ''orig'' and ''trivec'' do not match.';
@@ -479,7 +479,7 @@ catch ME
 end
 
 try % wrong trivec (columns)
-    quadriga_lib.ray_mesh_interact( 2, 10e9, orig, dest, mesh, mtl_ind, mtl_st, fbs_ind, sbs_ind, trivec(:,1), tridir );
+    quadriga_lib.ray_mesh_interact( 2, 10e9, orig, dest, mesh, mtl_ind, mtl_st, fbs_ind, sbs_ind, {}, trivec(:,1), tridir );
     error('moxunit:exceptionNotRaised', 'Expected an error!');
 catch ME
     expectedErrorMessage = 'Input ''trivec'' must have 9 columns.';
@@ -489,7 +489,7 @@ catch ME
 end
 
 try % wrong tridir (row mismatch)
-    quadriga_lib.ray_mesh_interact( 2, 10e9, orig, dest, mesh, mtl_ind, mtl_st, fbs_ind, sbs_ind, trivec, tridir(1,:) );
+    quadriga_lib.ray_mesh_interact( 2, 10e9, orig, dest, mesh, mtl_ind, mtl_st, fbs_ind, sbs_ind, {}, trivec, tridir(1,:) );
     error('moxunit:exceptionNotRaised', 'Expected an error!');
 catch ME
     expectedErrorMessage = 'Number of rows in ''orig'' and ''tridir'' do not match.';
@@ -499,7 +499,7 @@ catch ME
 end
 
 try % wrong tridir (columns)
-    quadriga_lib.ray_mesh_interact( 2, 10e9, orig, dest, mesh, mtl_ind, mtl_st, fbs_ind, sbs_ind, trivec, tridir(:,1) );
+    quadriga_lib.ray_mesh_interact( 2, 10e9, orig, dest, mesh, mtl_ind, mtl_st, fbs_ind, sbs_ind, {}, trivec, tridir(:,1) );
     error('moxunit:exceptionNotRaised', 'Expected an error!');
 catch ME
     expectedErrorMessage = 'Input ''tridir'' must have 6 or 9 columns.';
@@ -515,11 +515,11 @@ dest_z = [  10.0, 0.0, 0.5 ;  10.0, 3.0, 0.5 ];
 assertTrue( fbs_ind_z(2) == 0 );
 
 origN = quadriga_lib.ray_mesh_interact( 0, 10e9, orig_z, dest_z, mesh, mtl_ind, mtl_st, ...
-    fbs_ind_z, sbs_ind_z, [], [], {} );
+    fbs_ind_z, sbs_ind_z, {}, [], [] );
 assertEqual( size(origN,1), 2 );
 
 origN = quadriga_lib.ray_mesh_interact( 0, 10e9, orig_z, dest_z, mesh, mtl_ind, mtl_st, ...
-    fbs_ind_z, sbs_ind_z, [], [], 'compact' );
+    fbs_ind_z, sbs_ind_z, 'compact', [], [] );
 assertEqual( size(origN,1), 1 );
 
 end

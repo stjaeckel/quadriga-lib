@@ -1332,16 +1332,16 @@ static size_t qrt_read_cir(std::ifstream &fileR, size_t file_size, const quadrig
         const quadriga_lib::flag_list reverse = uplink ? quadriga_lib::flag_list("reverse") : quadriga_lib::flag_list();
         if (want_angles && want_length)
             quadriga_lib::coord2path<dtype>(o_pos, d_pos, no_intR, coordD,
-                                            &path_length_local, fbs_pos, lbs_pos, &path_angles, path_coord, reverse);
+                                            reverse, &path_length_local, fbs_pos, lbs_pos, &path_angles, path_coord);
         else if (want_angles && !want_length)
             quadriga_lib::coord2path<dtype>(o_pos, d_pos, no_intR, coordD,
-                                            nullptr, fbs_pos, lbs_pos, &path_angles, path_coord, reverse);
+                                            reverse, nullptr, fbs_pos, lbs_pos, &path_angles, path_coord);
         else if (!want_angles && want_length)
             quadriga_lib::coord2path<dtype>(o_pos, d_pos, no_intR, coordD,
-                                            &path_length_local, fbs_pos, lbs_pos, nullptr, path_coord, reverse);
+                                            reverse, &path_length_local, fbs_pos, lbs_pos, nullptr, path_coord);
         else // want_none
             quadriga_lib::coord2path<dtype>(o_pos, d_pos, no_intR, coordD,
-                                            nullptr, fbs_pos, lbs_pos, nullptr, path_coord, reverse);
+                                            reverse, nullptr, fbs_pos, lbs_pos, nullptr, path_coord);
 
         // Adjust path gain to include the path loss
         if (want_length)

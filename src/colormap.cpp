@@ -10,10 +10,10 @@ SECTION!*/
 
 /*!MD
 # colormap
-Generate a colormap matrix with RGB values
+Return the RGB values of a named colormap
 
-- Returns a `[64, 3]` or `[256, 3]` matrix of unsigned char RGB values (range 0–255)
-- Available maps: `"jet"`, `"parula"`, `"winter"`, `"hot"`, `"turbo"`, `"copper"`, `"spring"`, `"cool"`, `"gray"`, `"autumn"`, `"summer"`
+- Maps: `"jet"`, `"parula"`, `"winter"`, `"hot"`, `"turbo"`, `"copper"`, `"spring"`, `"cool"`, `"gray"`, `"autumn"`,
+  `"summer"`
 
 ## Declaration:
 ```
@@ -21,12 +21,15 @@ arma::uchar_mat quadriga_lib::colormap(const std::string &map, const flag_list &
 ```
 
 ## Inputs:
-- **`map`** — Name of the colormap
+- **`map`** — Name of the map
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
-  - `"high"`: 256 rows instead of 64
+  - `"high"`: 256 colors instead of 64
 
 ## Returns:
-- RGB colormap matrix; `[64, 3]` or `[256, 3]`
+- RGB values from 0 to 255, one row per color; `[64, 3]`, or `[256, 3]` with `"high"`
+
+## See also:
+- [[write_png]] (writes a matrix as an image in these colors)
 MD!*/
 
 arma::uchar_mat quadriga_lib::colormap(const std::string &map, const flag_list &flags)

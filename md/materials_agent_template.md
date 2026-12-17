@@ -84,7 +84,7 @@ One Catch2 file, tests/catch2_tests/test_acoustic_materials.cpp, tags [acoustic]
 3. a leaf on a box of air in front of a wall (page 10.4).
 Two outputs per octave (31.5 Hz to 8 kHz): the random-incidence absorption of the room side (Paris integral) and the
 transmission at the laboratory side (0°–90°, the row's side). The table is read from data/<csv name> through
-obj_file_read; the rig takes rows by name. Reuse ray_test_helpers.hpp (ub, bf, cf, rp) and tools/acoustic (gzlib.py,
+obj_read; the rig takes rows by name. Reuse ray_test_helpers.hpp (ub, bf, cf, rp) and tools/acoustic (gzlib.py,
 paris_cf.py, sabine_to_random.py); copy the parts of the leaf file's lw helpers the rig needs (lw::stack, lw::walk,
 lw::peak_f) into the new file, leaving test_acoustic_leaf.cpp and the header unchanged.
 

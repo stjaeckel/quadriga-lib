@@ -16,45 +16,50 @@ SECTION!*/
 
 /*!MD
 # icosphere
-Construct a geodesic polyhedron from recursive icosahedron subdivision
+Build a triangle mesh of a sphere from a subdivided icosahedron
 
-- Produces 20 × n_div² triangular faces, each pointing outward from origin
-- All vertices lie on a sphere of specified radius
-- Suitable for uniform angular sampling (ray tracing, antenna patterns, spatial grids)
+- The icosphere has `20·n_div²` faces of nearly equal size, with all corners on the sphere, so its faces sample all
+  directions almost uniformly.
+- Its faces can also serve as ray tubes that cover all directions, as [[ray_init]] uses them. The optional outputs give
+  the face centers as ray origins, the corners of the wavefront and the directions of the corner rays.
 
 ## Declaration:
 ```
-arma::uword quadriga_lib::icosphere(
-    arma::uword n_div,
-    double radius,
-    arma::Mat<dtype> &center,
+arma::Mat<dtype> quadriga_lib::icosphere(
+    arma::uword n_div = 1,
+    double radius = 1.0,
+    const flag_list &flags = {},
+    arma::Mat<dtype> *center = nullptr,
     arma::Col<dtype> *length = nullptr,
-    arma::Mat<dtype> *vert = nullptr,
-    arma::Mat<dtype> *direction = nullptr,
-    const flag_list &flags = {});
+    arma::Mat<dtype> *trivec = nullptr,
+    arma::Mat<dtype> *tridir = nullptr);
 ```
 
 ## Inputs:
-- **`n_div`** — Number of subdivisions; generates 20 × n_div² faces
-- **`radius`** — Radius of icosphere in meters; finite and positive
+- **`n_div`** *(optional)* — Subdivisions per edge of the icosahedron
+- **`radius`** *(optional)* — Radius in [m], > 0
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
-  - `"xyz"`: output directions in Cartesian coordinates; without it, as spherical azimuth/elevation
+  - `"xyz"`: `tridir` as Cartesian vectors; without it, as azimuth and elevation
 
 ## Outputs:
-- **`center`** — Face center coordinates in Cartesian space; each vector points radially outward from origin with magnitude equal to the inradius of the face; `[n_faces, 3]`
-- **`length`** *(optional)* — Distance from origin to face plane; equals the magnitude of each `center` vector; `[n_faces]`
-- **`vert`** *(optional)* — Vertex offsets from face center [x1,y1,z1,x2,y2,z2,x3,y3,z3]; `[n_faces, 9]`
-- **`direction`** *(optional)* — Directions of the vertex rays; spherical [az1,el1,az2,el2,az3,el3] or Cartesian
-  [x1,y1,z1,x2,y2,z2,x3,y3,z3] (flag `"xyz"`); `[n_faces, 6]` or `[n_faces, 9]`
+- **`center`** *(optional)* — Face centers in [m]; `[n_face, 3]`
+- **`length`** *(optional)* — Distance of each face center from the sphere center in [m]; `[n_face]`
+- **`trivec`** *(optional)* — Corners of each face relative to its center in [m]; `[n_face, 9]`
+- **`tridir`** *(optional)* — Directions of the three corner rays, {az, el} in [rad] per corner, or {x, y, z} with
+  `"xyz"`; `[n_face, 6]` or `[n_face, 9]`
 
 ## Returns:
-- Number of generated triangular faces (20 × n_div²)
+- Triangle mesh with outward normals; `[n_face, 9]` with `n_face = 20·n_div²`
+
+## See also:
+- [[cube]], [[plane]] (other bodies)
+- [[ray_point_intersect]] (takes the ray tubes)
 MD!*/
 
 // Construct a geodesic polyhedron (icosphere), a convex polyhedron made from triangles
 template <typename dtype>
-arma::uword quadriga_lib::icosphere(arma::uword n_div, double radius_in, arma::Mat<dtype> &center, arma::Col<dtype> *length,
-                                    arma::Mat<dtype> *vert, arma::Mat<dtype> *direction, const flag_list &flags)
+arma::Mat<dtype> quadriga_lib::icosphere(arma::uword n_div, double radius_in, const flag_list &flags, arma::Mat<dtype> *center,
+                                         arma::Col<dtype> *length, arma::Mat<dtype> *trivec, arma::Mat<dtype> *tridir)
 {
     flags.check({"xyz"});
     const bool direction_xyz = flags.has("xyz");
@@ -73,19 +78,22 @@ arma::uword quadriga_lib::icosphere(arma::uword n_div, double radius_in, arma::M
     arma::uword n_faces = n_div * n_div * 20;
 
     // Set sizes
-    qd_check_alias_list<arma::Mat<dtype>>({&center, length, vert, direction}, {"center", "length", "vert", "direction"});
+    qd_check_alias_list<arma::Mat<dtype>>({center, length, trivec, tridir}, {"center", "length", "trivec", "tridir"});
 
-    center.set_size(n_faces, 3);
+    arma::Mat<dtype> mesh(n_faces, 9, arma::fill::none);
+
+    if (center != nullptr)
+        center->set_size(n_faces, 3);
 
     if (length != nullptr)
         length->set_size(n_faces);
 
-    if (vert != nullptr)
-        vert->set_size(n_faces, 9);
+    if (trivec != nullptr)
+        trivec->set_size(n_faces, 9);
 
-    int calc_directions = (direction == nullptr) ? 0 : (direction_xyz ? 2 : 1);
-    if (direction != nullptr)
-        direction->set_size(n_faces, direction_xyz ? 9 : 6);
+    int calc_directions = (tridir == nullptr) ? 0 : (direction_xyz ? 2 : 1);
+    if (tridir != nullptr)
+        tridir->set_size(n_faces, direction_xyz ? 9 : 6);
 
     // Vertex coordinates of a regular icosahedron
     double r = (double)radius, p = 1.618033988749895 * r, z = 0.0;
@@ -119,14 +127,14 @@ arma::uword quadriga_lib::icosphere(arma::uword n_div, double radius_in, arma::M
     arma::Mat<double> icosahedron = arma::Mat<double>(val, 20, 9, false, true);
 
     // Subdivide faces of the icosahedron
-    arma::Mat<double> icosphere;
-    quadriga_lib::subdivide_triangles(n_div, icosahedron, icosphere);
+    arma::Mat<double> icosphere = quadriga_lib::subdivide_triangles(icosahedron, n_div);
 
     double *p_icosphere = icosphere.memptr();
-    dtype *p_dest = center.memptr();
+    dtype *p_mesh = mesh.memptr();
+    dtype *p_center = (center == nullptr) ? nullptr : center->memptr();
     dtype *p_length = (length == nullptr) ? nullptr : length->memptr();
-    dtype *p_vert = (vert == nullptr) ? nullptr : vert->memptr();
-    dtype *p_direction = calc_directions ? direction->memptr() : nullptr;
+    dtype *p_trivec = (trivec == nullptr) ? nullptr : trivec->memptr();
+    dtype *p_direction = calc_directions ? tridir->memptr() : nullptr;
 
     // Process all faces
     double ri = 1.0 / r;
@@ -139,6 +147,10 @@ arma::uword quadriga_lib::icosphere(arma::uword n_div, double radius_in, arma::M
             double tmp = r / std::sqrt(v[0] * v[0] + v[n_faces] * v[n_faces] + v[2 * n_faces] * v[2 * n_faces]);
             v[0] *= tmp, v[n_faces] *= tmp, v[2 * n_faces] *= tmp;
         }
+
+        // Absolute vertex coordinates
+        for (arma::uword m = 0; m < 9; ++m)
+            p_mesh[n + m * n_faces] = dtype(p_icosphere[n + m * n_faces]);
 
         if (calc_directions == 1) // Spherical
         {
@@ -172,27 +184,28 @@ arma::uword quadriga_lib::icosphere(arma::uword n_div, double radius_in, arma::M
         // Distance from origin to plane
         double tmp = (p_icosphere[n] * Nx + p_icosphere[n + n_faces] * Ny + p_icosphere[n + 2 * n_faces] * Nz);
 
-        // Origin projection onto face plane
-        p_dest[n] = dtype(tmp * Nx);
-        p_dest[n + n_faces] = dtype(tmp * Ny);
-        p_dest[n + 2 * n_faces] = dtype(tmp * Nz);
+        // Origin projection onto face plane, rounded to dtype
+        const dtype cx = dtype(tmp * Nx), cy = dtype(tmp * Ny), cz = dtype(tmp * Nz);
+        if (p_center != nullptr)
+            p_center[n] = cx, p_center[n + n_faces] = cy, p_center[n + 2 * n_faces] = cz;
 
         if (p_length != nullptr)
             p_length[n] = (dtype)std::abs(tmp);
 
         // Calculate vectors pointing from the face center to the triangle vertices
-        if (p_vert != nullptr)
+        if (p_trivec != nullptr)
         {
+            const double c[3] = {(double)cx, (double)cy, (double)cz};
             for (arma::uword m = 0; m < 9; ++m)
-                p_vert[n + m * n_faces] = dtype(p_icosphere[n + m * n_faces] - (double)p_dest[n + (m % 3) * n_faces]);
+                p_trivec[n + m * n_faces] = dtype(p_icosphere[n + m * n_faces] - c[m % 3]);
         }
     }
 
-    return n_faces;
+    return mesh;
 }
 
-template arma::uword quadriga_lib::icosphere(arma::uword n_div, double radius, arma::Mat<float> &center, arma::Col<float> *length,
-                                             arma::Mat<float> *vert, arma::Mat<float> *direction, const flag_list &flags);
+template arma::Mat<float> quadriga_lib::icosphere(arma::uword n_div, double radius, const flag_list &flags, arma::Mat<float> *center,
+                                                  arma::Col<float> *length, arma::Mat<float> *trivec, arma::Mat<float> *tridir);
 
-template arma::uword quadriga_lib::icosphere(arma::uword n_div, double radius, arma::Mat<double> &center, arma::Col<double> *length,
-                                             arma::Mat<double> *vert, arma::Mat<double> *direction, const flag_list &flags);
+template arma::Mat<double> quadriga_lib::icosphere(arma::uword n_div, double radius, const flag_list &flags, arma::Mat<double> *center,
+                                                   arma::Col<double> *length, arma::Mat<double> *trivec, arma::Mat<double> *tridir);

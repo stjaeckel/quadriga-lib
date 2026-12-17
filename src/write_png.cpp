@@ -12,41 +12,40 @@ SECTION!*/
 
 /*!MD
 # write_png
-Write a data matrix to a color-coded PNG file
+Write a matrix as a color-coded PNG image
 
-- Values are clipped to `[min_val, max_val]` before colormap mapping; auto-detected from data if `NAN`
-- The auto-detected range ignores `NaN` and `+-Inf`; `+Inf` and `-Inf` values get the last and first color
-- `NaN` values get the first color of the map
-- A degenerate range (`max <= min` after auto-detection, e.g. constant or single-value data, all-`NaN` data, or log
-  input without a positive value) maps every value to the first color
-- Throws `std::invalid_argument` for an empty `data` matrix, an infinite `min_val` or `max_val`, and for
-  `min_val > max_val` (both given)
-- Uses [LodePNG](https://github.com/lvandeve/lodepng) for PNG encoding
+- Each element becomes one pixel, with row 0 at the top. The values between `min_val` and `max_val` are mapped
+  linearly to the 256 colors of a [[colormap]]; values outside are clipped.
 
 ## Declaration:
 ```
 void quadriga_lib::write_png(
     const std::string &fn,
     const arma::Mat<dtype> &data,
+    const flag_list &flags = {},
     const std::string &colormap = "jet",
     double min_val = NAN,
-    double max_val = NAN,
-    const flag_list &flags = {});
+    double max_val = NAN);
 ```
 
 ## Inputs:
-- **`fn`** — Output `.png` file path
-- **`data`** — Input data matrix
-- **`colormap`** *(optional)* — Colormap name; see [[colormap]] for valid values
-- **`min_val`** *(optional)* — Lower clipping bound; NaN (the default): data minimum
-- **`max_val`** *(optional)* — Upper clipping bound; NaN (the default): data maximum
+- **`fn`** — Path of the PNG file
+- **`data`** — Values, one per pixel; `[height, width]`
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
-  - `"log"`: apply `10*log10(data)` before mapping; non-positive values map to the minimum color
+  - `"log"`: maps `10·log10(data)`; values ≤ 0 get the first color, and `min_val` and `max_val` are in dB
+- **`colormap`** *(optional)* — Name of the map (see [[colormap]])
+- **`min_val`** *(optional)* — Value of the first color; NaN: the smallest finite value
+- **`max_val`** *(optional)* — Value of the last color; NaN: the largest finite value
+
+## Notes:
+- **NaN and Inf**: NaN gets the first color, +Inf the last and -Inf the first.
+- **Empty range**: when the largest value is not above the smallest, e.g. for constant data, all pixels get the first
+  color.
 MD!*/
 
 template <typename dtype>
-void quadriga_lib::write_png(const std::string &fn, const arma::Mat<dtype> &data, const std::string &colormap,
-                             double min_val_in, double max_val_in, const flag_list &flags)
+void quadriga_lib::write_png(const std::string &fn, const arma::Mat<dtype> &data, const flag_list &flags, const std::string &colormap,
+                             double min_val_in, double max_val_in)
 {
     flags.check({"log"});
     const bool log_transform = flags.has("log");
@@ -137,8 +136,8 @@ void quadriga_lib::write_png(const std::string &fn, const arma::Mat<dtype> &data
         throw std::runtime_error("Cannot write PNG file '" + fn + "': " + std::string(lodepng_error_text(error)) + ".");
 }
 
-template void quadriga_lib::write_png(const std::string &fn, const arma::Mat<float> &data, const std::string &colormap,
-                                      double min_val, double max_val, const flag_list &flags);
+template void quadriga_lib::write_png(const std::string &fn, const arma::Mat<float> &data, const flag_list &flags,
+                                      const std::string &colormap, double min_val, double max_val);
 
-template void quadriga_lib::write_png(const std::string &fn, const arma::Mat<double> &data, const std::string &colormap,
-                                      double min_val, double max_val, const flag_list &flags);
+template void quadriga_lib::write_png(const std::string &fn, const arma::Mat<double> &data, const flag_list &flags,
+                                      const std::string &colormap, double min_val, double max_val);

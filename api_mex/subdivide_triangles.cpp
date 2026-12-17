@@ -12,27 +12,27 @@ SECTION!*/
 
 /*!MD
 # SUBDIVIDE_TRIANGLES
-Subdivide triangles into smaller triangles
+Split each triangle of a mesh into smaller triangles
 
-- Uniformly subdivides each input triangle into `n_div x n_div` smaller triangles
-- Output count: `n_triangles_out = n_triangles_in · n_div · n_div`
-- Material indices are duplicated from the parent triangle to all sub-triangles
+- Each triangle is split into `n_div²` triangles of equal size, which keep its material index.
 
 ## Usage:
 ```
-[ triangles_out, mtl_ind_out ] = quadriga_lib.subdivide_triangles( n_div, triangles_in, mtl_ind );
+[ mesh_out, mtl_ind_out ] = quadriga_lib.subdivide_triangles( mesh, n_div, mtl_ind );
 ```
 
 ## Inputs:
-- **`n_div`** — Number of subdivisions per edge
-- **`triangles_in`** — Mesh vertices as `[ v1x, v1y, v1z, v2x, v2y, v2z, v3x, v3y, v3z ]`; `[n_triangles_in, 9]`
-- **`mtl_ind`** — 1-based material index per triangle (the `csv_ind` output of [[obj_file_read]]);
-  0 = no material; `[n_triangles_in]`; passed through unchanged; default: `[]`
+- **`mesh`** — Triangle mesh; `[n_mesh, 9]`
+- **`n_div`** — Subdivisions per edge
+- **`mtl_ind`** — Material index of each face (e.g. the `csv_ind` output of [[obj_read]]); `[n_mesh]`;
+  default: `[]`
 
 ## Outputs:
-- **`triangles_out`** — Subdivided mesh vertices, same column layout as `triangles_in`; `[n_triangles_out, 9]`
-- **`mtl_ind_out`** — Material indices for the subdivided triangles, 1-based; uint64; `[n_triangles_out, 1]`; only
-  populated if `mtl_ind` is given
+- **`mesh_out`** — Subdivided mesh; `[n_mesh·n_div², 9]`
+- **`mtl_ind_out`** — Material index of each new face; empty when `mtl_ind` is empty; uint64; `[n_mesh·n_div², 1]`
+
+## See also:
+- [[cube]], [[plane]] (build meshes with subdivision)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
@@ -42,24 +42,22 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     if (nlhs > 2)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
 
-    const arma::mat triangles_in = qd_mex_get_Mat<double>(prhs[1], false, "triangles_in");
-    const arma::uword n_div = qd_mex_get_scalar<arma::uword>(prhs[0], "n_div", 0);
+    const arma::mat mesh = qd_mex_get_Mat<double>(prhs[0], false, "mesh");
+    const arma::uword n_div = qd_mex_get_scalar<arma::uword>(prhs[1], "n_div", 0);
 
     // Material index: 1-based in C++ as well (0 = no material), no shift intended
     const arma::uvec mtl_ind = (nrhs < 3) ? arma::uvec() : qd_mex_get_Col<arma::uword>(prhs[2], false, "mtl_ind");
 
     // Compute output sizes; the output (n_triangles_in * n_div^2 rows, 9 values each) must fit into 64 bits,
     // checked before the outputs are allocated (same check and message as in C++)
-    arma::uword n_triangles_in = triangles_in.n_rows;
+    arma::uword n_triangles_in = mesh.n_rows;
     const arma::uword uword_max = std::numeric_limits<arma::uword>::max();
     if (n_div != 0 && (n_div > uword_max / n_div || n_triangles_in > uword_max / 9 / (n_div * n_div)))
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Input 'n_div' is too large.");
     arma::uword n_triangles_out = n_triangles_in * n_div * n_div;
 
-    arma::mat triangles_out;
+    arma::mat mesh_out;
     arma::uvec mtl_ind_out;
-
-    plhs[0] = qd_mex_init_output(&triangles_out, n_triangles_out, 9);
 
     if (nlhs > 1)
     {
@@ -71,5 +69,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 
     arma::uvec *p_mtl_ind_out = mtl_ind_out.is_empty() ? nullptr : &mtl_ind_out;
 
-    CALL_QD(quadriga_lib::subdivide_triangles<double>(n_div, triangles_in, triangles_out, mtl_ind, p_mtl_ind_out));
+    CALL_QD(mesh_out = quadriga_lib::subdivide_triangles<double>(mesh, n_div, mtl_ind, p_mtl_ind_out));
+
+    plhs[0] = qd_mex_copy2matlab(&mesh_out);
 }

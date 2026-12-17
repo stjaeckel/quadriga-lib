@@ -36,22 +36,22 @@ class test_case(unittest.TestCase):
         for i_source in ([1], 1, np.array([1], dtype=np.int32), np.array([1.0]), np.array([1.0], dtype=np.float32)):
             out = quadriga_lib.arrayant.copy_element(self.ant, i_source, [0])["e_theta"]
             npt.assert_array_equal(out, ref)
-        _, mtl = quadriga_lib.RTtools.subdivide_triangles(1, self.tri, np.array([2**40], dtype=np.int64))
+        _, mtl = quadriga_lib.RTtools.subdivide_triangles(self.tri, 1, mtl_ind=np.array([2**40], dtype=np.int64))
         npt.assert_array_equal(mtl, [2**40])
 
     def test_large_integers_are_exact(self):
         # Python integers above 2^53 reach a 64-bit target unchanged (no conversion through double)
         big = [2**53 + 1, 2**60 + 3, 2**62 - 1, 0]
         for source in (big, tuple(big), np.array(big, dtype=np.int64), np.array(big, dtype=np.uint64)):
-            _, mtl = quadriga_lib.RTtools.subdivide_triangles(1, np.tile(self.tri, (4, 1)), source)
+            _, mtl = quadriga_lib.RTtools.subdivide_triangles(np.tile(self.tri, (4, 1)), 1, mtl_ind=source)
             npt.assert_array_equal(mtl, big)
         for source in ([0, 2**63], [2**63, 2**64 - 1], np.array([2**63, 2**64 - 1], dtype=object)):
-            _, mtl = quadriga_lib.RTtools.subdivide_triangles(1, np.tile(self.tri, (2, 1)), source)
+            _, mtl = quadriga_lib.RTtools.subdivide_triangles(np.tile(self.tri, (2, 1)), 1, mtl_ind=source)
             npt.assert_array_equal(mtl.view(np.uint64), np.array(source, dtype=np.uint64))  # int64 output
         for bad, value in (([2**64], "18446744073709551615"), ([-1], "from 0"), ([2**63, 2**64 + 1], "18446744073709551615"),
                            ([np.int64(-1), 2**63], "from 0"), ([-1, 2**63], "from 0")):
             with self.assertRaises(ValueError) as ctx:
-                quadriga_lib.RTtools.subdivide_triangles(1, self.tri, bad)
+                quadriga_lib.RTtools.subdivide_triangles(self.tri, 1, mtl_ind=bad)
             self.assertIn("mtl_ind", str(ctx.exception))
             self.assertIn(value, str(ctx.exception))  # the range of the target in the message
 
@@ -89,10 +89,10 @@ class test_case(unittest.TestCase):
                         np.array([["1970-01-01", "1970-01-02", "1970-01-03"]], dtype="M8[D]")):
                 with self.subTest(face_ind=bad):
                     with self.assertRaises(ValueError) as ctx:
-                        quadriga_lib.RTtools.obj_file_write(fn, vert_list=vert, face_ind=bad)
+                        quadriga_lib.RTtools.obj_write(fn, vert_list=vert, face_ind=bad)
                     self.assertIn("Input 'face_ind' must contain integers", str(ctx.exception))
             for good in (np.array([[0, 1, 2.0], [2, 1, 0]], dtype=object), [[0, 1, Decimal(2)], [2, 1, 0]]):
-                _, face_ind_out = quadriga_lib.RTtools.obj_file_write(fn, vert_list=vert, face_ind=good)
+                _, face_ind_out = quadriga_lib.RTtools.obj_write(fn, vert_list=vert, face_ind=good)
                 npt.assert_array_equal(face_ind_out, [[0, 1, 2], [2, 1, 0]])
 
     def test_whole_real_entries(self):
@@ -104,7 +104,7 @@ class test_case(unittest.TestCase):
                 out = quadriga_lib.arrayant.copy_element(self.ant, i_source, [0, 1])["e_theta"]
                 npt.assert_array_equal(out, ref)
         for source in ([2**60 + 1], np.array([2**60 + 1], dtype=object), [Decimal(2**60 + 1)]):
-            _, mtl = quadriga_lib.RTtools.subdivide_triangles(1, self.tri, source)
+            _, mtl = quadriga_lib.RTtools.subdivide_triangles(self.tri, 1, mtl_ind=source)
             npt.assert_array_equal(mtl, np.array([2**60 + 1], dtype=np.uint64))
 
     def test_channel_dict_n_interact(self):
@@ -125,12 +125,12 @@ class test_case(unittest.TestCase):
     def test_integer_scalars(self):
         # Native integer scalars take Python and NumPy integers; bool and float-like values raise TypeError
         for good in (2, np.int64(2), np.uint8(2), np.array(2)):
-            self.assertEqual(quadriga_lib.RTtools.subdivide_triangles(good, self.tri)[0].shape[0], 4)
+            self.assertEqual(quadriga_lib.RTtools.subdivide_triangles(self.tri, good)[0].shape[0], 4)
         for bad in (2.9, 2.0, Decimal("2.9"), Decimal(2), Fraction(5, 2), np.float32(2.9), np.float64(2.0), True, np.True_,
                     -1, 2**64, "2"):
             with self.subTest(n_div=bad):
                 with self.assertRaises(TypeError):
-                    quadriga_lib.RTtools.subdivide_triangles(bad, self.tri)
+                    quadriga_lib.RTtools.subdivide_triangles(self.tri, bad)
 
 if __name__ == "__main__":
     unittest.main()

@@ -48,10 +48,10 @@ TEST_CASE("Recovery gate - the hit code a traced run carries", "[wave]")
         quadriga_lib::ray_triangle_intersect(orig, dest, mesh, &fbs, &sbs, NULL, &fbs_ind, &sbs_ind);
         std::vector<uint8_t> ot;
         quadriga_lib::ray_mesh_interact(itype, api_freq(f_hz, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &mtl, &fbs_ind, &sbs_ind,
-                                        (arma::mat *)nullptr, (arma::mat *)nullptr, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        (arma::mat *)nullptr, (arma::mat *)nullptr, (arma::vec *)nullptr, (arma::mat *)nullptr,
-                                        (arma::mat *)nullptr, (arma::mat *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
-                                        (arma::vec *)nullptr, (arma::mat *)nullptr, &ot, (arma::mat *)nullptr, "compact",
+                                        "compact", (arma::mat *)nullptr, (arma::mat *)nullptr, (arma::mat *)nullptr,
+                                        (arma::mat *)nullptr, (arma::mat *)nullptr, (arma::mat *)nullptr, (arma::vec *)nullptr,
+                                        (arma::mat *)nullptr, (arma::mat *)nullptr, (arma::mat *)nullptr, (arma::vec *)nullptr,
+                                        (arma::vec *)nullptr, (arma::vec *)nullptr, (arma::mat *)nullptr, &ot, (arma::mat *)nullptr,
                                         (arma::u32_vec *)nullptr);
         REQUIRE(ot.size() == 1);
         return ot[0];
@@ -216,10 +216,10 @@ TEST_CASE("Recovery gate - the hit code a traced run carries", "[wave]")
             Ev E;
             arma::vec gain, fang;
             std::vector<uint8_t> ot, rt;
-            quadriga_lib::ray_mesh_interact(itype, api_freq(f_hz, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &mtl, &fi, &si, (arma::mat *)nullptr,
-                                            (arma::mat *)nullptr, &E.origN, &E.destN, &fbsN, &sbsN, &gain, &E.xpr,
-                                            (arma::mat *)nullptr, (arma::mat *)nullptr, &fang, (arma::vec *)nullptr,
-                                            (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, {}, (arma::u32_vec *)nullptr);
+            quadriga_lib::ray_mesh_interact(itype, api_freq(f_hz, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &mtl, &fi, &si, {},
+                                            (arma::mat *)nullptr, (arma::mat *)nullptr, &E.origN, &E.destN, &fbsN, &sbsN, &gain,
+                                            &E.xpr, (arma::mat *)nullptr, (arma::mat *)nullptr, &fang,
+                                            (arma::vec *)nullptr, (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, (arma::u32_vec *)nullptr);
             arma::Col<short> mf(1), ms(1);
             mf(0) = fi(0) ? (short)m : (short)0, ms(0) = si(0) ? (short)m : (short)0;
             quadriga_lib::ray_state_update(itype, api_freq(f_hz, itype >= 3), &orig, &dest, &fbsN, &sbsN, &nh, &fang, &nv, &ot, &mtl, &mf, &ms,
@@ -297,10 +297,10 @@ TEST_CASE("Exits and verdicts - every exit at the cosine the wave has there", "[
         Ev E;
         arma::vec fang;
         std::vector<uint8_t> ot, rt;
-        quadriga_lib::ray_mesh_interact(itype, api_freq(f_hz, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &mtl, &fi, &si, (arma::mat *)nullptr,
-                                        (arma::mat *)nullptr, &E.origN, &E.destN, &E.fbs, &sbsN, &E.gain, &E.xpr,
-                                        (arma::mat *)nullptr, (arma::mat *)nullptr, &fang, (arma::vec *)nullptr,
-                                        (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, {}, (arma::u32_vec *)nullptr);
+        quadriga_lib::ray_mesh_interact(itype, api_freq(f_hz, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &mtl, &fi, &si, {},
+                                        (arma::mat *)nullptr, (arma::mat *)nullptr, &E.origN, &E.destN, &E.fbs, &sbsN, &E.gain,
+                                        &E.xpr, (arma::mat *)nullptr, (arma::mat *)nullptr, &fang,
+                                        (arma::vec *)nullptr, (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, (arma::u32_vec *)nullptr);
         arma::Col<short> mf(1), ms(1);
         mf(0) = fi(0) ? (short)mtl_ind(fi(0) - 1) : (short)0, ms(0) = si(0) ? (short)mtl_ind(si(0) - 1) : (short)0;
         quadriga_lib::ray_state_update(itype, api_freq(f_hz, itype >= 3), &orig, &dest, &E.fbs, &sbsN, &nh, &fang, &nv, &ot, &mtl, &mf, &ms,
@@ -541,10 +541,10 @@ TEST_CASE("Exits and verdicts - every exit at the cosine the wave has there", "[
         quadriga_lib::ray_triangle_intersect(orig, dest, mesh, &fbs, &sbs, NULL, &fbs_ind, &sbs_ind);
         std::vector<uint8_t> ot;
         quadriga_lib::ray_mesh_interact(itype, api_freq(f_hz, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &mtl, &fbs_ind, &sbs_ind,
-                                        (arma::mat *)nullptr, (arma::mat *)nullptr, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        (arma::mat *)nullptr, (arma::mat *)nullptr, (arma::vec *)nullptr, (arma::mat *)nullptr,
-                                        (arma::mat *)nullptr, (arma::mat *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
-                                        (arma::vec *)nullptr, (arma::mat *)nullptr, &ot, (arma::mat *)nullptr, "compact",
+                                        "compact", (arma::mat *)nullptr, (arma::mat *)nullptr, (arma::mat *)nullptr,
+                                        (arma::mat *)nullptr, (arma::mat *)nullptr, (arma::mat *)nullptr, (arma::vec *)nullptr,
+                                        (arma::mat *)nullptr, (arma::mat *)nullptr, (arma::mat *)nullptr, (arma::vec *)nullptr,
+                                        (arma::vec *)nullptr, (arma::vec *)nullptr, (arma::mat *)nullptr, &ot, (arma::mat *)nullptr,
                                         (arma::u32_vec *)nullptr);
         REQUIRE(ot.size() == 1);
         return ot[0];
@@ -759,10 +759,10 @@ TEST_CASE("Sheet reflection - a declined series is followed and not dropped", "[
         Ev E;
         arma::vec gain, fang;
         std::vector<uint8_t> ot, rt;
-        quadriga_lib::ray_mesh_interact(itype, api_freq(f, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &pal, &fi, &si, (arma::mat *)nullptr,
-                                        (arma::mat *)nullptr, &E.origN, &E.destN, &E.fbs, &sbsN, &gain, &E.xpr,
-                                        (arma::mat *)nullptr, (arma::mat *)nullptr, &fang, (arma::vec *)nullptr,
-                                        (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, {}, (arma::u32_vec *)nullptr);
+        quadriga_lib::ray_mesh_interact(itype, api_freq(f, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &pal, &fi, &si, {},
+                                        (arma::mat *)nullptr, (arma::mat *)nullptr, &E.origN, &E.destN, &E.fbs, &sbsN, &gain,
+                                        &E.xpr, (arma::mat *)nullptr, (arma::mat *)nullptr, &fang,
+                                        (arma::vec *)nullptr, (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, (arma::u32_vec *)nullptr);
         arma::Col<short> mf(1), ms(1);
         mf(0) = fi(0) ? (short)mtl_ind(fi(0) - 1) : (short)0, ms(0) = si(0) ? (short)mtl_ind(si(0) - 1) : (short)0;
         quadriga_lib::ray_state_update(itype, api_freq(f, itype >= 3), &orig, &dest, &E.fbs, &sbsN, &nh, &fang, &nv, &ot, &pal, &mf, &ms,
@@ -1037,10 +1037,10 @@ TEST_CASE("Measurement - the mirror behind the ray after a back reflection", "[w
         Ev E;
         arma::vec gain, fang;
         std::vector<uint8_t> ot, rt;
-        quadriga_lib::ray_mesh_interact(itype, api_freq(f, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &pal, &fi, &si, (arma::mat *)nullptr,
-                                        (arma::mat *)nullptr, &E.origN, &E.destN, &E.fbs, &sbsN, &gain, &E.xpr,
-                                        (arma::mat *)nullptr, (arma::mat *)nullptr, &fang, (arma::vec *)nullptr,
-                                        (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, {}, (arma::u32_vec *)nullptr);
+        quadriga_lib::ray_mesh_interact(itype, api_freq(f, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &pal, &fi, &si, {},
+                                        (arma::mat *)nullptr, (arma::mat *)nullptr, &E.origN, &E.destN, &E.fbs, &sbsN, &gain,
+                                        &E.xpr, (arma::mat *)nullptr, (arma::mat *)nullptr, &fang,
+                                        (arma::vec *)nullptr, (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, (arma::u32_vec *)nullptr);
         arma::Col<short> mf(1), ms(1);
         mf(0) = fi(0) ? (short)mtl_ind(fi(0) - 1) : (short)0, ms(0) = si(0) ? (short)mtl_ind(si(0) - 1) : (short)0;
         quadriga_lib::ray_state_update(itype, api_freq(f, itype >= 3), &orig, &dest, &E.fbs, &sbsN, &nh, &fang, &nv, &ot, &pal, &mf, &ms,
@@ -1517,10 +1517,10 @@ TEST_CASE("Sheet reflect port - where the layer lies and what the echo pays", "[
         Ev E;
         arma::vec gain, fang;
         std::vector<uint8_t> ot, rt;
-        quadriga_lib::ray_mesh_interact(itype, api_freq(f, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &pal, &fi, &si, (arma::mat *)nullptr,
-                                        (arma::mat *)nullptr, &E.origN, &E.destN, &E.fbs, &sbsN, &gain, &E.xpr,
-                                        (arma::mat *)nullptr, (arma::mat *)nullptr, &fang, (arma::vec *)nullptr,
-                                        (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, {}, (arma::u32_vec *)nullptr);
+        quadriga_lib::ray_mesh_interact(itype, api_freq(f, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &pal, &fi, &si, {},
+                                        (arma::mat *)nullptr, (arma::mat *)nullptr, &E.origN, &E.destN, &E.fbs, &sbsN, &gain,
+                                        &E.xpr, (arma::mat *)nullptr, (arma::mat *)nullptr, &fang,
+                                        (arma::vec *)nullptr, (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, (arma::u32_vec *)nullptr);
         E.xpr0 = E.xpr, E.ot = ot[0], E.nh = nh(0);
         if (stateless)
             return E;
@@ -2114,10 +2114,10 @@ TEST_CASE("Direction - a ray leaves a parallel slab parallel to how it arrived",
         Ev E;
         arma::vec gain, fang;
         std::vector<uint8_t> ot, rt;
-        quadriga_lib::ray_mesh_interact(itype, api_freq(f_hz, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &pal, &fi, &si, (arma::mat *)nullptr,
-                                        (arma::mat *)nullptr, &E.origN, &E.destN, &fbsN, &sbsN, &gain, &E.xpr,
-                                        (arma::mat *)nullptr, (arma::mat *)nullptr, &fang, (arma::vec *)nullptr,
-                                        (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, {}, (arma::u32_vec *)nullptr);
+        quadriga_lib::ray_mesh_interact(itype, api_freq(f_hz, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &pal, &fi, &si, {},
+                                        (arma::mat *)nullptr, (arma::mat *)nullptr, &E.origN, &E.destN, &fbsN, &sbsN, &gain,
+                                        &E.xpr, (arma::mat *)nullptr, (arma::mat *)nullptr, &fang,
+                                        (arma::vec *)nullptr, (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, (arma::u32_vec *)nullptr);
         arma::Col<short> mf(1), ms(1);
         mf(0) = fi(0) ? (short)mtl_ind(fi(0) - 1) : (short)0, ms(0) = si(0) ? (short)mtl_ind(si(0) - 1) : (short)0;
         quadriga_lib::ray_state_update(itype, api_freq(f_hz, itype >= 3), &orig, &dest, &fbsN, &sbsN, &nh, &fang, &nv, &ot, &pal, &mf, &ms,
@@ -2235,10 +2235,10 @@ TEST_CASE("Refracting tracer - a traced bend is known from the state and the leg
         Ev E;
         arma::vec gain, fang;
         std::vector<uint8_t> ot, rt;
-        quadriga_lib::ray_mesh_interact(itype, api_freq(f, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &pal, &fi, &si, (arma::mat *)nullptr,
-                                        (arma::mat *)nullptr, &E.origN, &E.destN, &E.fbs, &sbsN, &gain, &E.xpr,
-                                        (arma::mat *)nullptr, (arma::mat *)nullptr, &fang, (arma::vec *)nullptr,
-                                        (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, {}, (arma::u32_vec *)nullptr);
+        quadriga_lib::ray_mesh_interact(itype, api_freq(f, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &pal, &fi, &si, {},
+                                        (arma::mat *)nullptr, (arma::mat *)nullptr, &E.origN, &E.destN, &E.fbs, &sbsN, &gain,
+                                        &E.xpr, (arma::mat *)nullptr, (arma::mat *)nullptr, &fang,
+                                        (arma::vec *)nullptr, (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, (arma::u32_vec *)nullptr);
         arma::Col<short> mf(1), ms(1);
         mf(0) = fi(0) ? (short)mtl_ind(fi(0) - 1) : (short)0, ms(0) = si(0) ? (short)mtl_ind(si(0) - 1) : (short)0;
         quadriga_lib::ray_state_update(itype, api_freq(f, itype >= 3), &orig, &dest, &E.fbs, &sbsN, &nh, &fang, &nv, &ot, &pal, &mf, &ms,
@@ -2651,10 +2651,10 @@ TEST_CASE("Phase reference - a traversal carries the phase at the point the poly
         Ev E;
         arma::vec gain, fang;
         std::vector<uint8_t> ot, rt;
-        quadriga_lib::ray_mesh_interact(itype, api_freq(f, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &pal, &fi, &si, (arma::mat *)nullptr,
-                                        (arma::mat *)nullptr, &E.origN, &E.destN, &E.fbs, &sbsN, &gain, &E.xpr,
-                                        (arma::mat *)nullptr, (arma::mat *)nullptr, &fang, (arma::vec *)nullptr,
-                                        (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, {}, (arma::u32_vec *)nullptr);
+        quadriga_lib::ray_mesh_interact(itype, api_freq(f, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &pal, &fi, &si, {},
+                                        (arma::mat *)nullptr, (arma::mat *)nullptr, &E.origN, &E.destN, &E.fbs, &sbsN, &gain,
+                                        &E.xpr, (arma::mat *)nullptr, (arma::mat *)nullptr, &fang,
+                                        (arma::vec *)nullptr, (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, (arma::u32_vec *)nullptr);
         arma::Col<short> mf(1), ms(1);
         mf(0) = fi(0) ? (short)mtl_ind(fi(0) - 1) : (short)0, ms(0) = si(0) ? (short)mtl_ind(si(0) - 1) : (short)0;
         quadriga_lib::ray_state_update(itype, api_freq(f, itype >= 3), &orig, &dest, &E.fbs, &sbsN, &nh, &fang, &nv, &ot, &pal, &mf, &ms,
@@ -3017,10 +3017,10 @@ TEST_CASE("Leak direction - the direction a closed face writes for a wave launch
         Ev E;
         arma::vec gain, fang;
         std::vector<uint8_t> ot, rt;
-        quadriga_lib::ray_mesh_interact(itype, api_freq(f_hz, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &pal, &fi, &si, (arma::mat *)nullptr,
-                                        (arma::mat *)nullptr, &E.origN, &E.destN, &E.fbs, &sbsN, &gain, &E.xpr,
-                                        (arma::mat *)nullptr, (arma::mat *)nullptr, &fang, (arma::vec *)nullptr,
-                                        (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, {}, (arma::u32_vec *)nullptr);
+        quadriga_lib::ray_mesh_interact(itype, api_freq(f_hz, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &pal, &fi, &si, {},
+                                        (arma::mat *)nullptr, (arma::mat *)nullptr, &E.origN, &E.destN, &E.fbs, &sbsN, &gain,
+                                        &E.xpr, (arma::mat *)nullptr, (arma::mat *)nullptr, &fang,
+                                        (arma::vec *)nullptr, (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, (arma::u32_vec *)nullptr);
         arma::Col<short> mf(1), ms(1);
         mf(0) = fi(0) ? (short)mtl_ind(fi(0) - 1) : (short)0, ms(0) = si(0) ? (short)mtl_ind(si(0) - 1) : (short)0;
         quadriga_lib::ray_state_update(itype, api_freq(f_hz, itype >= 3), &orig, &dest, &E.fbs, &sbsN, &nh, &fang, &nv, &ot, &pal, &mf, &ms,
@@ -3155,10 +3155,10 @@ TEST_CASE("Measurement - the mirror behind a second solid and behind a sheet ins
         Ev E;
         arma::vec gain, fang;
         std::vector<uint8_t> ot, rt;
-        quadriga_lib::ray_mesh_interact(itype, api_freq(f, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &pal, &fi, &si, (arma::mat *)nullptr,
-                                        (arma::mat *)nullptr, &E.origN, &E.destN, &E.fbs, &sbsN, &gain, &E.xpr,
-                                        (arma::mat *)nullptr, (arma::mat *)nullptr, &fang, (arma::vec *)nullptr,
-                                        (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, {}, (arma::u32_vec *)nullptr);
+        quadriga_lib::ray_mesh_interact(itype, api_freq(f, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &pal, &fi, &si, {},
+                                        (arma::mat *)nullptr, (arma::mat *)nullptr, &E.origN, &E.destN, &E.fbs, &sbsN, &gain,
+                                        &E.xpr, (arma::mat *)nullptr, (arma::mat *)nullptr, &fang,
+                                        (arma::vec *)nullptr, (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, (arma::u32_vec *)nullptr);
         arma::Col<short> mf(1), ms(1);
         mf(0) = fi(0) ? (short)mtl_ind(fi(0) - 1) : (short)0, ms(0) = si(0) ? (short)mtl_ind(si(0) - 1) : (short)0;
         quadriga_lib::ray_state_update(itype, api_freq(f, itype >= 3), &orig, &dest, &E.fbs, &sbsN, &nh, &fang, &nv, &ot, &pal, &mf, &ms,
@@ -3524,10 +3524,10 @@ TEST_CASE("Lossy verdict - a lossy second medium has no critical angle", "[wave]
         Ev E;
         arma::vec gain, fang;
         std::vector<uint8_t> ot, rt;
-        quadriga_lib::ray_mesh_interact(itype, api_freq(f, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &pal, &fi, &si, (arma::mat *)nullptr,
-                                        (arma::mat *)nullptr, &E.origN, &E.destN, &E.fbs, &sbsN, &gain, &E.xpr,
-                                        (arma::mat *)nullptr, (arma::mat *)nullptr, &fang, (arma::vec *)nullptr,
-                                        (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, {}, (arma::u32_vec *)nullptr);
+        quadriga_lib::ray_mesh_interact(itype, api_freq(f, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &pal, &fi, &si, {},
+                                        (arma::mat *)nullptr, (arma::mat *)nullptr, &E.origN, &E.destN, &E.fbs, &sbsN, &gain,
+                                        &E.xpr, (arma::mat *)nullptr, (arma::mat *)nullptr, &fang,
+                                        (arma::vec *)nullptr, (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, (arma::u32_vec *)nullptr);
         E.xpr0 = E.xpr, E.dir0 = E.path_dirN, E.ot = ot[0], E.nh = nh(0);
         arma::Col<short> mf(1), ms(1);
         mf(0) = fi(0) ? (short)mtl_ind(fi(0) - 1) : (short)0, ms(0) = si(0) ? (short)mtl_ind(si(0) - 1) : (short)0;
@@ -3903,12 +3903,12 @@ TEST_CASE("Lossy verdict - a lossy second medium has no critical angle", "[wave]
         arma::mat oN, dN, fN, sN, xp, tvN, tdN, pd, oN2, dN2, fN2, sN2, xp2, pd2;
         arma::vec gn, gn2;
         std::vector<uint8_t> ot, ot2;
-        quadriga_lib::ray_mesh_interact(5, api_freq(f_hz, true), &orig, &dest, &mesh, &mi, &mtl, &fi, &si, &trivec, &tridir, &oN, &dN, &fN, &sN, &gn, &xp, &tvN, &tdN,
-                                        (arma::vec *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr, (arma::mat *)nullptr, &ot, &pd, {},
+        quadriga_lib::ray_mesh_interact(5, api_freq(f_hz, true), &orig, &dest, &mesh, &mi, &mtl, &fi, &si, {}, &trivec, &tridir, &oN, &dN, &fN, &sN, &gn, &xp, &tvN,
+                                        &tdN, (arma::vec *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr, (arma::mat *)nullptr, &ot, &pd,
                                         (arma::u32_vec *)nullptr);
-        quadriga_lib::ray_mesh_interact(5, api_freq(f_hz, true), &orig, &dest, &mesh, &mi, &mtl, &fi, &si, (arma::mat *)nullptr, (arma::mat *)nullptr, &oN2, &dN2, &fN2,
-                                        &sN2, &gn2, &xp2, (arma::mat *)nullptr, (arma::mat *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
-                                        (arma::vec *)nullptr, (arma::mat *)nullptr, &ot2, &pd2, {}, (arma::u32_vec *)nullptr);
+        quadriga_lib::ray_mesh_interact(5, api_freq(f_hz, true), &orig, &dest, &mesh, &mi, &mtl, &fi, &si, {}, (arma::mat *)nullptr, (arma::mat *)nullptr, &oN2, &dN2,
+                                        &fN2, &sN2, &gn2, &xp2, (arma::mat *)nullptr, (arma::mat *)nullptr, (arma::vec *)nullptr,
+                                        (arma::vec *)nullptr, (arma::vec *)nullptr, (arma::mat *)nullptr, &ot2, &pd2, (arma::u32_vec *)nullptr);
         arma::mat w1 = tdN.cols(0, 2), w2 = tdN.cols(3, 5), w3 = tdN.cols(6, 8);
         QD_DIAG("%.2f,%d,%.4f,%d,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f\n", thd, (int)ot[0], (gn(0) > 0.0) ? 10.0 * std::log10(gn(0)) : -999.0, (int)ot2[0],
                 (gn2(0) > 0.0) ? 10.0 * std::log10(gn2(0)) : -999.0, ang(pd), ang(pd2), ang(w1), ang(w2), ang(w3));

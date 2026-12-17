@@ -62,8 +62,7 @@ TEST_CASE("Ray-Triangle Intersect - Sub-mesh Mode")
                       {1.0, 1.0, 1.0, 1.0, -1.0, 1.0, 1.0, -1.0, -1.0},     // 11 East Upper
                       {-1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, -1.0}};     // 12 North Upper
 
-    arma::mat cube_sub = cube;
-    quadriga_lib::subdivide_triangles(3, cube, cube_sub);
+    arma::mat cube_sub = quadriga_lib::subdivide_triangles(cube, 3);
 
     arma::mat cube_re;
     arma::u32_vec cube_index;

@@ -14,7 +14,7 @@ const char *qd_python_doc(const char *key); // Docstrings from the doc blocks, g
 #include "qpy_mesh_check.cpp"
 #include "qpy_mesh_primitives.cpp"
 #include "qpy_icosphere.cpp"
-#include "qpy_mitsuba_xml_file_write.cpp"
+#include "qpy_mitsuba_xml_write.cpp"
 #include "qpy_obj_file.cpp"
 #include "qpy_mesh_partition.cpp"
 #include "qpy_point_inside_mesh.cpp"
@@ -24,20 +24,19 @@ const char *qd_python_doc(const char *key); // Docstrings from the doc blocks, g
 void quadriga_lib_RTtools(py::module_ &m)
 {
     m.def("calc_diffraction_gain", &calc_diffraction_gain,
-          py::arg("orig").none(false),
-          py::arg("dest").none(false),
+          py::arg("tx_pos").none(false),
+          py::arg("rx_pos").none(false),
           py::arg("mesh").none(false),
           py::arg("mtl_ind").none(false),
           py::arg("mtl_prop").none(false),
           py::arg("center_freq"),
           py::kw_only(),
           py::arg("lod") = 2,
-          py::arg("verbose") = 0,
+          py::arg("flags") = py::none(),
+          py::arg("thin_slab_threshold") = 0.0,
           py::arg("sub_mesh_ind") = py::none(),
           py::arg("use_kernel") = 0,
           py::arg("gpu_id") = 0,
-          py::arg("flags") = py::none(),
-          py::arg("thin_slab_threshold") = 0.0,
           qd_python_doc("RTtools.calc_diffraction_gain"));
 
     m.def("cube", &cube,
@@ -48,8 +47,11 @@ void quadriga_lib_RTtools(py::module_ &m)
           py::arg("n_div") = 1,
           qd_python_doc("RTtools.cube"));
 
-    m.def("icosphere", &icosphere, py::arg("n_div"),
-          py::arg("radius"), py::kw_only(), py::arg("flags") = py::none(),
+    m.def("icosphere", &icosphere,
+          py::arg("n_div") = 1,
+          py::arg("radius") = 1.0,
+          py::kw_only(),
+          py::arg("flags") = py::none(),
           qd_python_doc("RTtools.icosphere"));
 
     m.def("mesh_check", &mesh_check,
@@ -61,7 +63,7 @@ void quadriga_lib_RTtools(py::module_ &m)
           py::arg("tolerance") = 0.0005,
           qd_python_doc("RTtools.mesh_check"));
 
-    m.def("mitsuba_xml_file_write", &mitsuba_xml_file_write,
+    m.def("mitsuba_xml_write", &mitsuba_xml_write,
           py::arg("fn"),
           py::arg("vert_list").none(false),
           py::arg("face_ind").none(false),
@@ -69,19 +71,19 @@ void quadriga_lib_RTtools(py::module_ &m)
           py::arg("mtl_ind").none(false),
           py::arg("obj_names").none(false),
           py::arg("mtl_names").none(false),
-          py::arg("bsdf") = py::none(),
           py::kw_only(),
           py::arg("flags") = py::none(),
-          qd_python_doc("RTtools.mitsuba_xml_file_write"));
+          py::arg("bsdf") = py::none(),
+          qd_python_doc("RTtools.mitsuba_xml_write"));
 
-    m.def("obj_file_read", &obj_file_read,
+    m.def("obj_read", &obj_read,
           py::arg("fn"),
           py::arg("fn_csv") = "",
           py::kw_only(),
           py::arg("flags") = py::none(),
-          qd_python_doc("RTtools.obj_file_read"));
+          qd_python_doc("RTtools.obj_read"));
 
-    m.def("obj_file_write", &obj_file_write,
+    m.def("obj_write", &obj_write,
           py::arg("fn"),
           py::arg("mesh") = py::none(),
           py::arg("obj_ind") = py::none(),
@@ -89,6 +91,7 @@ void quadriga_lib_RTtools(py::module_ &m)
           py::arg("obj_names") = py::none(),
           py::arg("mtl_names") = py::none(),
           py::kw_only(),
+          py::arg("flags") = py::none(),
           py::arg("vert_list") = py::none(),
           py::arg("face_ind") = py::none(),
           py::arg("bsdf") = py::none(),
@@ -96,8 +99,7 @@ void quadriga_lib_RTtools(py::module_ &m)
           py::arg("csv_ind") = py::none(),
           py::arg("csv_names") = py::none(),
           py::arg("csv_prop") = py::none(),
-          py::arg("flags") = py::none(),
-          qd_python_doc("RTtools.obj_file_write"));
+          qd_python_doc("RTtools.obj_write"));
 
     m.def("plane", &plane,
           py::arg("scale") = py::none(),
@@ -166,18 +168,10 @@ void quadriga_lib_RTtools(py::module_ &m)
           py::arg("mtl_ind") = py::none(),
           qd_python_doc("RTtools.triangle_mesh_segmentation"));
 
-    m.def("generate_diffraction_paths", &generate_diffraction_paths,
-          py::arg("orig").none(false),
-          py::arg("dest").none(false),
-          py::arg("center_freq"),
-          py::arg("lod"),
-          py::kw_only(),
-          py::arg("flags") = py::none(),
-          qd_python_doc("RTtools.generate_diffraction_paths"));
-
     m.def("subdivide_triangles", &subdivide_triangles,
+          py::arg("mesh").none(false),
           py::arg("n_div"),
-          py::arg("triangles_in").none(false),
+          py::kw_only(),
           py::arg("mtl_ind") = py::none(),
           qd_python_doc("RTtools.subdivide_triangles"));
 }

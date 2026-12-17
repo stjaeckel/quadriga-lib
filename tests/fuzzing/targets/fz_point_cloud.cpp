@@ -2,8 +2,8 @@
 // Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
-// Point clouds: point_cloud_segmentation (target and vector sizes, optional outputs), point_cloud_aabb (fuzzed and
-// segmented sub-clouds) and point_cloud_split (all axis selectors, outputs that are the same objects)
+// Point clouds: point_cloud_segmentation (target and vector sizes, optional outputs) and point_cloud_aabb (fuzzed and
+// segmented sub-clouds)
 
 #include "fuzz_target.hpp"
 
@@ -48,26 +48,6 @@ static void run(fz::input &in)
     const arma::uword vec_size_aabb = in.size(9);
     arma::Mat<T> aabb;
     fz::clean([&] { aabb = quadriga_lib::point_cloud_aabb<T>(aabb_points, *aabb_sci, vec_size_aabb); });
-
-    // Split; the outputs may be distinct, the same object, or the input itself
-    arma::Mat<T> copy = points, pointsA(in.size(2), 3), pointsB;
-    arma::Col<int> split_ind(in.size(2));
-    arma::Mat<T> *outA = &pointsA, *outB = &pointsB;
-    switch (in.ConsumeIntegralInRange<int>(0, 7))
-    {
-    case 0:
-        outB = &pointsA;
-        break;
-    case 1:
-        outA = &copy;
-        break;
-    case 2:
-        outB = &copy;
-        break;
-    }
-    const int axis = in.ConsumeIntegralInRange<int>(-1, 4);
-    const bool use_split_ind = in.ConsumeBool();
-    fz::clean([&] { quadriga_lib::point_cloud_split<T>(copy, *outA, *outB, axis, use_split_ind ? &split_ind : nullptr); });
 }
 
 void fuzz_one(const uint8_t *data, size_t size)

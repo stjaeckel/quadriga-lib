@@ -28,7 +28,7 @@
 //    centred at (5,0,0) therefore has faces at x = 4 (near) and x = 6 (far).
 //  - The point source sits at the coordinate origin; rays are launched from a small launch sphere
 //    of radius r0 = 0.1 m, matching what ray_init produces.
-//  - Material columns are the obj_file_read names {a,b,c,d,att,attB,alpha,alphaB,fRef}.
+//  - Material columns are the obj_read names {a,b,c,d,att,attB,alpha,alphaB,fRef}.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -138,10 +138,8 @@ namespace
         std::vector<bool> flag(const Scene &S, float tol = 3.0f,
                                uint8_t max_int = 20, uint8_t max_sub = 2) const
         {
-            std::vector<bool> f = {true}; // An old result is replaced
-            quadriga_lib::ray_subdivide_flag(S.mesh, orig, dest, fbs_ind, trivec, tridir, paths, cur, f,
-                                             max_int, max_sub, tol);
-            return f;
+            return quadriga_lib::ray_subdivide_flag(S.mesh, orig, dest, fbs_ind, trivec, tridir, paths, cur,
+                                                    max_int, max_sub, tol);
         }
     };
 
@@ -243,10 +241,10 @@ namespace
         arma::fvec edge;
         quadriga_lib::ray_mesh_interact<float>(interaction_type, FRQ, &B.orig, &B.dest, &S.mesh,
                                                &S.mtl_ind, &S.mtl_prop, &B.fbs_ind, &B.sbs_ind,
-                                               &B.trivec, &B.tridir,
-                                               nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
-                                               nullptr, nullptr, nullptr, nullptr, &edge, nullptr,
-                                               nullptr, nullptr, {});
+                                               {}, &B.trivec,
+                                               &B.tridir, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                               nullptr, nullptr, nullptr, nullptr, nullptr, &edge,
+                                               nullptr, nullptr, nullptr);
         return edge;
     }
 

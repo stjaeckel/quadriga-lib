@@ -64,15 +64,12 @@ SECTION!*/
 
 /*!MD
 # cube
-Construct a triangulated cube mesh
+Build a triangle mesh of a cube
 
-- Generates a Blender-style cube: a 2 x 2 x 2 box centered at the origin (vertices at +/-1) before scaling
-- Each of the 6 faces is split into 2 triangles, yielding 12 triangles at n_div = 1
-- Optional uniform subdivision produces 12 * n_div^2 triangles
-- Triangle winding is consistent (outward-facing normals), compatible with [[obj_file_write]]; a negative scale mirrors
-  the cube, and when the product of the scales is negative the winding is swapped so that the normals stay outward
-  (as Blender's "Apply Scale")
-- Scale, Euler rotation, and translation are applied in that order (scale -> rotate -> translate)
+- The cube is the Blender default cube, a 2 × 2 × 2 box centered at the origin. Each of its 6 sides consists of 2
+  triangles, or of `2·n_div²` triangles with subdivision.
+- The cube is scaled, rotated and moved, in this order. The normals point outward, also after a mirroring scale (as
+  with "Apply Scale" in Blender).
 
 ## Declaration:
 ```
@@ -84,19 +81,17 @@ arma::Mat<dtype> quadriga_lib::cube(
 ```
 
 ## Inputs:
-- **`scale`** *(optional)* — Length 1 scales all axes uniformly; length 3 scales `{x,y,z}` independently; empty = 1 (no scaling)
-- **`rotation`** *(optional)* — Euler angles in [rad] about {x,y,z}, applied as `R = Rz*Ry*Rx` (Blender XYZ);
-  length 3 or empty (no rotation)
-- **`location`** *(optional)* — Translation {x,y,z} in [m]; length 3 or empty (origin)
-- **`n_div`** *(optional)* — Number of subdivisions per edge; results in `12 * n_div^2` triangles
+- **`scale`** *(optional)* — Scale factors {x, y, z}, or one factor for all axes; empty: 1
+- **`rotation`** *(optional)* — Euler angles {x, y, z} in [rad], applied as `R = Rz·Ry·Rx` (Blender XYZ); empty: none
+- **`location`** *(optional)* — Position of the center {x, y, z} in [m]; empty: origin
+- **`n_div`** *(optional)* — Subdivisions per edge
 
 ## Returns:
-- Triangle mesh; each row holds `{x1,y1,z1,x2,y2,z2,x3,y3,z3}`; `[12 * n_div^2, 9]`
+- Triangle mesh; `[12·n_div², 9]`
 
 ## See also:
-- [[icosphere]]
-- [[subdivide_triangles]]
-- [[obj_file_write]]
+- [[plane]], [[icosphere]] (other bodies)
+- [[obj_write]] (writes the mesh to a file)
 MD!*/
 
 template <typename dtype>
@@ -137,8 +132,7 @@ arma::Mat<dtype> quadriga_lib::cube(const double_list &scale_in,
         {-1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, -1.0}};
 
     // Subdivide each triangle into n_div^2 smaller triangles
-    arma::Mat<dtype> mesh;
-    quadriga_lib::subdivide_triangles(n_div, base, mesh);
+    arma::Mat<dtype> mesh = quadriga_lib::subdivide_triangles(base, n_div);
 
     qd_scale_rotate_translate(mesh, sx, sy, sz, rotation, location);
     return mesh;
@@ -149,16 +143,12 @@ template arma::mat quadriga_lib::cube(const double_list &scale, const double_lis
 
 /*!MD
 # plane
-Construct a triangulated plane mesh
+Build a triangle mesh of a plane
 
-- Generates a Blender-style plane: a 2 x 2 quad in the xy-plane centered at the origin (vertices at +/-1, z = 0) before scaling
-- The quad is split into 2 triangles, yielding 2 triangles at n_div = 1
-- Optional uniform subdivision produces 2 * n_div^2 triangles
-- Triangle winding is consistent (normals point in +z direction), compatible with [[obj_file_write]]; when the product
-  of the x and y scales is negative (mirrored plane), the winding is swapped so that the normals still point in +z
-  direction before the rotation
-- The plane has no thickness in z-direction; scaling therefore only affects x and y
-- Scale, Euler rotation, and translation are applied in that order (scale -> rotate -> translate)
+- The plane is the Blender default plane, a 2 × 2 square in the x-y plane centered at the origin. It consists of 2
+  triangles, or of `2·n_div²` triangles with subdivision.
+- The plane is scaled, rotated and moved, in this order. Before the rotation the normals point in +z direction, also
+  after a mirroring scale.
 
 ## Declaration:
 ```
@@ -170,21 +160,18 @@ arma::Mat<dtype> quadriga_lib::plane(
 ```
 
 ## Inputs:
-- **`scale`** *(optional)* — Length 1 scales x and y uniformly; length 2 scales `{x,y}` independently; length 3 is accepted for
-  compatibility with [[cube]], but the third element is ignored; empty = 1 (no scaling)
-- **`rotation`** *(optional)* — Euler angles in [rad] about {x,y,z}, applied as `R = Rz*Ry*Rx` (Blender XYZ);
-  length 3 or empty (no rotation)
-- **`location`** *(optional)* — Translation {x,y,z} in [m]; length 3 or empty (origin)
-- **`n_div`** *(optional)* — Number of subdivisions per edge; results in `2 * n_div^2` triangles
+- **`scale`** *(optional)* — Scale factors {x, y}, or one factor for both axes; a third value is ignored, so that the
+  arguments of [[cube]] fit; empty: 1
+- **`rotation`** *(optional)* — Euler angles {x, y, z} in [rad], applied as `R = Rz·Ry·Rx` (Blender XYZ); empty: none
+- **`location`** *(optional)* — Position of the center {x, y, z} in [m]; empty: origin
+- **`n_div`** *(optional)* — Subdivisions per edge
 
 ## Returns:
-- Triangle mesh; each row holds `{x1,y1,z1,x2,y2,z2,x3,y3,z3}`; `[2 * n_div^2, 9]`
+- Triangle mesh; `[2·n_div², 9]`
 
 ## See also:
-- [[cube]]
-- [[icosphere]]
-- [[subdivide_triangles]]
-- [[obj_file_write]]
+- [[cube]], [[icosphere]] (other bodies)
+- [[obj_write]] (writes the mesh to a file)
 MD!*/
 
 template <typename dtype>
@@ -214,8 +201,7 @@ arma::Mat<dtype> quadriga_lib::plane(const double_list &scale_in,
         {1.0, -1.0, 0.0, 1.0, 1.0, 0.0, -1.0, 1.0, 0.0}};
 
     // Subdivide each triangle into n_div^2 smaller triangles
-    arma::Mat<dtype> mesh;
-    quadriga_lib::subdivide_triangles(n_div, base, mesh);
+    arma::Mat<dtype> mesh = quadriga_lib::subdivide_triangles(base, n_div);
 
     qd_scale_rotate_translate(mesh, sx, sy, 1.0, rotation, location); // no scaling in z, the plane has no thickness
     return mesh;

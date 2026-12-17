@@ -12,30 +12,31 @@ SECTION!*/
 
 /*!MD
 # WRITE_PNG
-Write a data matrix to a color-coded PNG file
+Write a matrix as a color-coded PNG image
 
-- Values are clipped to `[min_val, max_val]` before colormap mapping; auto-detected from data if `NaN`
-- The auto-detected range ignores `NaN` and `Inf`; `Inf` and `-Inf` values get the last and first color
-- `NaN` values get the first color of the map
-- A degenerate range (`max <= min` after auto-detection, e.g. constant or single-value data, all-`NaN` data, or log
-  input without a positive value) maps every value to the first color
-- Raises an error for empty `data`, an infinite `min_val` or `max_val`, and for `min_val > max_val` (both given)
-- Uses [LodePNG](https://github.com/lvandeve/lodepng) for PNG encoding
+- Each element becomes one pixel, with row 1 at the top. The values between `min_val` and `max_val` are mapped
+  linearly to the 256 colors of a colormap; values outside are clipped.
 
 ## Usage:
 ```
-quadriga_lib.write_png( fn, data, colormap, min_val, max_val, flags );
+quadriga_lib.write_png( fn, data, flags, colormap, min_val, max_val );
 ```
 
 ## Inputs:
-- **`fn`** — Output `.png` file path; string
-- **`data`** — Input data matrix; `[n_rows, n_cols]`
-- **`colormap`** — Colormap name; supported: jet, parula, winter, hot, turbo, copper, spring, cool, gray, autumn, summer; default: jet
-- **`min_val`** — Lower clipping bound; NaN: data minimum; default: `NaN`
-- **`max_val`** — Upper clipping bound; NaN: data maximum; default: `NaN`
+- **`fn`** — Path of the PNG file
+- **`data`** — Values, one per pixel; `[height, width]`
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
-  - `'log'`: apply `10*log10(data)` before mapping; non-positive values map to the minimum color
+  - `'log'`: maps `10·log10(data)`; values ≤ 0 get the first color, and `min_val` and `max_val` are in dB
+- **`colormap`** — Name of the map: `'jet'`, `'parula'`, `'winter'`, `'hot'`, `'turbo'`, `'copper'`, `'spring'`,
+  `'cool'`, `'gray'`, `'autumn'` or `'summer'`; default: `'jet'`
+- **`min_val`** — Value of the first color; NaN: the smallest finite value; default: NaN
+- **`max_val`** — Value of the last color; NaN: the largest finite value; default: NaN
+
+## Notes:
+- **NaN and Inf**: NaN gets the first color, +Inf the last and -Inf the first.
+- **Empty range**: when the largest value is not above the smallest, e.g. for constant data, all pixels get the first
+  color.
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
@@ -49,10 +50,10 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 
     const std::string fn = qd_mex_get_string(prhs[0], "", "fn");
     const arma::mat data = qd_mex_get_Mat<double>(prhs[1], false, "data");
-    const std::string colormap = (nrhs < 3) ? std::string("jet") : qd_mex_get_string(prhs[2], "jet", "colormap");
-    const double min_val = (nrhs < 4) ? NAN : qd_mex_get_scalar<double>(prhs[3], "min_val", NAN);
-    const double max_val = (nrhs < 5) ? NAN : qd_mex_get_scalar<double>(prhs[4], "max_val", NAN);
-    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 6) ? nullptr : prhs[5], {}, "flags");
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 3) ? nullptr : prhs[2], {}, "flags");
+    const std::string colormap = (nrhs < 4) ? std::string("jet") : qd_mex_get_string(prhs[3], "jet", "colormap");
+    const double min_val = (nrhs < 5) ? NAN : qd_mex_get_scalar<double>(prhs[4], "min_val", NAN);
+    const double max_val = (nrhs < 6) ? NAN : qd_mex_get_scalar<double>(prhs[5], "max_val", NAN);
 
-    CALL_QD(quadriga_lib::write_png<double>(fn, data, colormap, min_val, max_val, flags));
+    CALL_QD(quadriga_lib::write_png<double>(fn, data, flags, colormap, min_val, max_val));
 }

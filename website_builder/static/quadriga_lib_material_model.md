@@ -1,6 +1,6 @@
 # The quadriga-lib Material Model and Ray-Surface Physics
 
-*A companion to `src/ray_mesh_interact.cpp` and to the API documentation of its five public functions*
+*A companion to `src/ray_mesh_interact.cpp` and to the API documentation of its two public functions*
 
 This page describes the material model of quadriga-lib and the physics of a ray meeting a surface: the material columns and their units, the formulas as implemented, how faces, thin sheets and traced solids are evaluated, what the tracer's state machine adds, how the model is used for radio waves and for sound, the rules of use and the limits. The model is formulated for electromagnetic (EM) propagation following Rec. ITU-R P.2040 [1]; with a mapping of the columns the same machine traces sound. The source code is the normative reference: where this page and the code differ, the code is right. Part II at the end is a map of the source for developers.
 
@@ -34,17 +34,16 @@ Part II — Developer notes
 
 ## 1. What the model is
 
-Every face of the mesh separates homogeneous, isotropic media. A medium is one row of the material table: a complex relative permittivity $\varepsilon$, a complex relative permeability $\mu$, loss and lumped columns, and optionally a thickness that turns its faces into thin sheets. Five public functions apply the model:
+Every face of the mesh separates homogeneous, isotropic media. A medium is one row of the material table: a complex relative permittivity $\varepsilon$, a complex relative permeability $\mu$, loss and lumped columns, and optionally a thickness that turns its faces into thin sheets. Four functions apply the model; the first two are internal helpers of the library:
 
 | function | what it computes |
 | --- | --- |
-| `medium_gain` | the power gain of a path of given length through one material: the conductivity and `alpha` loss, and for a mass-law material its mass term at normal incidence |
-| `interface_gain` | the lumped penetration gain `att` of entering one material |
-| `refractive_index` | $\mathrm{Re}\sqrt{\varepsilon\mu}$ of one material |
+| `qd_medium_gain` | the power gain of a path of given length through one material: the conductivity and `alpha` loss, and for a mass-law material its mass term at normal incidence |
+| `qd_refractive_index` | $\mathrm{Re}\sqrt{\varepsilon\mu}$ of one material |
 | `ray_mesh_interact` | one face event per ray: the hit geometry, the interface coefficients (Fresnel, or the composite of a thin sheet), the outgoing direction, the relaunch segment and the ray tube; it sees faces only and assumes air on every side the mesh does not name |
 | `ray_state_update` | the per-ray medium state: it corrects what `ray_mesh_interact` wrote with the medium the ray is known to be in, closes the leg the ray leaves (loss and phase), sums the bounce series of a layer where it is strong enough, re-resolves a sheet against the tracked media, and writes the state for the next event |
 
-The tracer `ray_progress` (and `calc_diffraction_gain`) calls `ray_mesh_interact` and then `ray_state_update` twice per event; `ray_commit` uses `medium_gain` for the last leg to a receiver inside a medium. Frequencies are given to the API in Hz; the frequency columns (`fRef`, `resF`, `coiF`, `tfF`) are in GHz. Lengths are in m. Material indices are 1-based; 0 is air. All arithmetic is double precision; `float` is a storage type of inputs and outputs only.
+The tracer `ray_progress` (and `calc_diffraction_gain`) calls `ray_mesh_interact` and then `ray_state_update` twice per event; `ray_commit` uses `qd_medium_gain` for the last leg to a receiver inside a medium. Frequencies are given to the API in Hz; the frequency columns (`fRef`, `resF`, `coiF`, `tfF`) are in GHz. Lengths are in m. Material indices are 1-based; 0 is air. All arithmetic is double precision; `float` is a storage type of inputs and outputs only.
 
 ## 2. Scene and mesh conventions
 
@@ -72,7 +71,7 @@ Types 1 and 4 keep the segment on the incoming direction while `path_dirN` repor
 
 ## 4. The material columns
 
-The material table is a map from column name to one value per material (the `csv_prop` output of `obj_file_read`). Any column may be absent; an absent column takes its default for every material. Columns the model does not know are ignored; an old `coiA` column is read and ignored.
+The material table is a map from column name to one value per material (the `csv_prop` output of `obj_read`). Any column may be absent; an absent column takes its default for every material. Columns the model does not know are ignored; an old `coiA` column is read and ignored.
 
 | column | unit | default | meaning | acts on |
 | --- | --- | --- | --- | --- |
@@ -171,7 +170,7 @@ q = \frac{2\pi}{k^2\,\texttt{side}^2},\quad x = \begin{cases} c & c \geq p\\ h -
 \sigma = \frac{1}{\sqrt{x^2 + q^2}}
 $$
 
-A traced solid carries the term on a leg longer than 1.5 mm, with $M$ its normal thickness; a sheet carries it at any thickness with $M$ = `thk`. The public `medium_gain` evaluates it at $c = 1$.
+A traced solid carries the term on a leg longer than 1.5 mm, with $M$ its normal thickness; a sheet carries it at any thickness with $M$ = `thk`. The internal `qd_medium_gain` evaluates it at $c = 1$.
 
 **Bonded bodies are one plate.** Mass-law bodies within the co-location distance move with one velocity: their $X_0$ add. The first body pays its term, each later one $L_\text{mass}(X_\text{run} + X_0) - L_\text{mass}(X_\text{run})$, where $X_\text{run}$ is the summed $X_0$ crossed before it; a leg that begins at a reflection starts a new run. A layer without the mass column between two mass-law bodies separates them (their terms then add in dB).
 
@@ -267,7 +266,7 @@ $$
 
 ## 9. Electromagnetic use
 
-`obj_file_read` without a material file assigns the built-in table by the base name of each `.obj` material (the part before the first dot; unknown names map to air unless the flag `"strictmtl"` is set). Its `air`, `vacuum` and `itu_` rows other than `itu_vegetation` are Rec. ITU-R P.2040-3, Table 3 [1], whose frequency ranges are indicative and reach 100 GHz for most materials (brick and plywood 40 GHz, marble 60 GHz, floorboard 50–100 GHz); the ground types are limited to 1–10 GHz. [Data Formats](formats.html) lists the range and the source of every row. The table defines `a`, `b`, `c`, `d`, `att` only (`fRef` 1 GHz, $\mu = 1$):
+`obj_read` without a material file assigns the built-in table by the base name of each `.obj` material (the part before the first dot; unknown names map to air unless the flag `"strictmtl"` is set). Its `air`, `vacuum` and `itu_` rows other than `itu_vegetation` are Rec. ITU-R P.2040-3, Table 3 [1], whose frequency ranges are indicative and reach 100 GHz for most materials (brick and plywood 40 GHz, marble 60 GHz, floorboard 50–100 GHz); the ground types are limited to 1–10 GHz. [Data Formats](formats.html) lists the range and the source of every row. The table defines `a`, `b`, `c`, `d`, `att` only (`fRef` 1 GHz, $\mu = 1$):
 
 | name | a | b | c | d | att | | name | a | b | c | d | att |
 | --- | ---: | ---: | ---: | ---: | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -492,11 +491,11 @@ Thirteen constructions fitted with the rule of 10.5 to a laboratory reference, p
 
 ## 15. A map of the source file
 
-`src/ray_mesh_interact.cpp` opens with an overview of the model (lines 5–88) and holds seven sections in one anonymous namespace, then the five public functions, each after its API block:
+`src/ray_mesh_interact.cpp` opens with an overview of the model and holds seven sections in one anonymous namespace, then the two internal functions and the two public ones, each public one after its API block:
 
 | section | contents |
 | --- | --- |
-| 1 constants and vector helpers | `colocation_dist`, `mass_min_len`, the state-word masks, `k0`, `decaying_root`, `qd_reflect`, `qd_refract`, `qd_relaunch_offset`, `qd_polbasis` |
+| 1 constants and vector helpers | `mass_min_len`, the state-word masks, `k0`, `decaying_root`, `qd_reflect`, `qd_refract`, `qd_relaunch_offset`, `qd_polbasis` |
 | 2 material model | `MaterialCols` (reads and checks the 26 columns), `davy_sigma`, `mass_TL`, `Material` (`eta`, `mu`, `medium_gain`, `mass_X0`, `excess_gain`, `interface_gain`, `tf`, `peaked`, `zeta`, `same_as`) |
 | 3 interface physics | `apply_tf_pair`, `closed_face`, `tf_face`, `flux_amp`, `interact_with` |
 | 4 slab and stack solver | `qd_mass_amp`, `qd_plate`, `stack_held_plate`, `stack_leak_chain`, `stack_boundary`, `stack_layer_phase`, `qd_stack_resolve`, `sheet_ports`, `slab_face_reflection`, `qd_slab_resolve` |

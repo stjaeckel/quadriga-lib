@@ -11,18 +11,11 @@ SECTION!*/
 
 /*!MD
 # ray_point_intersect
-Calculate intersections of ray beams with points in 3D space
+Find the points that lie inside ray tubes
 
-- Models rays as volumetric beams defined by a triangular wavefront that diverges from the origin,
-  enabling energy spread simulation
-- Reports, for each point, the list of ray indices whose beam intersects that point
-- Results use a compressed sparse row layout: `hit_ind` holds the ray indices grouped by point and
-  `hit_offset` marks where each point's block starts
-- The rays hitting point `i` are `hit_ind[hit_offset[i]:hit_offset[i+1]]`, a zero-copy numpy view
-- `numpy.split(hit_ind, hit_offset[1:-1])` produces a per-point list of arrays if that form is needed
-- All internal computations use single precision; with `double` input, coordinates are taken relative to the
-  median of the points before rounding, so the precision depends on the size of the scene, not on its distance from
-  the coordinate origin (e.g. UTM coordinates)
+- Each ray tube starts at its origin with the triangle `trivec` and widens along the three corner rays `tridir`. For
+  each point, the function returns the tubes that contain it, e.g. to find which receivers a ray tube reaches.
+- With sub-clouds, a tube skips all points of a sub-cloud whose bounding box it misses.
 
 ## Usage:
 ```
@@ -31,32 +24,31 @@ hit_count, hit_ind, hit_offset = quadriga_lib.RTtools.ray_point_intersect( point
 ```
 
 ## Inputs:
-- **`points`** — 3D point cloud coordinates; `(n_points, 3)`
-- **`orig`** — Ray origin positions in global Cartesian coordinates; `(n_ray, 3)`
-- **`trivec`** — Vectors from ray origin center to triangular wavefront vertices, order
-  `{v1x, v1y, v1z, v2x, v2y, v2z, v3x, v3y, v3z}`; `(n_ray, 9)`
-- **`tridir`** — Direction vectors of the three vertex-rays in Cartesian coordinates; not normalized;
-  order `{d1x, d1y, d1z, d2x, d2y, d2z, d3x, d3y, d3z}`; `(n_ray, 9)`
-- **`sub_cloud_ind`** — 0-based segment boundary indices for the point cloud
-  (see `quadriga_lib.point_cloud_segmentation`); sub-clouds need not be aligned to the SIMD vector size (padding with
-  `vec_size` is optional and only improves speed); `(n_sub,)`; default: `None`
-- **`use_kernel`** — Compute kernel selector; throws if unavailable and for other values; default: 0
-  - 0 = auto: CUDA for large problems (`n_points >= 1e4` and `n_points * n_ray >= 1e8`) when CUDA is available and
-    can take the sub-clouds, else AVX2, else GENERIC
-  - 1 = GENERIC, 2 = AVX2, 3 = CUDA (at most 65535 sub-clouds)
-- **`gpu_id`** — CUDA device ID; ignored when not using CUDA; default: 0
+- **`points`** — Points in [m]; `(n_points, 3)`
+- **`orig`** — Ray origins in [m]; `(n_ray, 3)`
+- **`trivec`** — Corners of the wavefront relative to the origin, [x1, y1, z1, ..., z3] in [m]; `(n_ray, 9)`
+- **`tridir`** — Directions of the three corner rays, Cartesian, need not be normalized; `(n_ray, 9)`
+- **`sub_cloud_ind`** — First row of each sub-cloud, 0-based (from [[point_cloud_segmentation]]); `(n_sub,)`;
+  default: `None`, no sub-clouds
+- **`use_kernel`** — Kernel (section intro); 0 selects CUDA for large problems (`n_points` ≥ 1e4 and
+  `n_points·n_ray` ≥ 1e8) if available, else AVX2, else the generic code; CUDA takes at most 65535 sub-clouds;
+  default: 0
+- **`gpu_id`** — CUDA device; default: 0
 
 ## Outputs:
-- **`hit_count`** — Number of beams intersecting each point; equals `numpy.diff(hit_offset)`; uint32;
-  `(n_points,)`
-- **`hit_ind`** — Flat list of 0-based ray indices, grouped by point; int64; `(n_hit,)`
-- **`hit_offset`** — Start of each point's block within `hit_ind`; the last element equals `n_hit`;
-  uint32; `(n_points + 1,)`
+- **`hit_count`** — Number of rays that contain each point; uint32; `(n_points,)`
+- **`hit_ind`** — Rays that contain each point, 0-based, point after point; int64; `(n_hit,)`
+- **`hit_offset`** — Start of each point's rays in `hit_ind`; the rays of point `i` are
+  `hit_ind[hit_offset[i]:hit_offset[i+1]]`; uint32; `(n_points + 1,)`
+
+## Notes:
+- **Precision**: the computation is in single precision. With `double` input, coordinates are taken relative to the
+  median of the points first, so the accuracy depends on the size of the scene, not on its distance from the
+  coordinate origin.
+- **Rays per point**: `numpy.split(hit_ind, hit_offset[1:-1])` gives one array per point.
 
 ## See also:
-- [[icosphere]] (for generating beams)
-- [[point_cloud_segmentation]] (for generating point cloud segments)
-- [[ray_triangle_intersect]] (for calculating intersection of rays and triangles)
+- [[icosphere]] (makes ray tubes)
 MD!*/
 
 py::tuple ray_point_intersect(const py::array_t<double> &points,
@@ -102,16 +94,11 @@ py::tuple ray_point_intersect(const py::array_t<double> &points,
 
 /*!MD
 # ray_triangle_intersect
-Compute ray-triangle intersections in 3D using the Möller–Trumbore algorithm
+Find where rays hit a triangle mesh
 
-- Counts the total number of intersections between `orig` and `dest`
-- Computes the coordinates and object IDs of the first two intersections per ray (FBS/SBS)
-- The AVX2 and CUDA kernels compute in single precision, GENERIC in the precision of the input; with `double` input,
-  the AVX2 kernel forms the vectors between ray origin, vertices and bounding boxes in `double` before rounding them, so
-  its precision depends on the size of the scene, not on its distance from the coordinate origin (e.g. UTM coordinates);
-  the CUDA kernel rounds the coordinates themselves, so its errors grow with the distance from the origin
-- Triangle edges and vertices count as hits; hits at the same distance (e.g. on a shared edge) are reported in the
-  order of the mesh index, the lower index first (all kernels)
+- For each ray from `orig` to `dest`, returns the number of faces it crosses and the first two hits (FBS and SBS)
+  with their face indices. The hit test is the Möller–Trumbore algorithm; edges and corners count as hits.
+- With sub-meshes, a ray skips all faces of a sub-mesh whose bounding box it misses.
 
 ## Usage:
 ```
@@ -125,31 +112,34 @@ fbs, sbs, n_interact, fbs_ind, sbs_ind = quadriga_lib.RTtools.ray_triangle_inter
 ```
 
 ## Inputs:
-- **`orig`** — Ray origins in GCS; `(n_ray, 3)`
-- **`dest`** — Ray destinations in GCS; `(n_ray, 3)`
-- **`mesh`** — Triangular mesh; each row: `{x1 y1 z1 x2 y2 z2 x3 y3 z3}`; further columns are ignored; `(n_mesh, 9)`
-- **`sub_mesh_ind`** — Start indices of sub-meshes in `mesh`; enables AABB-accelerated traversal; 0-based; `(n_sub,)`; default: `None`
-- **`aabb`** — Pre-computed axis-aligned bounding boxes per sub-mesh; each row:
-  `{x_min x_max y_min y_max z_min z_max}`; if empty or omitted, AABBs are computed from `mesh`; `(n_sub, 6)`; default: `None`
-- **`use_kernel`** — Compute kernel selector; throws if unavailable and for other values; default: 0
-  - 0 = auto: CUDA for large problems (`n_mesh >= 1e4` and `n_ray * n_mesh >= 2e9`) when CUDA is available and
-    can take the sub-meshes, else AVX2, else GENERIC
-  - 1 = GENERIC, 2 = AVX2, 3 = CUDA (at most 65535 sub-meshes)
-- **`gpu_id`** — CUDA device ID; ignored when not using CUDA; default: 0
+- **`orig`** — Ray origins in [m]; `(n_ray, 3)`
+- **`dest`** — Ray destinations in [m]; `(n_ray, 3)`
+- **`mesh`** — Triangle mesh; further columns are ignored; `(n_mesh, 9)`
+- **`sub_mesh_ind`** — First row of each sub-mesh, 0-based (from [[triangle_mesh_segmentation]]); `(n_sub,)`;
+  default: `None`, no sub-meshes
+- **`aabb`** — Bounding boxes of the sub-meshes (from [[triangle_mesh_aabb]]); `(n_sub, 6)`; default: `None`,
+  computed here
+- **`use_kernel`** — Kernel (section intro); 0 selects CUDA for large problems (`n_mesh` ≥ 1e4 and
+  `n_ray·n_mesh` ≥ 2e9) if available, else AVX2, else the generic code; CUDA takes at most 65535 sub-meshes;
+  default: 0
+- **`gpu_id`** — CUDA device; default: 0
 
 ## Outputs:
-- **`fbs`** — First-bounce intersection points in GCS; `(n_ray, 3)`
-- **`sbs`** — Second-bounce intersection points in GCS; `(n_ray, 3)`
-- **`n_interact`** — Total number of intersections per ray between `orig` and `dest`; uint32; `(n_ray,)`
-- **`fbs_ind`** — 1-based index of first intersected mesh element; 0 = none; uint32; `(n_ray,)`
-- **`sbs_ind`** — 1-based index of second intersected mesh element; 0 = none; uint32; `(n_ray,)`
+- **`fbs`** — First hit in [m]; `(n_ray, 3)`
+- **`sbs`** — Second hit in [m]; `(n_ray, 3)`
+- **`n_interact`** — Number of faces between `orig` and `dest`; uint32; `(n_ray,)`
+- **`fbs_ind`** — Face of the first hit, 1-based, 0 = no hit; uint32; `(n_ray,)`
+- **`sbs_ind`** — Face of the second hit, 1-based, 0 = none; uint32; `(n_ray,)`
+
+## Notes:
+- **Precision**: the AVX2 and CUDA kernels compute in single precision, the generic code in the precision of the
+  input. With `double` input, the AVX2 kernel forms the vectors between ray origins, corners and boxes in `double`
+  first, so its accuracy depends on the size of the scene, not on its distance from the coordinate origin (e.g. UTM
+  coordinates); the CUDA kernel rounds the coordinates themselves.
+- **Equal distances**: hits at the same distance, e.g. on a shared edge, come in the order of the face index.
 
 ## See also:
-- [[obj_file_read]] (load mesh from OBJ file)
-- [[triangle_mesh_segmentation]] (compute sub-mesh indices)
-- [[triangle_mesh_aabb]] (compute AABBs)
-- [[ray_point_intersect]] (beam interactions with sampling points)
-- [[icosphere]] (generate ray beams)
+- [[ray_point_intersect]] (hits of ray tubes with points)
 MD!*/
 
 py::tuple ray_triangle_intersect(const py::array_t<double> &orig,

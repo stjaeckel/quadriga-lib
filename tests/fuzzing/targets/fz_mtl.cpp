@@ -2,7 +2,7 @@
 // Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
-// Wavefront MTL material files: obj_file_read of a fixed OBJ file whose "mtllib" is the fuzz input
+// Wavefront MTL material files: obj_read of a fixed OBJ file whose "mtllib" is the fuzz input
 
 #include "fuzz_target.hpp"
 
@@ -31,5 +31,5 @@ void fuzz_one(const uint8_t *data, size_t size)
         arma::mat mesh, bsdf;
         arma::uvec mtl_ind;
         std::vector<std::string> mtl_names;
-        quadriga_lib::obj_file_read<double>(fn, &mesh, nullptr, nullptr, nullptr, nullptr, &mtl_ind, &mtl_names, &bsdf); });
+        quadriga_lib::obj_read<double>(fn, "", {}, &mesh, nullptr, nullptr, nullptr, nullptr, &mtl_ind, &mtl_names, &bsdf); });
 }

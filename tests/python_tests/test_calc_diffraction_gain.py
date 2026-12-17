@@ -77,7 +77,7 @@ class test_case(unittest.TestCase):
     def test_basic_gain_lod0(self):
         # Per-body att -> 3 dB per path.
         gain, _, _ = quadriga_lib.RTtools.calc_diffraction_gain(
-            self.orig, self.dest, self.cube, self.mtl_ind, self.mtl_prop, 1e9, lod=0, verbose=0)
+            self.orig, self.dest, self.cube, self.mtl_ind, self.mtl_prop, 1e9, lod=0, flags=[])
         npt.assert_allclose(gain, [10 ** -0.3, 10 ** -0.3], atol=1e-10, rtol=0)
 
     def test_output_shapes(self):
@@ -423,13 +423,25 @@ class test_case(unittest.TestCase):
         # keyword forms must agree.
         g_pos, x_pos, _ = quadriga_lib.RTtools.calc_diffraction_gain(
             self.orig, self.dest, self.cube, self.mtl_ind, self.mtl_prop, 1e9,
-            lod=2, verbose=0, sub_mesh_ind=None, use_kernel=0, gpu_id=0, flags=["fspl", "phase"],
+            lod=2, flags=["fspl", "phase"], sub_mesh_ind=None, use_kernel=0, gpu_id=0,
             thin_slab_threshold=0.0)
         g_kw, x_kw, _ = quadriga_lib.RTtools.calc_diffraction_gain(
             self.orig, self.dest, self.cube, self.mtl_ind, self.mtl_prop, 1e9, lod=2,
             flags=["fspl", "phase"])
         npt.assert_allclose(g_pos, g_kw, atol=1e-14, rtol=0)
         npt.assert_allclose(x_pos, x_kw, atol=1e-14, rtol=0)
+
+    def test_verbose_flag(self):
+        # The flag "verbose" prints the progress and does not change the result; the former input 'verbose' is gone
+        g, x, _ = quadriga_lib.RTtools.calc_diffraction_gain(
+            self.orig, self.dest, self.cube, self.mtl_ind, self.mtl_prop, 1e9, lod=2)
+        g_v, x_v, _ = quadriga_lib.RTtools.calc_diffraction_gain(
+            self.orig, self.dest, self.cube, self.mtl_ind, self.mtl_prop, 1e9, lod=2, flags="verbose")
+        npt.assert_allclose(g_v, g, atol=1e-14, rtol=0)
+        npt.assert_allclose(x_v, x, atol=1e-14, rtol=0)
+        with self.assertRaises(TypeError):
+            quadriga_lib.RTtools.calc_diffraction_gain(
+                self.orig, self.dest, self.cube, self.mtl_ind, self.mtl_prop, 1e9, verbose=1)
 
     def test_flags_outputs_finite(self):
         # All outputs stay finite with the flags on, including the degenerate
@@ -517,7 +529,7 @@ class test_case(unittest.TestCase):
     def test_error_non_finite_positions(self):
         # NaN or Inf in orig, dest or a mesh vertex raises, naming the input
         for v in (np.nan, np.inf):
-            for k, name in enumerate(('orig', 'dest', 'mesh')):
+            for k, name in enumerate(('tx_pos', 'rx_pos', 'mesh')):
                 args = [self.orig.copy(), self.dest.copy(), self.cube.copy()]
                 args[k][0, 1] = v
                 with self.assertRaisesRegex(ValueError, "Input '" + name + "' must be finite."):
@@ -547,7 +559,7 @@ class test_lod_range(unittest.TestCase):
         for lod in (-1, 8):
             with self.assertRaisesRegex(ValueError, "Input 'lod' must be 0-7."):
                 R.calc_diffraction_gain(o, d, cube, mtl, prop, 3.5e9, lod=lod)
-        with self.assertRaisesRegex(ValueError, "Inputs 'orig' and 'dest' cannot be empty."):
+        with self.assertRaisesRegex(ValueError, "Inputs 'tx_pos' and 'rx_pos' cannot be empty."):
             R.calc_diffraction_gain(np.zeros((0, 3)), np.zeros((0, 3)), cube, mtl, prop, 3.5e9)
 
 

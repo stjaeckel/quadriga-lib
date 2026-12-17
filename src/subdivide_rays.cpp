@@ -11,21 +11,10 @@ SECTION!*/
 
 /*!MD
 # subdivide_rays
-Subdivide ray beams into four smaller sub-beams
+Split ray tubes into four smaller tubes
 
-- Each triangular beam is split into 4 sub-beams, `n_rayN = 4 * n_subdiv` rays are written to the output
-- Rays can be selected by `index` (0-based list), all rays are subdivided if it is not given
-- `n_subdiv` is the number of selected rays
-- `tridir` format is auto-detected: spherical `[n_ray, 6]` or Cartesian `[n_ray, 9]`, output matches the input format
-- Pre-allocated outputs that can hold all new rays are reused as they are and must have the same number of rows,
-  the new rays are written to the first `n_rayN` rows, leaving the remaining rows untouched. Smaller buffers are
-  re-allocated to that size, discarding their content.
-- Internal math is done in double precision, the new origins stay within 1 ULP of the wavefront plane
-  spanned by `orig` and `trivec`, no offset is applied along the propagation direction
-- The direction values of the 3 original vertices are passed through unchanged, only the 3 new edge-midpoint
-  directions are calculated, hence repeated subdivision does not accumulate rounding errors at the corners
-- With the flag `"transpose"`, all outputs are written transposed, i.e. the rays are in the columns
-  and the components in the rows, e.g. `origN` becomes `[3, n_rayN]`
+- Each selected tube is split at the midpoints of its wavefront edges into four tubes that together cover it. The
+  corner directions of the parent are kept unchanged, so repeated splits do not accumulate rounding errors.
 
 ## Declaration:
 ```
@@ -33,53 +22,55 @@ arma::uword quadriga_lib::subdivide_rays(
     const arma::Mat<dtype> &orig,
     const arma::Mat<dtype> &trivec,
     const arma::Mat<dtype> &tridir,
-    const arma::Mat<dtype> &dest = arma::Mat<dtype>(),
+    const flag_list &flags = {},
+    const arma::Mat<dtype> &dest = {},
     arma::Mat<dtype> *origN = nullptr,
     arma::Mat<dtype> *trivecN = nullptr,
     arma::Mat<dtype> *tridirN = nullptr,
     arma::Mat<dtype> *destN = nullptr,
-    const arma::u32_vec &index = arma::u32_vec(),
-    const flag_list &flags = {});
+    const arma::u32_vec &index = {});
 ```
 
 ## Inputs:
-- **`orig`** — Ray origin points in GCS; `[n_ray, 3]`
-- **`trivec`** — Vectors from origin to the wavefront vertices, columns `[x1 y1 z1 x2 y2 z2 x3 y3 z3]`; `[n_ray, 9]`
-- **`tridir`** — Vertex-ray directions, spherical `[v1az v1el v2az v2el v3az v3el]` or Cartesian
-  `[v1x v1y v1z v2x v2y v2z v3x v3y v3z]`; `[n_ray, 6]` or `[n_ray, 9]`
-- **`dest`** *(optional)* — Ray destination points, ignored if empty; `[n_ray, 3]`
-- **`index`** *(optional)* — 0-based indices of the rays that should be subdivided, may repeat indices and
-  determines the output order; Invalid indices raise an exception after the loop has finished,
-  outputs may be partially written by then; `[n_subdiv]`
+- **`orig`** — Ray origins in [m]; `[n_ray, 3]`
+- **`trivec`** — Corners of the wavefront relative to the origin in [m]; `[n_ray, 9]`
+- **`tridir`** — Directions of the three corner rays, {az, el} in [rad] per corner or Cartesian; `[n_ray, 6]` or
+  `[n_ray, 9]`
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
-  - `"transpose"`: the outputs are written transposed with the rays in the columns, e.g. `origN` becomes `[3, n_rayN]`
+  - `"transpose"`: the outputs have one column per ray, e.g. `origN` is `[3, n_rayN]`
+- **`dest`** *(optional)* — Ray destinations in [m]; empty: `destN` is not written; `[n_ray, 3]`
+- **`index`** *(optional)* — Rays to split, 0-based, in the order of the output; may repeat; empty: all rays;
+  `[n_subdiv]`
 
 ## Outputs:
-- **`origN`** *(optional)* — Subdivided ray origins, centroids of the sub-beam wavefronts; `[n_rayN, 3]` or `[3, n_rayN]` for `"transpose"`
-- **`trivecN`** *(optional)* — Subdivided wavefront vectors, relative to `origN`; `[n_rayN, 9]` or `[9, n_rayN]` for `"transpose"`
-- **`tridirN`** *(optional)* — Subdivided vertex-ray directions, same format as `tridir`; `[n_rayN, 6]` or `[n_rayN, 9]` or `[6/9, n_rayN]` for `"transpose"`
-- **`destN`** *(optional)* — Subdivided destinations, left untouched if `dest` is empty; `[n_rayN, 3]` or `[3, n_rayN]` for `"transpose"`
+- **`origN`** *(optional)* — Origins of the new tubes, the centers of their wavefronts; `[n_rayN, 3]`
+- **`trivecN`** *(optional)* — Wavefront corners relative to `origN`; `[n_rayN, 9]`
+- **`tridirN`** *(optional)* — Corner directions in the format of `tridir`; `[n_rayN, 6]` or `[n_rayN, 9]`
+- **`destN`** *(optional)* — Destinations; `[n_rayN, 3]`
 
 ## Returns:
-- `n_rayN` — Number of rays written to the output, `4 * n_subdiv`
+- Number of new rays `n_rayN = 4·n_subdiv`
+
+## Notes:
+- **Output buffers**: outputs with at least `n_rayN` rows are kept and only their first `n_rayN` rows are written;
+  smaller ones are resized.
+- **Invalid indices** throw after all valid rays are written.
 
 ## See also:
-- [[icosphere]] (generate initial beams)
-- [[ray_point_intersect]] (beam-sample-point interaction)
-- [[ray_triangle_intersect]] (beam-triangle interaction)
+- [[ray_point_intersect]], [[ray_triangle_intersect]] (take the new tubes)
 MD!*/
 
 template <typename dtype>
 arma::uword quadriga_lib::subdivide_rays(const arma::Mat<dtype> &orig,
                                          const arma::Mat<dtype> &trivec,
                                          const arma::Mat<dtype> &tridir,
+                                         const flag_list &flags,
                                          const arma::Mat<dtype> &dest,
                                          arma::Mat<dtype> *origN,
                                          arma::Mat<dtype> *trivecN,
                                          arma::Mat<dtype> *tridirN,
                                          arma::Mat<dtype> *destN,
-                                         const arma::u32_vec &index,
-                                         const flag_list &flags)
+                                         const arma::u32_vec &index)
 {
     flags.check({"transpose"});
     const bool transposed_output = flags.has("transpose");
@@ -366,10 +357,12 @@ arma::uword quadriga_lib::subdivide_rays(const arma::Mat<dtype> &orig,
     return n_rayN;
 }
 
-template arma::uword quadriga_lib::subdivide_rays(const arma::Mat<float> &orig, const arma::Mat<float> &trivec, const arma::Mat<float> &tridir, const arma::Mat<float> &dest,
-                                                  arma::Mat<float> *origN, arma::Mat<float> *trivecN, arma::Mat<float> *tridirN, arma::Mat<float> *destN,
-                                                  const arma::u32_vec &index, const flag_list &flags);
+template arma::uword quadriga_lib::subdivide_rays(const arma::Mat<float> &orig, const arma::Mat<float> &trivec,
+                                                  const arma::Mat<float> &tridir, const flag_list &flags, const arma::Mat<float> &dest,
+                                                  arma::Mat<float> *origN, arma::Mat<float> *trivecN, arma::Mat<float> *tridirN,
+                                                  arma::Mat<float> *destN, const arma::u32_vec &index);
 
-template arma::uword quadriga_lib::subdivide_rays(const arma::Mat<double> &orig, const arma::Mat<double> &trivec, const arma::Mat<double> &tridir, const arma::Mat<double> &dest,
-                                                  arma::Mat<double> *origN, arma::Mat<double> *trivecN, arma::Mat<double> *tridirN, arma::Mat<double> *destN,
-                                                  const arma::u32_vec &index, const flag_list &flags);
+template arma::uword quadriga_lib::subdivide_rays(const arma::Mat<double> &orig, const arma::Mat<double> &trivec,
+                                                  const arma::Mat<double> &tridir, const flag_list &flags, const arma::Mat<double> &dest,
+                                                  arma::Mat<double> *origN, arma::Mat<double> *trivecN, arma::Mat<double> *tridirN,
+                                                  arma::Mat<double> *destN, const arma::u32_vec &index);

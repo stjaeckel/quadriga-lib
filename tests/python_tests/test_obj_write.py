@@ -2,7 +2,7 @@
 # Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 # Part of quadriga-lib — see LICENSE for terms.
 
-# Tests of quadriga_lib.RTtools.obj_file_write: round trips through obj_file_read (geometry, objects, materials, CSV properties, BSDF), error paths.
+# Tests of quadriga_lib.RTtools.obj_write: round trips through obj_read (geometry, objects, materials, CSV properties, BSDF), error paths.
 
 import sys
 import os
@@ -18,7 +18,7 @@ if package_path not in sys.path:
 
 import quadriga_lib
 
-# obj_file_read output order:
+# obj_read output order:
 #   mesh, vert_list, face_ind, obj_ind, obj_names,
 #   mtl_ind, mtl_names, bsdf, csv_ind, csv_names, csv_prop
 
@@ -110,7 +110,7 @@ class test_case(unittest.TestCase):
         mesh = make_mesh(V, F)
 
         # Write from mesh; no objects, no materials
-        vlo, fio = quadriga_lib.RTtools.obj_file_write(fn, mesh)
+        vlo, fio = quadriga_lib.RTtools.obj_write(fn, mesh)
 
         assert vlo.shape == (8, 3)
         assert fio.shape == (12, 3)
@@ -131,7 +131,7 @@ class test_case(unittest.TestCase):
             csv_ind_rd,
             _,
             _,
-        ) = quadriga_lib.RTtools.obj_file_read(fn)
+        ) = quadriga_lib.RTtools.obj_read(fn)
 
         assert vert_list_rd.shape == (8, 3)
         npt.assert_almost_equal(mesh_rd, mesh, decimal=12)
@@ -155,14 +155,14 @@ class test_case(unittest.TestCase):
         mesh = make_mesh(V, F)
 
         # Write directly from vertex list + face indices (no mesh)
-        vlo, fio = quadriga_lib.RTtools.obj_file_write(fn, vert_list=V, face_ind=F)
+        vlo, fio = quadriga_lib.RTtools.obj_write(fn, vert_list=V, face_ind=F)
 
         # In this mode the outputs are exact copies of the inputs (0-based)
         npt.assert_almost_equal(vlo, V, decimal=14)
         npt.assert_array_equal(fio, F)
 
         _, vert_list_rd, face_ind_rd, _, _, _, _, _, _, _, _ = (
-            quadriga_lib.RTtools.obj_file_read(fn)
+            quadriga_lib.RTtools.obj_read(fn)
         )
         npt.assert_almost_equal(
             make_mesh(vert_list_rd, face_ind_rd), mesh, decimal=12
@@ -184,14 +184,14 @@ class test_case(unittest.TestCase):
         obj_names = ["Cube"]
         mtl_names = ["itu_concrete", "itu_wood"]
 
-        quadriga_lib.RTtools.obj_file_write(
+        quadriga_lib.RTtools.obj_write(
             fn, mesh, obj_ind, mtl_ind, obj_names, mtl_names
         )
         npt.assert_(os.path.isfile(mtl_fn))
 
         # Resolve EM properties from the built-in default table (names are ITU materials)
         (_, _, _, _, _, mtl_ind_rd, mtl_names_rd, _, csv_ind_rd, _, csv_prop_rd) = (
-            quadriga_lib.RTtools.obj_file_read(fn)
+            quadriga_lib.RTtools.obj_read(fn)
         )
 
         assert len(mtl_names_rd) == 2
@@ -224,7 +224,7 @@ class test_case(unittest.TestCase):
         obj_ind = np.zeros(12, dtype=np.uint64)
         mtl_ind = np.ones(12, dtype=np.uint64)
 
-        quadriga_lib.RTtools.obj_file_write(
+        quadriga_lib.RTtools.obj_write(
             fn, mesh, obj_ind, mtl_ind, ["Cube"], ["glass"]
         )
 
@@ -235,7 +235,7 @@ class test_case(unittest.TestCase):
             f.write("glass,6.0,0.0,0.1,1.2,0.0\n")
 
         (_, _, _, _, _, mtl_ind_rd, mtl_names_rd, _, csv_ind_rd, _, csv_prop_rd) = (
-            quadriga_lib.RTtools.obj_file_read(fn, csv_fn)
+            quadriga_lib.RTtools.obj_read(fn, csv_fn)
         )
         npt.assert_equal(mtl_names_rd[0], "glass")
         npt.assert_almost_equal(
@@ -275,7 +275,7 @@ class test_case(unittest.TestCase):
             "fRef": np.array([1.0, 1.0]),
         }
 
-        quadriga_lib.RTtools.obj_file_write(
+        quadriga_lib.RTtools.obj_write(
             fn, mesh, obj_ind, mtl_ind, obj_names, mtl_names,
             csv_ind=csv_ind, csv_names=csv_names, csv_prop=csv_prop,
             flags=[],
@@ -286,7 +286,7 @@ class test_case(unittest.TestCase):
         npt.assert_(os.path.isfile(csv_obj_fn))  # companion .csv named after the .obj
 
         (_, _, _, _, _, mtl_ind_rd, _, _, csv_ind_rd, csv_names_rd, csv_prop_rd) = (
-            quadriga_lib.RTtools.obj_file_read(fn, csv_obj_fn)
+            quadriga_lib.RTtools.obj_read(fn, csv_obj_fn)
         )
 
         assert len(csv_names_rd) == 2
@@ -325,7 +325,7 @@ class test_case(unittest.TestCase):
         csv_prop = {"c": np.array([0.05]), "tf": np.array([2.0]), "zzz": np.array([7.0])}
 
         # Without the flag "defaults" -> only present columns (canonical order, then extras)
-        quadriga_lib.RTtools.obj_file_write(
+        quadriga_lib.RTtools.obj_write(
             fn, mesh, obj_ind, mtl_ind, obj_names, mtl_names,
             csv_names=csv_names, csv_prop=csv_prop, flags=[],
         )
@@ -339,7 +339,7 @@ class test_case(unittest.TestCase):
         _rm(csv_obj_fn)
 
         # The flag "defaults" -> full canonical set with defaults (a, e, fRef = 1, side = 3.29, else 0; thk after h)
-        quadriga_lib.RTtools.obj_file_write(
+        quadriga_lib.RTtools.obj_write(
             fn, mesh, obj_ind, mtl_ind, obj_names, mtl_names,
             csv_names=csv_names, csv_prop=csv_prop, flags="defaults",
         )
@@ -358,7 +358,7 @@ class test_case(unittest.TestCase):
 
         # Validation: csv_prop column length must match len(csv_names)
         with self.assertRaises(ValueError):
-            quadriga_lib.RTtools.obj_file_write(
+            quadriga_lib.RTtools.obj_write(
                 fn, mesh, obj_ind, mtl_ind, obj_names, mtl_names,
                 csv_names=csv_names, csv_prop={"a": np.array([1.0, 2.0])},
                 flags=[],
@@ -368,7 +368,7 @@ class test_case(unittest.TestCase):
         with self.assertRaises(ValueError):
             csv_ind_bad = np.ones(12, dtype=np.uint64)
             csv_ind_bad[0] = 5
-            quadriga_lib.RTtools.obj_file_write(
+            quadriga_lib.RTtools.obj_write(
                 fn, mesh, obj_ind, mtl_ind, obj_names, mtl_names,
                 csv_ind=csv_ind_bad, csv_names=csv_names, csv_prop=csv_prop,
                 flags=[],
@@ -376,7 +376,7 @@ class test_case(unittest.TestCase):
 
         # Validation: csv inputs without csv_names
         with self.assertRaises(ValueError):
-            quadriga_lib.RTtools.obj_file_write(
+            quadriga_lib.RTtools.obj_write(
                 fn, mesh, obj_ind, mtl_ind, obj_names, mtl_names,
                 csv_prop=csv_prop, flags=[],
             )
@@ -418,13 +418,13 @@ class test_case(unittest.TestCase):
             ]
         )
 
-        quadriga_lib.RTtools.obj_file_write(
+        quadriga_lib.RTtools.obj_write(
             fn, mesh, obj_ind, mtl_ind, ["Cube"], ["painted"], bsdf=bsdf
         )
         npt.assert_(os.path.isfile(mtl_fn))
 
         (_, _, _, _, _, _, mtl_names_rd, bsdf_rd, _, _, _) = (
-            quadriga_lib.RTtools.obj_file_read(fn)
+            quadriga_lib.RTtools.obj_read(fn)
         )
         npt.assert_equal(mtl_names_rd[0], "painted")
         assert bsdf_rd.shape == (1, 17)
@@ -448,13 +448,13 @@ class test_case(unittest.TestCase):
         )  # 0-based
         obj_names = ["CubeA", "CubeB"]
 
-        vlo, _ = quadriga_lib.RTtools.obj_file_write(
+        vlo, _ = quadriga_lib.RTtools.obj_write(
             fn, mesh, obj_ind, obj_names=obj_names
         )
         assert vlo.shape == (16, 3)  # no cross-object merging -> 8 + 8
 
         (_, vert_list_rd, face_ind_rd, obj_ind_rd, obj_names_rd, _, _, _, _, _, _) = (
-            quadriga_lib.RTtools.obj_file_read(fn)
+            quadriga_lib.RTtools.obj_read(fn)
         )
 
         assert vert_list_rd.shape == (16, 3)
@@ -478,10 +478,14 @@ class test_case(unittest.TestCase):
         F = cube_faces()
         mesh = make_mesh(V, F)
 
-        vlo, fio = quadriga_lib.RTtools.obj_file_write("", mesh)
+        vlo, fio = quadriga_lib.RTtools.obj_write("", mesh)
         assert vlo.shape == (8, 3)
         assert fio.shape == (12, 3)
         npt.assert_almost_equal(make_mesh(vlo, fio), mesh, decimal=12)
+
+        # A threshold larger than the cube merges all its corners into one vertex
+        vlo, fio = quadriga_lib.RTtools.obj_write("", mesh, threshold=10.0)
+        assert vlo.shape[0] < 8
 
     def test_errors(self):
         fn = "cube.obj"
@@ -493,26 +497,26 @@ class test_case(unittest.TestCase):
 
         # Both mesh and vert_list / face_ind given
         with self.assertRaises(ValueError):
-            quadriga_lib.RTtools.obj_file_write(fn, mesh, vert_list=V, face_ind=F)
+            quadriga_lib.RTtools.obj_write(fn, mesh, vert_list=V, face_ind=F)
 
         # Neither geometry source given
         with self.assertRaises(ValueError):
-            quadriga_lib.RTtools.obj_file_write(fn)
+            quadriga_lib.RTtools.obj_write(fn)
 
         # The file name is mandatory
         with self.assertRaises(TypeError):
-            quadriga_lib.RTtools.obj_file_write(mesh=mesh)
+            quadriga_lib.RTtools.obj_write(mesh=mesh)
 
         # File name does not end in .obj
         with self.assertRaises(ValueError):
-            quadriga_lib.RTtools.obj_file_write("cube.txt", mesh)
+            quadriga_lib.RTtools.obj_write("cube.txt", mesh)
 
         # Non-contiguous obj_ind: {0,0,1,1,0,...}
         with self.assertRaises(ValueError):
             obj_bad = np.zeros(12, dtype=np.uint64)
             obj_bad[2] = 1
             obj_bad[3] = 1
-            quadriga_lib.RTtools.obj_file_write(
+            quadriga_lib.RTtools.obj_write(
                 fn, mesh, obj_bad, obj_names=["A", "B"]
             )
 
@@ -521,18 +525,18 @@ class test_case(unittest.TestCase):
             obj_ind = np.concatenate(
                 [np.zeros(6, dtype=np.uint64), np.ones(6, dtype=np.uint64)]
             )
-            quadriga_lib.RTtools.obj_file_write(
+            quadriga_lib.RTtools.obj_write(
                 fn, mesh, obj_ind, obj_names=["OnlyOne"]
             )
 
         # mtl_names too short for mtl_ind (1-based: max index 2 needs 2 names)
         with self.assertRaises(ValueError):
             mtl_ind = np.concatenate( [np.ones(6, dtype=np.uint64), 2 * np.ones(6, dtype=np.uint64)] )
-            quadriga_lib.RTtools.obj_file_write( fn, mesh, mtl_ind=mtl_ind, mtl_names=["OnlyOne"] )
+            quadriga_lib.RTtools.obj_write( fn, mesh, mtl_ind=mtl_ind, mtl_names=["OnlyOne"] )
 
         # bsdf given without materials
         with self.assertRaises(ValueError):
-            quadriga_lib.RTtools.obj_file_write(fn, mesh, bsdf=np.zeros((1, 17)))
+            quadriga_lib.RTtools.obj_write(fn, mesh, bsdf=np.zeros((1, 17)))
 
         # None of the error cases should have produced a file
         npt.assert_(not os.path.isfile(fn))
@@ -545,10 +549,10 @@ class test_case(unittest.TestCase):
         _rm(fn)
         mesh = make_mesh(cube_vertices(), cube_faces())
         try:
-            quadriga_lib.RTtools.obj_file_write(fn, mesh)
+            quadriga_lib.RTtools.obj_write(fn, mesh)
             ref = read_lines(fn)
             _rm(fn)
-            quadriga_lib.RTtools.obj_file_write(pathlib.Path(fn), mesh)
+            quadriga_lib.RTtools.obj_write(pathlib.Path(fn), mesh)
             self.assertEqual(read_lines(fn), ref)
         finally:
             _rm(fn)
@@ -560,12 +564,12 @@ class test_case(unittest.TestCase):
                   csv_names=["slab"], csv_prop={"c": np.array([0.05])})
         fn = "loose.obj"
         try:
-            quadriga_lib.RTtools.obj_file_write(fn, mesh, **kw)
+            quadriga_lib.RTtools.obj_write(fn, mesh, **kw)
             ref = read_lines(fn) + read_lines("loose.csv")
-            quadriga_lib.RTtools.obj_file_write(fn, mesh, **kw, flags=None)
+            quadriga_lib.RTtools.obj_write(fn, mesh, **kw, flags=None)
             self.assertEqual(read_lines(fn) + read_lines("loose.csv"), ref)
             with self.assertRaises(TypeError) as ctx:
-                quadriga_lib.RTtools.obj_file_write("", mesh, flags=2.5)
+                quadriga_lib.RTtools.obj_write("", mesh, flags=2.5)
             self.assertIn("'flags'", str(ctx.exception))
         finally:
             for f in (fn, "loose.mtl", "loose.csv"):
@@ -577,16 +581,16 @@ class test_case(unittest.TestCase):
         mesh = np.array([[0, 0, 0, 1, 0, 0, 0, 1, 0], [5, 0, 0, 6, 0, 0, 5, 1, 0], [9, 0, 0, 10, 0, 0, 9, 1, 0]], dtype=float)
         csv_ind = np.array([2, 0, 3], dtype=np.uint64)
         try:
-            quadriga_lib.RTtools.obj_file_write(fn, mesh, csv_ind=csv_ind, csv_names=["x", "y", "z"],
-                                                csv_prop={"a": np.array([1.0, 2.0, 3.0])})
-            (_, _, _, _, _, _, mtl_names_rd, _, csv_ind_rd, _, _) = quadriga_lib.RTtools.obj_file_read(fn, "csv_ind.csv")
+            quadriga_lib.RTtools.obj_write(fn, mesh, csv_ind=csv_ind, csv_names=["x", "y", "z"],
+                                           csv_prop={"a": np.array([1.0, 2.0, 3.0])})
+            (_, _, _, _, _, _, mtl_names_rd, _, csv_ind_rd, _, _) = quadriga_lib.RTtools.obj_read(fn, "csv_ind.csv")
             npt.assert_array_equal(csv_ind_rd, [2, 0, 3])
             npt.assert_equal(list(mtl_names_rd), ["y", "z"])
 
             # With mtl_ind, each face must name the same material
             with self.assertRaises(ValueError) as ctx:
-                quadriga_lib.RTtools.obj_file_write(fn, mesh, mtl_ind=np.array([1, 1, 2], dtype=np.uint64),
-                                                    mtl_names=["y", "z"], csv_ind=csv_ind, csv_names=["x", "y", "z"])
+                quadriga_lib.RTtools.obj_write(fn, mesh, mtl_ind=np.array([1, 1, 2], dtype=np.uint64),
+                                               mtl_names=["y", "z"], csv_ind=csv_ind, csv_names=["x", "y", "z"])
             self.assertIn("Entry 1:", str(ctx.exception))
         finally:
             for f in (fn, "csv_ind.mtl", "csv_ind.csv"):
@@ -600,11 +604,11 @@ class test_case(unittest.TestCase):
         obj_ind = np.zeros(3, dtype=np.uint64)
         mtl_ind = np.array([1, 0, 2], dtype=np.uint64)
 
-        quadriga_lib.RTtools.obj_file_write(fn, mesh, obj_ind, mtl_ind, ["box"], ["itu_wood", "itu_glass"])
+        quadriga_lib.RTtools.obj_write(fn, mesh, obj_ind, mtl_ind, ["box"], ["itu_wood", "itu_glass"])
         npt.assert_equal(read_lines(fn).count("usemtl (null)"), 1)
         npt.assert_(all("(null)" not in line for line in read_lines(mtl_fn)))
 
-        (_, _, _, _, _, mtl_ind_rd, mtl_names_rd, bsdf_rd, csv_ind_rd, _, _) = quadriga_lib.RTtools.obj_file_read(fn)
+        (_, _, _, _, _, mtl_ind_rd, mtl_names_rd, bsdf_rd, csv_ind_rd, _, _) = quadriga_lib.RTtools.obj_read(fn)
         npt.assert_array_equal(mtl_ind_rd, [1, 0, 2])
         npt.assert_equal(list(mtl_names_rd), ["itu_wood", "itu_glass"])
         npt.assert_equal(bsdf_rd.shape[0], 2)

@@ -7,6 +7,17 @@
 #include "qd_helpers_site.hpp"
 #include "qd_number_format.hpp"
 
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <iostream>
+#include <limits>
+#include <stdexcept>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
 namespace
 {
     // Ray counts for the verbose output, e.g. "1.25 Mio."
@@ -23,143 +34,354 @@ namespace
     }
 }
 
+// Elliptic arcs that sample the Fresnel ellipsoid of each link between Tx and Rx, which lie on its long axis, and their
+// weights from the knife-edge diffraction model. Each of the n_path arcs of a link has n_seg straight segments; the
+// products of the segment weights of all arcs of a link sum to 1.
+//    lod     1   2   3   4   5   6   7
+//    n_path  7  19  37  61   1   2   1
+//    n_seg   3   3   4   5   2   2  10     (5 to 7: on the direct line, for debugging)
+template <typename dtype>
+static void qd_diffraction_arcs(const arma::Mat<dtype> &tx_pos, // Tx positions in [m], [n_pos, 3]
+                                const arma::Mat<dtype> &rx_pos, // Rx positions in [m], [n_pos, 3]
+                                double center_freq,             // Frequency in [Hz]
+                                int lod,                        // Level of detail, 1 to 7
+                                bool scalar_mode,               // Wavelength of sound instead of light
+                                arma::Cube<dtype> &ray_x,       // Inner points of the arcs in [m], [n_pos, n_path, n_seg - 1]
+                                arma::Cube<dtype> &ray_y,
+                                arma::Cube<dtype> &ray_z,
+                                arma::Cube<dtype> &weight)      // Segment weights, [n_pos, n_path, n_seg]
+{
+    // Normalized ellipsoid coordinates and weights
+    arma::vec tx;     // Position along the axis of the inner points, same for all arcs, [n_seg - 1]
+    arma::vec ty, tz; // Offsets from the axis, [n_path * (n_seg - 1)]
+    arma::vec tw;     // Arc weights, [n_path]
+    if (lod == 1)
+    {
+        tx = {0.25, 0.75};
+        ty = {0.0, 0.6375, 0.1708, -0.4667, -0.6375, -0.1708, 0.4667,
+              0.0, 0.6375, 0.1708, -0.4667, -0.6375, -0.1708, 0.4667};
+        tz = {0.0, 0.1708, 0.6375, 0.4667, -0.1708, -0.6375, -0.4667,
+              0.0, 0.1708, 0.6375, 0.4667, -0.1708, -0.6375, -0.4667};
+        tw = {0.55, 0.075, 0.075, 0.075, 0.075, 0.075, 0.075};
+    }
+    else if (lod == 2)
+    {
+        tx = {0.25, 0.75};
+        ty = {0.0, 0.7341, 0.1967, -0.5374, -0.7341, -0.1967, 0.5374, 2.1, 1.8187, 1.05, 0.0, -1.05, -1.8187, -2.1, -1.8187, -1.05, 0.0, 1.05, 1.8187,
+              0.0, 0.7341, 0.1967, -0.5374, -0.7341, -0.1967, 0.5374, 2.1, 1.8187, 1.05, 0.0, -1.05, -1.8187, -2.1, -1.8187, -1.05, 0.0, 1.05, 1.8187};
+        tz = {0.0, 0.1967, 0.7341, 0.5374, -0.1967, -0.7341, -0.5374, 0.0, 1.05, 1.8187, 2.1, 1.8187, 1.05, 0.0, -1.05, -1.8187, -2.1, -1.8187, -1.05,
+              0.0, 0.1967, 0.7341, 0.5374, -0.1967, -0.7341, -0.5374, 0.0, 1.05, 1.8187, 2.1, 1.8187, 1.05, 0.0, -1.05, -1.8187, -2.1, -1.8187, -1.05};
+        tw = {0.630004, 0.045, 0.045, 0.045, 0.045, 0.045, 0.045, 0.008333, 0.008333, 0.008333, 0.008333, 0.008333, 0.008333, 0.008333, 0.008333, 0.008333, 0.008333, 0.008333, 0.008333};
+    }
+    else if (lod == 3)
+    {
+        tx = {0.1464, 0.5, 0.8536};
+        ty = {0.0, 0.316, 0.0847, -0.2314, -0.316, -0.0847, 0.2314, 0.9504, 0.8231, 0.4752, 0.0, -0.4752, -0.8231, -0.9504, -0.8231, -0.4752, 0.0, 0.4752, 0.8231, 2.0854, 1.8658, 1.4211, 0.8049, 0.0917, -0.6325, -1.2805, -1.774, -2.0536, -2.0854, -1.8658, -1.4211, -0.8049, -0.0917, 0.6325, 1.2805, 1.774, 2.0536,
+              0.0, 0.4057, 0.1087, -0.297, -0.4057, -0.1087, 0.297, 1.22, 1.0566, 0.61, 0.0, -0.61, -1.0566, -1.22, -1.0566, -0.61, 0.0, 0.61, 1.0566, 2.6769, 2.3949, 1.8241, 1.0332, 0.1178, -0.8119, -1.6437, -2.2772, -2.636, -2.6769, -2.3949, -1.8241, -1.0332, -0.1178, 0.8119, 1.6437, 2.2772, 2.636,
+              0.0, 0.316, 0.0847, -0.2314, -0.316, -0.0847, 0.2314, 0.9504, 0.8231, 0.4752, 0.0, -0.4752, -0.8231, -0.9504, -0.8231, -0.4752, 0.0, 0.4752, 0.8231, 2.0854, 1.8658, 1.4211, 0.8049, 0.0917, -0.6325, -1.2805, -1.774, -2.0536, -2.0854, -1.8658, -1.4211, -0.8049, -0.0917, 0.6325, 1.2805, 1.774, 2.0536};
+        tz = {0.0, 0.0847, 0.316, 0.2314, -0.0847, -0.316, -0.2314, 0.0, 0.4752, 0.8231, 0.9504, 0.8231, 0.4752, 0.0, -0.4752, -0.8231, -0.9504, -0.8231, -0.4752, 0.2746, 0.9713, 1.5508, 1.9433, 2.1014, 2.0061, 1.6688, 1.1302, 0.4553, -0.2746, -0.9713, -1.5508, -1.9433, -2.1014, -2.0061, -1.6688, -1.1302, -0.4553,
+              0.0, 0.1087, 0.4057, 0.297, -0.1087, -0.4057, -0.297, 0.0, 0.61, 1.0566, 1.22, 1.0566, 0.61, 0.0, -0.61, -1.0566, -1.22, -1.0566, -0.61, 0.3524, 1.2467, 1.9906, 2.4945, 2.6974, 2.575, 2.1421, 1.4507, 0.5844, -0.3524, -1.2467, -1.9906, -2.4945, -2.6974, -2.575, -2.1421, -1.4507, -0.5844,
+              0.0, 0.0847, 0.316, 0.2314, -0.0847, -0.316, -0.2314, 0.0, 0.4752, 0.8231, 0.9504, 0.8231, 0.4752, 0.0, -0.4752, -0.8231, -0.9504, -0.8231, -0.4752, 0.2746, 0.9713, 1.5508, 1.9433, 2.1014, 2.0061, 1.6688, 1.1302, 0.4553, -0.2746, -0.9713, -1.5508, -1.9433, -2.1014, -2.0061, -1.6688, -1.1302, -0.4553};
+        tw = {0.51001, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.010833, 0.010833, 0.010833, 0.010833, 0.010833, 0.010833, 0.010833, 0.010833, 0.010833, 0.010833, 0.010833, 0.010833, 0.003333, 0.003333, 0.003333, 0.003333, 0.003333, 0.003333, 0.003333, 0.003333, 0.003333, 0.003333, 0.003333, 0.003333, 0.003333, 0.003333, 0.003333, 0.003333, 0.003333, 0.003333};
+    }
+    else if (lod == 4)
+    {
+        tx = {0.0955, 0.3455, 0.6545, 0.9045};
+        ty = {0.0, 0.2077, 0.0556, -0.152, -0.2077, -0.0556, 0.152, 0.6249, 0.5412, 0.3124, 0.0, -0.3124, -0.5412, -0.6249, -0.5412, -0.3124, 0.0, 0.3124, 0.5412, 1.279, 1.1443, 0.8715, 0.4937, 0.0563, -0.3879, -0.7853, -1.088, -1.2595, -1.279, -1.1443, -0.8715, -0.4937, -0.0563, 0.3879, 0.7853, 1.088, 1.2595, 2.5532, 2.4662, 2.2112, 1.8054, 1.2766, 0.6608, 0.0, -0.6608, -1.2766, -1.8054, -2.2112, -2.4662, -2.5532, -2.4662, -2.2112, -1.8054, -1.2766, -0.6608, 0.0, 0.6608, 1.2766, 1.8054, 2.2112, 2.4662,
+              0.0, 0.3091, 0.0828, -0.2263, -0.3091, -0.0828, 0.2263, 0.93, 0.8054, 0.465, 0.0, -0.465, -0.8054, -0.93, -0.8054, -0.465, 0.0, 0.465, 0.8054, 1.9035, 1.7031, 1.2971, 0.7347, 0.0837, -0.5773, -1.1688, -1.6193, -1.8745, -1.9035, -1.7031, -1.2971, -0.7347, -0.0837, 0.5773, 1.1688, 1.6193, 1.8745, 3.8, 3.6704, 3.2908, 2.687, 1.9, 0.9835, 0.0, -0.9835, -1.9, -2.687, -3.2908, -3.6704, -3.8, -3.6704, -3.2908, -2.687, -1.9, -0.9835, 0.0, 0.9835, 1.9, 2.687, 3.2908, 3.6704,
+              0.0, 0.3091, 0.0828, -0.2263, -0.3091, -0.0828, 0.2263, 0.93, 0.8054, 0.465, 0.0, -0.465, -0.8054, -0.93, -0.8054, -0.465, 0.0, 0.465, 0.8054, 1.9036, 1.7031, 1.2971, 0.7348, 0.0837, -0.5774, -1.1688, -1.6193, -1.8745, -1.9036, -1.7031, -1.2971, -0.7348, -0.0837, 0.5774, 1.1688, 1.6193, 1.8745, 3.8, 3.6705, 3.2909, 2.687, 1.9, 0.9835, 0.0, -0.9835, -1.9, -2.687, -3.2909, -3.6705, -3.8, -3.6705, -3.2909, -2.687, -1.9, -0.9835, 0.0, 0.9835, 1.9, 2.687, 3.2909, 3.6705,
+              0.0, 0.2077, 0.0556, -0.152, -0.2077, -0.0556, 0.152, 0.6249, 0.5411, 0.3124, 0.0, -0.3124, -0.5411, -0.6249, -0.5411, -0.3124, 0.0, 0.3124, 0.5411, 1.279, 1.1443, 0.8715, 0.4937, 0.0563, -0.3879, -0.7853, -1.088, -1.2595, -1.279, -1.1443, -0.8715, -0.4937, -0.0563, 0.3879, 0.7853, 1.088, 1.2595, 2.5532, 2.4662, 2.2111, 1.8054, 1.2766, 0.6608, 0.0, -0.6608, -1.2766, -1.8054, -2.2111, -2.4662, -2.5532, -2.4662, -2.2111, -1.8054, -1.2766, -0.6608, 0.0, 0.6608, 1.2766, 1.8054, 2.2111, 2.4662};
+        tz = {0.0, 0.0556, 0.2077, 0.152, -0.0556, -0.2077, -0.152, 0.0, 0.3124, 0.5412, 0.6249, 0.5412, 0.3124, 0.0, -0.3124, -0.5412, -0.6249, -0.5412, -0.3124, 0.1684, 0.5957, 0.9511, 1.1918, 1.2888, 1.2303, 1.0235, 0.6931, 0.2792, -0.1684, -0.5957, -0.9511, -1.1918, -1.2888, -1.2303, -1.0235, -0.6931, -0.2792, 0.0, 0.6608, 1.2766, 1.8054, 2.2112, 2.4662, 2.5532, 2.4662, 2.2112, 1.8054, 1.2766, 0.6608, 0.0, -0.6608, -1.2766, -1.8054, -2.2112, -2.4662, -2.5532, -2.4662, -2.2112, -1.8054, -1.2766, -0.6608,
+              0.0, 0.0828, 0.3091, 0.2263, -0.0828, -0.3091, -0.2263, 0.0, 0.465, 0.8054, 0.93, 0.8054, 0.465, 0.0, -0.465, -0.8054, -0.93, -0.8054, -0.465, 0.2506, 0.8865, 1.4155, 1.7738, 1.9181, 1.8311, 1.5232, 1.0316, 0.4156, -0.2506, -0.8865, -1.4155, -1.7738, -1.9181, -1.8311, -1.5232, -1.0316, -0.4156, 0.0, 0.9835, 1.9, 2.687, 3.2908, 3.6704, 3.8, 3.6704, 3.2908, 2.687, 1.9, 0.9835, 0.0, -0.9835, -1.9, -2.687, -3.2908, -3.6704, -3.8, -3.6704, -3.2908, -2.687, -1.9, -0.9835,
+              0.0, 0.0828, 0.3091, 0.2263, -0.0828, -0.3091, -0.2263, 0.0, 0.465, 0.8054, 0.93, 0.8054, 0.465, 0.0, -0.465, -0.8054, -0.93, -0.8054, -0.465, 0.2506, 0.8866, 1.4156, 1.7738, 1.9182, 1.8311, 1.5232, 1.0316, 0.4156, -0.2506, -0.8866, -1.4156, -1.7738, -1.9182, -1.8311, -1.5232, -1.0316, -0.4156, 0.0, 0.9835, 1.9, 2.687, 3.2909, 3.6705, 3.8, 3.6705, 3.2909, 2.687, 1.9, 0.9835, 0.0, -0.9835, -1.9, -2.687, -3.2909, -3.6705, -3.8, -3.6705, -3.2909, -2.687, -1.9, -0.9835,
+              0.0, 0.0556, 0.2077, 0.152, -0.0556, -0.2077, -0.152, 0.0, 0.3124, 0.5411, 0.6249, 0.5411, 0.3124, 0.0, -0.3124, -0.5411, -0.6249, -0.5411, -0.3124, 0.1684, 0.5957, 0.9511, 1.1918, 1.2888, 1.2303, 1.0235, 0.6931, 0.2792, -0.1684, -0.5957, -0.9511, -1.1918, -1.2888, -1.2303, -1.0235, -0.6931, -0.2792, 0.0, 0.6608, 1.2766, 1.8054, 2.2111, 2.4662, 2.5532, 2.4662, 2.2111, 1.8054, 1.2766, 0.6608, 0.0, -0.6608, -1.2766, -1.8054, -2.2111, -2.4662, -2.5532, -2.4662, -2.2111, -1.8054, -1.2766, -0.6608};
+        tw = {0.490012, 0.043333, 0.043333, 0.043333, 0.043333, 0.043333, 0.043333, 0.013333, 0.013333, 0.013333, 0.013333, 0.013333, 0.013333, 0.013333, 0.013333, 0.013333, 0.013333, 0.013333, 0.013333, 0.003333, 0.003333, 0.003333, 0.003333, 0.003333, 0.003333, 0.003333, 0.003333, 0.003333, 0.003333, 0.003333, 0.003333, 0.003333, 0.003333, 0.003333, 0.003333, 0.003333, 0.003333, 0.00125, 0.00125, 0.00125, 0.00125, 0.00125, 0.00125, 0.00125, 0.00125, 0.00125, 0.00125, 0.00125, 0.00125, 0.00125, 0.00125, 0.00125, 0.00125, 0.00125, 0.00125, 0.00125, 0.00125, 0.00125, 0.00125, 0.00125, 0.00125};
+    }
+    else // Arcs on the direct line
+    {
+        if (lod == 5)
+            tx = {0.5}, tw = {1.0};
+        else if (lod == 6)
+            tx = {0.5}, tw = {0.5, 0.5};
+        else // lod == 7
+            tx = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9}, tw = {1.0};
+        ty.zeros(tx.n_elem * tw.n_elem);
+        tz.zeros(tx.n_elem * tw.n_elem);
+    }
+
+    const arma::uword n_pos = tx_pos.n_rows; // Number of links
+    const arma::uword n_path = tw.n_elem;    // Number of arcs
+    const arma::uword n_inner = tx.n_elem;   // Number of inner points per arc, n_seg - 1
+
+    ray_x.set_size(n_pos, n_path, n_inner);
+    ray_y.set_size(n_pos, n_path, n_inner);
+    ray_z.set_size(n_pos, n_path, n_inner);
+    weight.set_size(n_pos, n_path, n_inner + 1);
+
+    // Each segment gets the same share of the arc weight
+    tw = arma::pow(tw, 1.0 / double(n_inner + 1));
+    qd_repeat_sequence(tw.memptr(), n_path, n_pos, n_inner + 1, weight.memptr());
+
+    const dtype *p_ox = tx_pos.colptr(0), *p_oy = tx_pos.colptr(1), *p_oz = tx_pos.colptr(2);
+    const dtype *p_dx = rx_pos.colptr(0), *p_dy = rx_pos.colptr(1), *p_dz = rx_pos.colptr(2);
+    const double *p_tx = tx.memptr(), *p_ty = ty.memptr(), *p_tz = tz.memptr();
+    dtype *p_rx = ray_x.memptr(), *p_ry = ray_y.memptr(), *p_rz = ray_z.memptr();
+
+    const double lambda_div_8 = 0.125 * (scalar_mode ? qd_speed_of_sound : qd_speed_of_light) / center_freq;
+
+#pragma omp parallel for schedule(static) if (n_pos >= 64) num_threads(qd_omp_threads())
+    for (long long i = 0; i < (long long)n_pos; ++i)
+    {
+        // Calculate ellipsoid orientation and length of the semi-major axis
+        double Ox = (double)p_ox[i], Oy = (double)p_oy[i], Oz = (double)p_oz[i];
+
+        // Vector from O to D
+        double ODx = (double)p_dx[i] - Ox,
+               ODy = (double)p_dy[i] - Oy,
+               ODz = (double)p_dz[i] - Oz;
+
+        double d3d = std::sqrt(ODx * ODx + ODy * ODy + ODz * ODz);
+        if (d3d > 2e-7) // Normalize
+        {
+            double scl = 1.0 / d3d;
+            ODx *= scl, ODy *= scl, ODz *= scl;
+        }
+        else // Fallback
+            ODx = 1.0, ODy = 0.0, ODz = 0.0;
+
+        // Convert to geographic coordinates to obtain ellipsoid orientation
+        ODz = (ODz > 1.0) ? 1.0 : (ODz < -1.0 ? -1.0 : ODz);
+        double az = std::atan2(ODy, ODx);
+        double el = std::asin(ODz);
+        double sin_az = std::sin(az), cos_az = std::cos(az);
+        double sin_el = ODz, cos_el = std::cos(el);
+
+        // Width of the Fresnel ellipsoid (scales with distance)
+        double width = std::sqrt(d3d * lambda_div_8);
+
+        // Calculate ray coordinates
+        for (arma::uword i_ray = 0; i_ray < n_path * n_inner; ++i_ray)
+        {
+            // Scale length and width of the ellipsoid
+            double Rx = p_tx[i_ray / n_path] * d3d, Ry = p_ty[i_ray] * width, Rz = p_tz[i_ray] * width;
+
+            // Rotate the ellipsoid
+            double tmp = cos_el * Rx - sin_el * Rz;
+            Rz = sin_el * Rx + cos_el * Rz, Rx = tmp;
+            tmp = cos_az * Rx - sin_az * Ry;
+            Ry = sin_az * Rx + cos_az * Ry, Rx = tmp;
+
+            // Add origin, convert type and write to output
+            arma::uword ij = i_ray * n_pos + i;
+            p_rx[ij] = (dtype)(Rx + Ox);
+            p_ry[ij] = (dtype)(Ry + Oy);
+            p_rz[ij] = (dtype)(Rz + Oz);
+        }
+    }
+}
+
+// Ray count from which the matrix updates run in parallel; below it no thread team is started
+#ifndef QD_XPR_OMP_MIN
+#define QD_XPR_OMP_MIN 2048
+#endif
+
+// Left-multiplies the Jones matrices in the columns 'ind' of 'polmat' [nXPR, n_pos] by those in 'update' [nXPR, n_ind]:
+// polmat[ind[i]] = update[i] * polmat[ind[i]]. nXPR = 8: {VV, HV, VH, HH}, nXPR = 2: one coefficient; interleaved
+// complex. The entries of 'ind' must be unique, since the columns are updated in parallel.
+template <typename dtype>
+static void qd_polmat_update(arma::Mat<dtype> &polmat, const dtype *update, const arma::uword *ind, arma::uword n_ind)
+{
+    const arma::uword nXPR = polmat.n_rows;
+    dtype *p_polmat = polmat.memptr();
+
+#pragma omp parallel for schedule(static) if (n_ind >= QD_XPR_OMP_MIN) num_threads(qd_omp_threads())
+    for (long long i = 0; i < (long long)n_ind; ++i)
+    {
+        const dtype *U = &update[nXPR * (arma::uword)i];
+        dtype *P = &p_polmat[nXPR * ind[i]];
+        if (nXPR == 2)
+        {
+            const dtype re = P[0], im = P[1];
+            P[0] = U[0] * re - U[1] * im;
+            P[1] = U[0] * im + U[1] * re;
+            continue;
+        }
+        for (int c = 0; c < 8; c += 4) // Columns of the Jones matrix: transmitted V, H
+        {
+            const dtype Vr = P[c], Vi = P[c + 1], Hr = P[c + 2], Hi = P[c + 3];
+            P[c] = U[0] * Vr - U[1] * Vi + U[4] * Hr - U[5] * Hi;
+            P[c + 1] = U[0] * Vi + U[1] * Vr + U[4] * Hi + U[5] * Hr;
+            P[c + 2] = U[2] * Vr - U[3] * Vi + U[6] * Hr - U[7] * Hi;
+            P[c + 3] = U[2] * Vi + U[3] * Vr + U[6] * Hi + U[7] * Hr;
+        }
+    }
+}
+
+// Scales each Jones matrix in the columns of 'polmat' [nXPR, n_pos] to a largest column power of 1. A degenerate matrix
+// (all powers underflow, or NaN) becomes the identity.
+template <typename dtype>
+static void qd_polmat_normalize(arma::Mat<dtype> &polmat)
+{
+    const arma::uword nXPR = polmat.n_rows, n_pos = polmat.n_cols;
+    dtype *p_polmat = polmat.memptr();
+
+#pragma omp parallel for schedule(static) if (n_pos >= QD_XPR_OMP_MIN) num_threads(qd_omp_threads())
+    for (long long i = 0; i < (long long)n_pos; ++i)
+    {
+        dtype *P = &p_polmat[nXPR * (arma::uword)i];
+        dtype A = P[0] * P[0] + P[1] * P[1], B = (dtype)0.0; // Column powers
+        if (nXPR == 8)
+        {
+            A += P[2] * P[2] + P[3] * P[3];
+            B = P[4] * P[4] + P[5] * P[5] + P[6] * P[6] + P[7] * P[7];
+        }
+        const dtype power = std::max(A, B);
+        const bool valid = power >= std::numeric_limits<dtype>::min() && !std::isnan(A + B);
+        const dtype scale = valid ? (dtype)1.0 / std::sqrt(power) : (dtype)0.0;
+        for (arma::uword k = 0; k < nXPR; ++k)
+            P[k] = valid ? P[k] * scale : ((k == 0 || k == 6) ? (dtype)1.0 : (dtype)0.0);
+    }
+}
+
 /*!SECTION
 Site-specific simulation tools
 SECTION!*/
 
 /*!MD
 # calc_diffraction_gain
-Calculate diffraction gain for multiple TX-RX pairs using a 3D triangular mesh
+Calculate the diffraction gain of links in a triangle mesh
 
-- Estimates diffraction gain by evaluating Fresnel ellipsoid obstruction; each TX-RX path is divided into `n_path` elliptic-arc paths (controlled by `lod`), each approximated by `n_seg` line segments
-- Segment attenuation is combined via weighted summation calibrated to 2D UTD coefficients, generalized to arbitrary 3D shapes
-- Optional sub-mesh indexing (see [[triangle_mesh_segmentation]]) accelerates computation by skipping triangles whose bounding box does not intersect the TX-RX path
+- The gain estimates how much of the Fresnel ellipsoid between Tx and Rx is blocked by the mesh. The ellipsoid is
+  sampled by elliptic arcs that consist of straight segments. Each segment loses power at the faces it crosses (see the
+  [material model](http://quadriga-lib.org/quadriga_lib_material_model.md)), and a weighted sum over all arcs gives the
+  gain. The weights are fitted to the diffraction at a 2D edge (UTD) and applied to any 3D shape.
+- With sub-meshes, an arc skips all faces of a sub-mesh whose bounding box it misses.
 
 ## Declaration:
 ```
-void calc_diffraction_gain(
-    const arma::Mat<dtype> &orig,
-    const arma::Mat<dtype> &dest,
+void quadriga_lib::calc_diffraction_gain(
+    const arma::Mat<dtype> &tx_pos,
+    const arma::Mat<dtype> &rx_pos,
     const arma::Mat<dtype> &mesh,
     const arma::uvec &mtl_ind,
     const std::unordered_map<std::string, std::vector<dtype>> &mtl_prop,
     double center_freq,
     int lod = 2,
+    const flag_list &flags = {},
     arma::Col<dtype> *gain = nullptr,
     arma::Mat<dtype> *polmat = nullptr,
     arma::Cube<dtype> *coord = nullptr,
-    int verbose = 0,
-    const arma::u32_vec &sub_mesh_ind = arma::u32_vec(),
+    double thin_slab_threshold = 0.0,
+    const arma::u32_vec &sub_mesh_ind = {},
     int use_kernel = 0,
-    int gpu_id = 0,
-    const flag_list &flags = {},
-    double thin_slab_threshold = 0.0);
+    int gpu_id = 0);
 ```
 
 ## Inputs:
-- **`orig`** — TX positions; `[n_pos, 3]`
-- **`dest`** — RX positions; `[n_pos, 3]`
-- **`mesh`** — Triangle vertices, each row `{x1,y1,z1,x2,y2,z2,x3,y3,z3}`; `[n_mesh, 9]`
-- **`mtl_ind`** — 1-based material index per face, 0 = no material (the `csv_ind` output of [[obj_file_read]]); `[n_mesh]`
-- **`mtl_prop`** — Material properties keyed by column name (the `csv_prop` output of [[obj_file_read]]); each value has length `n_mtl`
-- **`center_freq`** — Center frequency in [Hz]; in scalar mode the acoustic frequency
-- **`lod`** *(optional)* — Level of detail (0–7), controls `n_path` and `n_seg`; 0 = direct ray only (`n_path = 1`, `n_seg = 1`);
-  1–7 as in the table of [[generate_diffraction_paths]]
-- **`verbose`** *(optional)* — Verbosity level
-- **`sub_mesh_ind`** *(optional)* — 0-based sub-mesh index for acceleration; see [[triangle_mesh_segmentation]]; `[n_sub]`
-- **`use_kernel`** *(optional)* — Kernel selection: 0 = auto, 1 = GENERIC, 2 = AVX2, 3 = CUDA; error if unavailable; auto as in [[ray_triangle_intersect]]
-- **`gpu_id`** *(optional)* — CUDA device ID; ignored for non-CUDA kernels
+- **`tx_pos`** — Tx positions in [m]; `[n_pos, 3]`
+- **`rx_pos`** — Rx positions in [m], one per Tx position; `[n_pos, 3]`
+- **`mesh`** — Triangle mesh; `[n_mesh, 9]`
+- **`mtl_ind`** — Material of each face, 1-based, 0 = none (the `csv_ind` output of [[obj_read]]); `[n_mesh]`
+- **`mtl_prop`** — Material table (the `csv_prop` output of [[obj_read]])
+- **`center_freq`** — Frequency in [Hz]
+- **`lod`** *(optional)* — Level of detail of the ellipsoid:<br><br>
+   | `lod` | Arcs per link | Segments per arc | Use |
+   | ----- | ------------- | ---------------- | --- |
+   | 0     | 1             | 1                | direct line only |
+   | 1     | 7             | 3                | coarse |
+   | 2     | 19            | 3                | default |
+   | 3     | 37            | 4                | fine |
+   | 4     | 61            | 5                | finest |
+   | 5, 6  | 1, 2          | 2                | tests; all arcs on the direct line |
+   | 7     | 1             | 10               | direct line in 10 segments |
+
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
-  - `"scalar"`: scalar transmission (TE-only reflection coefficient, energy-conservation transmission) instead of EM
-    TE/TM averaging
-  - `"fspl"`: folds the geometric spreading loss into `gain`, making it an absolute propagation gain instead of a value
-    relative to FSPL. The reference distance is the direct TX-RX distance, matching the `path_length` used by
-    [[qrt_file_read]] for a transmission-only path. EM mode: `32.45 + 20*log10(f_GHz) + 20*log10(d_m)` dB; scalar mode:
-    `20*log10(d_m) + alpha(f)*d_m` dB, with `alpha` from ISO 9613-1 at T = 20 °C, RH = 50 %, p = 1 atm
-  - `"phase"`: multiplies `polmat` by the propagation phase `exp(-j*2*pi*d/lambda)` using the same direct TX-RX
-    distance. The wavelength follows from `center_freq` and the medium wave speed (speed of light in EM mode, speed of
-    sound in scalar mode). The term has unit magnitude, so `polmat` stays normalized. This is the phase
-    [[get_channels_spherical]] would otherwise add from `path_length`
-- **`thin_slab_threshold`** *(optional)* — Thin-slab (Fabry-Pérot) resolve threshold on the round-trip in-slab amplitude `ρ`: a series is summed where `ρ ≥ eps`; 0 = resolve always (default); `eps ≥ 1` re-emits every series whose `ρ` is below one, and a round trip at or above one is always summed; see [[ray_state_update]]
+  - `"scalar"`: scalar mode (section intro), e.g. for acoustics, with the speed of sound
+  - `"fspl"`: `gain` includes the free-space loss of the direct distance (Notes)
+  - `"phase"`: `polmat` includes the phase of the direct distance (Notes)
+  - `"verbose"`: prints the progress per segment
+- **`thin_slab_threshold`** *(optional)* — Amplitude of one round trip inside a layer (the product of its two
+  reflection coefficients and its loss) at or above which the bounces inside the layer are summed in closed form; below
+  it, the bounces are left out; 0: always summed
+- **`sub_mesh_ind`** *(optional)* — First row of each sub-mesh, 0-based (from [[triangle_mesh_segmentation]]);
+  `[n_sub]`
+- **`use_kernel`** *(optional)* — Kernel of the intersections (section intro); 0 selects as [[ray_triangle_intersect]]
+- **`gpu_id`** *(optional)* — CUDA device
 
 ## Outputs:
-- **`gain`** *(optional)* — Diffraction gain per TX-RX pair, linear power scale; `[n_pos]`. Relative to FSPL by default,
-  i.e. bounded by 0 and 1; absolute propagation gain with the flag `"fspl"`.
-- **`polmat`** *(optional)* — Normalized polarization transfer matrix: the amplitude carries no path gain (max column
-  power is 1), only the relative polarization coupling and phase. The `gain` output holds the power.
-  For EM mode: interleaved complex, col-major `[ReVV ImVV ReHV ImHV ReVH ImVH ReHH ImHH]` with labels `<rx><tx>`:
-  rows 0-1 = (V rx, V tx), rows 2-3 = (H rx, V tx), rows 4-5 = (V rx, H tx), rows 6-7 = (H rx, H tx), the row order
-  of `polmat` in [[get_channels_spherical]]; `[8, n_pos]`;
-  For scalar mode: scalar pressure coefficient `[Re Im]`; `[2, n_pos]`.
-  With the flag `"phase"`, the propagation phase `exp(-j·2π·d/λ)` is applied on top; the normalization
-  is unaffected because that term has unit magnitude.
-- **`coord`** *(optional)* — Diffracted path coordinates excluding endpoints; `[3, n_seg-1, n_pos]` with `n_seg` from `lod`
-  (e.g. `[3, 2, n_pos]` for lod 2, `[3, 9, n_pos]` for lod 7, `[3, 0, n_pos]` for lod 0)
+- **`gain`** *(optional)* — Power gain of each link, linear: relative to free space, from 0 to 1; with `"fspl"`
+  including the free-space loss; `[n_pos]`
+- **`polmat`** *(optional)* — Polarization transfer matrix (section intro), normalized to a largest column power of 1,
+  so that it holds only the polarization coupling and the phase; `[8, n_pos]`, or `[2, n_pos]` in scalar mode
+- **`coord`** *(optional)* — Inner points of the diffraction path in [m], the mean of all arcs weighted with their
+  gains, without Tx and Rx; `[3, n_seg - 1, n_pos]` with `n_seg` the segments per arc
+
+## Notes:
+- **Free-space loss** (`"fspl"`) of the direct distance `d` in [m], as [[qrt_file_read]] applies it to a path without
+  reflections: in EM mode `32.45 + 20·log10(f_GHz) + 20·log10(d)` dB; in scalar mode `20·log10(d) + α(f)·d` dB, with
+  the air absorption `α` of ISO 9613-1 at 20 °C, 50 % humidity and 1 atm.
+- **Phase** (`"phase"`): `exp(-j·2π·d/λ)` with the wavelength of `center_freq`, the phase that
+  [[get_channels_spherical]] adds from the path length. It has unit magnitude, so `polmat` stays normalized.
+- **Thin layers**: the default `thin_slab_threshold` 0 differs from the 0.15 of the ray tracer [[ray_progress]].
 
 ## See also:
-- [[generate_diffraction_paths]] (controls path/segment count via `lod`)
-- [[triangle_mesh_segmentation]] (generates `sub_mesh_ind`)
-- [[obj_file_read]] (defines mtl_prop format)
-- [[ray_mesh_interact]] (used for media interactions)
-- [[qrt_file_read]] (same path-loss model, used by `"fspl"`)
-- [[get_channels_spherical]] (applies the same propagation phase as `"phase"`)
+- [[triangle_mesh_segmentation]] (makes the sub-meshes)
 MD!*/
 
 template <typename dtype>
-void quadriga_lib::calc_diffraction_gain(const arma::Mat<dtype> &orig,
-                                         const arma::Mat<dtype> &dest,
+void quadriga_lib::calc_diffraction_gain(const arma::Mat<dtype> &tx_pos,
+                                         const arma::Mat<dtype> &rx_pos,
                                          const arma::Mat<dtype> &mesh,
                                          const arma::uvec &mtl_ind,
                                          const std::unordered_map<std::string, std::vector<dtype>> &mtl_prop,
                                          double center_freq_in,
                                          int lod,
+                                         const flag_list &flags,
                                          arma::Col<dtype> *gain,
                                          arma::Mat<dtype> *polmat,
                                          arma::Cube<dtype> *coord,
-                                         int verbose,
+                                         double thin_slab_threshold,
                                          const arma::u32_vec &sub_mesh_ind,
                                          int use_kernel,
-                                         int gpu_id,
-                                         const flag_list &flags,
-                                         double thin_slab_threshold)
+                                         int gpu_id)
 {
-    flags.check({"scalar", "fspl", "phase"});
+    flags.check({"scalar", "fspl", "phase", "verbose"});
     const bool scalar_mode = flags.has("scalar"), apply_fspl = flags.has("fspl"), apply_phase = flags.has("phase");
+    const bool verbose = flags.has("verbose");
     const flag_list sc_flags = scalar_mode ? flag_list("scalar") : flag_list(); // of the material functions
     const dtype center_freq = dtype(center_freq_in);
-    if (orig.n_elem == 0 || dest.n_elem == 0)
-        throw std::invalid_argument("Inputs 'orig' and 'dest' cannot be empty.");
+    if (tx_pos.n_elem == 0 || rx_pos.n_elem == 0)
+        throw std::invalid_argument("Inputs 'tx_pos' and 'rx_pos' cannot be empty.");
     if (lod < 0 || lod > 7)
         throw std::invalid_argument("Input 'lod' must be 0-7.");
 
     // Check for correct number of columns
-    if (orig.n_cols != 3)
-        throw std::invalid_argument("Input 'orig' must have 3 columns containing x,y,z coordinates.");
-    if (dest.n_cols != 3)
-        throw std::invalid_argument("Input 'dest' must have 3 columns containing x,y,z coordinates.");
+    if (tx_pos.n_cols != 3)
+        throw std::invalid_argument("Input 'tx_pos' must have 3 columns containing x,y,z coordinates.");
+    if (rx_pos.n_cols != 3)
+        throw std::invalid_argument("Input 'rx_pos' must have 3 columns containing x,y,z coordinates.");
     if (mesh.n_cols != 9)
         throw std::invalid_argument("Input 'mesh' must have 9 columns containing x,y,z coordinates of 3 vertices.");
 
-    const arma::uword n_pos = orig.n_rows;            // Number of positions
+    const arma::uword n_pos = tx_pos.n_rows;            // Number of positions
     const arma::uword n_mesh = mesh.n_rows;           // Number of mesh elements
     const int interaction_type = scalar_mode ? 4 : 1; // Transmission only
     const arma::uword nXPR = scalar_mode ? 2 : 8;     // Number of rows in polmat (8 for EM, 2 for scalar)
 
     // Check for correct number of rows
-    if (dest.n_rows != n_pos)
-        throw std::invalid_argument("Number of rows in 'orig' and 'dest' do not match.");
+    if (rx_pos.n_rows != n_pos)
+        throw std::invalid_argument("Number of rows in 'tx_pos' and 'rx_pos' do not match.");
     if (mtl_ind.n_elem != n_mesh)
         throw std::invalid_argument("Length of 'mtl_ind' must match the number of mesh faces.");
 
     // NaN or Inf values make the intersection tests fail silently (a wrong gain instead of an error)
-    if (!orig.is_finite())
-        throw std::invalid_argument("Input 'orig' must be finite.");
-    if (!dest.is_finite())
-        throw std::invalid_argument("Input 'dest' must be finite.");
+    if (!tx_pos.is_finite())
+        throw std::invalid_argument("Input 'tx_pos' must be finite.");
+    if (!rx_pos.is_finite())
+        throw std::invalid_argument("Input 'rx_pos' must be finite.");
     if (!mesh.is_finite())
         throw std::invalid_argument("Input 'mesh' must be finite.");
 
-    // Frequency in GHz
     if (!std::isfinite(center_freq) || center_freq <= (dtype)0.0)
         throw std::invalid_argument("Input 'center_freq' must be finite and > 0.");
 
@@ -168,15 +390,17 @@ void quadriga_lib::calc_diffraction_gain(const arma::Mat<dtype> &orig,
     if (!mtl_ind.is_empty() && mtl_ind.max() > 16383)
         throw std::invalid_argument("Input 'mtl_ind' must not exceed 16383.");
 
-    qd_check_alias(gain, "gain", &orig, &dest, &mesh);
-    qd_check_alias(polmat, "polmat", &orig, &dest, &mesh);
+    qd_check_alias(gain, "gain", &tx_pos, &rx_pos, &mesh);
+    qd_check_alias(polmat, "polmat", &tx_pos, &rx_pos, &mesh);
     qd_check_alias_outputs(gain, "gain", polmat, "polmat");
 
-    // Initialize XPRMAT output
+    // Initialize XPRMAT output to unit matrices
     if (polmat)
     {
-        polmat->set_size(nXPR, n_pos);
-        quadriga_lib::polmat_update<dtype>(*polmat, {}, nullptr, true); // Initialize to unit matrix
+        polmat->zeros(nXPR, n_pos);
+        polmat->row(0).ones(); // VV
+        if (!scalar_mode)
+            polmat->row(6).ones(); // HH
     }
 
     // Generate diffraction paths
@@ -184,15 +408,12 @@ void quadriga_lib::calc_diffraction_gain(const arma::Mat<dtype> &orig,
     if (lod == 0)
         weight.ones(n_pos, 1, 1);
     else
-        quadriga_lib::generate_diffraction_paths<dtype>(orig, dest, center_freq, lod, ray_x, ray_y, ray_z, weight, sc_flags);
+        qd_diffraction_arcs<dtype>(tx_pos, rx_pos, (double)center_freq, lod, scalar_mode, ray_x, ray_y, ray_z, weight);
 
     // Dimensions of the diffraction ellipsoid
     const arma::uword n_path = weight.n_cols;  // Number of diffraction arcs
     const arma::uword n_seg = weight.n_slices; // Number of segments
     const arma::uword G = n_pos * n_path;      // Global ray set
-
-    if (n_path > 61) // lod 4 gives the most arcs (61)
-        throw std::invalid_argument("Max. number of paths is currently fixed to 61.");
 
     if (verbose)
         std::cout << "Estimating diffraction gain with " << n_path << " paths * "
@@ -252,7 +473,7 @@ void quadriga_lib::calc_diffraction_gain(const arma::Mat<dtype> &orig,
         // Initialize set of tracked rays
         for (arma::uword iG = 0; iG < G; ++iG) // Iterate through all rays in global G-set
         {
-            arma::uword iPos = iG % n_pos;      // Position index in repmat(*orig, n_path, 1) layout
+            arma::uword iPos = iG % n_pos;      // Position index in repmat(*tx_pos, n_path, 1) layout
             arma::uword iD = iS * G + iG;       // Current destination index
             arma::uword iO = (iS - 1) * G + iG; // Current origin index
             arma::uword iP = (iS - 2) * G + iG; // Previous origin index
@@ -261,9 +482,9 @@ void quadriga_lib::calc_diffraction_gain(const arma::Mat<dtype> &orig,
             if (power > 1e-20)
             {
                 // Previous ray origin
-                double Px = (iS > 1) ? (double)ray_x[iP] : (double)orig.at(iPos, 0);
-                double Py = (iS > 1) ? (double)ray_y[iP] : (double)orig.at(iPos, 1);
-                double Pz = (iS > 1) ? (double)ray_z[iP] : (double)orig.at(iPos, 2);
+                double Px = (iS > 1) ? (double)ray_x[iP] : (double)tx_pos.at(iPos, 0);
+                double Py = (iS > 1) ? (double)ray_y[iP] : (double)tx_pos.at(iPos, 1);
+                double Pz = (iS > 1) ? (double)ray_z[iP] : (double)tx_pos.at(iPos, 2);
 
                 // Current ray origin
                 double Ox = first_segment ? Px : (double)ray_x[iO];
@@ -271,9 +492,9 @@ void quadriga_lib::calc_diffraction_gain(const arma::Mat<dtype> &orig,
                 double Oz = first_segment ? Pz : (double)ray_z[iO];
 
                 // Current ray destination
-                double Dx = last_segment ? (double)dest.at(iPos, 0) : (double)ray_x[iD];
-                double Dy = last_segment ? (double)dest.at(iPos, 1) : (double)ray_y[iD];
-                double Dz = last_segment ? (double)dest.at(iPos, 2) : (double)ray_z[iD];
+                double Dx = last_segment ? (double)rx_pos.at(iPos, 0) : (double)ray_x[iD];
+                double Dy = last_segment ? (double)rx_pos.at(iPos, 1) : (double)ray_y[iD];
+                double Dz = last_segment ? (double)rx_pos.at(iPos, 2) : (double)ray_z[iD];
 
                 if (!first_segment) // Initialize XPR
                 {
@@ -297,7 +518,7 @@ void quadriga_lib::calc_diffraction_gain(const arma::Mat<dtype> &orig,
                         double alpha = std::acos(dot);           // air-referenced bend
                         if (axis_len > 1.0e-6 && alpha > 1.0e-6) // co-linear gate
                         {
-                            double n = (double)quadriga_lib::refractive_index<dtype>(mtl_prop, (arma::uword)mtl_cur, center_freq, sc_flags);
+                            double n = (double)qd_refractive_index<dtype>(mtl_prop, (arma::uword)mtl_cur, center_freq, sc_flags);
                             double c = (double)g_cosair[iG]; // cos(theta_air) at entry
                             double s2 = 1.0 - (1.0 - c * c) / (n * n);
                             double C = (s2 > 1.0e-12) ? c / (n * std::sqrt(s2)) : 0.0; // s2<=0 => exit-side TIR
@@ -353,10 +574,8 @@ void quadriga_lib::calc_diffraction_gain(const arma::Mat<dtype> &orig,
                                          std::to_string(iT) + " traces (number of mesh faces + 2).");
             }
 
-            if (verbose) // Debug output
+            if (verbose) // Progress output
                 std::cout << "  Seg. " << iS << "." << iT << " : " << MioNum(R) << " rays" << std::flush;
-            if (verbose == 2)
-                std::cout << std::endl;
 
             // Calculate interaction points of rays and 3D mesh
             arma::Col<unsigned> n_interact, fbs_ind, sbs_ind;
@@ -380,17 +599,13 @@ void quadriga_lib::calc_diffraction_gain(const arma::Mat<dtype> &orig,
 
             // Calculate the interface interactions; no compaction
             quadriga_lib::ray_mesh_interact<dtype>(interaction_type, center_freq, &s_orig, &s_dest, &mesh, &mtl_ind, &mtl_prop,
-                                                   &fbs_ind, &sbs_ind, nullptr, nullptr, &origN, nullptr, &fbsN, &sbsN,
-                                                   &gainN, &polmatN, nullptr, nullptr, &fbs_angle, nullptr,
-                                                   nullptr, &normal_vec, &hit_type, &dirN, {});
+                                                   &fbs_ind, &sbs_ind, {}, nullptr, nullptr, &origN, nullptr, &fbsN,
+                                                   &sbsN, &gainN, &polmatN, nullptr, nullptr, &fbs_angle,
+                                                   nullptr, nullptr, &normal_vec, &hit_type, &dirN);
 
             // Declare outputs of ray_state_update
             arma::Col<short> prev_out, cur_out, buf_out; // State words
             arma::Col<dtype> acc_geo_out, acc_ref_out;   // Accumulated distance
-            std::vector<uint8_t> res_type;               // Resolved type
-
-            // Only store resolved type for debugging
-            auto ptr_res_type = (verbose == 2 && n_pos == 1) ? &res_type : nullptr;
 
             // Update ray state
             {
@@ -439,7 +654,7 @@ void quadriga_lib::calc_diffraction_gain(const arma::Mat<dtype> &orig,
                                                       &prev_out, &cur_out, &buf_out,                // Next state words
                                                       &gainN, &polmatN,                             // gain, polmat of transition
                                                       &dirN, &acc_geo_out, &acc_ref_out,            // path_dirN, acc_dist out
-                                                      ptr_res_type,                                 // resolved_typeN
+                                                      nullptr,                                      // resolved_typeN
                                                       nullptr,                                      // No compaction n_rayN == n_ray
                                                       thin_slab_threshold);
             }
@@ -467,7 +682,7 @@ void quadriga_lib::calc_diffraction_gain(const arma::Mat<dtype> &orig,
                 // Account for in-medium gain if the last segment ends inside an object
                 // Note: the in-medium gain for intermediate segments is resolved by ray_state_update
                 if (last_segment && !ray_continues)
-                    seg_weight *= new_cur ? quadriga_lib::medium_gain<dtype>(mtl_prop, (arma::uword)new_cur, acc_ref_out[iR], center_freq, sc_flags) : dtype(1);
+                    seg_weight *= new_cur ? qd_medium_gain<dtype>(mtl_prop, (arma::uword)new_cur, acc_ref_out[iR], center_freq, sc_flags) : dtype(1);
 
                 // Capture cos(theta_air)
                 if (old_cur == 0 && new_cur != 0)                     // air -> medium: capture cos(theta_air)
@@ -494,27 +709,6 @@ void quadriga_lib::calc_diffraction_gain(const arma::Mat<dtype> &orig,
                     ++n_spine;
                 }
 
-                // Debugging output
-                if (verbose == 2 && n_pos == 1)
-                {
-                    std::cout << "iG " << iG
-                              << ", nH " << nH
-                              << ", tH " << typeH
-                              << ", tR " << (int)res_type[iR]
-                              << ", cur " << old_cur << ((cur_out[iR] & (short)0x8000) ? "*" : "") << ">" << new_cur << ((cur_out[iR] & (short)0x8000) ? "*" : "")
-                              << ", prev " << (g_prev[iG] & (short)0x3FFF) << ">" << (prev_out[iR] & (short)0x3FFF)
-                              << ", buf " << g_buf[iG] << ">" << buf_out[iR]
-                              << ", P " << p_weight[iD] << " > " << seg_weight
-                              << ", acc (" << g_acc_ref[iG] << ", " << g_acc_geo[iG] << ") > (" << acc_ref_out[iR] << ", " << acc_geo_out[iR] << ")"
-                              << ", O(" << s_orig.at(iR, 0) << "," << s_orig.at(iR, 1) << "," << s_orig.at(iR, 2) << ")"
-                              << ", D(" << s_dest.at(iR, 0) << "," << s_dest.at(iR, 1) << "," << s_dest.at(iR, 2) << ")"
-                              << ", F" << fbs_ind[iR] << "-(" << fbsN.at(iR, 0) << "," << fbsN.at(iR, 1) << "," << fbsN.at(iR, 2) << ")"
-                              << ", S" << sbs_ind[iR] << "-(" << sbsN.at(iR, 0) << "," << sbsN.at(iR, 1) << "," << sbsN.at(iR, 2) << ")"
-                              << ", theta = " << fbs_angle[iR] * 57.29577951308232
-                              << std::endl;
-                    polmatN.t().print("polmatN = ");
-                }
-
                 // Update R-set state words based on outputs of ray_state_update
                 g_prev[iG] = prev_out[iR];
                 g_cur[iG] = cur_out[iR];
@@ -538,13 +732,10 @@ void quadriga_lib::calc_diffraction_gain(const arma::Mat<dtype> &orig,
                 }
             }
 
-            // Left-multiply the compacted spine transitions into polmat
-            if (polmat && n_spine != 0)
-            {
-                arma::uvec ray_ind(p_iSPINE, n_spine, false, true);             // Ray index view
-                arma::Mat<dtype> update(p_xprmatN, nXPR, n_spine, false, true); // Xprmat update view
-                quadriga_lib::polmat_update<dtype>(*polmat, update, nullptr, false, false, false, &ray_ind);
-            }
+            // Left-multiply the compacted spine transitions into polmat. The indices are unique: s_iRAY starts as an
+            // ascending subset of the G-set and each relaunch keeps a subset in the same order, so p_iSPINE ascends.
+            if (polmat)
+                qd_polmat_update(*polmat, p_xprmatN, p_iSPINE, n_spine);
 
             // Add multi-hits to a new launch config
             if (n_continue > 0)
@@ -556,7 +747,7 @@ void quadriga_lib::calc_diffraction_gain(const arma::Mat<dtype> &orig,
             R = n_continue;
             ++iT;
 
-            if (verbose == 1) // Debug output
+            if (verbose) // Progress output
                 std::cout << " (" << MioNum(n_continue) << " continued)" << std::endl;
         }
     }
@@ -572,42 +763,25 @@ void quadriga_lib::calc_diffraction_gain(const arma::Mat<dtype> &orig,
     dtype *p_gain = gain ? gain->memptr() : nullptr;
     dtype *p_coord = coord ? coord->memptr() : nullptr;
 
-    if (verbose == 2) // Debug output
-        std::cout << "Gain:" << std::endl;
-
     // Compute gain and coordinates
     for (arma::uword iR = 0; iR < n_pos; ++iR)
     {
         dtype scl = (dtype)0.0;
-        dtype path_gain[61];
+        dtype path_gain[61]; // lod 4 has the most arcs (61)
 
         for (arma::uword iP = 0; iP < n_path; ++iP)
         {
             dtype w = (dtype)1.0;
             arma::uword iG = iP * n_pos + iR;
 
-            if (verbose == 2 && n_pos == 1) // Debug
-                std::cout << "iG " << iG << " segP( ";
-
             for (arma::uword iS = 0; iS < n_seg; ++iS)
-            {
-                if (verbose == 2 && n_pos == 1) // Debug
-                    std::cout << p_weight[iS * G + iG] << " ";
                 w *= p_weight[iS * G + iG];
-            }
             path_gain[iP] = w;
-
-            if (verbose == 2 && n_pos == 1) // Debug
-                std::cout << ") = " << w << std::endl;
-
             scl += w;
         }
 
         if (p_gain)
             p_gain[iR] = scl;
-
-        if (verbose == 2) // Debug output
-            std::cout << "Total gain = " << scl << std::endl;
 
         if (p_coord)
         {
@@ -632,12 +806,7 @@ void quadriga_lib::calc_diffraction_gain(const arma::Mat<dtype> &orig,
 
     // Finalize XPRMAT: normalize (remove gain)
     if (polmat)
-    {
-        quadriga_lib::polmat_update<dtype>(*polmat, {}, nullptr, false, true);
-
-        if (verbose == 2 && n_pos == 1) // Debug output
-            (*polmat).t().print("Total polmat = ");
-    }
+        qd_polmat_normalize(*polmat);
 
     // Optionally fold the geometric spreading loss into 'gain' and the propagation phase into 'polmat'.
     // Both use the direct TX-RX distance, which is the 'path_length' that qrt_file_read and
@@ -661,8 +830,8 @@ void quadriga_lib::calc_diffraction_gain(const arma::Mat<dtype> &orig,
 
         for (arma::uword iR = 0; iR < n_pos; ++iR)
         {
-            double dist = qd_calc_length((double)orig.at(iR, 0), (double)orig.at(iR, 1), (double)orig.at(iR, 2),
-                                         (double)dest.at(iR, 0), (double)dest.at(iR, 1), (double)dest.at(iR, 2));
+            double dist = qd_calc_length((double)tx_pos.at(iR, 0), (double)tx_pos.at(iR, 1), (double)tx_pos.at(iR, 2),
+                                         (double)rx_pos.at(iR, 0), (double)rx_pos.at(iR, 1), (double)rx_pos.at(iR, 2));
 
             if (dist < 1.0e-9) // Co-located TX and RX, path loss and phase are undefined
                 continue;
@@ -689,23 +858,19 @@ void quadriga_lib::calc_diffraction_gain(const arma::Mat<dtype> &orig,
             }
         }
 
-        if (verbose == 2 && n_pos == 1 && polmat) // Debug output
-            (*polmat).t().print("Total polmat incl. phase = ");
     }
 }
 
-template void quadriga_lib::calc_diffraction_gain(const arma::Mat<float> &orig, const arma::Mat<float> &dest,
+template void quadriga_lib::calc_diffraction_gain(const arma::Mat<float> &tx_pos, const arma::Mat<float> &rx_pos,
                                                   const arma::Mat<float> &mesh, const arma::uvec &mtl_ind,
                                                   const std::unordered_map<std::string, std::vector<float>> &mtl_prop,
-                                                  double center_freq, int lod,
+                                                  double center_freq, int lod, const flag_list &flags,
                                                   arma::Col<float> *gain, arma::Mat<float> *polmat, arma::Cube<float> *coord,
-                                                  int verbose, const arma::u32_vec &sub_mesh_ind,
-                                                  int use_kernel, int gpu_id, const flag_list &flags, double thin_slab_threshold);
+                                                  double thin_slab_threshold, const arma::u32_vec &sub_mesh_ind, int use_kernel, int gpu_id);
 
-template void quadriga_lib::calc_diffraction_gain(const arma::Mat<double> &orig, const arma::Mat<double> &dest,
+template void quadriga_lib::calc_diffraction_gain(const arma::Mat<double> &tx_pos, const arma::Mat<double> &rx_pos,
                                                   const arma::Mat<double> &mesh, const arma::uvec &mtl_ind,
                                                   const std::unordered_map<std::string, std::vector<double>> &mtl_prop,
-                                                  double center_freq, int lod,
+                                                  double center_freq, int lod, const flag_list &flags,
                                                   arma::Col<double> *gain, arma::Mat<double> *polmat, arma::Cube<double> *coord,
-                                                  int verbose, const arma::u32_vec &sub_mesh_ind,
-                                                  int use_kernel, int gpu_id, const flag_list &flags, double thin_slab_threshold);
+                                                  double thin_slab_threshold, const arma::u32_vec &sub_mesh_ind, int use_kernel, int gpu_id);

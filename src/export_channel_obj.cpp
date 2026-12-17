@@ -217,7 +217,7 @@ void quadriga_lib::export_channel_obj(const std::string &fn, const channel<dtype
         arma::Col<dtype> path_length;
         std::vector<arma::Mat<dtype>> path_coord;
         quadriga_lib::coord2path<dtype>(arma::Col<dtype>{tx, ty, tz}, arma::Col<dtype>{rx, ry, rz}, chan.n_interact[i_snap_in], chan.interact_coord[i_snap_in],
-                                        &path_length, nullptr, nullptr, nullptr, &path_coord);
+                                        {}, &path_length, nullptr, nullptr, nullptr, &path_coord);
 
         // Calculate path power, color index and tube radius
         arma::uword n_path = path_coord.size();
@@ -366,7 +366,7 @@ void quadriga_lib::export_channel_obj(const std::string &fn, const channel<dtype
                     // Calculate vertices and faces
                     arma::Mat<dtype> vert;
                     arma::umat faces;
-                    quadriga_lib::path_to_tube(path_coord[i_path_sorted], vert, faces, radius, (arma::uword)n_edges);
+                    quadriga_lib::path_to_tube(path_coord[i_path_sorted], radius, (arma::uword)n_edges, &vert, &faces);
 
                     // Write vertices to file
                     arma::uword n_vert = vert.n_cols;

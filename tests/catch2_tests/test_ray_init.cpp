@@ -50,9 +50,9 @@ namespace
     {
         arma::fmat orig;
         arma::uword n = quadriga_lib::ray_init(n_ray_target, 1, {0.0f, 0.0f, 0.0f}, max_path_length,
-                                               &orig, nullptr, nullptr, nullptr,
+                                               {}, &orig, nullptr, nullptr,
                                                nullptr, nullptr, nullptr, nullptr, nullptr,
-                                               nullptr, mesh, sub_mesh_ind, aabb, points, {});
+                                               nullptr, nullptr, mesh, sub_mesh_ind, aabb, points);
         REQUIRE(orig.n_rows == n);
         return row_norms(orig).max();
     }
@@ -86,9 +86,9 @@ TEST_CASE("ray_init - Ray count quantization")
     {
         arma::fmat orig;
         arma::uword n = quadriga_lib::ray_init(c.target, 1, {0.0f, 0.0f, 0.0f}, 5.0f,
-                                               &orig, nullptr, nullptr, nullptr,
+                                               {}, &orig, nullptr, nullptr,
                                                nullptr, nullptr, nullptr, nullptr, nullptr,
-                                               nullptr, {}, {}, {}, {}, {});
+                                               nullptr, nullptr, {}, {}, {}, {});
         CHECK(n == c.expected);
         CHECK(orig.n_rows == c.expected);
     }
@@ -104,9 +104,9 @@ TEST_CASE("ray_init - Output shapes")
     std::vector<quadriga_lib::path> paths;
 
     arma::uword n = quadriga_lib::ray_init(500, n_freq, {0.0f, 0.0f, 0.0f}, 5.0f,
-                                           &orig, &dest, &trivec, &tridir,
-                                           &mtl_prev, &mtl_current, &mtl_buffer, &path_dir, &acc_dist,
-                                           &paths, {}, {}, {}, {}, {});
+                                           {}, &orig, &dest, &trivec,
+                                           &tridir, &mtl_prev, &mtl_current, &mtl_buffer, &path_dir,
+                                           &acc_dist, &paths, {}, {}, {}, {});
 
     REQUIRE(n == 500);
 
@@ -148,9 +148,9 @@ TEST_CASE("ray_init - Geometry invariants (no mesh)")
     arma::fmat orig, dest;
     arma::fcube path_dir;
     arma::uword n = quadriga_lib::ray_init(500, 1, {O(0), O(1), O(2)}, maxpath,
-                                           &orig, &dest, nullptr, nullptr,
-                                           nullptr, nullptr, nullptr, &path_dir, nullptr,
-                                           nullptr, {}, {}, {}, {}, {});
+                                           {}, &orig, &dest, nullptr,
+                                           nullptr, nullptr, nullptr, nullptr, &path_dir,
+                                           nullptr, nullptr, {}, {}, {}, {});
     REQUIRE(n == 500);
 
     // Destinations lie at max_path_length from O
@@ -182,20 +182,25 @@ TEST_CASE("ray_init - Geometry invariants (no mesh)")
 TEST_CASE("ray_init - max_path_length floor")
 {
     // A non-positive path length is floored to 0.01 m
-    arma::fmat orig, dest;
+    arma::fmat orig, dest, trivec;
     arma::uword n = quadriga_lib::ray_init(80, 1, {0.0f, 0.0f, 0.0f}, 0.0f,
-                                           &orig, &dest, nullptr, nullptr,
+                                           {}, &orig, &dest, &trivec,
                                            nullptr, nullptr, nullptr, nullptr, nullptr,
-                                           nullptr, {}, {}, {}, {}, {});
+                                           nullptr, nullptr, {}, {}, {}, {});
     REQUIRE(n == 80);
 
     arma::fvec dd = dist_from(dest, arma::frowvec{0.0f, 0.0f, 0.0f});
     CHECK(arma::approx_equal(dd, arma::fvec(n, arma::fill::value(0.01f)), "absdiff", 1e-5f));
 
-    // Origins sit inside the 1 cm launch sphere
+    // Origins sit inside the 1 cm launch sphere, the wavefront vertices (origin + trivec) on it
     arma::fvec r0 = dist_from(orig, arma::frowvec{0.0f, 0.0f, 0.0f});
     CHECK(r0.max() <= 0.01f + 1e-6f);
     CHECK(r0.min() > 0.0f);
+    for (arma::uword v = 0; v < 3; ++v)
+    {
+        arma::fvec rv = dist_from(orig + trivec.cols(3 * v, 3 * v + 2), arma::frowvec{0.0f, 0.0f, 0.0f});
+        CHECK(arma::approx_equal(rv, arma::fvec(n, arma::fill::value(0.01f)), "absdiff", 1e-8f));
+    }
 }
 
 TEST_CASE("ray_init - Path initialization")
@@ -207,9 +212,9 @@ TEST_CASE("ray_init - Path initialization")
         arma::fmat orig;
         std::vector<quadriga_lib::path> paths;
         arma::uword n = quadriga_lib::ray_init(80, n_freq, {0.0f, 0.0f, 0.0f}, 5.0f,
-                                               &orig, nullptr, nullptr, nullptr,
+                                               qdt_flags({{"scalar", scalar_mode}}), &orig, nullptr, nullptr,
                                                nullptr, nullptr, nullptr, nullptr, nullptr,
-                                               &paths, {}, {}, {}, {}, qdt_flags({{"scalar", scalar_mode}}));
+                                               nullptr, &paths, {}, {}, {}, {});
         REQUIRE(n == 80);
         REQUIRE(paths.size() == n);
 
@@ -233,17 +238,17 @@ TEST_CASE("ray_init - Optional (NULL) outputs")
     // Request only the origin
     arma::fmat orig;
     arma::uword n = quadriga_lib::ray_init(80, 4, {1.0f, 2.0f, 3.0f}, 5.0f,
-                                           &orig, nullptr, nullptr, nullptr,
+                                           {}, &orig, nullptr, nullptr,
                                            nullptr, nullptr, nullptr, nullptr, nullptr,
-                                           nullptr, {}, {}, {}, {}, {});
+                                           nullptr, nullptr, {}, {}, {}, {});
     REQUIRE(n == 80);
     REQUIRE((orig.n_rows == 80 && orig.n_cols == 3));
 
     // Request nothing but the ray count
     arma::uword m = quadriga_lib::ray_init(80, 4, {0.0f, 0.0f, 0.0f}, 5.0f,
-                                           nullptr, nullptr, nullptr, nullptr,
+                                           {}, nullptr, nullptr, nullptr,
                                            nullptr, nullptr, nullptr, nullptr, nullptr,
-                                           nullptr, {}, {}, {}, {}, {});
+                                           nullptr, nullptr, {}, {}, {}, {});
     CHECK(m == 80);
 }
 
@@ -251,39 +256,39 @@ TEST_CASE("ray_init - Error cases")
 {
     // Zero frequencies
     CHECK_THROWS_AS(quadriga_lib::ray_init(80, 0, {0.0f, 0.0f, 0.0f}, 5.0f,
-                                           nullptr, nullptr, nullptr, nullptr,
+                                           {}, nullptr, nullptr, nullptr,
                                            nullptr, nullptr, nullptr, nullptr, nullptr,
-                                           nullptr, {}, {}, {}, {}, {}),
+                                           nullptr, nullptr, {}, {}, {}, {}),
                     std::invalid_argument);
 
     // Mesh with the wrong number of columns
     arma::fmat bad_mesh(5, 8, arma::fill::zeros);
     CHECK_THROWS_AS(quadriga_lib::ray_init(80, 1, {0.0f, 0.0f, 0.0f}, 5.0f,
-                                           nullptr, nullptr, nullptr, nullptr,
+                                           {}, nullptr, nullptr, nullptr,
                                            nullptr, nullptr, nullptr, nullptr, nullptr,
-                                           nullptr, bad_mesh, {}, {}, {}, {}),
+                                           nullptr, nullptr, bad_mesh, {}, {}, {}),
                     std::invalid_argument);
 
     // Points with the wrong number of columns
     arma::fmat bad_points(4, 2, arma::fill::zeros);
     CHECK_THROWS_AS(quadriga_lib::ray_init(80, 1, {0.0f, 0.0f, 0.0f}, 5.0f,
-                                           nullptr, nullptr, nullptr, nullptr,
+                                           {}, nullptr, nullptr, nullptr,
                                            nullptr, nullptr, nullptr, nullptr, nullptr,
-                                           nullptr, {}, {}, {}, bad_points, {}),
+                                           nullptr, nullptr, {}, {}, {}, bad_points),
                     std::invalid_argument);
 
     // An empty point matrix is treated as absent, not as an error
     arma::fmat empty_points(0, 3, arma::fill::zeros);
     CHECK_NOTHROW(quadriga_lib::ray_init(80, 1, {0.0f, 0.0f, 0.0f}, 5.0f,
-                                         nullptr, nullptr, nullptr, nullptr,
+                                         {}, nullptr, nullptr, nullptr,
                                          nullptr, nullptr, nullptr, nullptr, nullptr,
-                                         nullptr, {}, {}, {}, empty_points, {}));
+                                         nullptr, nullptr, {}, {}, {}, empty_points));
 
     // Unknown flag
     CHECK_THROWS_WITH(quadriga_lib::ray_init(80, 1, {0.0f, 0.0f, 0.0f}, 5.0f,
-                                             nullptr, nullptr, nullptr, nullptr,
+                                             "bogus", nullptr, nullptr, nullptr,
                                              nullptr, nullptr, nullptr, nullptr, nullptr,
-                                             nullptr, {}, {}, {}, {}, "bogus"),
+                                             nullptr, nullptr, {}, {}, {}, {}),
                       "Input 'flags' has the unknown flag 'bogus'; allowed: 'scalar'.");
 }
 
@@ -296,9 +301,9 @@ TEST_CASE("ray_init - Launch sphere sizing with mesh")
     arma::fmat orig, dest;
     arma::fcube path_dir;
     arma::uword n = quadriga_lib::ray_init(180, 1, {0.0f, 0.0f, 0.0f}, maxpath,
-                                           &orig, &dest, nullptr, nullptr,
-                                           nullptr, nullptr, nullptr, &path_dir, nullptr, nullptr,
-                                           mesh, {}, {}, {}, {});
+                                           {}, &orig, &dest, nullptr,
+                                           nullptr, nullptr, nullptr, nullptr, &path_dir, nullptr,
+                                           nullptr, mesh, {}, {}, {});
     REQUIRE(n == 180);
 
     // Launch sphere radius, read back from the origins (launch point at the coordinate origin)
@@ -398,9 +403,9 @@ TEST_CASE("ray_init - Points do not disturb the other outputs")
     std::vector<quadriga_lib::path> paths;
 
     arma::uword n = quadriga_lib::ray_init(180, n_freq, {O(0), O(1), O(2)}, maxpath,
-                                           &orig, &dest, &trivec, &tridir,
-                                           &mtl_prev, &mtl_current, &mtl_buffer, &path_dir, &acc_dist,
-                                           &paths, {}, {}, {}, P, {});
+                                           {}, &orig, &dest, &trivec,
+                                           &tridir, &mtl_prev, &mtl_current, &mtl_buffer, &path_dir,
+                                           &acc_dist, &paths, {}, {}, {}, P);
     REQUIRE(n == 180);
 
     // Destinations still sit at max_path_length, directions are still unit length
@@ -483,9 +488,9 @@ TEST_CASE("ray_init - Sub-mesh and aabb error cases")
     auto call = [&](const arma::u32_vec &smi, const arma::fmat &box)
     {
         return quadriga_lib::ray_init(80, 1, {0.0f, 0.0f, 0.0f}, 10.0f,
-                                      nullptr, nullptr, nullptr, nullptr,
+                                      {}, nullptr, nullptr, nullptr,
                                       nullptr, nullptr, nullptr, nullptr, nullptr,
-                                      nullptr, mesh, smi, box, {}, {});
+                                      nullptr, nullptr, mesh, smi, box, {});
     };
 
     SECTION("valid baseline")
@@ -542,9 +547,9 @@ TEST_CASE("ray_init - Sub-mesh and aabb error cases")
         arma::u32_vec bad = {7u, 3u};
         arma::fmat box(9, 4, arma::fill::zeros);
         CHECK_NOTHROW(quadriga_lib::ray_init(80, 1, {0.0f, 0.0f, 0.0f}, 10.0f,
-                                             nullptr, nullptr, nullptr, nullptr,
+                                             {}, nullptr, nullptr, nullptr,
                                              nullptr, nullptr, nullptr, nullptr, nullptr,
-                                             nullptr, {}, bad, box, {}, {}));
+                                             nullptr, nullptr, {}, bad, box, {}));
     }
 }
 
@@ -556,8 +561,8 @@ TEST_CASE("ray_init - Outputs that alias inputs")
 
     auto call = [&](arma::fmat *o, arma::fmat *d, arma::fmat *tv, arma::fmat *td, arma::Col<short> *p, arma::Col<short> *c)
     {
-        return quadriga_lib::ray_init(80, 1, {0.0f, 0.0f, 0.0f}, 10.0f, o, d, tv, td, p, c, &buf, nullptr, &acc_dist,
-                                      nullptr, mesh, {}, {}, {}, {});
+        return quadriga_lib::ray_init(80, 1, {0.0f, 0.0f, 0.0f}, 10.0f, {}, o, d, tv, td, p, c, &buf, nullptr,
+                                      &acc_dist, nullptr, mesh, {}, {}, {});
     };
     CHECK_NOTHROW(call(&orig, &dest, &trivec, &tridir, &prev, &cur));
 
@@ -577,8 +582,8 @@ TEST_CASE("ray_init and ray_progress - Origin position shape")
                               arma::fmat(3, 3, arma::fill::zeros)};
     const arma::fmat o = arma::fvec{1.0f, 2.0f, 3.0f};
     arma::fmat orig, dest, orig_row, dest_row;
-    const arma::uword n = quadriga_lib::ray_init(100, 1, o, 5.0f, &orig, &dest);
-    const arma::uword n_row = quadriga_lib::ray_init(100, 1, arma::fmat(o.t()), 5.0f, &orig_row, &dest_row);
+    const arma::uword n = quadriga_lib::ray_init(100, 1, o, 5.0f, {}, &orig, &dest);
+    const arma::uword n_row = quadriga_lib::ray_init(100, 1, arma::fmat(o.t()), 5.0f, {}, &orig_row, &dest_row);
     CHECK(n == n_row);
     CHECK(arma::approx_equal(orig, orig_row, "absdiff", 0.0f));
     CHECK(arma::approx_equal(dest, dest_row, "absdiff", 0.0f));
@@ -594,9 +599,9 @@ TEST_CASE("ray_init and ray_progress - Origin position shape")
     for (const arma::fmat &b : bad)
     {
         arma::fmat d = dest;
-        CHECK_THROWS_WITH(quadriga_lib::ray_init(100, 1, b, 5.0f, &orig, &d), Catch::Matchers::ContainsSubstring("Input 'orig_pos' must have 3 elements"));
+        CHECK_THROWS_WITH(quadriga_lib::ray_init(100, 1, b, 5.0f, {}, &orig, &d), Catch::Matchers::ContainsSubstring("Input 'orig_pos' must have 3 elements"));
         CHECK(arma::approx_equal(d, dest, "absdiff", 0.0f));
-        CHECK_THROWS_WITH(quadriga_lib::ray_progress(mesh, mtl_ind, mtl_prop, center_freq, b, orig, d, prev, cur, buf, path_dir, acc_dist, paths, nullptr, nullptr, {}, {}, 20, 10, 10, 2, -140.0f, 3.0f, 0.15f, "refract"),
+        CHECK_THROWS_WITH(quadriga_lib::ray_progress(mesh, mtl_ind, mtl_prop, center_freq, b, orig, d, prev, cur, buf, path_dir, acc_dist, paths, "refract", nullptr, nullptr, {}, {}, 20, 10, 10, 2, -140.0f, 3.0f, 0.15f),
                           Catch::Matchers::ContainsSubstring("Input 'orig_pos' must have 3 elements"));
         CHECK(arma::approx_equal(d, dest, "absdiff", 0.0f));
     }
@@ -608,19 +613,19 @@ TEST_CASE("ray_init - More than 127 frequencies")
     arma::fmat orig(1, 3, arma::fill::value(7.0f)), dest = orig, acc;
     arma::fcube pd;
     std::vector<quadriga_lib::path> paths;
-    CHECK_THROWS_WITH(quadriga_lib::ray_init(200, 128, {0.0f, 0.0f, 0.0f}, 100.0f, &orig, &dest, nullptr, nullptr, nullptr,
-                                             nullptr, nullptr, &pd, &acc, &paths),
+    CHECK_THROWS_WITH(quadriga_lib::ray_init(200, 128, {0.0f, 0.0f, 0.0f}, 100.0f, {}, &orig, &dest, nullptr, nullptr,
+                                             nullptr, nullptr, nullptr, &pd, &acc, &paths),
                       Catch::Matchers::ContainsSubstring("n_freq"));
     CHECK(paths.empty()); // nothing written
     CHECK(orig.n_rows == 1);
     CHECK(dest(0, 2) == 7.0f);
 
-    CHECK(quadriga_lib::ray_init(200, 128, {0.0f, 0.0f, 0.0f}, 100.0f, &orig, &dest, nullptr, nullptr, nullptr, nullptr,
-                                 nullptr, &pd, &acc) == 180);
+    CHECK(quadriga_lib::ray_init(200, 128, {0.0f, 0.0f, 0.0f}, 100.0f, {}, &orig, &dest, nullptr, nullptr, nullptr,
+                                 nullptr, nullptr, &pd, &acc) == 180);
     CHECK(pd.n_slices == 128);
     CHECK(acc.n_cols == 129);
 
-    CHECK(quadriga_lib::ray_init(200, 127, {0.0f, 0.0f, 0.0f}, 100.0f, nullptr, nullptr, nullptr, nullptr, nullptr,
-                                 nullptr, nullptr, nullptr, nullptr, &paths) == 180);
+    CHECK(quadriga_lib::ray_init(200, 127, {0.0f, 0.0f, 0.0f}, 100.0f, {}, nullptr, nullptr, nullptr, nullptr,
+                                 nullptr, nullptr, nullptr, nullptr, nullptr, &paths) == 180);
     CHECK(paths[179].n_freq() == 127);
 }

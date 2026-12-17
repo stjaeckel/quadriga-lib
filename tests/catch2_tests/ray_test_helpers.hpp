@@ -72,7 +72,7 @@ QD_TEST_DIAG_SWITCH("QD_DIAG_RAY")
 //    theta_n, so the cases feed fbs_angleN = pi/2 - theta_n.
 //  - c0 = 299792458 m/s. The scalar (acoustic) Fresnel coefficient is the TE / admittance form.
 //  - Transmission amplitudes are energy-normalized, |t|^2 = 1 - |r|^2.
-//  - Column names are obj_file_read's: m (the mass column), tf / tfB (transmission factor), e / f / g / h
+//  - Column names are obj_read's: m (the mass column), tf / tfB (transmission factor), e / f / g / h
 //    (permeability).
 
 // Reference gain from ITU-R P.2040 (independent oracle, mu = 1 path).
@@ -192,7 +192,7 @@ static inline void set_mu(std::unordered_map<std::string, std::vector<dtype>> &m
 }
 
 // Convert a per-face matrix [n_face, 9] with columns {a,b,c,d,att,attB,alpha,alphaB,fRef} into
-// a deduplicated (mtl_ind, mtl_prop-map) pair, matching what obj_file_read would emit.
+// a deduplicated (mtl_ind, mtl_prop-map) pair, matching what obj_read would emit.
 template <typename dtype>
 static inline void mtl_matrix_to_map0(const arma::Mat<dtype> &M,
                                       arma::uvec &mtl_ind,
@@ -2036,9 +2036,9 @@ namespace ub
         const bool tube = opt.trivec && opt.tridir;
         if (tube)
             tv = arma::conv_to<M>::from(*opt.trivec), td = arma::conv_to<M>::from(*opt.tridir);
-        quadriga_lib::ray_mesh_interact<T>(itype, (T)api_freq(f, itype >= 3), &o, &d, &ms, &mtl_ind, &p, &fi, &si, tube ? &tv : nullptr, tube ? &td : nullptr,
-                                           &oN, &dN, &fN, &sN, &gain, &xp, tube ? &tvN : nullptr, tube ? &tdN : nullptr, &fang, nullptr,
-                                           nullptr, &nv, &ot, &pd, {}, nullptr);
+        quadriga_lib::ray_mesh_interact<T>(itype, (T)api_freq(f, itype >= 3), &o, &d, &ms, &mtl_ind, &p, &fi, &si, {}, tube ? &tv : nullptr,
+                                           tube ? &td : nullptr, &oN, &dN, &fN, &sN, &gain, &xp, tube ? &tvN : nullptr, tube ? &tdN : nullptr, &fang,
+                                           nullptr, nullptr, &nv, &ot, &pd, nullptr);
         Ev E;
         E.xpr0 = arma::conv_to<arma::mat>::from(xp), E.dir0 = arma::conv_to<arma::mat>::from(pd), E.ot = ot[0], E.nh = nh(0), E.fi = fi(0), E.si = si(0);
         arma::Col<short> mf(1), m2(1);
@@ -2533,7 +2533,7 @@ static inline void set_tf(std::unordered_map<std::string, std::vector<dtype>> &m
 
 // Convert a per-face material matrix [n_face, 9] with columns
 // {a,b,c,d,att,attB,alpha,alphaB,fRef} into the new (mtl_ind, mtl_prop-map) pair.
-// Identical rows are deduplicated, so mtl_ind/mtl_prop match what obj_file_read would emit.
+// Identical rows are deduplicated, so mtl_ind/mtl_prop match what obj_read would emit.
 template <typename dtype>
 static inline void mtl_matrix_to_map(const arma::Mat<dtype> &M,
                                      arma::uvec &mtl_ind,
@@ -2616,9 +2616,9 @@ struct QdSheetFace
         arma::mat origN, destN, xprmatN;
         arma::vec gainN;
         quadriga_lib::ray_mesh_interact(type, api_freq(f_hz, type >= 3), &orig, &dest, &mesh, &mtl_ind, &mp,
-                                        &fbs_ind, &sbs_ind, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        &gainN, &xprmatN, (arma::mat *)nullptr, (arma::mat *)nullptr);
+                                        &fbs_ind, &sbs_ind, {}, (arma::mat *)nullptr,
+                                        (arma::mat *)nullptr, &origN, &destN, (arma::mat *)nullptr,
+                                        (arma::mat *)nullptr, &gainN, &xprmatN, (arma::mat *)nullptr, (arma::mat *)nullptr);
         return gainN(0);
     }
 };
@@ -2664,7 +2664,7 @@ struct QdSheetFace
 //    centred at (5,0,0) therefore has faces at x = 4 (near) and x = 6 (far).
 //  - The point source sits at the coordinate origin; rays are launched from a small launch sphere
 //    of radius r0 = 0.1 m, matching what ray_init produces.
-//  - Material columns are the obj_file_read names {a,b,c,d,att,attB,alpha,alphaB,fRef}.
+//  - Material columns are the obj_read names {a,b,c,d,att,attB,alpha,alphaB,fRef}.
 
 namespace
 {
@@ -2763,18 +2763,18 @@ namespace
             // EM with refraction and no external intersections: the default flags {"refract"}, argument omitted
             if (o.refraction && !scalar && o.ni_in.empty() && o.fi_in.empty() && o.si_in.empty() && o.sf_in.empty())
                 return quadriga_lib::ray_progress(S.mesh, S.mtl_ind, S.mtl_prop, api_freq(freq, scalar), {Ox, Oy, Oz}, orig, dest,
-                                                  prev, cur, buf, path_dir, acc_dist, paths, beam ? &trivec : nullptr,
-                                                  beam ? &tridir : nullptr, o.smi, o.aabb, o.max_int, o.max_ref, o.max_tra,
-                                                  o.max_sub, o.min_gain_dB, o.sub_tol, o.slab, "refract");
+                                                  prev, cur, buf, path_dir, acc_dist, paths, "refract",
+                                                  beam ? &trivec : nullptr, beam ? &tridir : nullptr, o.smi, o.aabb, o.max_int, o.max_ref,
+                                                  o.max_tra, o.max_sub, o.min_gain_dB, o.sub_tol, o.slab);
             return quadriga_lib::ray_progress(S.mesh, S.mtl_ind, S.mtl_prop, api_freq(freq, scalar),
                                               {Ox, Oy, Oz},
                                               orig, dest, prev, cur, buf, path_dir, acc_dist, paths,
-                                              beam ? &trivec : nullptr,
-                                              beam ? &tridir : nullptr,
-                                              o.smi, o.aabb,
-                                              o.max_int, o.max_ref, o.max_tra, o.max_sub,
-                                              o.min_gain_dB, o.sub_tol, o.slab,
                                               qdt_flags({{"refract", o.refraction}, {"scalar", scalar}}),
+                                              beam ? &trivec : nullptr,
+                                              beam ? &tridir : nullptr, o.smi,
+                                              o.aabb, o.max_int, o.max_ref, o.max_tra,
+                                              o.max_sub, o.min_gain_dB, o.sub_tol,
+                                              o.slab,
                                               o.ni_in, o.fi_in, o.si_in, o.sf_in);
         }
     };
@@ -2917,10 +2917,8 @@ namespace
     // stands, before ray_progress touches it, using the same limits ray_progress will apply.
     std::vector<bool> subdiv_flags(const Cfg &C, const Scene &S, const Hits &H, const Opt &o)
     {
-        std::vector<bool> f;
-        quadriga_lib::ray_subdivide_flag(S.mesh, C.orig, C.dest, H.fbs_ind, C.trivec, C.tridir, C.paths, C.cur, f,
-                                         o.max_int, o.max_sub, o.sub_tol);
-        return f;
+        return quadriga_lib::ray_subdivide_flag(S.mesh, C.orig, C.dest, H.fbs_ind, C.trivec, C.tridir, C.paths, C.cur,
+                                                o.max_int, o.max_sub, o.sub_tol);
     }
 
     // Bind a delegated subdivision flag into an option block
@@ -3170,8 +3168,8 @@ namespace rp
         int n = 0;
         for (int g = 0; g < o.calls; ++g)
         {
-            quadriga_lib::ray_progress(mesh, mi, pal, api_freq(cf, o.scalar), {Ox, Oy, Oz}, orig, dest, prev, cur, buf, pd, acc, paths, nullptr, nullptr, {},
-                                       {}, o.max_int, o.max_refl, o.max_trans, 0, o.min_gain, 3.0f, o.slab, qdt_flags({{"refract", o.refr}, {"scalar", o.scalar}}));
+            quadriga_lib::ray_progress(mesh, mi, pal, api_freq(cf, o.scalar), {Ox, Oy, Oz}, orig, dest, prev, cur, buf, pd, acc, paths, qdt_flags({{"refract", o.refr}, {"scalar", o.scalar}}), nullptr, nullptr,
+                                       {}, {}, o.max_int, o.max_refl, o.max_trans, 0, o.min_gain, 3.0f, o.slab);
             if (orig.n_rows == 0)
                 break;
             n = g + 1;
@@ -3201,7 +3199,7 @@ static inline double ac2rf(double f_acoustic_Hz) { return f_acoustic_Hz * AC2RF;
 
 // Build a one-material (mtl_ind, mtl_prop) pair from a list of named columns, broadcast over all
 // 12 cube faces. Columns not listed are simply absent from the map so the consumer applies its
-// default, which mirrors how obj_file_read emits a schema-blind table.
+// default, which mirrors how obj_read emits a schema-blind table.
 static inline void single_material(const std::vector<std::pair<std::string, double>> &cols,
                                    arma::uvec &mtl_ind,
                                    std::unordered_map<std::string, std::vector<double>> &mtl_prop)
@@ -3244,7 +3242,7 @@ static double rmi_gain(int interaction_type, double freq,
     arma::vec gainN;
     quadriga_lib::ray_mesh_interact<double>(interaction_type, api_freq(freq, interaction_type >= 3), &orig, &dest, &mesh, &mtl_ind, &mtl,
                                             &fbs_ind, &sbs_ind,
-                                            nullptr, nullptr, // trivec, tridir,
+                                            {}, nullptr, nullptr, // flags, trivec, tridir,
                                             nullptr, nullptr, // origN, destN
                                             nullptr, nullptr, // fbsN, sbsN
                                             &gainN);          // gainN

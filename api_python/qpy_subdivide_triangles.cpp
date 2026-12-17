@@ -11,43 +11,40 @@ SECTION!*/
 
 /*!MD
 # subdivide_triangles
-Subdivide triangles into smaller triangles
+Split each triangle of a mesh into smaller triangles
 
-- Uniformly subdivides each input triangle into `n_div x n_div` smaller triangles
-- Output count: `n_triangles_out = n_triangles_in x n_div x n_div`
-- Material indices are duplicated from the parent triangle to all sub-triangles
+- Each triangle is split into `n_div²` triangles of equal size, which keep its material index.
 
 ## Usage:
 ```
-triangles_out, mtl_ind_out = quadriga_lib.RTtools.subdivide_triangles( n_div, triangles_in, mtl_ind )
+mesh_out, mtl_ind_out = quadriga_lib.RTtools.subdivide_triangles( mesh, n_div, *, mtl_ind )
 ```
 
 ## Inputs:
-- **`n_div`** — Number of subdivisions per edge, > 0
-- **`triangles_in`** — Mesh vertices as `{x1,y1,z1,x2,y2,z2,x3,y3,z3}`; `(n_triangles_in, 9)`
-- **`mtl_ind`** — Material indices per triangle (the `csv_ind` output of [[obj_file_read]]), passed through unchanged;
-  `(n_triangles_in,)`; default: `None`
+- **`mesh`** — Triangle mesh; `(n_mesh, 9)`
+- **`n_div`** — Subdivisions per edge
+- **`mtl_ind`** — Material index of each face (e.g. the `csv_ind` output of [[obj_read]]); `(n_mesh,)`;
+  default: `None`
 
 ## Outputs:
-- **`triangles_out`** — Subdivided mesh vertices, same column layout as `triangles_in`; `(n_triangles_out, 9)`
-- **`mtl_ind_out`** — Material indices for subdivided triangles; int64; `(n_triangles_out,)`; empty when `mtl_ind` is
-  `None`
+- **`mesh_out`** — Subdivided mesh; `(n_mesh·n_div², 9)`
+- **`mtl_ind_out`** — Material index of each new face; empty when `mtl_ind` is `None` or empty; int64;
+  `(n_mesh·n_div²,)`
+
+## See also:
+- [[cube]], [[plane]] (build meshes with subdivision)
 MD!*/
 
-py::tuple subdivide_triangles(arma::uword n_div,
-                              const py::array_t<double> &triangles_in,
+py::tuple subdivide_triangles(const py::array_t<double> &mesh,
+                              arma::uword n_div,
                               py::handle mtl_ind)
 {
-    const auto triangles_in_a = qd_python_numpy2arma_Mat(triangles_in, true);
+    const auto mesh_a = qd_python_numpy2arma_Mat(mesh, true);
     const auto mtl_ind_a = qd_python_numpy2arma_Col<arma::uword>(mtl_ind, true, false, "mtl_ind");
 
-    // triangles_out is written in numpy memory; for an n_div too large for 64 bits the size wraps and C++ throws
-    arma::mat triangles_out;
     arma::uvec mtl_ind_out;
-    auto triangles_out_py = qd_python_init_output(triangles_in_a.n_rows * n_div * n_div, (arma::uword)9, &triangles_out);
+    arma::mat mesh_out = quadriga_lib::subdivide_triangles<double>(mesh_a, n_div, mtl_ind_a, &mtl_ind_out);
 
-    quadriga_lib::subdivide_triangles<double>(n_div, triangles_in_a, triangles_out, mtl_ind_a, &mtl_ind_out);
-
-    // Copied to int64, the dtype of the material indices from obj_file_read
-    return py::make_tuple(triangles_out_py, qd_python_copy2numpy<arma::uword, py::ssize_t>(&mtl_ind_out));
+    // Copied to int64, the dtype of the material indices from obj_read
+    return py::make_tuple(qd_python_copy2numpy(&mesh_out), qd_python_copy2numpy<arma::uword, py::ssize_t>(&mtl_ind_out));
 }

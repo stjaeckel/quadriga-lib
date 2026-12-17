@@ -34,43 +34,52 @@ SECTION!*/
 
 /*!MD
 # path_to_tube
-Convert a 3D path into a tube surface mesh for visualization
+Turn a path into a tube mesh for display
 
-- Converts an ordered sequence of 3D points into a tubular quad mesh with circular cross-sections
-- Where the path turns by more than 160° (the two segments enclose an angle below 20°), the tube is split and an
-  extra vertex ring is inserted to avoid intersection
-- Cross-section orientation uses continuous frame alignment between segments to minimize twisting
-- Rings closer than 2 × `radius` would overlap, so the tube uses only path points at least that far from the
-  previous point used; the end point is always used. A finely sampled path therefore gives a coarser, smoother tube.
-  `n_kept` is the number of points used; a path whose points all lie within 2 × `radius` of its start throws
-- Output `faces` indices are directly usable in `.obj` or `.ply` export
+- The tube has a ring of `n_edges` corners around each used point of the path. Neighboring rings are joined by quads,
+  and each quad is split into two triangles with outward normals. This shows the paths of [[coord2path]] in 3D
+  viewers such as Blender.
+- Rings closer than 2·`radius` would overlap, so the tube uses only the path points that lie at least that far from
+  the previous point used; the end point is always used. A path whose points all lie within 2·`radius` of its start
+  throws.
+- Where the path turns back by more than 160°, an extra ring keeps the tube from cutting through itself.
 
 ## Declaration:
 ```
-void quadriga_lib::path_to_tube(
+arma::Mat<dtype> quadriga_lib::path_to_tube(
     const arma::Mat<dtype> &path_coord,
-    arma::Mat<dtype> &vert,
-    arma::umat &faces,
     double radius = 1.0,
-    arma::uword n_edges = 5);
+    arma::uword n_edges = 5,
+    arma::Mat<dtype> *vert = nullptr,
+    arma::umat *faces = nullptr);
 ```
 
 ## Inputs:
-- **`path_coord`** — Ordered 3D path coordinates, finite; `[3, n_coord]`
-- **`radius`** *(optional)* — Tube cross-section radius, finite and > 0
-- **`n_edges`** *(optional)* — Number of vertices per circular cross-section; must be ≥ 3
+- **`path_coord`** — Points of the path in [m], one column per point (e.g. the `path_coord` output of [[coord2path]]);
+  `[3, n_coord]`
+- **`radius`** *(optional)* — Tube radius in [m], > 0
+- **`n_edges`** *(optional)* — Corners of each ring, ≥ 3
 
 ## Outputs:
-- **`vert`** — Tube vertex positions; `[3, (n_kept + n_split) × n_edges]` where `n_split` is the number of turns > 160°
-- **`faces`** — Quad face indices into `vert`, 4 indices per quad; `[4, (n_kept - 1) × n_edges]`
+- **`vert`** *(optional)* — Ring corners in [m], one column each; `[3, n_ring·n_edges]` with `n_ring` the used points
+  plus the extra rings
+- **`faces`** *(optional)* — Quads as 4 0-based column indices into `vert`; `[4, n_quad]` with
+  `n_quad = (n_used - 1)·n_edges`
+
+## Returns:
+- Triangle mesh; quad `i` gives the rows `2i` and `2i + 1`; `[2·n_quad, 9]`
+
+## See also:
+- [[obj_write]] (writes the mesh to a file)
 MD!*/
 
 // Convert paths to tubes
 template <typename dtype>
-void quadriga_lib::path_to_tube(const arma::Mat<dtype> &path_coord, arma::Mat<dtype> &vert, arma::umat &faces, double radius_in, arma::uword n_edges)
+arma::Mat<dtype> quadriga_lib::path_to_tube(const arma::Mat<dtype> &path_coord, double radius_in, arma::uword n_edges,
+                                            arma::Mat<dtype> *vert_out, arma::umat *faces_out)
 {
     const dtype radius = dtype(radius_in);
-    qd_check_alias(&vert, "vert", &path_coord);
+    qd_check_alias(vert_out, "vert", &path_coord);
 
     if (path_coord.n_rows != 3ULL)
         throw std::invalid_argument("Input 'path_coord' must have 3 rows containing x,y,z coordinates.");
@@ -144,6 +153,10 @@ void quadriga_lib::path_to_tube(const arma::Mat<dtype> &path_coord, arma::Mat<dt
     arma::uword n_vert = (n_coord + n_split) * n_edges;
     arma::uword n_faces = (n_coord - 1ULL) * n_edges;
 
+    arma::Mat<dtype> vert_local;
+    arma::umat faces_local;
+    arma::Mat<dtype> &vert = vert_out ? *vert_out : vert_local;
+    arma::umat &faces = faces_out ? *faces_out : faces_local;
     vert.set_size(3ULL, n_vert);
     faces.set_size(4ULL, n_faces);
 
@@ -338,10 +351,30 @@ void quadriga_lib::path_to_tube(const arma::Mat<dtype> &path_coord, arma::Mat<dt
             p_face[ind + 3ULL] = n_edges * (i_seg + 1ULL) + offset + i_edge;
         }
     }
+
+    // Split each quad {a, b, c, d} into the triangles {a, b, c} and {a, c, d}; the edges run around the path in the
+    // positive sense about its direction, so the normals point away from the path
+    arma::Mat<dtype> mesh(2ULL * n_faces, 9ULL, arma::fill::none);
+    const arma::uword n_tri = 2ULL * n_faces;
+    dtype *p_mesh = mesh.memptr();
+    const arma::uword corner[6] = {0ULL, 1ULL, 2ULL, 0ULL, 2ULL, 3ULL};
+    for (arma::uword i_face = 0ULL; i_face < n_faces; ++i_face)
+        for (arma::uword k = 0ULL; k < 2ULL; ++k)
+        {
+            const arma::uword i_tri = 2ULL * i_face + k;
+            for (arma::uword v = 0ULL; v < 3ULL; ++v)
+            {
+                const dtype *src = &p_vert[3ULL * p_face[4ULL * i_face + corner[3ULL * k + v]]];
+                p_mesh[i_tri + 3ULL * v * n_tri] = src[0];
+                p_mesh[i_tri + (3ULL * v + 1ULL) * n_tri] = src[1];
+                p_mesh[i_tri + (3ULL * v + 2ULL) * n_tri] = src[2];
+            }
+        }
+    return mesh;
 }
 
-template void quadriga_lib::path_to_tube(const arma::Mat<float> &path_coord, arma::Mat<float> &vert, arma::umat &faces,
-                                         double radius, arma::uword n_edges);
+template arma::Mat<float> quadriga_lib::path_to_tube(const arma::Mat<float> &path_coord, double radius, arma::uword n_edges,
+                                                     arma::Mat<float> *vert, arma::umat *faces);
 
-template void quadriga_lib::path_to_tube(const arma::Mat<double> &path_coord, arma::Mat<double> &vert, arma::umat &faces,
-                                         double radius, arma::uword n_edges);
+template arma::Mat<double> quadriga_lib::path_to_tube(const arma::Mat<double> &path_coord, double radius, arma::uword n_edges,
+                                                      arma::Mat<double> *vert, arma::umat *faces);

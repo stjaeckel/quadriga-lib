@@ -19,13 +19,13 @@ function test_write_png
     c = onCleanup(@() delete_if_exists(outFile));
 
     %% Basic call, explicit parameters
-    quadriga_lib.write_png(outFile, gradient, 'jet', 0.0, max_val, {});
+    quadriga_lib.write_png(outFile, gradient, {}, 'jet', 0.0, max_val);
     assertTrue(exist(outFile, 'file') == 2);
     delete_if_exists(outFile);
 
     %% Error: the function returns no output
     try
-        t = quadriga_lib.write_png(outFile, gradient, 'jet', 0.0, max_val, {});
+        t = quadriga_lib.write_png(outFile, gradient, {}, 'jet', 0.0, max_val);
         error('moxunit:exceptionNotRaised', 'Expected an error!');
     catch ME
         expectedErrorMessage = 'Wrong number of output arguments.';
@@ -35,13 +35,24 @@ function test_write_png
     end
     assertFalse(exist(outFile, 'file') == 2);
 
+    %% The colormap reaches the writer: 'jet' and 'gray' give different files
+    outGray = [tempname, '.png'];
+    c2 = onCleanup(@() delete_if_exists(outGray));
+    quadriga_lib.write_png(outFile, gradient, {}, 'jet');
+    quadriga_lib.write_png(outGray, gradient, {}, 'gray');
+    f1 = fopen(outFile, 'r'); b1 = fread(f1, Inf, 'uint8'); fclose(f1);
+    f2 = fopen(outGray, 'r'); b2 = fread(f2, Inf, 'uint8'); fclose(f2);
+    assertFalse(isequal(b1, b2));
+    delete_if_exists(outFile);
+    delete_if_exists(outGray);
+
     %% Minimal arguments: defaults
     quadriga_lib.write_png(outFile, gradient);
     assertTrue(exist(outFile, 'file') == 2);
     delete_if_exists(outFile);
 
     %% Error: infinite limits (NaN selects the data minimum / maximum)
-    f = @() quadriga_lib.write_png(outFile, gradient, 'jet', NaN, Inf);
+    f = @() quadriga_lib.write_png(outFile, gradient, {}, 'jet', NaN, Inf);
     assertExceptionThrown(f, 'quadriga_lib:CPPerror');
     assertFalse(exist(outFile, 'file') == 2);
 

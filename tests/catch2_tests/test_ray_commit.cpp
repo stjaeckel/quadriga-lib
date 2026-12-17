@@ -31,12 +31,13 @@
 //  - The point source sits at the coordinate origin; rays are launched from a launch sphere of
 //    radius r0 = 0.1 m, matching what ray_init produces.
 //  - Cubes are the 2x2x2 Blender-style cube, so a cube centred at (5,0,0) has faces at x = 4 and 6.
-//  - Material columns are the obj_file_read names {a,b,c,d,att,attB,alpha,alphaB,fRef}.
+//  - Material columns are the obj_read names {a,b,c,d,att,attB,alpha,alphaB,fRef}.
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "quadriga_lib.hpp"
+#include "qd_helpers_site.hpp"
 #include "qd_helpers_shared.hpp"
 
 #include <algorithm>
@@ -550,7 +551,7 @@ TEST_CASE("ray_commit - in-medium loss on the final leg")
 
     // Exact oracle: the leg from the ray origin to the receiver, at the reference frequency
     const float seg = 5.0f - R0;
-    const float expect = quadriga_lib::medium_gain(S.mtl_prop, 1u, seg, FRQ);
+    const float expect = qd_medium_gain(S.mtl_prop, 1u, seg, FRQ);
     REQUIRE(expect < 0.99f); // the material must actually be lossy
     REQUIRE(expect > 1e-3f); // and not so lossy that the gain gate does the dropping
 }
@@ -589,7 +590,7 @@ TEST_CASE("ray_commit - every frequency slot is updated")
     {
         const float *src = C.paths[0].polmat(f);
         const float *dst = out[0].polmat(f);
-        const float g = quadriga_lib::medium_gain(S.mtl_prop, 1u, seg, C.freq(f));
+        const float g = qd_medium_gain(S.mtl_prop, 1u, seg, C.freq(f));
         const float amp = std::sqrt(g);
 
         CHECK(std::abs(dst[0] - amp * src[0]) < 1e-4f);

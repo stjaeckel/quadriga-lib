@@ -107,9 +107,9 @@ Known undefined behaviour is also skipped while fuzzing: the runner turns its en
 | Target | Input | Calls |
 | :----- | :---- | :---- |
 | `fz_qdant` | QDANT file | `qdant_read` (all entries, a single ID with layout, a list with a duplicate, an ID not in the file) |
-| `fz_obj` | OBJ file | `obj_file_read` with all outputs |
-| `fz_mtl` | MTL file | `obj_file_read` of a fixed OBJ file that uses the fuzzed MTL file |
-| `fz_material_csv` | Material table (CSV) | `obj_file_read` of a fixed OBJ file with the fuzzed table, lenient and strict; `medium_gain`, `interface_gain`, `refractive_index` of each material it reads, EM and scalar mode; the CSV unit `qd_csv.hpp` with all option combinations (cells as text, number, list and matrix; write and read back) |
+| `fz_obj` | OBJ file | `obj_read` with all outputs |
+| `fz_mtl` | MTL file | `obj_read` of a fixed OBJ file that uses the fuzzed MTL file |
+| `fz_material_csv` | Material table (CSV) | `obj_read` of a fixed OBJ file with the fuzzed table, lenient and strict; `qd_medium_gain` and `qd_refractive_index` of each material it reads, EM and scalar mode; the CSV unit `qd_csv.hpp` with all option combinations (cells as text, number, list and matrix; write and read back) |
 | `fz_layout_csv` | Layout files (CSV) | `layout_csv_read` with the input as the Tx file, as the Rx file and as both, alone and with a valid file of the other side, without and with a given frequency list; a layout that reads must be valid; `layout_csv_write` (compact and with every cell) and a second read must give the same layout within the digits of the files (all members that the files hold, in single precision; antenna cells as the writer rewrites them, with numbers that have more digits than single precision holds written in single precision, and each node's antenna by its description, so that descriptions the writer makes equal may become one antenna); `sample_track` on every node; `drop_terminals` into the cells of the Tx side must give a valid layout with the number of UTs asked for |
 | `fz_conf` | Scenario parameter file | `conf_file_read` with all outputs, with and without the value checks |
 | `fz_qrt` | QRT file | `qrt_file_parse`, `qrt_read_cache_init`, `qrt_file_read` for several origins and CIR lists (single CIRs, past the end, two CIRs with a cache, all CIRs of small files) in both directions, `qrt_file_read_raw` |
@@ -125,7 +125,7 @@ Known undefined behaviour is also skipped while fuzzing: the runner turns its en
 | `fz_mesh_tools` | Triangle mesh | `point_inside_mesh`, `mesh_check`, `subdivide_triangles`, the `triangle_mesh_*` functions, the mesh generators |
 | `fz_point_cloud` | Points | The `point_cloud_*` functions |
 | `fz_spreads` | Delays, angles, powers | `acdf`, `calc_delay_spread`, `calc_angular_spread`, `calc_k_factor`, `calc_xpr` |
-| `fz_path_tools` | Path coordinates | `coord2path`, `combine_irs_coord`, `path_to_tube`, `generate_diffraction_paths` (EM and scalar mode) |
+| `fz_path_tools` | Path coordinates | `coord2path`, `combine_irs_coord`, `path_to_tube` |
 | `fz_ray_engine` | Mesh, materials, rays | `calc_diffraction_gain` (all options and outputs, EM and scalar mode), `ray_mesh_interact` (all interaction types and outputs, with and without beams), face indices from `ray_triangle_intersect` or fuzzed |
 | `fz_ray_pipeline` | Mesh, materials, ray-tracing options | `ray_init`, then a few iterations of `ray_triangle_intersect`, `ray_subdivide_flag`, `ray_commit` and `ray_progress` (`float`, EM and scalar mode) |
 | `fz_gbsm` | Shipped 3GPP conf files, positions, frequencies | The stochastic chain: `conf_file_read`, `scenpar_validate`, `gbsm_init` and `gbsm_draw` (all sets), `path_loss`, `lsp_generate`, `los_probability`, `o2i_loss`, `ssf_clusters`, `ssf_rays`, `ssf_scatterers`, `ssf_paths`, `gbsm_channel`, `screen_loss`; valid inputs in most runs, changed scenario keys and wrong sizes in the others (`double`) |
@@ -151,7 +151,7 @@ void fuzz_seeds(const fz::seeds &s)
 void fuzz_one(const uint8_t *data, size_t size)
 {
     std::string fn = fz::write_file("in.obj", data, size);
-    fz::clean([&] { arma::mat mesh; quadriga_lib::obj_file_read<double>(fn, &mesh); });
+    fz::clean([&] { arma::mat mesh; quadriga_lib::obj_read<double>(fn, &mesh); });
 }
 ```
 

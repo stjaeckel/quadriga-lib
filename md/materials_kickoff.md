@@ -48,7 +48,7 @@ the whole pipeline, with the engine as its methods core).
   format of `tools/data_formats_md/format_materials.md`.
   - Every row is asserted by a test that reads the CSV, so the table and its tests cannot drift.
   - At the end the table replaces the preliminary rows of page 11.4.
-  - The built-in EM table of `obj_file_read` is not touched.
+  - The built-in EM table of `obj_read` is not touched.
 - **Material scope:** one or more rows per acceptance class (the ten classes of notes 8.4 and the resonant family of
   notes 9.3), plus the materials of the listening room.
 - **Phases:**
@@ -175,7 +175,7 @@ the whole pipeline, with the engine as its methods core).
   - `tools/acoustic/band_probe.cpp` has no `attB` column, and every fitted row uses one;
   - page section 9 says `irr_glass` follows TR 38.901, though only its `att` does;
   - if the meaning of `coiQ` changes, the page's 11.1, 11.2 and 11.4 are re-measured;
-  - the fixes manager has open documentation points on the material reader (`obj_file_read`) that do not block step 3.
+  - the fixes manager has open documentation points on the material reader (`obj_read`) that do not block step 3.
 - The research handoff uses the old rule labels (A13, A14, A15, A19, P7, M6) and maps them to notes and page
   sections in its section 0. Use them only while working; public documents and commit messages name the rule in
   words.

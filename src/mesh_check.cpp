@@ -517,17 +517,17 @@ Find overlaps, stacked sheets, and open or inside-out objects in a triangular me
 std::vector<mesh_finding> quadriga_lib::mesh_check(
     const arma::Mat<dtype> &mesh,
     const arma::uvec &obj_ind,
-    const arma::uvec &mtl_ind = arma::uvec(),
+    const arma::uvec &mtl_ind = {},
     const std::unordered_map<std::string, std::vector<dtype>> &mtl_prop = {},
     double tolerance = 0.0005);
 ```
 
 ## Inputs:
 - **`mesh`** — Triangular mesh; each row `{x1,y1,z1,x2,y2,z2,x3,y3,z3}`; finite values up to 1e12 m; `[n_mesh, 9]`
-- **`obj_ind`** — Object ID of each triangle; any values, e.g. the `obj_ind` output of [[obj_file_read]]; `[n_mesh]`
+- **`obj_ind`** — Object ID of each triangle; any values, e.g. the `obj_ind` output of [[obj_read]]; `[n_mesh]`
 - **`mtl_ind`** *(optional)* — 1-based material index of each triangle, 0 = no material, e.g. `csv_ind` of
-  [[obj_file_read]]; given together with `mtl_prop`; `[n_mesh]`
-- **`mtl_prop`** *(optional)* — Material properties, e.g. `csv_prop` of [[obj_file_read]]; only `thk` is used, which
+  [[obj_read]]; given together with `mtl_prop`; `[n_mesh]`
+- **`mtl_prop`** *(optional)* — Material properties, e.g. `csv_prop` of [[obj_read]]; only `thk` is used, which
   must be finite and not negative
 - **`tolerance`** *(optional)* — Diameter of the smallest shared ball that counts as an overlap; > 0; in [m]
 
@@ -545,7 +545,7 @@ std::vector<mesh_finding> quadriga_lib::mesh_check(
 ## Notes:
 - Only solids are tested for overlaps: a sheet that crosses a solid, or two crossing sheets, is not reported. An object
   with sheet and other faces is a solid, so a loose sheet in it makes it open. The default material table of
-  [[obj_file_read]] has no `thk` column; sheets need a material file with thicknesses.
+  [[obj_read]] has no `thk` column; sheets need a material file with thicknesses.
 - Each pair of objects gives at most one overlap, also when it overlaps in several places. `size` can be much too small,
   so the order of the overlaps is only a rough guide. It is not the distance by which an object must be moved. Fix the
   problems and run the check again.
@@ -563,7 +563,7 @@ std::vector<mesh_finding> quadriga_lib::mesh_check(
   digits in a file, large objects with T-junctions can still be reported as open. Coordinates near the origin help.
 
 ## See also:
-- [[obj_file_read]] (reads the mesh, the object IDs and the materials from a file)
+- [[obj_read]] (reads the mesh, the object IDs and the materials from a file)
 - [[point_inside_mesh]] (tests whether points are inside an object)
 MD!*/
 

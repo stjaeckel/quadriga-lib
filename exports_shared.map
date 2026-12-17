@@ -31,6 +31,8 @@
         _Z17qd_arrayant_check*;                 # qd_arrayant_check<double>(quadriga_lib::arrayant<double> const&): test_arrayant_is_valid_internal
         _Z30qd_arrayant_vec_is_valid_quick*;    # qd_arrayant_vec_is_valid_quick<double>(std::vector<...> const&): test_arrayant_is_valid_internal
         _ZN7lodepng6decode*;                    # lodepng::decode(...): test_write_png
+        _Z14qd_medium_gain*;                    # qd_medium_gain<dtype>(...): test_acoustic_*, test_wave_*, test_ray_commit, fz_material_csv
+        _Z19qd_refractive_index*;               # qd_refractive_index<dtype>(...): test_wave_mesh_interact, fz_material_csv
 
         # User programs: the random number generator of Armadillo 10.4 to 12.6.1 (src/quadriga_lib.cpp), defined only
         # with these Armadillo versions; arma::mt19937_64_instance with its thread_local init and wrapper functions

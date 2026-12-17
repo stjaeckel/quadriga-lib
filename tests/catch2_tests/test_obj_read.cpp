@@ -2,7 +2,7 @@
 // Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
-// obj_file_read on hand-written OBJ, MTL and CSV files (fixture: the 2x2x2 cube, 12 faces): geometry outputs with
+// obj_read on hand-written OBJ, MTL and CSV files (fixture: the 2x2x2 cube, 12 faces): geometry outputs with
 // 0-based face and object indices, materials resolved against the built-in or a custom CSV table (csv_ind 1-based,
 // 0 = no material; absent columns default to a = 1, fRef = 1, others 0), Blender name suffixes, strict mode, line
 // endings, relative and invalid face indices, malformed vertex lines, and aliasing outputs.
@@ -91,7 +91,7 @@ TEST_CASE("Test OBJ File Read - Simple test")
 {
     REQUIRE(my_fancy_cube("cube.obj"));
 
-    auto n_faces = quadriga_lib::obj_file_read<double>("cube.obj");
+    auto n_faces = quadriga_lib::obj_read<double>("cube.obj");
     CHECK(n_faces == 12ULL);
 
     arma::mat mesh, vert_list;
@@ -101,9 +101,9 @@ TEST_CASE("Test OBJ File Read - Simple test")
     std::unordered_map<std::string, std::vector<double>> csv_prop;
 
     // Read file (geometry + .mtl side + csv side from the default table)
-    quadriga_lib::obj_file_read<double>("cube.obj", &mesh, &vert_list, &face_ind, &obj_ind, &obj_names,
-                                        &mtl_ind, &mtl_names, nullptr,
-                                        "", &csv_ind, &csv_names, &csv_prop);
+    quadriga_lib::obj_read<double>("cube.obj", "", {}, &mesh, &vert_list, &face_ind,
+                                   &obj_ind, &obj_names, &mtl_ind,
+                                   &mtl_names, nullptr, &csv_ind, &csv_names, &csv_prop);
 
     arma::mat vert_list_correct = {
         {1.0, 1.0, 1.0},
@@ -183,9 +183,9 @@ TEST_CASE("Test OBJ File Read - Default-table materials")
 
     // Single material from the built-in table
     REQUIRE(my_fancy_cube("cube.obj", "air"));
-    quadriga_lib::obj_file_read<double>("cube.obj", nullptr, nullptr, nullptr, nullptr, nullptr,
-                                        nullptr, &mtl_names, nullptr,
-                                        "", &csv_ind, &csv_names, &csv_prop);
+    quadriga_lib::obj_read<double>("cube.obj", "", {}, nullptr, nullptr, nullptr,
+                                   nullptr, nullptr, nullptr,
+                                   &mtl_names, nullptr, &csv_ind, &csv_names, &csv_prop);
 
     // .mtl side records the raw usemtl name
     CHECK(mtl_names.size() == 1);
@@ -196,9 +196,9 @@ TEST_CASE("Test OBJ File Read - Default-table materials")
 
     // Two distinct materials, first four faces vs. the rest
     REQUIRE(my_fancy_cube("cube.obj", "itu_concrete", "itu_wood"));
-    quadriga_lib::obj_file_read<double>("cube.obj", nullptr, nullptr, nullptr, nullptr, nullptr,
-                                        nullptr, &mtl_names, nullptr,
-                                        "", &csv_ind, &csv_names, &csv_prop);
+    quadriga_lib::obj_read<double>("cube.obj", "", {}, nullptr, nullptr, nullptr,
+                                   nullptr, nullptr, nullptr,
+                                   &mtl_names, nullptr, &csv_ind, &csv_names, &csv_prop);
 
     CHECK(mtl_names.size() == 2);
     CHECK(mtl_names[0] == "itu_concrete");
@@ -211,9 +211,9 @@ TEST_CASE("Test OBJ File Read - Default-table materials")
     // Blender duplicate suffix ".NNN" is stripped for the csv lookup,
     // but the raw name is preserved in mtl_names (for the .mtl/bsdf match)
     REQUIRE(my_fancy_cube("cube.obj", "itu_brick.001", "itu_metal.shiny.001"));
-    quadriga_lib::obj_file_read<double>("cube.obj", nullptr, nullptr, nullptr, nullptr, nullptr,
-                                        nullptr, &mtl_names, nullptr,
-                                        "", &csv_ind, &csv_names, &csv_prop);
+    quadriga_lib::obj_read<double>("cube.obj", "", {}, nullptr, nullptr, nullptr,
+                                   nullptr, nullptr, nullptr,
+                                   &mtl_names, nullptr, &csv_ind, &csv_names, &csv_prop);
 
     CHECK(mtl_names[0] == "itu_brick.001");
     CHECK(mtl_names[1] == "itu_metal.shiny.001"); // everything after the first dot is stripped
@@ -232,21 +232,21 @@ TEST_CASE("Test OBJ File Read - Unknown materials and strict flag")
 
     // Material not in the table, non-strict -> index 0 (no material)
     REQUIRE(my_fancy_cube("cube.obj", "not_a_real_material"));
-    quadriga_lib::obj_file_read<double>("cube.obj", nullptr, nullptr, nullptr, nullptr, nullptr,
-                                        nullptr, &mtl_names, nullptr,
-                                        "", &csv_ind, &csv_names, &csv_prop, {});
+    quadriga_lib::obj_read<double>("cube.obj", "", {}, nullptr, nullptr, nullptr,
+                                   nullptr, nullptr, nullptr,
+                                   &mtl_names, nullptr, &csv_ind, &csv_names, &csv_prop);
 
     CHECK(mtl_names[0] == "not_a_real_material"); // raw name still recorded on the .mtl side
     CHECK(csv_ind(0) == 0U);                      // unmatched, non-strict -> 0 (no material)
 
     // Same scene, strict -> throws because the material is absent from the table
     REQUIRE(my_fancy_cube("cube.obj", "not_a_real_material"));
-    CHECK_THROWS_AS(quadriga_lib::obj_file_read<double>("cube.obj", nullptr, nullptr, nullptr, nullptr, nullptr,
-                                                        nullptr, &mtl_names, nullptr,
-                                                        "", &csv_ind, &csv_names, &csv_prop, "strictmtl"),
+    CHECK_THROWS_AS(quadriga_lib::obj_read<double>("cube.obj", "", "strictmtl", nullptr, nullptr, nullptr,
+                                                   nullptr, nullptr, nullptr,
+                                                   &mtl_names, nullptr, &csv_ind, &csv_names, &csv_prop),
                     std::runtime_error);
-    CHECK_THROWS_WITH(quadriga_lib::obj_file_read<double>("cube.obj", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
-                                                          nullptr, nullptr, "", nullptr, nullptr, nullptr, "bogus"),
+    CHECK_THROWS_WITH(quadriga_lib::obj_read<double>("cube.obj", "", "bogus", nullptr, nullptr, nullptr, nullptr,
+                                                     nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr),
                       "Input 'flags' has the unknown flag 'bogus'; allowed: 'strictmtl'.");
 
     std::remove("cube.obj");
@@ -259,9 +259,9 @@ TEST_CASE("Test OBJ File Read - Table-only (empty fn_obj)")
     std::unordered_map<std::string, std::vector<double>> csv_prop;
 
     // Empty fn_obj + empty fn_csv -> full built-in default table, no geometry
-    arma::uword n = quadriga_lib::obj_file_read<double>("", nullptr, nullptr, nullptr, nullptr, nullptr,
-                                                        nullptr, nullptr, nullptr,
-                                                        "", &csv_ind, &csv_names, &csv_prop);
+    arma::uword n = quadriga_lib::obj_read<double>("", "", {}, nullptr, nullptr, nullptr,
+                                                   nullptr, nullptr, nullptr,
+                                                   nullptr, nullptr, &csv_ind, &csv_names, &csv_prop);
     CHECK(n == 0ULL);
     CHECK(csv_ind.is_empty());   // no faces
     CHECK(csv_names.size() > 1); // full table
@@ -279,10 +279,10 @@ TEST_CASE("Test OBJ File Read - Built-in table equals data/materials_rf.csv")
 {
     std::vector<std::string> names_builtin, names_file;
     std::unordered_map<std::string, std::vector<double>> prop_builtin, prop_file;
-    quadriga_lib::obj_file_read<double>("", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
-                                        "", nullptr, &names_builtin, &prop_builtin);
-    quadriga_lib::obj_file_read<double>("", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
-                                        "data/materials_rf.csv", nullptr, &names_file, &prop_file);
+    quadriga_lib::obj_read<double>("", "", {}, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                   nullptr, nullptr, nullptr, &names_builtin, &prop_builtin);
+    quadriga_lib::obj_read<double>("", "data/materials_rf.csv", {}, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                   nullptr, nullptr, nullptr, &names_file, &prop_file);
     CHECK(names_builtin == names_file);
     REQUIRE(prop_builtin.size() == prop_file.size());
     for (const auto &kv : prop_builtin)
@@ -314,9 +314,9 @@ TEST_CASE("Test OBJ File Read - Custom material CSV")
 
         REQUIRE(my_fancy_cube("cube.obj", "custom_material_1", "custom_material_2"));
 
-        quadriga_lib::obj_file_read<double>("cube.obj", nullptr, nullptr, nullptr, nullptr, nullptr,
-                                            nullptr, &mtl_names, nullptr,
-                                            "custom_materials.csv", &csv_ind, &csv_names, &csv_prop);
+        quadriga_lib::obj_read<double>("cube.obj", "custom_materials.csv", {}, nullptr, nullptr, nullptr,
+                                       nullptr, nullptr, nullptr,
+                                       &mtl_names, nullptr, &csv_ind, &csv_names, &csv_prop);
 
         CHECK(em_row_matches(csv_prop, csv_ind(0) - 1, {2.5, 0.0, 0.001, 0.5, 5.0, 0.0, 0.0, 0.0, 1.0}));
         CHECK(mtl_names[0] == "custom_material_1");
@@ -343,9 +343,9 @@ TEST_CASE("Test OBJ File Read - Custom material CSV")
 
         REQUIRE(my_fancy_cube("cube.obj", "custom_material_1", "custom_material_2"));
 
-        quadriga_lib::obj_file_read<double>("cube.obj", nullptr, nullptr, nullptr, nullptr, nullptr,
-                                            nullptr, &mtl_names, nullptr,
-                                            "custom_materials.csv", &csv_ind, &csv_names, &csv_prop);
+        quadriga_lib::obj_read<double>("cube.obj", "custom_materials.csv", {}, nullptr, nullptr, nullptr,
+                                       nullptr, nullptr, nullptr,
+                                       &mtl_names, nullptr, &csv_ind, &csv_names, &csv_prop);
 
         CHECK(em_row_matches(csv_prop, csv_ind(0) - 1, {2.5, 0.0, 0.001, 0.5, 5.0, 0.0, 0.0, 0.0, 1.0}));
         CHECK(em_row_matches(csv_prop, csv_ind(4) - 1, {4.0, -0.1, 0.05, 1.2, 10.0, 0.0, 0.0, 0.0, 1.0}));
@@ -365,9 +365,9 @@ TEST_CASE("Test OBJ File Read - Custom material CSV")
 
         REQUIRE(my_fancy_cube("cube.obj", "custom_material_1"));
 
-        CHECK_THROWS_AS(quadriga_lib::obj_file_read<double>("cube.obj", nullptr, nullptr, nullptr, nullptr, nullptr,
-                                                            nullptr, &mtl_names, nullptr,
-                                                            "custom_materials.csv", &csv_ind, &csv_names, &csv_prop),
+        CHECK_THROWS_AS(quadriga_lib::obj_read<double>("cube.obj", "custom_materials.csv", {}, nullptr, nullptr, nullptr,
+                                                       nullptr, nullptr, nullptr,
+                                                       &mtl_names, nullptr, &csv_ind, &csv_names, &csv_prop),
                         std::runtime_error);
 
         std::remove("cube.obj");
@@ -386,9 +386,9 @@ TEST_CASE("Test OBJ File Read - Custom material CSV")
 
         REQUIRE(my_fancy_cube("cube.obj", "custom_material_1"));
 
-        quadriga_lib::obj_file_read<double>("cube.obj", nullptr, nullptr, nullptr, nullptr, nullptr,
-                                            nullptr, &mtl_names, nullptr,
-                                            "custom_materials.csv", &csv_ind, &csv_names, &csv_prop);
+        quadriga_lib::obj_read<double>("cube.obj", "custom_materials.csv", {}, nullptr, nullptr, nullptr,
+                                       nullptr, nullptr, nullptr,
+                                       &mtl_names, nullptr, &csv_ind, &csv_names, &csv_prop);
 
         // Only 'a' is present in the map; b..alphaB default to 0, fRef defaults to 1
         CHECK(csv_prop.count("a") == 1);
@@ -411,9 +411,9 @@ TEST_CASE("Test OBJ File Read - Custom material CSV")
 
         REQUIRE(my_fancy_cube("cube.obj", "custom_material_1"));
 
-        CHECK_THROWS_AS(quadriga_lib::obj_file_read<double>("cube.obj", nullptr, nullptr, nullptr, nullptr, nullptr,
-                                                            nullptr, &mtl_names, nullptr,
-                                                            "custom_materials.csv", &csv_ind, &csv_names, &csv_prop),
+        CHECK_THROWS_AS(quadriga_lib::obj_read<double>("cube.obj", "custom_materials.csv", {}, nullptr, nullptr, nullptr,
+                                                       nullptr, nullptr, nullptr,
+                                                       &mtl_names, nullptr, &csv_ind, &csv_names, &csv_prop),
                         std::runtime_error);
 
         std::remove("cube.obj");
@@ -424,9 +424,9 @@ TEST_CASE("Test OBJ File Read - Custom material CSV")
     {
         REQUIRE(my_fancy_cube("cube.obj", "custom_material_1"));
 
-        CHECK_THROWS_AS(quadriga_lib::obj_file_read<double>("cube.obj", nullptr, nullptr, nullptr, nullptr, nullptr,
-                                                            nullptr, &mtl_names, nullptr,
-                                                            "nonexistent.csv", &csv_ind, &csv_names, &csv_prop),
+        CHECK_THROWS_AS(quadriga_lib::obj_read<double>("cube.obj", "nonexistent.csv", {}, nullptr, nullptr, nullptr,
+                                                       nullptr, nullptr, nullptr,
+                                                       &mtl_names, nullptr, &csv_ind, &csv_names, &csv_prop),
                         std::runtime_error);
 
         std::remove("cube.obj");
@@ -444,9 +444,9 @@ TEST_CASE("Test OBJ File Read - Custom material CSV")
 
         REQUIRE(my_fancy_cube("cube.obj", "lossy_wall"));
 
-        quadriga_lib::obj_file_read<double>("cube.obj", nullptr, nullptr, nullptr, nullptr, nullptr,
-                                            nullptr, &mtl_names, nullptr,
-                                            "custom_materials.csv", &csv_ind, &csv_names, &csv_prop);
+        quadriga_lib::obj_read<double>("cube.obj", "custom_materials.csv", {}, nullptr, nullptr, nullptr,
+                                       nullptr, nullptr, nullptr,
+                                       &mtl_names, nullptr, &csv_ind, &csv_names, &csv_prop);
 
         CHECK(em_row_matches(csv_prop, csv_ind(0) - 1, {4.5, 0.1, 0.02, 0.8, 3.0, 0.2, 0.5, 0.15, 2.4}));
 
@@ -467,9 +467,9 @@ TEST_CASE("Test OBJ File Read - Custom material CSV")
 
         REQUIRE(my_fancy_cube("cube.obj", "partial"));
 
-        quadriga_lib::obj_file_read<double>("cube.obj", nullptr, nullptr, nullptr, nullptr, nullptr,
-                                            nullptr, &mtl_names, nullptr,
-                                            "custom_materials.csv", &csv_ind, &csv_names, &csv_prop);
+        quadriga_lib::obj_read<double>("cube.obj", "custom_materials.csv", {}, nullptr, nullptr, nullptr,
+                                       nullptr, nullptr, nullptr,
+                                       &mtl_names, nullptr, &csv_ind, &csv_names, &csv_prop);
 
         CHECK(em_row_matches(csv_prop, csv_ind(0) - 1, {3.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 5.0}));
 
@@ -489,9 +489,9 @@ TEST_CASE("Test OBJ File Read - Custom material CSV")
 
         REQUIRE(my_fancy_cube("cube.obj", "sparse"));
 
-        quadriga_lib::obj_file_read<double>("cube.obj", nullptr, nullptr, nullptr, nullptr, nullptr,
-                                            nullptr, &mtl_names, nullptr,
-                                            "custom_materials.csv", &csv_ind, &csv_names, &csv_prop);
+        quadriga_lib::obj_read<double>("cube.obj", "custom_materials.csv", {}, nullptr, nullptr, nullptr,
+                                       nullptr, nullptr, nullptr,
+                                       &mtl_names, nullptr, &csv_ind, &csv_names, &csv_prop);
 
         // Empty cells are 0; fRef cell is empty here so it parses as 0 (cell present but blank)
         CHECK(em_row_matches(csv_prop, csv_ind(0) - 1, {2.0, 0.0, 0.005, 0.0, 1.5, 0.0, 0.0, 0.0, 0.0}));
@@ -515,11 +515,11 @@ static inline arma::uword read_obj_combo(const std::string &fn, int k)
     arma::uvec obj, mtl, csv;
     std::vector<std::string> on, mn, cn;
     bool all = (k == 11);
-    return quadriga_lib::obj_file_read<double>(fn, (all || k == 1) ? &mesh : nullptr, (all || k == 2) ? &vert : nullptr,
-                                               (all || k == 3) ? &face : nullptr, (all || k == 4) ? &obj : nullptr,
-                                               (all || k == 5) ? &on : nullptr, (all || k == 6) ? &mtl : nullptr,
-                                               (all || k == 7) ? &mn : nullptr, (all || k == 8) ? &bsdf : nullptr, "",
-                                               (all || k == 9) ? &csv : nullptr, (all || k == 10) ? &cn : nullptr);
+    return quadriga_lib::obj_read<double>(fn, "", {},
+                                          (all || k == 1) ? &mesh : nullptr, (all || k == 2) ? &vert : nullptr,
+                                          (all || k == 3) ? &face : nullptr, (all || k == 4) ? &obj : nullptr,
+                                          (all || k == 5) ? &on : nullptr, (all || k == 6) ? &mtl : nullptr, (all || k == 7) ? &mn : nullptr,
+                                          (all || k == 8) ? &bsdf : nullptr, (all || k == 9) ? &csv : nullptr, (all || k == 10) ? &cn : nullptr);
 }
 
 TEST_CASE("Test OBJ File Read - CRLF line endings in the OBJ / MTL / CSV files")
@@ -534,8 +534,8 @@ TEST_CASE("Test OBJ File Read - CRLF line endings in the OBJ / MTL / CSV files")
     arma::uvec obj, mtl, csv;
     std::vector<std::string> on, mn, cn;
     std::unordered_map<std::string, std::vector<double>> prop;
-    arma::uword n = quadriga_lib::obj_file_read<double>("crlf.obj", &mesh, nullptr, &face, &obj, &on, &mtl, &mn, &bsdf,
-                                                        "crlf.csv", &csv, &cn, &prop, "strictmtl");
+    arma::uword n = quadriga_lib::obj_read<double>("crlf.obj", "crlf.csv", "strictmtl", &mesh, nullptr, &face, &obj, &on, &mtl,
+                                                   &mn, &bsdf, &csv, &cn, &prop);
     CHECK(n == 2);
     CHECK(on == std::vector<std::string>{"a", "b"});
     CHECK(mn == std::vector<std::string>{"red", "blue"});
@@ -563,7 +563,7 @@ TEST_CASE("Test OBJ File Read - Indented .mtl statements")
 
     arma::mat bsdf;
     std::vector<std::string> mn;
-    quadriga_lib::obj_file_read<double>("indent.obj", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &mn, &bsdf);
+    quadriga_lib::obj_read<double>("indent.obj", "", {}, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &mn, &bsdf);
     CHECK(mn == std::vector<std::string>{"red", "blue"});
     REQUIRE(bsdf.n_rows == 2);
     CHECK(arma::approx_equal(bsdf.row(0).cols(0, 3), arma::rowvec({1.0, 0.0, 0.0, 0.5}), "absdiff", 1e-12));
@@ -580,7 +580,7 @@ TEST_CASE("Test OBJ File Read - A colour with one value is grey")
     write_text_file("grey.mtl", "newmtl grey\nKd 0.5\nKe 0.25\n");
 
     arma::mat bsdf;
-    quadriga_lib::obj_file_read<double>("grey.obj", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &bsdf);
+    quadriga_lib::obj_read<double>("grey.obj", "", {}, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &bsdf);
     REQUIRE(bsdf.n_rows == 1);
     CHECK(arma::approx_equal(bsdf.row(0).cols(0, 2), arma::rowvec({0.5, 0.5, 0.5}), "absdiff", 0.0));
     CHECK(arma::approx_equal(bsdf.row(0).cols(8, 10), arma::rowvec({0.25, 0.25, 0.25}), "absdiff", 0.0));
@@ -599,8 +599,8 @@ TEST_CASE("Test OBJ File Read - CSV cells must be one finite number")
         std::string msg;
         try
         {
-            quadriga_lib::obj_file_read<double>("", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
-                                                "cells.csv", nullptr, &cn, &prop);
+            quadriga_lib::obj_read<double>("", "cells.csv", {}, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                           nullptr, nullptr, nullptr, &cn, &prop);
         }
         catch (const std::runtime_error &e)
         {
@@ -613,8 +613,8 @@ TEST_CASE("Test OBJ File Read - CSV cells must be one finite number")
                                                     {"-0.5", -0.5}, {"", 0.0}})
     {
         write_text_file("cells.csv", "name,a\nred," + ok.first + "\n");
-        quadriga_lib::obj_file_read<double>("", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
-                                            "cells.csv", nullptr, &cn, &prop);
+        quadriga_lib::obj_read<double>("", "cells.csv", {}, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                       nullptr, nullptr, nullptr, &cn, &prop);
         INFO("cell '" << ok.first << "'");
         REQUIRE(prop.count("a") == 1);
         CHECK(prop["a"] == std::vector<double>{ok.second});
@@ -634,7 +634,7 @@ TEST_CASE("Test OBJ File Read - Relative (negative) face indices")
 
     arma::mat mesh, vert;
     arma::umat face;
-    quadriga_lib::obj_file_read<double>("rel.obj", &mesh, &vert, &face);
+    quadriga_lib::obj_read<double>("rel.obj", "", {}, &mesh, &vert, &face);
     CHECK(arma::all(arma::vectorise(face) == arma::vectorise(F_expected)));
     REQUIRE(mesh.n_rows == 5);
     for (arma::uword f = 0; f < 5; ++f)
@@ -643,7 +643,7 @@ TEST_CASE("Test OBJ File Read - Relative (negative) face indices")
 
     // Only face_ind requested
     arma::umat face2;
-    quadriga_lib::obj_file_read<double>("rel.obj", nullptr, nullptr, &face2);
+    quadriga_lib::obj_read<double>("rel.obj", "", {}, nullptr, nullptr, &face2);
     CHECK(arma::all(arma::vectorise(face2) == arma::vectorise(F_expected)));
 
     std::remove("rel.obj");
@@ -682,8 +682,8 @@ TEST_CASE("Test OBJ File Read - 'usemtl (null)' marks faces without material")
     arma::uvec mtl, csv;
     std::vector<std::string> mn, cn;
     arma::mat bsdf;
-    quadriga_lib::obj_file_read<double>("nullmtl.obj", nullptr, nullptr, nullptr, nullptr, nullptr, &mtl, &mn, &bsdf, "",
-                                        &csv, &cn, nullptr, "strictmtl");
+    quadriga_lib::obj_read<double>("nullmtl.obj", "", "strictmtl", nullptr, nullptr, nullptr, nullptr, nullptr, &mtl, &mn,
+                                   &bsdf, &csv, &cn, nullptr);
     CHECK(arma::all(mtl == arma::uvec({0, 1, 0, 0, 2})));
     CHECK(mn == std::vector<std::string>{"itu_wood", "itu_glass"});
     CHECK(bsdf.n_rows == 0); // no .mtl file
@@ -696,22 +696,22 @@ TEST_CASE("Test OBJ File Read - 'usemtl (null)' marks faces without material")
     std::remove("nullmtl.obj");
 }
 
-TEST_CASE("obj_file_read - outputs that alias each other")
+TEST_CASE("obj_read - outputs that alias each other")
 {
     const std::string fn = "tests/data/test_scene.obj";
     arma::mat mesh, vert_list, bsdf;
     arma::umat face_ind;
     arma::uvec obj_ind, mtl_ind;
     std::vector<std::string> obj_names, mtl_names;
-    CHECK_NOTHROW(quadriga_lib::obj_file_read<double>(fn, &mesh, &vert_list, &face_ind, &obj_ind, &obj_names, &mtl_ind, &mtl_names, &bsdf));
+    CHECK_NOTHROW(quadriga_lib::obj_read<double>(fn, "", {}, &mesh, &vert_list, &face_ind, &obj_ind, &obj_names, &mtl_ind, &mtl_names, &bsdf));
 
-    CHECK_THROWS_AS(quadriga_lib::obj_file_read<double>(fn, &mesh, &mesh), std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::obj_file_read<double>(fn, &mesh, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &mesh), std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::obj_file_read<double>(fn, nullptr, nullptr, nullptr, &obj_ind, nullptr, &obj_ind), std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::obj_file_read<double>(fn, nullptr, nullptr, &face_ind, &obj_ind, &obj_names, &mtl_ind, &obj_names), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::obj_read<double>(fn, "", {}, &mesh, &mesh), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::obj_read<double>(fn, "", {}, &mesh, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &mesh), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::obj_read<double>(fn, "", {}, nullptr, nullptr, nullptr, &obj_ind, nullptr, &obj_ind), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::obj_read<double>(fn, "", {}, nullptr, nullptr, &face_ind, &obj_ind, &obj_names, &mtl_ind, &obj_names), std::invalid_argument);
 
     arma::uvec view(face_ind.memptr(), 1, false, true);
-    CHECK_THROWS_AS(quadriga_lib::obj_file_read<double>(fn, nullptr, nullptr, &face_ind, &view), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::obj_read<double>(fn, "", {}, nullptr, nullptr, &face_ind, &view), std::invalid_argument);
 }
 
 TEST_CASE("Test OBJ File Read - Malformed vertex lines")
@@ -726,7 +726,7 @@ TEST_CASE("Test OBJ File Read - Malformed vertex lines")
         arma::mat mesh;
         try
         {
-            quadriga_lib::obj_file_read<double>(fn, any_output ? &mesh : nullptr);
+            quadriga_lib::obj_read<double>(fn, "", {}, any_output ? &mesh : nullptr);
         }
         catch (const std::runtime_error &e)
         {
@@ -752,7 +752,7 @@ TEST_CASE("Test OBJ File Read - Malformed vertex lines")
         f << "v\t1 0 0\n v 0\t2.5 0 1\n\tv 0 0 1 0.5 0.5 0.5\n  f\t1 2 3\n";
     }
     arma::mat mesh;
-    REQUIRE(quadriga_lib::obj_file_read<double>(fn, &mesh) == 1);
+    REQUIRE(quadriga_lib::obj_read<double>(fn, "", {}, &mesh) == 1);
     CHECK(arma::approx_equal(mesh, arma::mat({{1.0, 0.0, 0.0, 0.0, 2.5, 0.0, 0.0, 0.0, 1.0}}), "absdiff", 0.0));
     std::remove(fn.c_str());
 }
@@ -769,7 +769,7 @@ TEST_CASE("Test OBJ File Read - A file with vertices but no faces")
     arma::umat face_ind;
     arma::uvec obj_ind;
     std::vector<std::string> obj_names;
-    CHECK(quadriga_lib::obj_file_read<double>(fn, &mesh, &vert_list, &face_ind, &obj_ind, &obj_names) == 0);
+    CHECK(quadriga_lib::obj_read<double>(fn, "", {}, &mesh, &vert_list, &face_ind, &obj_ind, &obj_names) == 0);
     CHECK(arma::approx_equal(vert_list, arma::mat({{1.0, 2.0, 3.0}, {4.0, 5.0, 6.5}}), "absdiff", 0.0));
     CHECK((mesh.n_rows == 0 && mesh.n_cols == 9));
     CHECK((face_ind.n_rows == 0 && face_ind.n_cols == 3));

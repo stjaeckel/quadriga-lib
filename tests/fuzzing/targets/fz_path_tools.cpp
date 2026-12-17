@@ -2,8 +2,8 @@
 // Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
-// Path geometry: coord2path (both directions, all outputs), combine_irs_coord (reversed segments, path subsets),
-// path_to_tube (radius, edge count, turns) and generate_diffraction_paths (all levels of detail, EM and scalar mode)
+// Path geometry: coord2path (both directions, all outputs), combine_irs_coord (reversed segments, path subsets)
+// and path_to_tube (radius, edge count, turns)
 
 #include "fuzz_target.hpp"
 #include "../../catch2_tests/qd_test_flags.hpp"
@@ -78,9 +78,9 @@ static void run(fz::input &in)
         const bool reverse = in.ConsumeBool();
         fz::clean([&]
                   { quadriga_lib::coord2path<T>({p[0], p[1], p[2]}, {p[3], p[4], p[5]}, n_interact, interact_coord,
-                                                (mask & 1) ? &path_length : nullptr, (mask & 2) ? &fbs_pos : nullptr,
-                                                (mask & 4) ? &lbs_pos : nullptr, (mask & 8) ? &path_angles : nullptr,
-                                                (mask & 16) ? &path_coord : nullptr, qdt_flags({{"reverse", reverse}})); });
+                                                qdt_flags({{"reverse", reverse}}), (mask & 1) ? &path_length : nullptr,
+                                                (mask & 2) ? &fbs_pos : nullptr, (mask & 4) ? &lbs_pos : nullptr,
+                                                (mask & 8) ? &path_angles : nullptr, (mask & 16) ? &path_coord : nullptr); });
     }
 
     // IRS segments
@@ -106,18 +106,7 @@ static void run(fz::input &in)
         arma::umat faces;
         const T radius = in.ConsumeBool() ? T(0.1) : in.value<T>();
         const arma::uword n_edges = in.size(16);
-        fz::clean([&] { quadriga_lib::path_to_tube<T>(path_coord, vert, faces, radius, n_edges); });
-    }
-
-    // Diffraction ellipsoids
-    {
-        const arma::uword n_pos = in.size(16);
-        arma::Mat<T> orig = geo<T>(in, n_pos, near(in, 3)), dest = geo<T>(in, near(in, n_pos), near(in, 3));
-        const T frequency = in.ConsumeBool() ? T(3.5e9) : in.value<T>();
-        const int lod = in.ConsumeIntegralInRange<int>(-1, 8);
-        const bool scalar_mode = in.ConsumeBool();
-        arma::Cube<T> ray_x, ray_y(in.size(2), in.size(2), in.size(2)), ray_z, weight;
-        fz::clean([&] { quadriga_lib::generate_diffraction_paths<T>(orig, dest, frequency, lod, ray_x, ray_y, ray_z, weight, qdt_flags({{"scalar", scalar_mode}})); });
+        fz::clean([&] { quadriga_lib::path_to_tube<T>(path_coord, radius, n_edges, &vert, &faces); });
     }
 }
 

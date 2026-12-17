@@ -12,13 +12,10 @@ SECTION!*/
 
 /*!MD
 # TRIANGLE_MESH_AABB
-Calculate the axis-aligned bounding box (AABB) of a triangle mesh and its sub-meshes
+Calculate the axis-aligned bounding boxes of the sub-meshes of a mesh
 
-- Computes the AABB for each sub-mesh; used to accelerate ray tracing by cheaply excluding
-  non-intersecting geometry
-- Each triangle row: `{x1, y1, z1, x2, y2, z2, x3, y3, z3}`
-- Output columns: `{x_min, x_max, y_min, y_max, z_min, z_max}`
-- If `vec_size > 1`, output rows are padded to the next multiple of `vec_size`
+- Each box is one row [x_min, x_max, y_min, y_max, z_min, z_max] in [m]. The row count can be padded to a multiple
+  of `vec_size` for the AVX2 and CUDA kernels.
 
 ## Usage:
 ```
@@ -26,16 +23,16 @@ aabb = quadriga_lib.triangle_mesh_aabb( mesh, sub_mesh_ind, vec_size );
 ```
 
 ## Inputs:
-- **`mesh`** — Triangle mesh vertices in global Cartesian coordinates; further columns are ignored; `[n_triangles, 9]`
-- **`sub_mesh_ind`** — 1-based start indices of sub-meshes in `mesh`; use [[triangle_mesh_segmentation]] to generate;
-  `[n_sub]` or empty; default: `[]` (returns AABB of the entire mesh)
-- **`vec_size`** — Alignment size for SIMD/CUDA padding (e.g., 8 for AVX2); default: 1
+- **`mesh`** — Triangle mesh; further columns are ignored; `[n_mesh, 9]`
+- **`sub_mesh_ind`** — First row of each sub-mesh, 1-based (from [[triangle_mesh_segmentation]]); `[n_sub]`;
+  default: `[]`, the whole mesh is one box
+- **`vec_size`** — Rows are padded to a multiple of this (e.g. 8 for AVX2, 32 for CUDA); default: 1, no padding
 
-## Output:
-- **`aabb`** — Axis-aligned bounding boxes, one row per sub-mesh; `[n_sub_aligned, 6]`
+## Outputs:
+- **`aabb`** — Bounding boxes; `[n_sub, 6]` before padding
 
 ## See also:
-- [[triangle_mesh_segmentation]] (for calculating sub-meshes)
+- [[ray_triangle_intersect]] (takes the boxes as `aabb`)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])

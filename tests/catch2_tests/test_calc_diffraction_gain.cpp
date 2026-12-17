@@ -4,7 +4,7 @@
 
 // Tests of calc_diffraction_gain: the path coordinates per lod, the material transitions along the paths (Fresnel loss,
 // penetration and in-medium loss, thin-slab resonance, refraction path length, material stacks, index 0 = no material),
-// the xprmat Jones matrices, apply_fspl and apply_phase, the verbose print, input validation and aliasing. Scalar-mode
+// the xprmat Jones matrices, apply_fspl and apply_phase, the "verbose" print, input validation and aliasing. Scalar-mode
 // units are in test_calc_diffraction_gain_scalar_units.cpp.
 // Oracles typed in this file: an ITU-R P.2040 transition gain, Fresnel and Airy closed forms, ISO 9613-1 air absorption.
 // Geometry: mostly the library cube with faces at x = -1 and 1 m; materials as {a,b,c,d,att,attB,alpha,alphaB,fRef} rows.
@@ -91,7 +91,7 @@ static inline double calc_transition_gain(int interaction_type,       // (0) Ref
 // Convert a per-face material matrix [n_face, 9] with columns
 // {a,b,c,d,att,attB,alpha,alphaB,fRef} into the (mtl_ind, mtl_prop-map) pair.
 // Identical rows are deduplicated and mtl_ind is 1-based (0 = no material), so the
-// result matches what obj_file_read emits and calc_diffraction_gain takes.
+// result matches what obj_read emits and calc_diffraction_gain takes.
 static inline void mtl_matrix_to_map(const arma::mat &M,
                                      arma::uvec &mtl_ind,
                                      std::unordered_map<std::string, std::vector<double>> &mtl_prop)
@@ -164,7 +164,7 @@ TEST_CASE("Calc Diffraction Gain")
     // Entire path outside
     orig = {{-10.0, 0.0, 0.5}};
     dest = {{-5.0, 0.0, 0.5}};
-    quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, 1.0e9, 1, &gain, nullptr, &coord, 0);
+    quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, 1.0e9, 1, {}, &gain, nullptr, &coord);
 
     tv = {1.0};
     CHECK(arma::approx_equal(gain, tv, "absdiff", 1e-13));
@@ -173,19 +173,19 @@ TEST_CASE("Calc Diffraction Gain")
     tc.slice(0) = {{-8.75, -6.25}, {0.0, 0.0}, {0.5, 0.5}};
     CHECK(arma::approx_equal(coord, tc, "absdiff", 1e-13));
 
-    quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, 1.0e9, 2, &gain, nullptr, &coord);
+    quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, 1.0e9, 2, {}, &gain, nullptr, &coord);
     CHECK(arma::approx_equal(gain, tv, "absdiff", 1e-13));
     CHECK(arma::approx_equal(coord, tc, "absdiff", 1e-13));
 
     tc.set_size(3, 3, 1);
     tc.slice(0) = {{-10.0 + 5.0 * 0.1464, -7.5, -10.0 + 5.0 * 0.8536}, {0.0, 0.0, 0.0}, {0.5, 0.5, 0.5}};
-    quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, 1.0e9, 3, &gain, nullptr, &coord);
+    quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, 1.0e9, 3, {}, &gain, nullptr, &coord);
     CHECK(arma::approx_equal(gain, tv, "absdiff", 1e-13));
     CHECK(arma::approx_equal(coord, tc, "absdiff", 1e-13));
 
     tc.set_size(3, 4, 1);
     tc.slice(0) = {{-10.0 + 5.0 * 0.0955, -10.0 + 5.0 * 0.3455, -10.0 + 5.0 * 0.6545, -10.0 + 5.0 * 0.9045}, {0.0, 0.0, 0.0, 0.0}, {0.5, 0.5, 0.5, 0.5}};
-    quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, 1.0e9, 4, &gain, nullptr, &coord);
+    quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, 1.0e9, 4, {}, &gain, nullptr, &coord);
     CHECK(arma::approx_equal(gain, tv, "absdiff", 1e-13));
     CHECK(arma::approx_equal(coord, tc, "absdiff", 1e-13));
 
@@ -198,19 +198,19 @@ TEST_CASE("Calc Diffraction Gain")
     tv = {total_gain};
     orig = {{-10.0, 0.0, 0.5}};
     dest = {{0.5, 0.0, 0.5}};
-    quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, 10.0e9, 0, &gain, nullptr, &coord);
+    quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, 10.0e9, 0, {}, &gain, nullptr, &coord);
     CHECK(arma::approx_equal(gain, tv, "absdiff", 1e-7));
 
-    quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, 10.0e9, 5, &gain, nullptr, &coord);
+    quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, 10.0e9, 5, {}, &gain, nullptr, &coord);
     CHECK(arma::approx_equal(gain, tv, "absdiff", 1e-7));
 
-    quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, 10.0e9, 6, &gain, nullptr, &coord);
+    quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, 10.0e9, 6, {}, &gain, nullptr, &coord);
     CHECK(arma::approx_equal(gain, tv, "absdiff", 1e-7));
 
     // 2 segments, (1) outside to inside, (2) inside
     orig = {{-1.5, 0.0, 0.5}};
     dest = {{0.5, 0.0, 0.5}};
-    quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, 10.0e9, 5, &gain, nullptr, &coord);
+    quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, 10.0e9, 5, {}, &gain, nullptr, &coord);
     CHECK(arma::approx_equal(gain, tv, "absdiff", 1e-7));
 }
 
@@ -231,7 +231,7 @@ TEST_CASE("Calc Diffraction Gain - Alpha in-medium absorption")
     arma::mat dest = {{0.5, 0.0, 0.5}};
 
     arma::vec gain;
-    quadriga_lib::calc_diffraction_gain(orig, dest, cube, mtl_ind, mtl_map, 10.0e9, 0, &gain);
+    quadriga_lib::calc_diffraction_gain(orig, dest, cube, mtl_ind, mtl_map, 10.0e9, 0, {}, &gain);
 
     // 1.5 m * 4 dB/m = 6 dB  ->  gain = 10^-0.6
     arma::vec tv = {std::pow(10.0, -0.1 * 4.0 * 1.5)};
@@ -254,7 +254,7 @@ TEST_CASE("Calc Diffraction Gain - Penetration loss frequency scaling")
     arma::mat dest = {{0.5, 0.0, 0.5}};
 
     arma::vec gain;
-    quadriga_lib::calc_diffraction_gain(orig, dest, cube, mtl_ind, mtl_map, 10.0e9, 0, &gain);
+    quadriga_lib::calc_diffraction_gain(orig, dest, cube, mtl_ind, mtl_map, 10.0e9, 0, {}, &gain);
 
     arma::vec tv = {std::pow(10.0, -1.5)}; // 10^-1.5
     CHECK(arma::approx_equal(gain, tv, "absdiff", 1e-10));
@@ -281,8 +281,8 @@ TEST_CASE("Calc Diffraction Gain - fRef parameterization equivalence")
     arma::mat dest = {{0.5, 0.0, 0.5}};
 
     arma::vec gain_A, gain_B;
-    quadriga_lib::calc_diffraction_gain(orig, dest, cube, mtl_ind_A, mtl_map_A, 10.0e9, 3, &gain_A);
-    quadriga_lib::calc_diffraction_gain(orig, dest, cube, mtl_ind_B, mtl_map_B, 10.0e9, 3, &gain_B);
+    quadriga_lib::calc_diffraction_gain(orig, dest, cube, mtl_ind_A, mtl_map_A, 10.0e9, 3, {}, &gain_A);
+    quadriga_lib::calc_diffraction_gain(orig, dest, cube, mtl_ind_B, mtl_map_B, 10.0e9, 3, {}, &gain_B);
 
     CHECK(arma::approx_equal(gain_A, gain_B, "absdiff", 1e-12));
 }
@@ -309,17 +309,17 @@ TEST_CASE("Calc Diffraction Gain - Scalar mode")
     arma::mat orig = {{-10.0, 0.0, 0.5}};
     arma::mat dest = {{0.5, 0.0, 0.5}};
     quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, 10.0e9, 0,
-                                                &g_em_n, nullptr, nullptr, 0, {}, 0, 0, {});
+                                                {}, &g_em_n, nullptr, nullptr, 0.0, {}, 0, 0);
     quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, 1.0e4, 0,
-                                                &g_sc_n, nullptr, nullptr, 0, {}, 0, 0, "scalar");
+                                                "scalar", &g_sc_n, nullptr, nullptr, 0.0, {}, 0, 0);
 
     // Oblique incidence (~39 deg off normal at the west wall): dest still INSIDE -> single crossing
     orig = {{-10.0, -8.0, 0.5}};
     dest = {{0.5, 0.5, 0.5}};
     quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, 10.0e9, 0,
-                                                &g_em_o, nullptr, nullptr, 0, {}, 0, 0, {});
+                                                {}, &g_em_o, nullptr, nullptr, 0.0, {}, 0, 0);
     quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, 1.0e4, 0,
-                                                &g_sc_o, nullptr, nullptr, 0, {}, 0, 0, "scalar");
+                                                "scalar", &g_sc_o, nullptr, nullptr, 0.0, {}, 0, 0);
 
     // Scalar transmission conserves energy on light->dense: gain = att_lin*(1 - |R_TE(theta)|^2),
     // angle-dependent, and equal to EM at normal incidence (TE == TM there).
@@ -367,7 +367,7 @@ TEST_CASE("Calc Diffraction Gain - xprmat identity on clear path")
     // EM mode: xprmat is [8,1], identity
     arma::vec gain;
     arma::mat xpr;
-    quadriga_lib::calc_diffraction_gain(orig, dest, cube, mtl_ind, mtl_map, 10.0e9, 0, &gain, &xpr);
+    quadriga_lib::calc_diffraction_gain(orig, dest, cube, mtl_ind, mtl_map, 10.0e9, 0, {}, &gain, &xpr);
 
     CHECK(xpr.n_rows == 8);
     CHECK(xpr.n_cols == 1);
@@ -384,7 +384,7 @@ TEST_CASE("Calc Diffraction Gain - xprmat identity on clear path")
     arma::vec gain_s;
     arma::mat xpr_s;
     quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, 1.0e4, 0,
-                                                &gain_s, &xpr_s, nullptr, 0, {}, 0, 0, "scalar");
+                                                "scalar", &gain_s, &xpr_s, nullptr, 0.0, {}, 0, 0);
     CHECK(xpr_s.n_rows == 2);
     CHECK(xpr_s.n_cols == 1);
     CHECK(std::abs(gain_s(0) - 1.0) < 1e-12);
@@ -410,7 +410,7 @@ TEST_CASE("Calc Diffraction Gain - xprmat normal incidence carries no depolariza
 
     arma::vec gain;
     arma::mat xpr;
-    quadriga_lib::calc_diffraction_gain(orig, dest, cube, mtl_ind, mtl_map, 10.0e9, 0, &gain, &xpr);
+    quadriga_lib::calc_diffraction_gain(orig, dest, cube, mtl_ind, mtl_map, 10.0e9, 0, {}, &gain, &xpr);
 
     // Fresnel power transmission at normal incidence
     double R0 = (1.0 - std::sqrt(2.0)) / (1.0 + std::sqrt(2.0));
@@ -454,7 +454,7 @@ TEST_CASE("Calc Diffraction Gain - xprmat oblique depolarization")
 
     arma::vec gain;
     arma::mat xpr;
-    quadriga_lib::calc_diffraction_gain(orig, dest, cube, mtl_ind, mtl_map, 10.0e9, 0, &gain, &xpr);
+    quadriga_lib::calc_diffraction_gain(orig, dest, cube, mtl_ind, mtl_map, 10.0e9, 0, {}, &gain, &xpr);
 
     // Incidence angle from the horizontal ray direction against the x-normal wall
     double dx = 10.5, dy = 8.5;
@@ -521,7 +521,7 @@ TEST_CASE("Calc Diffraction Gain - Fabry-Perot thin-slab resolution")
         arma::mat dest = {{10.0, 0.0, 0.0}}; // through both faces, normal incidence
         arma::vec gain;
         quadriga_lib::calc_diffraction_gain<double>(orig, dest, slab, mtl_ind, mtl_map, f, 0,
-                                                    &gain, nullptr, nullptr, 0, {}, 0, 0, {}, threshold);
+                                                    {}, &gain, nullptr, nullptr, threshold, {}, 0, 0);
         return gain(0);
     };
 
@@ -570,7 +570,7 @@ TEST_CASE("Calc Diffraction Gain - Refraction in-medium path length")
     {
         arma::vec gain;
         quadriga_lib::calc_diffraction_gain<double>(orig, dest, slab, mtl_ind, mtl_map, f, 0,
-                                                    &gain, nullptr, nullptr, 0, {}, 0, 0, "scalar", 1.0);
+                                                    "scalar", &gain, nullptr, nullptr, 1.0, {}, 0, 0);
         return gain(0);
     };
 
@@ -626,7 +626,7 @@ TEST_CASE("Calc Diffraction Gain - Multi-material stack")
 
     arma::vec gain;
     quadriga_lib::calc_diffraction_gain<double>(orig, dest, mesh, mtl_ind, mtl_map, f, 0,
-                                                &gain, nullptr, nullptr, 0, {}, 0, 0, {}, 1.0);
+                                                {}, &gain, nullptr, nullptr, 1.0, {}, 0, 0);
 
     // Product of interface transmissions (normal incidence, TE == TM)
     double Ra = std::pow((1.0 - n1) / (1.0 + n1), 2.0); // air -> mat1
@@ -656,7 +656,7 @@ TEST_CASE("Calc Diffraction Gain - Zero material index is transparent")
     arma::mat dest = {{10.0, 0.0, 0.5}}; // straight through both walls
 
     arma::vec gain_zero;
-    quadriga_lib::calc_diffraction_gain(orig, dest, cube, mtl_ind_zero, mtl_map, 10.0e9, 0, &gain_zero);
+    quadriga_lib::calc_diffraction_gain(orig, dest, cube, mtl_ind_zero, mtl_map, 10.0e9, 0, {}, &gain_zero);
     CHECK(std::abs(gain_zero(0) - 1.0) < 1e-13);
 
     // Same geometry, real material (att = 6 dB per crossing, eps_r = 1 so no Fresnel)
@@ -667,7 +667,7 @@ TEST_CASE("Calc Diffraction Gain - Zero material index is transparent")
     mtl_matrix_to_map(lossy, mtl_ind_l, mtl_map_l);
 
     arma::vec gain_lossy;
-    quadriga_lib::calc_diffraction_gain(orig, dest, cube, mtl_ind_l, mtl_map_l, 10.0e9, 0, &gain_lossy);
+    quadriga_lib::calc_diffraction_gain(orig, dest, cube, mtl_ind_l, mtl_map_l, 10.0e9, 0, {}, &gain_lossy);
     CHECK(gain_lossy(0) < 0.5); // two crossings of 6 dB -> clearly attenuated
 }
 
@@ -685,15 +685,14 @@ static void check_non_finite_positions()
         INFO("value " << v << ", " << sizeof(T) << "-byte type");
         arma::Mat<T> o = orig, d = dest, m = mesh;
         o(0, 1) = v, d(0, 2) = v, m(5, 7) = v; // a coordinate of the third vertex
-        CHECK_THROWS_AS(quadriga_lib::calc_diffraction_gain<T>(o, dest, mesh, mtl_ind, mtl_map, 10.0e9, 0, &gain), std::invalid_argument);
-        CHECK_THROWS_AS(quadriga_lib::calc_diffraction_gain<T>(orig, d, mesh, mtl_ind, mtl_map, 10.0e9, 0, &gain), std::invalid_argument);
-        CHECK_THROWS_AS(quadriga_lib::calc_diffraction_gain<T>(orig, dest, m, mtl_ind, mtl_map, 10.0e9, 0, &gain), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::calc_diffraction_gain<T>(o, dest, mesh, mtl_ind, mtl_map, 10.0e9, 0, {}, &gain), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::calc_diffraction_gain<T>(orig, d, mesh, mtl_ind, mtl_map, 10.0e9, 0, {}, &gain), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::calc_diffraction_gain<T>(orig, dest, m, mtl_ind, mtl_map, 10.0e9, 0, {}, &gain), std::invalid_argument);
     }
 }
 
 // Input validation. Each malformed argument must raise std::invalid_argument. Ordering follows
-// the guards in the implementation; lod is validated downstream in generate_diffraction_paths
-// and is not exercised here.
+// the guards in the implementation; the range of lod is tested with the shape of coord below.
 TEST_CASE("Calc Diffraction Gain - Input validation")
 {
     arma::mat cube = quadriga_lib::cube<double>({}, {}, {0.0, 0.0, 0.001});
@@ -708,49 +707,49 @@ TEST_CASE("Calc Diffraction Gain - Input validation")
 
     // orig without 3 columns
     arma::mat bad_orig = {{-10.0, 0.0}};
-    CHECK_THROWS_AS(quadriga_lib::calc_diffraction_gain(bad_orig, dest, cube, mtl_ind, mtl_map, 10.0e9, 0, &gain), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::calc_diffraction_gain(bad_orig, dest, cube, mtl_ind, mtl_map, 10.0e9, 0, {}, &gain), std::invalid_argument);
 
     // dest without 3 columns
     arma::mat bad_dest = {{0.5, 0.0}};
-    CHECK_THROWS_AS(quadriga_lib::calc_diffraction_gain(orig, bad_dest, cube, mtl_ind, mtl_map, 10.0e9, 0, &gain), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::calc_diffraction_gain(orig, bad_dest, cube, mtl_ind, mtl_map, 10.0e9, 0, {}, &gain), std::invalid_argument);
 
     // mesh without 9 columns
     arma::mat bad_mesh(5, 8, arma::fill::zeros);
-    CHECK_THROWS_AS(quadriga_lib::calc_diffraction_gain(orig, dest, bad_mesh, mtl_ind, mtl_map, 10.0e9, 0, &gain), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::calc_diffraction_gain(orig, dest, bad_mesh, mtl_ind, mtl_map, 10.0e9, 0, {}, &gain), std::invalid_argument);
 
     // dest row count not matching orig
     arma::mat dest2 = {{0.5, 0.0, 0.5}, {0.6, 0.1, 0.5}};
-    CHECK_THROWS_AS(quadriga_lib::calc_diffraction_gain(orig, dest2, cube, mtl_ind, mtl_map, 10.0e9, 0, &gain), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::calc_diffraction_gain(orig, dest2, cube, mtl_ind, mtl_map, 10.0e9, 0, {}, &gain), std::invalid_argument);
 
     // mtl_ind length not matching face count
     arma::uvec mtl_ind_short = arma::ones<arma::uvec>(5);
-    CHECK_THROWS_AS(quadriga_lib::calc_diffraction_gain(orig, dest, cube, mtl_ind_short, mtl_map, 10.0e9, 0, &gain), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::calc_diffraction_gain(orig, dest, cube, mtl_ind_short, mtl_map, 10.0e9, 0, {}, &gain), std::invalid_argument);
 
-    // Non-positive or non-finite center frequency, here and in generate_diffraction_paths
-    arma::cube rx, ry, rz, w;
+    // Non-positive or non-finite center frequency, on the direct line and with arcs
     for (double f : {0.0, -1.0, arma::datum::nan, arma::datum::inf})
-    {
-        CHECK_THROWS_AS(quadriga_lib::calc_diffraction_gain(orig, dest, cube, mtl_ind, mtl_map, f, 0, &gain), std::invalid_argument);
-        CHECK_THROWS_AS(quadriga_lib::generate_diffraction_paths<double>(orig, dest, f, 1, rx, ry, rz, w), std::invalid_argument);
-    }
+        for (int lod : {0, 1})
+            CHECK_THROWS_WITH(quadriga_lib::calc_diffraction_gain(orig, dest, cube, mtl_ind, mtl_map, f, lod, {}, &gain),
+                              "Input 'center_freq' must be finite and > 0.");
 
     // Material index exceeding 16383, the 14-bit index of the state words
     arma::uvec mtl_ind_big = mtl_ind;
     mtl_ind_big(0) = 40000;
-    CHECK_THROWS_AS(quadriga_lib::calc_diffraction_gain(orig, dest, cube, mtl_ind_big, mtl_map, 10.0e9, 0, &gain), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::calc_diffraction_gain(orig, dest, cube, mtl_ind_big, mtl_map, 10.0e9, 0, {}, &gain), std::invalid_argument);
 
     // Unknown flags
-    CHECK_THROWS_WITH(quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, 10.0e9, 0, &gain, nullptr, nullptr, 0, {}, 0, 0, "bogus"),
-                      "Input 'flags' has the unknown flag 'bogus'; allowed: 'scalar', 'fspl', 'phase'.");
-    CHECK_THROWS_WITH(quadriga_lib::generate_diffraction_paths<double>(orig, dest, 10.0e9, 1, rx, ry, rz, w, "bogus"),
-                      "Input 'flags' has the unknown flag 'bogus'; allowed: 'scalar'.");
+    CHECK_THROWS_WITH(quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, 10.0e9, 0, "bogus", &gain, nullptr, nullptr, 0.0, {}, 0, 0),
+                      "Input 'flags' has the unknown flag 'bogus'; allowed: 'scalar', 'fspl', 'phase', 'verbose'.");
+    CHECK_THROWS_WITH(quadriga_lib::calc_diffraction_gain<double>(bad_orig, dest, cube, mtl_ind, mtl_map, 10.0e9, 0, {}, &gain),
+                      "Input 'tx_pos' must have 3 columns containing x,y,z coordinates.");
+    CHECK_THROWS_WITH(quadriga_lib::calc_diffraction_gain<double>(orig, dest2, cube, mtl_ind, mtl_map, 10.0e9, 1, {}, &gain),
+                      "Number of rows in 'tx_pos' and 'rx_pos' do not match.");
 
     // NaN or Inf in a position or a mesh vertex, double and float
     check_non_finite_positions<double>();
     check_non_finite_positions<float>();
 }
 
-// Runs a calc_diffraction_gain call with verbose = 1 and returns the largest number of traces of one segment, counted
+// Runs a calc_diffraction_gain call with the flag "verbose" and returns the largest number of traces of one segment, counted
 // from the "Seg. <iS>.<iT>" lines; 'error' receives the message of a std::runtime_error (empty if none)
 static int max_traces_per_segment(const std::function<void()> &call, std::string &error)
 {
@@ -801,7 +800,7 @@ TEST_CASE("Calc Diffraction Gain - Relaunch loop ends at an overflowing vertex")
             std::string error;
             int n_max = max_traces_per_segment([&]
                                                { quadriga_lib::calc_diffraction_gain<double>(orig, dest, mesh, mtl_ind, mtl_map, scalar_mode ? 1000.0 : 3.5e9, 2,
-                                                                                             &gain, nullptr, nullptr, 1, {}, use_kernel, 0, qdt_flags({{"scalar", scalar_mode}})); },
+                                                                                             qdt_flags({{"scalar", scalar_mode}, {"verbose", true}}), &gain, nullptr, nullptr, 0.0, {}, use_kernel, 0); },
                                                error);
             CHECK(n_max <= 4); // n_mesh + 2
             if (scalar_mode && use_kernel == 1)
@@ -826,7 +825,7 @@ TEST_CASE("Calc Diffraction Gain - Relaunch loop ends at a grazing float crossin
         arma::fvec gain;
         std::string error;
         int n_max = max_traces_per_segment([&]
-                                           { quadriga_lib::calc_diffraction_gain<float>(orig, dest, mesh, mtl_ind, mtl_map, 3.5e9, 0, &gain, nullptr, nullptr, 1); },
+                                           { quadriga_lib::calc_diffraction_gain<float>(orig, dest, mesh, mtl_ind, mtl_map, 3.5e9, 0, "verbose", &gain); },
                                            error);
         CHECK(n_max <= 14); // n_mesh + 2
     }
@@ -848,7 +847,7 @@ TEST_CASE("Calc Diffraction Gain - Relaunch loop allows one trace per face")
     std::string error;
     arma::vec gain;
     int n_max = max_traces_per_segment([&]
-                                       { quadriga_lib::calc_diffraction_gain<double>(orig, dest, mesh, mtl_ind, mtl_map, 3.5e9, 0, &gain, nullptr, nullptr, 1); },
+                                       { quadriga_lib::calc_diffraction_gain<double>(orig, dest, mesh, mtl_ind, mtl_map, 3.5e9, 0, "verbose", &gain); },
                                        error);
     CHECK(error.empty());
     CHECK(n_max >= 30);
@@ -857,7 +856,7 @@ TEST_CASE("Calc Diffraction Gain - Relaunch loop allows one trace per face")
 
     arma::fvec gain_f;
     n_max = max_traces_per_segment([&]
-                                   { quadriga_lib::calc_diffraction_gain<float>(orig_f, dest_f, mesh_f, mtl_ind, mtl_map_f, 3.5e9, 0, &gain_f, nullptr, nullptr, 1); },
+                                   { quadriga_lib::calc_diffraction_gain<float>(orig_f, dest_f, mesh_f, mtl_ind, mtl_map_f, 3.5e9, 0, "verbose", &gain_f); },
                                    error);
     CHECK(error.empty());
     CHECK(n_max >= 30);
@@ -888,7 +887,7 @@ TEST_CASE("Calc Diffraction Gain - Float instantiation")
     arma::fmat dest = {{0.5f, 0.0f, 0.5f}};
 
     arma::fvec gain;
-    quadriga_lib::calc_diffraction_gain<float>(orig, dest, cube, mtl_ind, mtl_map, 10.0e9f, 0, &gain);
+    quadriga_lib::calc_diffraction_gain<float>(orig, dest, cube, mtl_ind, mtl_map, 10.0e9f, 0, {}, &gain);
 
     CHECK(std::abs(gain(0) - std::pow(10.0f, -0.6f)) < 1e-5f);
 }
@@ -973,9 +972,9 @@ TEST_CASE("Calc Diffraction Gain - FSPL EM mode on clear path")
 
     arma::vec g_rel, g_abs;
     quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, freq, 0,
-                                                &g_rel, nullptr, nullptr, 0, {}, 0, 0, {});
+                                                {}, &g_rel, nullptr, nullptr, 0.0, {}, 0, 0);
     quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, freq, 0,
-                                                &g_abs, nullptr, nullptr, 0, {}, 0, 0, "fspl");
+                                                "fspl", &g_abs, nullptr, nullptr, 0.0, {}, 0, 0);
 
     CHECK(std::abs(g_rel(0) - 1.0) < 1e-13); // default: relative to FSPL
 
@@ -1007,9 +1006,9 @@ TEST_CASE("Calc Diffraction Gain - FSPL is separable from material loss")
     {
         arma::vec g_rel, g_abs;
         quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, freq, lod,
-                                                    &g_rel, nullptr, nullptr, 0, {}, 0, 0, {});
+                                                    {}, &g_rel, nullptr, nullptr, 0.0, {}, 0, 0);
         quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, freq, lod,
-                                                    &g_abs, nullptr, nullptr, 0, {}, 0, 0, "fspl");
+                                                    "fspl", &g_abs, nullptr, nullptr, 0.0, {}, 0, 0);
 
         CHECK(g_rel(0) > 0.0);
         CHECK(g_rel(0) < 1.0); // material loss is present
@@ -1035,7 +1034,7 @@ TEST_CASE("Calc Diffraction Gain - FSPL distance scaling and multi-position")
 
     arma::vec gain;
     quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, freq, 0,
-                                                &gain, nullptr, nullptr, 0, {}, 0, 0, "fspl");
+                                                "fspl", &gain, nullptr, nullptr, 0.0, {}, 0, 0);
 
     REQUIRE(gain.n_elem == 3);
     for (arma::uword i = 0; i < 3; ++i)
@@ -1065,7 +1064,7 @@ TEST_CASE("Calc Diffraction Gain - FSPL scalar mode with air absorption")
         arma::vec gain;
         quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map,
                                                     freq, 0,
-                                                    &gain, nullptr, nullptr, 0, {}, 0, 0, {"scalar", "fspl"});
+                                                    {"scalar", "fspl"}, &gain, nullptr, nullptr, 0.0, {}, 0, 0);
         CHECK(std::abs(gain(0) / ref_spreading_gain(freq, dist, true) - 1.0) < 1e-8);
     }
 
@@ -1073,7 +1072,7 @@ TEST_CASE("Calc Diffraction Gain - FSPL scalar mode with air absorption")
     arma::vec g_low;
     quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map,
                                                 1.0e3, 0,
-                                                &g_low, nullptr, nullptr, 0, {}, 0, 0, {"scalar", "fspl"});
+                                                {"scalar", "fspl"}, &g_low, nullptr, nullptr, 0.0, {}, 0, 0);
     CHECK(ref_iso9613_alpha(1.0e3) * dist < 0.1);                   // absorption stays minor
     CHECK(std::abs(g_low(0) / (1.0 / (dist * dist)) - 1.0) < 0.02); // within 2 % of 1/d^2
 
@@ -1081,7 +1080,7 @@ TEST_CASE("Calc Diffraction Gain - FSPL scalar mode with air absorption")
     arma::vec g_high;
     quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map,
                                                 20.0e3, 0,
-                                                &g_high, nullptr, nullptr, 0, {}, 0, 0, {"scalar", "fspl"});
+                                                {"scalar", "fspl"}, &g_high, nullptr, nullptr, 0.0, {}, 0, 0);
     CHECK(g_high(0) < g_low(0));
     // The ratio isolates the absorption difference; both endpoints carry their own alpha
     double extra_dB = -10.0 * std::log10(g_high(0) / g_low(0));
@@ -1091,7 +1090,7 @@ TEST_CASE("Calc Diffraction Gain - FSPL scalar mode with air absorption")
     // Scalar and EM disagree at the same frequency: EM carries the 32.45 + 20*log10(f_GHz) term
     arma::vec g_em;
     quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, 20.0e3, 0,
-                                                &g_em, nullptr, nullptr, 0, {}, 0, 0, "fspl");
+                                                "fspl", &g_em, nullptr, nullptr, 0.0, {}, 0, 0);
     CHECK(g_em(0) > g_high(0)); // 20 kHz EM has a huge wavelength -> far less spreading loss
 }
 
@@ -1112,7 +1111,7 @@ TEST_CASE("Calc Diffraction Gain - Propagation phase on clear path")
     arma::mat X;
     arma::vec gain;
     quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, freq, 0,
-                                                &gain, &X, nullptr, 0, {}, 0, 0, "phase");
+                                                "phase", &gain, &X, nullptr, 0.0, {}, 0, 0);
 
     REQUIRE(X.n_rows == 8);
     REQUIRE(X.n_cols == 1);
@@ -1133,7 +1132,7 @@ TEST_CASE("Calc Diffraction Gain - Propagation phase on clear path")
     arma::mat Xs;
     quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map,
                                                 1.0e3, 0,
-                                                nullptr, &Xs, nullptr, 0, {}, 0, 0, {"scalar", "phase"});
+                                                {"scalar", "phase"}, nullptr, &Xs, nullptr, 0.0, {}, 0, 0);
     REQUIRE(Xs.n_rows == 2);
     CHECK(std::abs(xpr_cx(Xs, 0, 0) - ref_prop_phase(1.0e3, dist, true)) < 1e-9);
 
@@ -1158,7 +1157,7 @@ TEST_CASE("Calc Diffraction Gain - Propagation phase wraps at one wavelength")
 
     arma::mat X;
     quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, freq, 0,
-                                                nullptr, &X, nullptr, 0, {}, 0, 0, "phase");
+                                                "phase", nullptr, &X, nullptr, 0.0, {}, 0, 0);
 
     REQUIRE(X.n_cols == 2);
     CHECK(std::abs(xpr_cx(X, 0, 0) - xpr_cx(X, 0, 1)) < 1e-9);
@@ -1167,7 +1166,7 @@ TEST_CASE("Calc Diffraction Gain - Propagation phase wraps at one wavelength")
     arma::mat dest_half = {{-30.0, 0.0, 0.5}, {-30.0 + 0.5 * lambda, 0.0, 0.5}};
     arma::mat Xh;
     quadriga_lib::calc_diffraction_gain<double>(orig, dest_half, cube, mtl_ind, mtl_map, freq, 0,
-                                                nullptr, &Xh, nullptr, 0, {}, 0, 0, "phase");
+                                                "phase", nullptr, &Xh, nullptr, 0.0, {}, 0, 0);
     CHECK(std::abs(xpr_cx(Xh, 0, 0) + xpr_cx(Xh, 0, 1)) < 1e-9);
 
     // Same acoustic check, using the speed of sound to form lambda
@@ -1176,7 +1175,7 @@ TEST_CASE("Calc Diffraction Gain - Propagation phase wraps at one wavelength")
     arma::mat Xa;
     quadriga_lib::calc_diffraction_gain<double>(orig, dest_ac, cube, mtl_ind, mtl_map,
                                                 f_ac, 0,
-                                                nullptr, &Xa, nullptr, 0, {}, 0, 0, {"scalar", "phase"});
+                                                {"scalar", "phase"}, nullptr, &Xa, nullptr, 0.0, {}, 0, 0);
     CHECK(std::abs(xpr_cx(Xa, 0, 0) - xpr_cx(Xa, 0, 1)) < 1e-9);
 }
 
@@ -1201,9 +1200,9 @@ TEST_CASE("Calc Diffraction Gain - Propagation phase composes with material phas
 
     arma::mat X0, X1;
     quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, freq, 0,
-                                                nullptr, &X0, nullptr, 0, {}, 0, 0, {});
+                                                {}, nullptr, &X0, nullptr, 0.0, {}, 0, 0);
     quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, freq, 0,
-                                                nullptr, &X1, nullptr, 0, {}, 0, 0, "phase");
+                                                "phase", nullptr, &X1, nullptr, 0.0, {}, 0, 0);
 
     std::complex<double> ph = ref_prop_phase(freq, dist, false);
     for (arma::uword base : {0u, 2u, 4u, 6u})
@@ -1239,13 +1238,13 @@ TEST_CASE("Calc Diffraction Gain - apply_fspl and apply_phase are independent")
     arma::vec g00, g10, g01, g11;
     arma::mat X00, X10, X01, X11;
     quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, freq, 2,
-                                                &g00, &X00, nullptr, 0, {}, 0, 0, {});
+                                                {}, &g00, &X00, nullptr, 0.0, {}, 0, 0);
     quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, freq, 2,
-                                                &g10, &X10, nullptr, 0, {}, 0, 0, "fspl");
+                                                "fspl", &g10, &X10, nullptr, 0.0, {}, 0, 0);
     quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, freq, 2,
-                                                &g01, &X01, nullptr, 0, {}, 0, 0, "phase");
+                                                "phase", &g01, &X01, nullptr, 0.0, {}, 0, 0);
     quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, freq, 2,
-                                                &g11, &X11, nullptr, 0, {}, 0, 0, {"fspl", "phase"});
+                                                {"fspl", "phase"}, &g11, &X11, nullptr, 0.0, {}, 0, 0);
 
     // apply_fspl leaves xprmat alone, apply_phase leaves gain alone
     CHECK(arma::approx_equal(X10, X00, "absdiff", 1e-14));
@@ -1279,7 +1278,7 @@ TEST_CASE("Calc Diffraction Gain - Co-located TX and RX is finite")
     arma::vec gain;
     arma::mat X;
     quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, 3.5e9, 0,
-                                                &gain, &X, nullptr, 0, {}, 0, 0, {"fspl", "phase"});
+                                                {"fspl", "phase"}, &gain, &X, nullptr, 0.0, {}, 0, 0);
 
     CHECK(std::isfinite(gain(0)));
     CHECK(X.col(0).is_finite());
@@ -1319,9 +1318,9 @@ TEST_CASE("Calc Diffraction Gain - Metal solid with a sheet glued to its exit fa
     for (double f : {3.75e9, 28.0e9})
     {
         arma::vec g0, g2, g2_metal;
-        quadriga_lib::calc_diffraction_gain<double>(orig, dest, mesh, ind, prop, f, 0, &g0);
-        quadriga_lib::calc_diffraction_gain<double>(orig, dest, mesh, ind, prop, f, 2, &g2);
-        quadriga_lib::calc_diffraction_gain<double>(orig, dest, metal, ind_metal, prop, f, 2, &g2_metal);
+        quadriga_lib::calc_diffraction_gain<double>(orig, dest, mesh, ind, prop, f, 0, {}, &g0);
+        quadriga_lib::calc_diffraction_gain<double>(orig, dest, mesh, ind, prop, f, 2, {}, &g2);
+        quadriga_lib::calc_diffraction_gain<double>(orig, dest, metal, ind_metal, prop, f, 2, {}, &g2_metal);
         for (arma::uword i = 0; i < 3; ++i)
         {
             INFO("f = " << f << " Hz, link " << i);
@@ -1360,7 +1359,7 @@ TEST_CASE("Calc Diffraction Gain - Float instantiation with FSPL and phase")
     arma::fvec gain;
     arma::fmat X;
     quadriga_lib::calc_diffraction_gain<float>(orig, dest, cube, mtl_ind, mtl_map, (float)freq, 0,
-                                               &gain, &X, nullptr, 0, {}, 0, 0, {"fspl", "phase"});
+                                               {"fspl", "phase"}, &gain, &X, nullptr, 0.0, {}, 0, 0);
 
     CHECK(std::abs(gain(0) / (float)ref_spreading_gain(freq, dist, false) - 1.0f) < 1e-4f);
 
@@ -1369,8 +1368,10 @@ TEST_CASE("Calc Diffraction Gain - Float instantiation with FSPL and phase")
     CHECK(std::abs((double)X(1, 0) - ph.imag()) < 1e-5);
     CHECK(std::abs(std::hypot((double)X(0, 0), (double)X(1, 0)) - 1.0) < 1e-6);
 }
-// Level of detail 0-7 (lod 7: 1 path, 10 segments); coord holds the n_seg-1 waypoints of the generated paths;
-// out-of-range lod and empty input give errors that name the input
+
+// Level of detail 0-7; coord holds the n_seg-1 inner points of the path. In free space the arcs are symmetric around the
+// direct line, so the points lie on it, at the fractions (1 - cos(pi k / n_seg)) / 2 of the distance (lod 1 to 6, rounded
+// to 4 digits in the library) or k / 10 (lod 7). Out-of-range lod and empty input give errors that name the input.
 TEST_CASE("Calc Diffraction Gain - lod range, coord shape and empty input")
 {
     arma::mat cube = quadriga_lib::cube<double>({}, {}, {0.0, 0.0, 0.001});
@@ -1390,26 +1391,28 @@ TEST_CASE("Calc Diffraction Gain - lod range, coord shape and empty input")
     for (int k = 0; k < 8; ++k)
     {
         INFO("lod " << lods[k]);
-        quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, 1.0e9, lods[k], &gain, &xprmat, &coord);
+        quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, 1.0e9, lods[k], {}, &gain, &xprmat, &coord);
         CHECK(coord.n_rows == 3);
         CHECK(coord.n_cols == n_wp[k]);
         CHECK(coord.n_slices == 2);
         CHECK(arma::approx_equal(gain, arma::vec({1.0, 1.0}), "absdiff", 1e-13)); // path outside the cube
 
-        if (lods[k] != 0) // coord matches the waypoints of generate_diffraction_paths
-        {
-            arma::cube rx, ry, rz, w;
-            quadriga_lib::generate_diffraction_paths<double>(orig, dest, 1.0e9, lods[k], rx, ry, rz, w);
-            CHECK(w.n_slices == n_wp[k] + 1);
-            CHECK(rx.n_slices == n_wp[k]);
-        }
+        REQUIRE(coord.n_elem == 6 * n_wp[k]);
+        for (arma::uword i = 0; i < 2; ++i)
+            for (arma::uword j = 0; j < n_wp[k]; ++j)
+            {
+                const arma::vec o = orig.row(i).t(), d = dest.row(i).t() - o, p = coord.slice(i).col(j) - o;
+                const double t = arma::dot(p, d) / arma::dot(d, d), s = double(j + 1) / double(n_wp[k] + 1);
+                CHECK(arma::norm(p - t * d) < 1e-12); // on the direct line
+                CHECK(std::abs(t - (lods[k] == 7 ? s : 0.5 - 0.5 * std::cos(arma::datum::pi * s))) < (lods[k] == 7 ? 1e-12 : 1e-4));
+            }
     }
 
     auto message = [&](const arma::mat &o, const arma::mat &d, int lod) -> std::string
     {
         try
         {
-            quadriga_lib::calc_diffraction_gain<double>(o, d, cube, mtl_ind, mtl_map, 1.0e9, lod, &gain, &xprmat, &coord);
+            quadriga_lib::calc_diffraction_gain<double>(o, d, cube, mtl_ind, mtl_map, 1.0e9, lod, {}, &gain, &xprmat, &coord);
         }
         catch (const std::invalid_argument &e)
         {
@@ -1419,78 +1422,10 @@ TEST_CASE("Calc Diffraction Gain - lod range, coord shape and empty input")
     };
     CHECK(message(orig, dest, -1) == "Input 'lod' must be 0-7.");
     CHECK(message(orig, dest, 8) == "Input 'lod' must be 0-7.");
-    CHECK(message(arma::mat(0, 3), arma::mat(0, 3), 2) == "Inputs 'orig' and 'dest' cannot be empty.");
-    CHECK(message(arma::mat(0, 3), arma::mat(0, 3), 0) == "Inputs 'orig' and 'dest' cannot be empty.");
-    CHECK_THROWS_AS(quadriga_lib::calc_diffraction_gain<double>(arma::mat(0, 3), arma::mat(0, 3), cube, mtl_ind, mtl_map, 1.0e9, 0, &gain),
+    CHECK(message(arma::mat(0, 3), arma::mat(0, 3), 2) == "Inputs 'tx_pos' and 'rx_pos' cannot be empty.");
+    CHECK(message(arma::mat(0, 3), arma::mat(0, 3), 0) == "Inputs 'tx_pos' and 'rx_pos' cannot be empty.");
+    CHECK_THROWS_AS(quadriga_lib::calc_diffraction_gain<double>(arma::mat(0, 3), arma::mat(0, 3), cube, mtl_ind, mtl_map, 1.0e9, 0, {}, &gain),
                     std::invalid_argument);
-}
-
-TEST_CASE("Calc Diffraction Gain - verbose debug output with one position")
-{
-    // verbose = 2 with one position prints one line per ray and interaction. Two cubes beside the direct path: the
-    // inner rays pass between them and leave the R-set first, so in the next iteration of a segment the R-set index
-    // of a ray differs from its G-set index, and the print must index the R-set matrices with the R-set index.
-    // Check: the print does not throw, and the destination printed for a ray is the same in every iteration of a
-    // segment (it is the waypoint of that segment). The summary lines "iG <i> segP(...)" at the end are skipped.
-    arma::uvec mtl_ind;
-    std::unordered_map<std::string, std::vector<double>> mtl_map;
-    arma::mat mtl_prop = repmat(arma::mat({{1.5, 0.0, 0.001, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0}}), 24, 1);
-    mtl_matrix_to_map(mtl_prop, mtl_ind, mtl_map);
-    arma::mat orig = {{-10.0, 0.0, 0.0}}, dest = {{10.0, 0.0, 0.0}};
-
-    for (double yoff : {0.6, 1.0})
-    {
-        INFO("yoff " << yoff);
-        arma::mat mesh = arma::join_cols(quadriga_lib::cube<double>({0.5}, {}, {0.0, yoff, 0.001}),
-                                         quadriga_lib::cube<double>({0.5}, {}, {0.0, -yoff, 0.001}));
-        arma::vec gain, gain_quiet;
-        quadriga_lib::calc_diffraction_gain<double>(orig, dest, mesh, mtl_ind, mtl_map, 0.3e9, 4, &gain_quiet);
-
-        std::ostringstream out;
-        std::streambuf *old_buf = std::cout.rdbuf(out.rdbuf());
-        bool threw = false;
-        try
-        {
-            quadriga_lib::calc_diffraction_gain<double>(orig, dest, mesh, mtl_ind, mtl_map, 0.3e9, 4, &gain, nullptr, nullptr, 2);
-        }
-        catch (...)
-        {
-            threw = true;
-        }
-        std::cout.rdbuf(old_buf);
-        REQUIRE(!threw);
-        CHECK(arma::approx_equal(gain, gain_quiet, "absdiff", 0.0)); // the print does not change the result
-
-        // Parse "Seg. <iS>.<iT>" and "iG <i>, ... D(<x>,<y>,<z>), ..." lines
-        std::map<std::pair<int, int>, std::string> dest_first; // (iS, iG) -> D(...) of iteration 0
-        std::istringstream lines(out.str());
-        std::string line;
-        int iS = -1, iT = -1, n_later = 0;
-        while (std::getline(lines, line))
-        {
-            size_t p = line.find("Seg. ");
-            if (p != std::string::npos)
-            {
-                REQUIRE(std::sscanf(line.c_str() + p, "Seg. %d.%d", &iS, &iT) == 2);
-                continue;
-            }
-            if (line.rfind("iG ", 0) != 0 || line.find(", nH ") == std::string::npos) // per-interaction lines only
-                continue;
-            int iG = std::atoi(line.c_str() + 3);
-            size_t d0 = line.find(", D("), d1 = line.find(')', d0);
-            REQUIRE(d0 != std::string::npos);
-            std::string d = line.substr(d0, d1 - d0);
-            if (iT == 0)
-                dest_first[{iS, iG}] = d;
-            else
-            {
-                ++n_later;
-                REQUIRE(dest_first.count({iS, iG}) == 1);
-                CHECK(dest_first[{iS, iG}] == d);
-            }
-        }
-        CHECK(n_later > 0); // the scene has a segment with a second iteration
-    }
 }
 
 TEST_CASE("calc_diffraction_gain - outputs that alias inputs")
@@ -1501,26 +1436,90 @@ TEST_CASE("calc_diffraction_gain - outputs that alias inputs")
     const arma::mat o0 = {{-10.0, 0.0, 0.5}}, d0 = {{10.0, 0.0, 0.5}};
     arma::mat orig = o0, dest = d0, xprmat;
     arma::vec gain;
-    CHECK_NOTHROW(quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, air, 1.0e9, 1, &gain, &xprmat));
+    CHECK_NOTHROW(quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, air, 1.0e9, 1, {}, &gain, &xprmat));
 
     // Writing xprmat into orig or dest would resize them before they are read
-    CHECK_THROWS_AS(quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, air, 1.0e9, 1, &gain, &orig), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, air, 1.0e9, 1, {}, &gain, &orig), std::invalid_argument);
     CHECK(arma::approx_equal(orig, o0, "absdiff", 0.0));
-    CHECK_THROWS_AS(quadriga_lib::calc_diffraction_gain<double>(o0, dest, cube, mtl_ind, air, 1.0e9, 1, &gain, &dest), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::calc_diffraction_gain<double>(o0, dest, cube, mtl_ind, air, 1.0e9, 1, {}, &gain, &dest), std::invalid_argument);
     CHECK(arma::approx_equal(dest, d0, "absdiff", 0.0));
 
     arma::mat o = o0;
     arma::vec view(o.memptr(), 1, false, true);
-    CHECK_THROWS_AS(quadriga_lib::calc_diffraction_gain<double>(o, d0, cube, mtl_ind, air, 1.0e9, 1, &view), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::calc_diffraction_gain<double>(o, d0, cube, mtl_ind, air, 1.0e9, 1, {}, &view), std::invalid_argument);
     arma::vec gain_on_xpr(xprmat.memptr(), 1, false, true);
-    CHECK_THROWS_AS(quadriga_lib::calc_diffraction_gain<double>(o0, d0, cube, mtl_ind, air, 1.0e9, 1, &gain_on_xpr, &xprmat), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::calc_diffraction_gain<double>(o0, d0, cube, mtl_ind, air, 1.0e9, 1, {}, &gain_on_xpr, &xprmat), std::invalid_argument);
 }
 
-TEST_CASE("generate_diffraction_paths - outputs that alias inputs")
+// One triangle around {x, 0, 0} with the normal 'n' (its front side), about 3 m wide
+static arma::rowvec tilted_face(double x, arma::vec n)
 {
-    arma::mat orig = {{0.0, 0.0, 0.0}}, dest = {{10.0, 0.0, 0.0}};
-    arma::cube x, y, z, w;
-    CHECK_NOTHROW(quadriga_lib::generate_diffraction_paths<double>(orig, dest, 1.0e9, 1, x, y, z, w));
-    CHECK_THROWS_AS(quadriga_lib::generate_diffraction_paths<double>(orig, dest, 1.0e9, 1, x, x, z, w), std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::generate_diffraction_paths<double>(orig, dest, 1.0e9, 1, x, y, z, z), std::invalid_argument);
+    const arma::vec u = arma::normalise(arma::cross(n, arma::vec({0.0, 0.0, 1.0}))), v = arma::normalise(arma::cross(n, u));
+    const arma::vec c = {x, 0.0, 0.0};
+    return arma::join_cols(c + 2.0 * u, c - u + 1.7 * v, c - u - 1.7 * v).t();
+}
+
+// Two sheets whose normals lie in different planes have Jones matrices M1 and M2 that do not commute. A wave that
+// passes sheet 1 and then sheet 2 leaves with M2 * M1, normalized to a largest column power of 1. M1 and M2 come from
+// calls with one sheet each, the product is formed here.
+TEST_CASE("Calc Diffraction Gain - polmat of two interactions is the second matrix times the first")
+{
+    const arma::mat sheet1 = tilted_face(-3.0, {1.0, 0.8, 0.5}), sheet2 = tilted_face(3.0, {1.0, -0.3, 1.1});
+    const arma::mat both = arma::join_cols(sheet1, sheet2);
+    const std::unordered_map<std::string, std::vector<double>> mtl = {{"a", {6.0}}, {"c", {0.05}}, {"fRef", {1.0}}, {"thk", {0.005}}};
+    const arma::mat tx = {{-10.0, 0.0, 0.0}}, rx = {{10.0, 0.0, 0.0}};
+
+    auto jones = [](const arma::mat &x, arma::uword i) // {VV, VH; HV, HH}
+    { return arma::cx_mat({{xpr_cx(x, 0, i), xpr_cx(x, 4, i)}, {xpr_cx(x, 2, i), xpr_cx(x, 6, i)}}); };
+    auto normalized = [](const arma::cx_mat &M)
+    { return arma::cx_mat(M / std::max(arma::norm(M.col(0)), arma::norm(M.col(1)))); };
+    auto max_diff = [](const arma::cx_mat &A, const arma::cx_mat &B)
+    { return arma::abs(A - B).max(); };
+
+    arma::mat x1, x2, x12;
+    quadriga_lib::calc_diffraction_gain<double>(tx, rx, sheet1, {1}, mtl, 10.0e9, 0, {}, nullptr, &x1);
+    quadriga_lib::calc_diffraction_gain<double>(tx, rx, sheet2, {1}, mtl, 10.0e9, 0, {}, nullptr, &x2);
+    quadriga_lib::calc_diffraction_gain<double>(tx, rx, both, {1, 1}, mtl, 10.0e9, 0, {}, nullptr, &x12);
+    const arma::cx_mat M1 = jones(x1, 0), M2 = jones(x2, 0), M12 = jones(x12, 0);
+
+    const arma::cx_mat expected = normalized(M2 * M1);
+    REQUIRE(max_diff(expected, normalized(M1 * M2)) > 0.01); // the order matters
+    CHECK(max_diff(M12, expected) < 1e-6);
+    for (const arma::cx_mat &M : {M1, M2, M12})
+        CHECK(std::abs(std::max(arma::norm(M.col(0)), arma::norm(M.col(1))) - 1.0) < 1e-12);
+
+    // Many links, every second one past both sheets: the updates run in parallel on scattered columns
+    const arma::uword n_pos = 6000;
+    arma::mat tx_n = arma::repmat(tx, n_pos, 1), rx_n = arma::repmat(rx, n_pos, 1), xn;
+    for (arma::uword i = 1; i < n_pos; i += 2)
+        tx_n(i, 1) = 100.0, rx_n(i, 1) = 100.0;
+    quadriga_lib::calc_diffraction_gain<double>(tx_n, rx_n, both, {1, 1}, mtl, 10.0e9, 0, {}, nullptr, &xn);
+    const arma::cx_mat unity(2, 2, arma::fill::eye);
+    double diff = 0.0;
+    for (arma::uword i = 0; i < n_pos; ++i)
+        diff = std::max(diff, max_diff(jones(xn, i), i % 2 ? unity : M12));
+    CHECK(diff < 1e-12);
+}
+
+// A face that absorbs everything leaves a Jones matrix whose powers underflow; polmat is then the identity
+template <typename T>
+static void check_degenerate_polmat(T att_dB)
+{
+    const arma::Mat<T> face = arma::conv_to<arma::Mat<T>>::from(tilted_face(0.0, {-1.0, 0.8, 0.5})); // front side towards Tx
+    const arma::Mat<T> tx = {{-10, 0, 0}}, rx = {{10, 0, 0}};
+    const std::unordered_map<std::string, std::vector<T>> mtl = {{"a", {T(2)}}, {"att", {att_dB}}};
+    arma::Col<T> gain;
+    arma::Mat<T> polmat;
+    quadriga_lib::calc_diffraction_gain<T>(tx, rx, face, {1}, mtl, 1.0e9, 0, {}, &gain, &polmat);
+    CHECK((double)gain(0) < 1e-30);
+    CHECK(arma::approx_equal(polmat, arma::Mat<T>({1, 0, 0, 0, 0, 0, 1, 0}).t(), "absdiff", T(0)));
+    quadriga_lib::calc_diffraction_gain<T>(tx, rx, face, {1}, mtl, 1.0e6, 0, "scalar", &gain, &polmat);
+    CHECK((double)gain(0) < 1e-30);
+    CHECK(arma::approx_equal(polmat, arma::Mat<T>({1, 0}).t(), "absdiff", T(0)));
+}
+
+TEST_CASE("Calc Diffraction Gain - polmat of a fully absorbed path is the identity")
+{
+    check_degenerate_polmat<double>(4000.0); // power 1e-400
+    check_degenerate_polmat<float>(400.0f);  // power 1e-40
 }

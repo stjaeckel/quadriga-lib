@@ -41,7 +41,7 @@ namespace
         return on;
     }
 
-    // Canonical column defaults, matching the flag "defaults" of obj_file_write
+    // Canonical column defaults, matching the flag "defaults" of obj_write
     double column_default(const std::string &col)
     {
         return (col == "a" || col == "e" || col == "fRef") ? 1.0 : 0.0;
@@ -60,9 +60,9 @@ namespace
         {
             std::vector<std::string> lib_names;
             MtlProp lib_prop;
-            quadriga_lib::obj_file_read<double>("", nullptr, nullptr, nullptr, nullptr, nullptr,
-                                                nullptr, nullptr, nullptr, "", nullptr,
-                                                &lib_names, &lib_prop);
+            quadriga_lib::obj_read<double>("", "", {}, nullptr, nullptr, nullptr,
+                                           nullptr, nullptr, nullptr, nullptr, nullptr,
+                                           nullptr, &lib_names, &lib_prop);
             for (const auto &kv : lib_prop)
                 prop[kv.first] = {};
         }
@@ -214,8 +214,8 @@ namespace
         Trace t;
         const double f_api = scalar_mode ? fc / qd_acoustic_freq_scale : fc; // fc is the material-model frequency
         quadriga_lib::calc_diffraction_gain<double>(orig, dest, mesh, mtl_ind, prop, f_api, lod,
-                                                    &t.gain, &t.xprmat, nullptr, 0, {},
-                                                    1, 0, qdt_flags({{"scalar", scalar_mode}}));
+                                                    qdt_flags({{"scalar", scalar_mode}}), &t.gain, &t.xprmat, nullptr, 0.0,
+                                                    {}, 1, 0);
         return t;
     }
 

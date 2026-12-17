@@ -2,13 +2,14 @@
 // Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
-// Material tables (CSV) for the EM and acoustic material models: obj_file_read of a fixed OBJ file with the fuzz
+// Material tables (CSV) for the EM and acoustic material models: obj_read of a fixed OBJ file with the fuzz
 // input as the material table, in the lenient and in the strict mode; every material of a table that reads is then
-// evaluated by medium_gain, interface_gain and refractive_index, in EM and in scalar mode. The same input goes to the
+// evaluated by qd_medium_gain and qd_refractive_index, in EM and in scalar mode. The same input goes to the
 // CSV unit itself (qd_csv.hpp, the reader of the material table): parsed with each combination of its options, every
 // cell read as text, number, list and matrix, written out and read again (the result must be the same table)
 
 #include "fuzz_target.hpp"
+#include "qd_helpers_site.hpp"
 #include "qd_csv.hpp"
 #include "../../catch2_tests/qd_test_flags.hpp"
 
@@ -106,15 +107,14 @@ void fuzz_one(const uint8_t *data, size_t size)
             arma::uvec csv_ind;
             std::vector<std::string> csv_names;
             std::unordered_map<std::string, std::vector<double>> csv_prop;
-            quadriga_lib::obj_file_read<double>(fn, &mesh, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
-                                                nullptr, fn_csv, &csv_ind, &csv_names, &csv_prop, qdt_flags({{"strictmtl", strict}}));
+            quadriga_lib::obj_read<double>(fn, fn_csv, qdt_flags({{"strictmtl", strict}}), &mesh, nullptr, nullptr, nullptr, nullptr,
+                                           nullptr, nullptr, nullptr, &csv_ind, &csv_names, &csv_prop);
             for (arma::uword iM = 1; iM <= (arma::uword)csv_names.size(); ++iM)
                 for (bool scalar_mode : {false, true})
                 {
                     const double f = scalar_mode ? 1000.0 : 3.5e9; // 1 kHz acoustic, 3.5 GHz EM
                     const quadriga_lib::flag_list flags = qdt_flags({{"scalar", scalar_mode}});
-                    quadriga_lib::medium_gain<double>(csv_prop, iM, 0.1, f, flags);
-                    quadriga_lib::interface_gain<double>(csv_prop, iM, f, flags);
-                    quadriga_lib::refractive_index<double>(csv_prop, iM, f, flags);
+                    qd_medium_gain<double>(csv_prop, iM, 0.1, f, flags);
+                    qd_refractive_index<double>(csv_prop, iM, f, flags);
                 } });
 }

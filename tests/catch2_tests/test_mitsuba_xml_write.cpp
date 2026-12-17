@@ -2,7 +2,7 @@
 // Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
-// Tests of mitsuba_xml_file_write: the XML and PLY files of a scene (objects split per material, shared vertices, face
+// Tests of mitsuba_xml_write: the XML and PLY files of a scene (objects split per material, shared vertices, face
 // order), PLY paths relative to the XML file, 1-based material indices and input validation.
 // Oracle: a byte-exact XML and PLY reference typed in this file; an OBJ from tests/data for a smoke run.
 // Each case writes its own files into the working directory and removes them.
@@ -22,18 +22,19 @@ TEST_CASE("Test Mitsuba XML File Write")
     arma::uvec obj_ind, mtl_ind;
     std::vector<std::string> obj_names, mtl_names;
 
-    quadriga_lib::obj_file_read<double>(
+    quadriga_lib::obj_read<double>(
         "tests/data/test_scene_pbr.obj",
+        "", {},  // fn_csv, flags
         nullptr, // mesh (not needed)
-        &vert_list, &face_ind, &obj_ind, &obj_names,
-        &mtl_ind, &mtl_names, &bsdf);
+        &vert_list, &face_ind,
+        &obj_ind, &obj_names, &mtl_ind, &mtl_names, &bsdf);
 
     const std::filesystem::path xml_file = "test_scene_x.xml";
-    quadriga_lib::mitsuba_xml_file_write<double>(
+    quadriga_lib::mitsuba_xml_write<double>(
         xml_file.string(),
         vert_list, face_ind, obj_ind, mtl_ind,
         obj_names, mtl_names,
-        /*bsdf*/ {}, "itu");
+        "itu", /*bsdf*/ {});
 
     const std::filesystem::path mesh_folder = xml_file.stem().string() + "_meshes";
 
@@ -53,8 +54,8 @@ TEST_CASE("Test Mitsuba XML File Write - Material values as double text")
     const arma::umat face_ind = {{0, 1, 2}};
     arma::mat bsdf(1, 17, arma::fill::value(0.25));
     bsdf(0, 4) = 1.0 / 3.0; // roughness
-    quadriga_lib::mitsuba_xml_file_write<double>("test_mitsuba_text.xml", vert_list, face_ind, arma::uvec{0}, arma::uvec{1},
-                                                 {"obj"}, {"mat"}, bsdf);
+    quadriga_lib::mitsuba_xml_write<double>("test_mitsuba_text.xml", vert_list, face_ind, arma::uvec{0}, arma::uvec{1},
+                                            {"obj"}, {"mat"}, {}, bsdf);
     std::ifstream f("test_mitsuba_text.xml");
     const std::string xml((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
     f.close();
@@ -79,9 +80,9 @@ TEST_CASE("Test Mitsuba XML File Write - 1-based material indices")
     const std::filesystem::path mesh_folder = xml_file.stem().string() + "_meshes";
 
     // Valid 1-based input writes successfully (object is split per material).
-    quadriga_lib::mitsuba_xml_file_write<double>(
+    quadriga_lib::mitsuba_xml_write<double>(
         xml_file.string(), vert_list, face_ind, obj_ind, mtl_ind,
-        obj_names, mtl_names, /*bsdf*/ {}, {});
+        obj_names, mtl_names, {}, /*bsdf*/ {});
 
     CHECK(std::filesystem::exists(xml_file));
     CHECK(std::filesystem::is_directory(mesh_folder));
@@ -93,9 +94,9 @@ TEST_CASE("Test Mitsuba XML File Write - 1-based material indices")
     // A face with no material (mtl_ind == 0) must be rejected.
     arma::uvec mtl_ind_no_material = {0, 1};
     CHECK_THROWS_AS(
-        quadriga_lib::mitsuba_xml_file_write<double>(
+        quadriga_lib::mitsuba_xml_write<double>(
             xml_file.string(), vert_list, face_ind, obj_ind, mtl_ind_no_material,
-            obj_names, mtl_names, /*bsdf*/ {}, {}),
+            obj_names, mtl_names, {}, /*bsdf*/ {}),
         std::invalid_argument);
 }
 
@@ -114,7 +115,7 @@ TEST_CASE("Test Mitsuba XML File Write - XML and PLY output are byte-identical t
         for (arma::uword c = 0; c < 17; ++c)
             bsdf(m, c) = 0.0625 * (double)((m * 17 + c) % 16);
 
-    quadriga_lib::mitsuba_xml_file_write<double>("mref.xml", vert_list, face_ind, obj_ind, mtl_ind, obj_names, mtl_names, bsdf);
+    quadriga_lib::mitsuba_xml_write<double>("mref.xml", vert_list, face_ind, obj_ind, mtl_ind, obj_names, mtl_names, {}, bsdf);
 
     auto slurp = [](const std::string &fn)
     {
@@ -234,7 +235,7 @@ TEST_CASE("Test Mitsuba XML File Write - PLY paths are relative to the XML file"
 
     for (const std::filesystem::path &xml : {dir / "scene.xml", std::filesystem::absolute(dir / "scene_abs.xml")})
     {
-        quadriga_lib::mitsuba_xml_file_write<double>(xml.string(), vert_list, face_ind, obj_ind, mtl_ind, obj_names, mtl_names);
+        quadriga_lib::mitsuba_xml_write<double>(xml.string(), vert_list, face_ind, obj_ind, mtl_ind, obj_names, mtl_names);
         const std::string stem = xml.stem().string();
         const std::string txt = slurp(xml);
         CHECK(txt.find("<string name=\"filename\" value=\"" + stem + "_meshes/tri.ply\" />") != std::string::npos);
@@ -244,7 +245,7 @@ TEST_CASE("Test Mitsuba XML File Write - PLY paths are relative to the XML file"
     std::filesystem::remove_all(dir, ec);
 }
 
-TEST_CASE("mitsuba_xml_file_write - input validation")
+TEST_CASE("mitsuba_xml_write - input validation")
 {
     // Two triangles; obj_ind and mtl_ind must have exactly one entry per row of face_ind. A longer list would make
     // the writer read face rows that do not exist, a shorter one would leave faces without object or material.
@@ -261,11 +262,11 @@ TEST_CASE("mitsuba_xml_file_write - input validation")
 
     auto write = [&](const arma::uvec &o, const arma::uvec &m)
     {
-        quadriga_lib::mitsuba_xml_file_write<double>(xml, vert_list, face_ind, o, m, obj_names, mtl_names);
+        quadriga_lib::mitsuba_xml_write<double>(xml, vert_list, face_ind, o, m, obj_names, mtl_names);
     };
 
     CHECK_NOTHROW(write(obj_ind, mtl_ind));
-    CHECK_THROWS_WITH(quadriga_lib::mitsuba_xml_file_write<double>(xml, vert_list, face_ind, obj_ind, mtl_ind, obj_names, mtl_names, {}, "bogus"),
+    CHECK_THROWS_WITH(quadriga_lib::mitsuba_xml_write<double>(xml, vert_list, face_ind, obj_ind, mtl_ind, obj_names, mtl_names, "bogus", {}),
                       "Input 'flags' has the unknown flag 'bogus'; allowed: 'itu'.");
 
     SECTION("obj_ind longer than face_ind")
@@ -290,8 +291,8 @@ TEST_CASE("mitsuba_xml_file_write - input validation")
     }
     SECTION("empty mesh")
     {
-        CHECK_THROWS_AS(quadriga_lib::mitsuba_xml_file_write<double>(xml, arma::mat(0, 3), arma::umat(0, 3), arma::uvec(),
-                                                                     arma::uvec(), {}, {}),
+        CHECK_THROWS_AS(quadriga_lib::mitsuba_xml_write<double>(xml, arma::mat(0, 3), arma::umat(0, 3), arma::uvec(),
+                                                                arma::uvec(), {}, {}),
                         std::invalid_argument);
     }
 

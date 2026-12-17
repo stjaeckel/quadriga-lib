@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 // The point cloud functions (n_col = 3, one point per row) and the triangle mesh functions (n_col = 9, three vertices
@@ -89,11 +90,11 @@ static arma::Mat<dtype> qd_partition_aabb(const arma::Mat<dtype> &data, const un
     return aabb;
 }
 
-// Splits 'data' (first n_col columns) at the center of its bounding box along 'axis' (0 = longest extent, 1 = x,
-// 2 = y, 3 = z) into A and B; rows with a vertex above the center go to B. Returns the axis, or its negative when one
-// part would be empty (outputs then untouched). 'split_ind' [n_rows] (optional): 1 = A, 2 = B.
+// Splits 'data' [n_rows, n_col] at the center of its bounding box along 'axis' (0 = longest extent, 1 = x, 2 = y, 3 = z)
+// into A and B; rows with a vertex above the center go to B. Returns the axis, or its negative when one part would be
+// empty (outputs then untouched). 'split_ind' [n_rows]: 1 = A, 2 = B.
 template <arma::uword n_col, typename dtype>
-static int qd_partition_split(const arma::Mat<dtype> &data, arma::Mat<dtype> &A, arma::Mat<dtype> &B, int axis, arma::Col<int> *split_ind)
+static int qd_partition_split(const arma::Mat<dtype> &data, arma::Mat<dtype> &A, arma::Mat<dtype> &B, int axis, arma::s32_vec &split_ind)
 {
     const unsigned first_row = 0;
     const arma::Mat<dtype> aabb = qd_partition_aabb<n_col>(data, &first_row, 1, 1);
@@ -116,8 +117,6 @@ static int qd_partition_split(const arma::Mat<dtype> &data, arma::Mat<dtype> &A,
         else
             axis = 1;
     }
-    else if (axis != 1 && axis != 2 && axis != 3)
-        throw std::invalid_argument("Input 'axis' must have values 0, 1, 2 or 3.");
 
     // Define bounding box A
     dtype x_max = (axis == 1) ? aabb.at(0, 0) + (dtype)0.5 * x : aabb.at(0, 1),
@@ -152,12 +151,8 @@ static int qd_partition_split(const arma::Mat<dtype> &data, arma::Mat<dtype> &A,
     B.set_size(n_B, n_col);
     dtype *p_A = A.memptr(), *p_B = B.memptr();
 
-    int *p_split_ind = nullptr;
-    if (split_ind != nullptr)
-    {
-        split_ind->set_size(data.n_rows);
-        p_split_ind = split_ind->memptr();
-    }
+    split_ind.set_size(n_rows);
+    int *p_split_ind = split_ind.memptr();
 
     size_t i_A = 0, i_B = 0;
     for (size_t i_val = 0; i_val < n_values; ++i_val)
@@ -170,8 +165,7 @@ static int qd_partition_split(const arma::Mat<dtype> &data, arma::Mat<dtype> &A,
         else
             p_A[i_A++] = v;
 
-        if (p_split_ind)
-            p_split_ind[i_row] = isB[i_row] ? 2 : 1;
+        p_split_ind[i_row] = isB[i_row] ? 2 : 1;
     }
 
     return axis;
@@ -206,7 +200,7 @@ static arma::uword qd_partition_segmentation(const arma::Mat<dtype> &data, arma:
         // Split along 'ax'; an unbalanced split (less than 10 / 90) counts as failed
         auto try_split = [&](int ax)
         {
-            int s = qd_partition_split<n_col>(*sub_it, A, B, ax, &split_ind);
+            int s = qd_partition_split<n_col>(*sub_it, A, B, ax, split_ind);
             float p = (s > 0) ? (float)A.n_rows / (float)n_sub_rows : 0.5f;
             return (p < 0.1f || p > 0.9f) ? -s : s;
         };
@@ -317,32 +311,30 @@ SECTION!*/
 
 /*!MD
 # point_cloud_aabb
-Compute the axis-aligned bounding boxes (AABB) of a 3D point cloud
+Calculate the axis-aligned bounding boxes of the sub-clouds of a point cloud
 
-- Each row of the output contains `[x_min, x_max, y_min, y_max, z_min, z_max]` for one sub-cloud
-- If `sub_cloud_ind` is empty, the entire input is treated as a single cloud; last index spans to end of `points`
-- Output row count is zero-padded to the nearest multiple of `vec_size`; padding rows are zeros
+- Each box is one row {x_min, x_max, y_min, y_max, z_min, z_max} in [m]. The row count can be padded with rows of
+  zeros to a multiple of `vec_size`.
 
 ## Declaration:
 ```
 arma::Mat<dtype> quadriga_lib::point_cloud_aabb(
     const arma::Mat<dtype> &points,
-    const arma::u32_vec &sub_cloud_ind = arma::u32_vec(),
+    const arma::u32_vec &sub_cloud_ind = {},
     arma::uword vec_size = 1);
 ```
 
 ## Inputs:
-- **`points`** — 3D point coordinates; `[n_points, 3]`
-- **`sub_cloud_ind`** *(optional)* — Row indices marking the start of each sub-cloud; use [[point_cloud_segmentation]] to generate; `[n_sub]`
-- **`vec_size`** *(optional)* — SIMD alignment padding factor (e.g. 4, 8, 16)
+- **`points`** — Points in [m]; `[n_points, 3]`
+- **`sub_cloud_ind`** *(optional)* — First row of each sub-cloud, 0-based (from [[point_cloud_segmentation]]); empty:
+  the whole cloud is one box; `[n_sub]`
+- **`vec_size`** *(optional)* — Rows are padded to a multiple of this; 1: no padding
 
 ## Returns:
-- Bounding boxes `aabb`, one row per sub-cloud; `[n_out, 6]` where `n_out` is `n_sub` padded to a multiple of `vec_size`
+- Bounding boxes; `[n_sub, 6]` before padding
 
 ## See also:
-- [[point_cloud_segmentation]] (generate sub-cloud indices)
-- [[point_cloud_split]] (split point cloud)
-- [[ray_point_intersect]] (use AABBs for intersection)
+- [[point_cloud_segmentation]] (makes the sub-clouds)
 MD!*/
 
 template <typename dtype>
@@ -370,31 +362,30 @@ template arma::Mat<double> quadriga_lib::point_cloud_aabb(const arma::Mat<double
 
 /*!MD
 # triangle_mesh_aabb
-Calculate the axis-aligned bounding box (AABB) of a triangle mesh and its sub-meshes
+Calculate the axis-aligned bounding boxes of the sub-meshes of a mesh
 
-- Computes the AABB for each sub-mesh; used to accelerate ray tracing by cheaply excluding non-intersecting geometry
-- Each triangle row: `{x1, y1, z1, x2, y2, z2, x3, y3, z3}`
-- Output columns: `{x_min, x_max, y_min, y_max, z_min, z_max}`
-- If `vec_size > 1`, output rows are padded to the next multiple of `vec_size`
+- Each box is one row {x_min, x_max, y_min, y_max, z_min, z_max} in [m]. The row count can be padded to a multiple
+  of `vec_size` for the AVX2 and CUDA kernels.
 
 ## Declaration:
 ```
 arma::Mat<dtype> quadriga_lib::triangle_mesh_aabb(
     const arma::Mat<dtype> &mesh,
-    const arma::u32_vec &sub_mesh_ind = arma::u32_vec(),
+    const arma::u32_vec &sub_mesh_ind = {},
     arma::uword vec_size = 1);
 ```
 
 ## Inputs:
-- **`mesh`** — Triangle mesh vertices in global Cartesian coordinates; further columns are ignored; `[n_triangles, 9]`
-- **`sub_mesh_ind`** *(optional)* — 0-based start indices of sub-meshes; if omitted, the AABB of the entire mesh is returned; `[n_sub]`
-- **`vec_size`** *(optional)* — Alignment size for SIMD/CUDA padding (e.g., `8` for AVX2, `32` for CUDA)
+- **`mesh`** — Triangle mesh; further columns are ignored; `[n_mesh, 9]`
+- **`sub_mesh_ind`** *(optional)* — First row of each sub-mesh, 0-based (from [[triangle_mesh_segmentation]]);
+  empty: the whole mesh is one box; `[n_sub]`
+- **`vec_size`** *(optional)* — Rows are padded to a multiple of this (e.g. 8 for AVX2, 32 for CUDA); 1: no padding
 
 ## Returns:
-- Bounding boxes `aabb`, one row per sub-mesh; `[n_out, 6]` where `n_out` is `n_sub` padded to a multiple of `vec_size`
+- Bounding boxes; `[n_sub, 6]` before padding
 
 ## See also:
-- [[ray_triangle_intersect]] (consumer of the output)
+- [[ray_triangle_intersect]] (takes the boxes as `aabb`)
 MD!*/
 
 template <typename dtype>
@@ -421,125 +412,16 @@ template arma::Mat<double> quadriga_lib::triangle_mesh_aabb(const arma::Mat<doub
                                                             arma::uword vec_size);
 
 /*!MD
-# point_cloud_split
-Split a point cloud into two sub-clouds along a spatial axis
-
-- Splits at the bounding box midpoint along the chosen axis (not the statistical median); 
-  the split may be unbalanced if points are non-uniformly distributed.
-- If `axis == 0`, the longest bounding box extent is used.
-- Returns a negative axis value if the split failed (all points on one side); outputs are not modified in that case.
-
-## Declaration:
-```
-int quadriga_lib::point_cloud_split(
-    const arma::Mat<dtype> &points,
-    arma::Mat<dtype> &pointsA,
-    arma::Mat<dtype> &pointsB,
-    int axis = 0,
-    arma::Col<int> *split_ind = nullptr);
-```
-
-## Inputs:
-- **`points`** — Input point cloud; `[n_points, 3]`
-- **`axis`** *(optional)* — Split axis: `0` = longest extent, `1` = x, `2` = y, `3` = z
-
-## Outputs:
-- **`pointsA`** — First sub-cloud; `[n_pointsA, 3]`
-- **`pointsB`** — Second sub-cloud; `[n_pointsB, 3]`
-- **`split_ind`** *(optional)* — Per-point destination: `1` = pointsA, `2` = pointsB; `[n_points]`
-
-## Returns:
-- Axis used: `1` = x, `2` = y, `3` = z; negative (`-1`, `-2`, `-3`) if split failed
-
-## See also:
-- [[point_cloud_aabb]] (bounding box computation)
-- [[point_cloud_segmentation]] (recursive partitioning using this function)
-- [[ray_point_intersect]] (downstream use case)
-MD!*/
-
-template <typename dtype>
-int quadriga_lib::point_cloud_split(const arma::Mat<dtype> &points,
-                                    arma::Mat<dtype> &pointsA,
-                                    arma::Mat<dtype> &pointsB,
-                                    int axis,
-                                    arma::Col<int> *split_ind)
-{
-    qd_check_alias_list({&pointsA, &pointsB}, {"pointsA", "pointsB"}, &points);
-    qd_check_partition_input<3>(points, true);
-    return qd_partition_split<3>(points, pointsA, pointsB, axis, split_ind);
-}
-
-template int quadriga_lib::point_cloud_split(const arma::Mat<float> &points, arma::Mat<float> &pointsA, arma::Mat<float> &pointsB, int axis, arma::Col<int> *split_ind);
-
-template int quadriga_lib::point_cloud_split(const arma::Mat<double> &points, arma::Mat<double> &pointsA, arma::Mat<double> &pointsB, int axis, arma::Col<int> *split_ind);
-
-/*!MD
-# triangle_mesh_split
-Split a 3D triangular mesh into two sub-meshes along a given axis
-
-- Splits at the bounding box center of the selected axis; triangles where all vertices lie within the 
-  lower half go to `meshA`; any triangle with at least one vertex exceeding the threshold goes to `meshB`
-- `axis = 0` selects the axis with the longest bounding box extent automatically
-- On failure (all triangles fall to one side), `meshA` and `meshB` are left unchanged and the return value is negative
-- Used internally by [[triangle_mesh_segmentation]]
-
-## Declaration:
-```
-int triangle_mesh_split(
-    const arma::Mat<dtype> &mesh,
-    arma::Mat<dtype> &meshA,
-    arma::Mat<dtype> &meshB,
-    int axis = 0,
-    arma::Col<int> *split_ind = nullptr);
-```
-
-## Inputs:
-- **`mesh`** — Triangle vertices, each row `{x1,y1,z1,x2,y2,z2,x3,y3,z3}`; further columns are ignored and not copied to the outputs; `[n_mesh, 9]`
-- **`axis`** *(optional)* — Split axis: 0 = longest extent, 1 = x, 2 = y, 3 = z
-
-## Outputs:
-- **`meshA`** — Triangles with all vertices within the lower half of the bounding box; `[n_meshA, 9]`
-- **`meshB`** — Triangles with at least one vertex exceeding the split threshold; `[n_meshB, 9]`
-- **`split_ind`** *(optional)* — Per-triangle assignment: 1 = meshA, 2 = meshB; `[n_mesh]`
-
-## Returns:
-- Axis used for the split (1, 2, or 3); negative (-1, -2, or -3) on failure
-
-## See also:
-- [[triangle_mesh_segmentation]] (calls this function recursively)
-MD!*/
-
-template <typename dtype>
-int quadriga_lib::triangle_mesh_split(const arma::Mat<dtype> &mesh,
-                                      arma::Mat<dtype> &meshA,
-                                      arma::Mat<dtype> &meshB,
-                                      int axis,
-                                      arma::Col<int> *split_ind)
-{
-    qd_check_alias_list({&meshA, &meshB}, {"meshA", "meshB"}, &mesh);
-    qd_check_partition_input<9>(mesh, false);
-    return qd_partition_split<9>(mesh, meshA, meshB, axis, split_ind);
-}
-
-template int quadriga_lib::triangle_mesh_split(const arma::Mat<float> &mesh,
-                                               arma::Mat<float> &meshA,
-                                               arma::Mat<float> &meshB,
-                                               int axis,
-                                               arma::Col<int> *split_ind);
-
-template int quadriga_lib::triangle_mesh_split(const arma::Mat<double> &mesh,
-                                               arma::Mat<double> &meshA,
-                                               arma::Mat<double> &meshB,
-                                               int axis,
-                                               arma::Col<int> *split_ind);
-
-/*!MD
 # point_cloud_segmentation
-Reorganize a point cloud into spatial sub-clouds for efficient processing
+Sort a point cloud into spatial clusters (sub-clouds) for fast intersection tests
 
-- Recursively partitions a 3D point cloud into sub-clouds by splitting along bounding box axes at the midpoint.
-- Sub-clouds can be padded to a multiple of `vec_size` for SIMD alignment; padding points are placed at the sub-cloud AABB center.
-- Produces a reorganized point array and index maps to track reordering.
+- The cloud is split at the middle of its bounding box, along the longest side where possible, again and again, until no
+  sub-cloud has more than `target_size` points. A sub-cloud that cannot be split with at least 10 % of its points on
+  each side stays larger.
+- [[ray_point_intersect]] tests the bounding box of a sub-cloud first and skips all its points when a ray tube misses
+  it.
+- Each sub-cloud can be padded to a multiple of `vec_size` points; the padding points lie at the center of the
+  sub-cloud. Padding only makes [[ray_point_intersect]] faster.
 
 ## Declaration:
 ```
@@ -554,25 +436,21 @@ arma::uword quadriga_lib::point_cloud_segmentation(
 ```
 
 ## Inputs:
-- **`points`** — Original 3D point cloud; `[n_points, 3]`
-- **`target_size`** *(optional)* — Target number of points per sub-cloud before padding; a sub-cloud that cannot be
-  split with at least 10 % of its points on each side stays larger
-- **`vec_size`** *(optional)* — SIMD/CUDA alignment; sub-cloud size is padded to a multiple of this value; no padding when `1`;
-  [[ray_point_intersect]] accepts any value, padding (e.g. 8 for AVX2) only improves its speed
+- **`points`** — Points in [m]; `[n_points, 3]`
+- **`target_size`** *(optional)* — Largest number of points per sub-cloud before padding
+- **`vec_size`** *(optional)* — Points per sub-cloud are padded to a multiple of this (e.g. 8 for AVX2); 1: no padding
 
 ## Outputs:
-- **`points_out`** — Reorganized point cloud with points grouped by sub-cloud; `[n_points_out, 3]`
-- **`sub_cloud_ind`** — 0-based starting index of each sub-cloud within `points_out`; `[n_sub]`
-- **`forward_ind`** *(optional)* — 1-based row in `points` of each row of `points_out`; padding entries are `0`; `[n_points_out]`
-- **`reverse_ind`** *(optional)* — 0-based row in `points_out` of each row of `points`; `[n_points]`
+- **`points_out`** — Points sorted by sub-cloud, with padding; `[n_points_out, 3]`
+- **`sub_cloud_ind`** — First row of each sub-cloud in `points_out`, 0-based; `[n_sub]`
+- **`forward_ind`** *(optional)* — Row in `points` of each row of `points_out`, 1-based, 0 for padding; `[n_points_out]`
+- **`reverse_ind`** *(optional)* — Row in `points_out` of each row of `points`, 0-based; `[n_points]`
 
 ## Returns:
-- Number of generated sub-clouds `n_sub`
+- Number of sub-clouds `n_sub`
 
 ## See also:
-- [[point_cloud_aabb]] (bounding box computation)
-- [[point_cloud_split]] (related spatial splitting)
-- [[ray_point_intersect]] (downstream use case)
+- [[point_cloud_aabb]] (bounding boxes of the sub-clouds)
 MD!*/
 
 template <typename dtype>
@@ -618,46 +496,48 @@ template arma::uword quadriga_lib::point_cloud_segmentation(const arma::Mat<doub
 
 /*!MD
 # triangle_mesh_segmentation
-Reorganize a 3D triangular mesh into spatially clustered sub-meshes for faster processing
+Sort the faces of a mesh into spatial clusters (sub-meshes) for fast intersection tests
 
-- Recursively partitions mesh by axis-aligned bounding box until each sub-mesh contains no more than `target_size`
-  triangles; a sub-mesh that cannot be split with at least 10 % of its triangles on each side stays larger
-- Output mesh retains all original triangles but in reordered sequence; sub-meshes are padded with zero-sized dummy triangles to align row counts to `vec_size`
-- Dummy triangles are placed at the AABB center of their sub-mesh; `mesh_ind` uses 0 to mark padding entries
-- If `mtl_ind` is provided, material indices are reordered and padded the same way (padding uses index 0)
+- The mesh is split at the middle of its bounding box, along the longest side where possible, again and again, until no
+  sub-mesh has more than `target_size` faces. A sub-mesh that cannot be split with at least 10 % of its faces on each
+  side stays larger.
+- The intersection functions test the bounding box of a sub-mesh first and skip all its faces when a ray misses it.
+- Each sub-mesh can be padded to a multiple of `vec_size` faces for the AVX2 and CUDA kernels; the padding faces have
+  zero size, lie at the center of the sub-mesh and have material index 0.
 
 ## Declaration:
 ```
-arma::uword triangle_mesh_segmentation(
+arma::uword quadriga_lib::triangle_mesh_segmentation(
     const arma::Mat<dtype> &mesh,
     arma::Mat<dtype> &mesh_out,
     arma::u32_vec &sub_mesh_ind,
     arma::uword target_size = 1024,
     arma::uword vec_size = 1,
-    const arma::uvec &mtl_ind = arma::uvec(),
+    const arma::uvec &mtl_ind = {},
     arma::uvec *mtl_ind_out = nullptr,
     arma::u32_vec *mesh_ind = nullptr);
 ```
 
 ## Inputs:
-- **`mesh`** — Triangle vertices, each row `{x1,y1,z1,x2,y2,z2,x3,y3,z3}`; `[n_mesh, 9]`
-- **`target_size`** *(optional)* — Target triangle count per sub-mesh; for best performance set near `sqrt(n_mesh)`
-- **`vec_size`** *(optional)* — SIMD/GPU alignment size (e.g. 8 for AVX2, 32 for CUDA); each sub-mesh row count rounded up to a multiple of this value
-- **`mtl_ind`** *(optional)* — Material indices per triangle (the `csv_ind` output of [[obj_file_read]]); `[n_mesh]`
+- **`mesh`** — Triangle mesh; `[n_mesh, 9]`
+- **`target_size`** *(optional)* — Largest number of faces per sub-mesh; about `sqrt(n_mesh)` is usually fastest
+- **`vec_size`** *(optional)* — Faces per sub-mesh are padded to a multiple of this (e.g. 8 for AVX2, 32 for CUDA);
+  1: no padding
+- **`mtl_ind`** *(optional)* — Material index of each face (e.g. the `csv_ind` output of [[obj_read]]); `[n_mesh]`
 
 ## Outputs:
-- **`mesh_out`** — Reordered and padded triangle vertices; `[n_mesh_out, 9]`
-- **`sub_mesh_ind`** — 0-based start indices of sub-meshes in `mesh_out`; `[n_sub]`
-- **`mtl_ind_out`** *(optional)* — Reordered and padded material indices (padding = 0); empty when `mtl_ind` is
-  empty; `[n_mesh_out]`
-- **`mesh_ind`** *(optional)* — 1-based row in `mesh` of each row of `mesh_out` (0 = padding); `[n_mesh_out]`
+- **`mesh_out`** — Faces sorted by sub-mesh, with padding; `[n_mesh_out, 9]`
+- **`sub_mesh_ind`** — First row of each sub-mesh in `mesh_out`, 0-based; `[n_sub]`
+- **`mtl_ind_out`** *(optional)* — Material index of each row of `mesh_out`; empty when `mtl_ind` is empty;
+  `[n_mesh_out]`
+- **`mesh_ind`** *(optional)* — Row in `mesh` of each row of `mesh_out`, 1-based, 0 for padding; `[n_mesh_out]`
 
 ## Returns:
-- Number of created sub-meshes `n_sub`
+- Number of sub-meshes `n_sub`
 
 ## See also:
-- [[calc_diffraction_gain]] (uses `sub_mesh_ind` for acceleration)
-- [[obj_file_read]] (defines `mtl_ind` / `csv_ind`)
+- [[triangle_mesh_aabb]] (bounding boxes of the sub-meshes)
+- [[ray_triangle_intersect]], [[calc_diffraction_gain]] (take `mesh_out` and `sub_mesh_ind`)
 MD!*/
 
 template <typename dtype>

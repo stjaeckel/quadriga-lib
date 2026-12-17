@@ -4,17 +4,17 @@ summary = "The material table of the ray functions: CSV columns, built-in EM mat
 order = 2
 +++
 
-The material table describes the media of a scene for propagation, one row per material, keyed by the material's name. [obj_file_read](cpp_api.html#obj_file_read) reads it from a CSV file (or uses its built-in table), assigns every triangle the row of its `.obj` material (`csv_ind`), and returns the row names in `csv_names` and the columns in `csv_prop`, a map from column name to a vector with one value per row. `csv_ind` is 1-based, so the value of face `i` is `csv_prop["a"][csv_ind[i] - 1]`; index 0 is no material. The ray functions take `csv_prop` as their material table (`mtl_prop`) and `csv_ind` as the material index of each face.
+The material table describes the media of a scene for propagation, one row per material, keyed by the material's name. [obj_read](cpp_api.html#obj_read) reads it from a CSV file (or uses its built-in table), assigns every triangle the row of its `.obj` material (`csv_ind`), and returns the row names in `csv_names` and the columns in `csv_prop`, a map from column name to a vector with one value per row. `csv_ind` is 1-based, so the value of face `i` is `csv_prop["a"][csv_ind[i] - 1]`; index 0 is no material. The ray functions take `csv_prop` as their material table (`mtl_prop`) and `csv_ind` as the material index of each face.
 
 This section describes the table and its file format. The model behind the columns (the formulas, the interface physics, sheets and traced solids, the electromagnetic and the acoustic use, the rules of use and the limits) is described on the page [The quadriga-lib Material Model and Ray-Surface Physics](quadriga_lib_material_model.md).
 
 Related functions:
 
-- C++ OBJ reader ([obj_file_read](cpp_api.html#obj_file_read)) and writer ([obj_file_write](cpp_api.html#obj_file_write))
+- C++ OBJ reader ([obj_read](cpp_api.html#obj_read)) and writer ([obj_write](cpp_api.html#obj_write))
 - C++ ray / mesh interaction ([ray_mesh_interact](cpp_api.html#ray_mesh_interact))
 - C++ ray tracer ([ray_progress](cpp_api.html#ray_progress))
 - C++ diffraction gain ([calc_diffraction_gain](cpp_api.html#calc_diffraction_gain))
-- C++ Mitsuba scene export ([mitsuba_xml_file_write](cpp_api.html#mitsuba_xml_file_write))
+- C++ Mitsuba scene export ([mitsuba_xml_write](cpp_api.html#mitsuba_xml_write))
 
 ## 1. Material Table
 
@@ -32,19 +32,19 @@ itu_glass,6.31,0,0.0036,1.3394,0.006
 
 ### Reader rules
 
-- Cells are separated by commas and trimmed of surrounding white space; there is no quoting, so a name or a value cannot contain a comma. A UTF-8 byte-order mark is skipped, and blank lines are ignored.
+- Cells are separated by commas, and white space around a cell is removed. A cell in double quotes is kept as written and may contain commas; `""` is a quote inside it. Lines that start with `#`, blank lines and a UTF-8 byte-order mark are skipped.
 - Column names are case-sensitive. An empty column name in the header is an error.
 - Every material needs a non-empty name, and names must be unique.
-- An empty numeric cell, and a missing cell at the end of a line, reads as 0, not as the column's default. Where the default is not 0, fill every cell or leave the column out: a 0 in `fRef`, `a` or `e` is rejected, and a 0 in `side` selects the infinite plate. A cell that does not start with a number is an error.
+- An empty numeric cell, and a missing cell at the end of a line, reads as 0, not as the column's default. Where the default is not 0, fill every cell or leave the column out: a 0 in `fRef`, `a` or `e` is rejected, and a 0 in `side` selects the infinite plate. A numeric cell must be one decimal number; hexadecimal and other notations are errors.
 - The file needs at least one material. A material file replaces the built-in table; the two are not merged.
 - Columns the model does not know are returned in `csv_prop` and ignored by the ray functions.
-- `obj_file_read` does not check the values. The functions that take the table check it when they read it: all columns have one length; `fRef`, `a` and `e` are positive; `c`, `g`, `thk`, `att`, `alpha`, `m`, `resF`, `resQ`, `coiF`, `coiQ`, `tfF` and `side` are not negative. A violation throws and names the column and the 1-based material. `ray_progress` takes at most 16383 materials.
-- [obj_file_write](cpp_api.html#obj_file_write) writes `csv_names` and `csv_prop` in the same form, as a `.csv` file named after the `.obj` file.
+- `obj_read` does not check the values. The functions that take the table check it when they read it: all columns have one length; `fRef`, `a` and `e` are positive; `c`, `g`, `thk`, `att`, `alpha`, `m`, `resF`, `resQ`, `coiF`, `coiQ`, `tfF` and `side` are not negative. A violation throws and names the column and the 1-based material. `ray_progress` takes at most 16383 materials.
+- [obj_write](cpp_api.html#obj_write) writes `csv_names` and `csv_prop` in the same form, as a `.csv` file named after the `.obj` file.
 
 ### Material lookup
 
 - Each face takes the material of its `usemtl` name: the row of the same name, else the row of its base name, the part before the first dot (`concrete.gray` and `concrete.001` both map to `concrete`). Several visual materials can so share one row of the table.
-- A name that matches no row is an error with the flag `"strictmtl"` of `obj_file_read`; otherwise the face gets index 0, no material, which the ray functions treat as air.
+- A name that matches no row is an error with the flag `"strictmtl"` of `obj_read`; otherwise the face gets index 0, no material, which the ray functions treat as air.
 - Row `k` of the table (counted from 1) is index `k` in `csv_ind`.
 - Without a material file the built-in table is used (Section 2). With an empty `.obj` file name, only the table is read and returned.
 
@@ -83,11 +83,11 @@ Every column is optional apart from `name`; an absent column takes its default f
 
 ## 2. Built-in EM Materials
 
-The table obj_file_read uses when no material file is given
+The table obj_read uses when no material file is given
 
 ### Table
 
-Built-in material table used by [obj_file_read](cpp_api.html#obj_file_read) when no material file is given. It defines only the columns `a`, `b`, `c`, `d` and `att`; every other column is absent and takes its default (`fRef` 1 GHz, μ = 1, no `thk`, so every material is a traced solid). A scene using only built-in materials therefore has the keys `a`, `b`, `c`, `d`, `att` in `csv_prop`. The range is the frequency range of the source in GHz.
+Built-in material table used by [obj_read](cpp_api.html#obj_read) when no material file is given. It defines only the columns `a`, `b`, `c`, `d` and `att`; every other column is absent and takes its default (`fRef` 1 GHz, μ = 1, no `thk`, so every material is a traced solid). A scene using only built-in materials therefore has the keys `a`, `b`, `c`, `d`, `att` in `csv_prop`. The range is the frequency range of the source in GHz.
 
 | Name                  | a     | b      | c       | d      | att  | Range (GHz) | Source         |
 | --------------------- | ----: | -----: | ------: | -----: | ---: | ----------: | -------------- |

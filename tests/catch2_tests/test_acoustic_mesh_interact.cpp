@@ -9,6 +9,7 @@
 // ray_mesh_interact, acoustic: cases that evaluate a material with the mass column (m > 0).
 
 #include "ray_test_helpers.hpp"
+#include "qd_helpers_site.hpp"
 
 // The in-slab cosine of a lossless sheet of permittivity eps_s, met from air at thd degrees.
 static inline double qd_slab_cos(double eps_s, double thd)
@@ -87,9 +88,9 @@ struct QdMassSheet
         arma::mat origN, destN, xprmatN;
         arma::vec gainN;
         quadriga_lib::ray_mesh_interact(type, api_freq(f_hz, type >= 3), &orig, &dest, &mesh, &mtl_ind, &mp,
-                                        &fbs_ind, &sbs_ind, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        &gainN, &xprmatN, (arma::mat *)nullptr, (arma::mat *)nullptr);
+                                        &fbs_ind, &sbs_ind, {}, (arma::mat *)nullptr,
+                                        (arma::mat *)nullptr, &origN, &destN, (arma::mat *)nullptr,
+                                        (arma::mat *)nullptr, &gainN, &xprmatN, (arma::mat *)nullptr, (arma::mat *)nullptr);
         return gainN(0);
     }
 };
@@ -266,16 +267,16 @@ TEST_CASE("Acoustic - medium_gain in-medium loss", "[acoustic]")
     double dist = 2.0;
 
     // Point value: at 4 kHz, (f/fRef)*dist = 8, so loss = 20*log10(8).
-    CHECK(quadriga_lib::medium_gain<double>(mtl_mass, 1, dist, ac2rf(4000.0)) ==
+    CHECK(qd_medium_gain<double>(mtl_mass, 1, dist, ac2rf(4000.0)) ==
           Approx(ref_mass_gain(4000.0, 20.0, dist)).epsilon(1e-9));
 
     // +6.02 dB/octave: doubling frequency adds 20*log10(2).
-    double g2k = quadriga_lib::medium_gain<double>(mtl_mass, 1, dist, ac2rf(2000.0));
-    double g4k = quadriga_lib::medium_gain<double>(mtl_mass, 1, dist, ac2rf(4000.0));
+    double g2k = qd_medium_gain<double>(mtl_mass, 1, dist, ac2rf(2000.0));
+    double g4k = qd_medium_gain<double>(mtl_mass, 1, dist, ac2rf(4000.0));
     CHECK(-10.0 * std::log10(g4k / g2k) == Approx(6.0206).epsilon(1e-4));
 
     // Clamp region: (f/fRef)*dist <= 1 yields no mass loss. At 250 Hz, 0.25*2 = 0.5.
-    CHECK(quadriga_lib::medium_gain<double>(mtl_mass, 1, dist, ac2rf(250.0)) == Approx(1.0).epsilon(1e-9));
+    CHECK(qd_medium_gain<double>(mtl_mass, 1, dist, ac2rf(250.0)) == Approx(1.0).epsilon(1e-9));
 
     // Excess absorption (alpha, dB/m) is linear in distance and independent of att.
     std::unordered_map<std::string, std::vector<double>> mtl_abs;
@@ -284,14 +285,14 @@ TEST_CASE("Acoustic - medium_gain in-medium loss", "[acoustic]")
     mtl_abs["att"] = {10.0};  // interface term, must not enter medium_gain
     mtl_abs["fRef"] = {fRef_GHz};
 
-    double gd = quadriga_lib::medium_gain<double>(mtl_abs, 1, 1.0, ac2rf(4000.0));
-    double g2d = quadriga_lib::medium_gain<double>(mtl_abs, 1, 2.0, ac2rf(4000.0));
+    double gd = qd_medium_gain<double>(mtl_abs, 1, 1.0, ac2rf(4000.0));
+    double g2d = qd_medium_gain<double>(mtl_abs, 1, 2.0, ac2rf(4000.0));
     CHECK(-10.0 * std::log10(gd) == Approx(5.0).epsilon(1e-6));   // 5 dB over 1 m
     CHECK(-10.0 * std::log10(g2d) == Approx(10.0).epsilon(1e-6)); // exactly double over 2 m
 
     // Dropping att changes nothing: it is not an in-medium term.
     std::unordered_map<std::string, std::vector<double>> mtl_noatt = mtl_abs;
     mtl_noatt["att"] = {0.0};
-    CHECK(quadriga_lib::medium_gain<double>(mtl_abs, 1, 1.0, ac2rf(4000.0)) ==
-          Approx(quadriga_lib::medium_gain<double>(mtl_noatt, 1, 1.0, ac2rf(4000.0))).epsilon(1e-12));
+    CHECK(qd_medium_gain<double>(mtl_abs, 1, 1.0, ac2rf(4000.0)) ==
+          Approx(qd_medium_gain<double>(mtl_noatt, 1, 1.0, ac2rf(4000.0))).epsilon(1e-12));
 }

@@ -30,7 +30,7 @@ TEST_CASE("Tools - Path 2 Tube")
 
     arma::mat vert;
     arma::umat faces;
-    quadriga_lib::path_to_tube(path, vert, faces, 0.1, 3);
+    quadriga_lib::path_to_tube(path, 0.1, 3, &vert, &faces);
 }
 
 TEST_CASE("Tools - Path 2 Tube Short segments")
@@ -41,7 +41,7 @@ TEST_CASE("Tools - Path 2 Tube Short segments")
 
     arma::fmat vert;
     arma::umat faces;
-    quadriga_lib::path_to_tube(path, vert, faces, 0.1f, 4);
+    quadriga_lib::path_to_tube(path, 0.1f, 4, &vert, &faces);
 
     CHECK(vert.n_cols == 12ULL);
 }

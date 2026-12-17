@@ -12,12 +12,10 @@ SECTION!*/
 
 /*!MD
 # POINT_CLOUD_AABB
-Compute the axis-aligned bounding boxes (AABB) of a 3D point cloud
+Calculate the axis-aligned bounding boxes of the sub-clouds of a point cloud
 
-- Each row of the output contains `{x_min, x_max, y_min, y_max, z_min, z_max}` for one sub-cloud
-- If `sub_cloud_ind` is empty or omitted, the entire input is treated as a single cloud; last
-  index spans to end of `points`
-- Output row count is zero-padded to the nearest multiple of `vec_size`; padding rows are zeros
+- Each box is one row [x_min, x_max, y_min, y_max, z_min, z_max] in [m]. The row count can be padded with rows of
+  zeros to a multiple of `vec_size`.
 
 ## Usage:
 ```
@@ -25,17 +23,16 @@ aabb = quadriga_lib.point_cloud_aabb( points, sub_cloud_ind, vec_size );
 ```
 
 ## Inputs:
-- **`points`** — 3D point coordinates; `[n_points, 3]`
-- **`sub_cloud_ind`** — 1-based row indices marking the start of each sub-cloud; use [[point_cloud_segmentation]]
-  to generate; `[n_sub]`; default: `[]` (not using sub-clouds)
-- **`vec_size`** — SIMD alignment padding factor (e.g. 4, 8, 16); default: 1
+- **`points`** — Points in [m]; `[n_points, 3]`
+- **`sub_cloud_ind`** — First row of each sub-cloud, 1-based (from [[point_cloud_segmentation]]); `[n_sub]`;
+  default: `[]`, the whole cloud is one box
+- **`vec_size`** — Rows are padded to a multiple of this; default: 1, no padding
 
-## Output:
-- **`aabb`** — Bounding box matrix; `[n_out, 6]` where `n_out` is `n_sub` padded to a multiple of `vec_size`
+## Outputs:
+- **`aabb`** — Bounding boxes; `[n_sub, 6]` before padding
 
 ## See also:
-- [[point_cloud_segmentation]] (generate sub-cloud indices)
-- [[ray_point_intersect]] (use AABBs for intersection)
+- [[point_cloud_segmentation]] (makes the sub-clouds)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])

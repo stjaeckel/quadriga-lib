@@ -2,14 +2,21 @@
 // Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
+#include "quadriga_tools.hpp"
 #include "quadriga_lib.hpp"
 #include "qd_number_format.hpp"
 
-#include <unordered_set>
-#include <unordered_map>
-#include <string_view>
-#include <vector>
 #include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+#include <vector>
 
 #define PUGIXML_HEADER_ONLY
 #include "pugixml.hpp"
@@ -77,19 +84,16 @@ Site-specific simulation tools
 SECTION!*/
 
 /*!MD
-# mitsuba_xml_file_write
-Write a triangular mesh to a Mitsuba 3 XML scene file
+# mitsuba_xml_write
+Write a triangle mesh as a Mitsuba 3 scene for Sionna RT
 
-- The XML file can be loaded by NVIDIA Sionna RT
-- Creates a subdirectory `<stem>_meshes/` next to the XML file and writes one binary PLY file per object into it;
-  both the XML and the mesh folder must be distributable together; the XML refers to each PLY file by its path
-  relative to the XML file (`<stem>_meshes/<object>.ply`)
-- An object whose faces use more than one material is split into one object per material, named
-  `<obj_name>_<mtl_name>`
+- The scene is an XML file and a folder `<stem>_meshes` next to it with one binary PLY file per object. The XML file
+  refers to the PLY files by relative paths, so both are copied together. Sionna RT loads the scene directly.
+- An object with faces of several materials becomes one object per material, named `<object>_<material>`.
 
 ## Declaration:
 ```
-void quadriga_lib::mitsuba_xml_file_write(
+void quadriga_lib::mitsuba_xml_write(
     const std::string &fn,
     const arma::Mat<dtype> &vert_list,
     const arma::umat &face_ind,
@@ -97,34 +101,32 @@ void quadriga_lib::mitsuba_xml_file_write(
     const arma::uvec &mtl_ind,
     const std::vector<std::string> &obj_names,
     const std::vector<std::string> &mtl_names,
-    const arma::Mat<dtype> &bsdf = arma::Mat<dtype>(),
-    const flag_list &flags = {});
+    const flag_list &flags = {},
+    const arma::Mat<dtype> &bsdf = {});
 ```
 
 ## Inputs:
-- **`fn`** — Output file path including `.xml` extension
-- **`vert_list`** — Vertex coordinates (x, y, z); `[n_vert, 3]`
-- **`face_ind`** — Triangle definitions as 0-based vertex indices; `[n_mesh, 3]`
-- **`obj_ind`** — 0-based object index per triangle; `[n_mesh]`
-- **`mtl_ind`** — 1-based material index per triangle; every face must reference a material (0 is rejected); `[n_mesh]`
-- **`obj_names`** — Object names; length must equal `max(obj_ind)+1`
-- **`mtl_names`** — Material names; length must equal `max(mtl_ind)` (mtl_ind is 1-based)
-- **`bsdf`** *(optional)* — BSDF material parameters per material; ignored by Sionna RT, used only by Mitsuba renderer; see [[obj_file_read]] for field definitions; `[mtl_names.size(), 17]`; empty: none
+- **`fn`** — Path of the XML file, ending in `.xml`
+- **`vert_list`** — Vertices in [m] (e.g. from [[obj_read]]); `[n_vert, 3]`
+- **`face_ind`** — Corners of each face as 0-based rows of `vert_list`; `[n_mesh, 3]`
+- **`obj_ind`** — Object of each face, 0-based; `[n_mesh]`
+- **`mtl_ind`** — Material of each face, 1-based; 0 is not allowed; `[n_mesh]`
+- **`obj_names`** — Object names; `max(obj_ind) + 1` entries
+- **`mtl_names`** — Material names; `max(mtl_ind)` entries
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
-  - `"itu"`: map the material names to the ITU presets recognized by Sionna RT
+  - `"itu"`: maps the material names to the ITU material presets of Sionna RT
+- **`bsdf`** *(optional)* — Principled BSDF values for rendering in Mitsuba, columns as the `bsdf` output of
+  [[obj_read]]; Sionna RT ignores them; empty: none; one row per entry of
+  `mtl_names`, `[n_mtl, 17]`
 
 ## See also:
-- [[obj_file_read]] (source for mesh data and BSDF field layout)
+- [[obj_write]] (writes the model as an OBJ file)
 MD!*/
 
 template <typename dtype>
-void quadriga_lib::mitsuba_xml_file_write(const std::string &fn,
-                                          const arma::Mat<dtype> &vert_list, const arma::umat &face_ind,
-                                          const arma::uvec &obj_ind, const arma::uvec &mtl_ind,
-                                          const std::vector<std::string> &obj_names,
-                                          const std::vector<std::string> &mtl_names,
-                                          const arma::Mat<dtype> &bsdf,
-                                          const flag_list &flags)
+void quadriga_lib::mitsuba_xml_write(const std::string &fn, const arma::Mat<dtype> &vert_list, const arma::umat &face_ind,
+                                     const arma::uvec &obj_ind, const arma::uvec &mtl_ind, const std::vector<std::string> &obj_names,
+                                     const std::vector<std::string> &mtl_names, const flag_list &flags, const arma::Mat<dtype> &bsdf)
 {
     flags.check({"itu"});
     const bool map_to_itu_materials = flags.has("itu");
@@ -505,18 +507,12 @@ void quadriga_lib::mitsuba_xml_file_write(const std::string &fn,
         throw std::runtime_error("Cannot write file '" + xml_file.string() + "'.");
 }
 
-template void quadriga_lib::mitsuba_xml_file_write(const std::string &fn,
-                                                   const arma::Mat<float> &vert_list, const arma::umat &face_ind,
-                                                   const arma::uvec &obj_ind, const arma::uvec &mtl_ind,
-                                                   const std::vector<std::string> &obj_names,
-                                                   const std::vector<std::string> &mtl_names,
-                                                   const arma::Mat<float> &bsdf,
-                                                   const flag_list &flags);
+template void quadriga_lib::mitsuba_xml_write(const std::string &fn, const arma::Mat<float> &vert_list, const arma::umat &face_ind,
+                                              const arma::uvec &obj_ind, const arma::uvec &mtl_ind,
+                                              const std::vector<std::string> &obj_names, const std::vector<std::string> &mtl_names,
+                                              const flag_list &flags, const arma::Mat<float> &bsdf);
 
-template void quadriga_lib::mitsuba_xml_file_write(const std::string &fn,
-                                                   const arma::Mat<double> &vert_list, const arma::umat &face_ind,
-                                                   const arma::uvec &obj_ind, const arma::uvec &mtl_ind,
-                                                   const std::vector<std::string> &obj_names,
-                                                   const std::vector<std::string> &mtl_names,
-                                                   const arma::Mat<double> &bsdf,
-                                                   const flag_list &flags);
+template void quadriga_lib::mitsuba_xml_write(const std::string &fn, const arma::Mat<double> &vert_list, const arma::umat &face_ind,
+                                              const arma::uvec &obj_ind, const arma::uvec &mtl_ind,
+                                              const std::vector<std::string> &obj_names, const std::vector<std::string> &mtl_names,
+                                              const flag_list &flags, const arma::Mat<double> &bsdf);

@@ -15,7 +15,7 @@ repository root:
    MaterialCols reads (resolve("...") in src/ray_mesh_interact.cpp) is a row of the page's column table; no internal
    labels (item ids, "round 1", md/ files, briefs, rigs, scratch paths) outside math and code; `$` balanced per
    paragraph and `$$` per file; no \newcommand; every in-page anchor resolves to a heading.
-2. The Data Formats page, docs_builder/content/formats.md: tables and spelling as above; every column that
+2. The Data Formats page, docs_builder/content/formats/materials.md: tables and spelling as above; every column that
    MaterialCols reads is a row of its column table (header "| Key |"); no internal labels.
 
 Exit code 0 when every check passes, 1 otherwise. It reports; it changes nothing.
@@ -24,7 +24,7 @@ import os, re, sys
 
 ROOT = os.getcwd()
 PAGE = 'website_builder/static/quadriga_lib_material_model.md'
-FORMATS = 'docs_builder/content/formats.md'
+FORMATS = 'docs_builder/content/formats/materials.md'
 SOURCE = 'src/ray_mesh_interact.cpp'
 BRITISH = ['neighbour', 'centre', 'behaviour', 'modelled', 'modelling', 'colour', 'millimetre', 'metre ', 'favour',
            'labelled', 'travelled', 'grey ']

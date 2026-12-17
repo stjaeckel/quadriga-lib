@@ -40,7 +40,7 @@ Calculate reflection, transmission, or refraction of EM/acoustic waves at mesh s
 [ origN, destN, fbsN, sbsN, gainN, polmatN, trivecN, tridirN, fbs_angleN, thicknessN, ...
     edge_lengthN, normal_vecN, out_typeN, path_dirN, ray_indN ] = ...
     quadriga_lib.ray_mesh_interact( interaction_type, center_freq, orig, dest, mesh, ...
-    mtl_ind, mtl_prop, fbs_ind, sbs_ind, trivec, tridir, flags );
+    mtl_ind, mtl_prop, fbs_ind, sbs_ind, flags, trivec, tridir );
 ```
 
 ## Inputs:
@@ -48,20 +48,20 @@ Calculate reflection, transmission, or refraction of EM/acoustic waves at mesh s
   3 = scalar reflection, 4 = scalar transmission, 5 = scalar refraction
 - **`center_freq`** — Center frequency in Hz; for types 3–5 the acoustic frequency
 - **`orig`**, **`dest`** — Ray origin and destination in GCS; `[n_ray, 3]`
-- **`mesh`** — Triangle mesh faces; see [[obj_file_read]]; `[n_mesh, 9]`
+- **`mesh`** — Triangle mesh faces; see [[obj_read]]; `[n_mesh, 9]`
 - **`mtl_ind`** — 1-based material index per face (0 = no material; the `csv_ind` output of
-  [[obj_file_read]]); `[n_mesh]`
+  [[obj_read]]); `[n_mesh]`
 - **`mtl_prop`** — Material properties as a struct; each field is one column (the `csv_prop` output
-  of [[obj_file_read]]); each field holds a vector of length `n_mtl`
+  of [[obj_read]]); each field holds a vector of length `n_mtl`
 - **`fbs_ind`**, **`sbs_ind`** — 1-based mesh face indices per ray (0 = no hit); uint32; `[n_ray]`
-- **`trivec`** — Beam wavefront triangle vertices relative to origin; order
-  `[v1x v1y v1z v2x v2y v2z v3x v3y v3z]`; `[n_ray, 9]`; default: `[]`
-- **`tridir`** — Vertex-ray directions; `[n_ray, 6]` for spherical
-  `[v1az v1el v2az v2el v3az v3el]` or `[n_ray, 9]` for Cartesian; default: `[]`
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'compact'`: no-hit rays are dropped and `n_rayN <= n_ray`; without it, all rays are kept (`n_rayN = n_ray`) and
     no-hit rays are written as a transparent pass-through (gain 1, identity `polmat`, `out_type = 0`)
+- **`trivec`** — Beam wavefront triangle vertices relative to origin; order
+  `[v1x v1y v1z v2x v2y v2z v3x v3y v3z]`; `[n_ray, 9]`; default: `[]`
+- **`tridir`** — Vertex-ray directions; `[n_ray, 6]` for spherical
+  `[v1az v1el v2az v2el v3az v3el]` or `[n_ray, 9]` for Cartesian; default: `[]`
 
 ## Outputs:
 - **`origN`** — New origins, nudged off the face along the travel direction by 8 float ULP of the hit point's
@@ -130,7 +130,7 @@ Calculate reflection, transmission, or refraction of EM/acoustic waves at mesh s
   order-preserving); equals `1:n_ray` without `'compact'`; uint32; `[n_rayN, 1]`
 
 ## See also:
-- [[obj_file_read]] (for loading `mesh` and `mtl_prop` from OBJ file)
+- [[obj_read]] (for loading `mesh` and `mtl_prop` from OBJ file)
 - [[icosphere]] (for generating beams)
 - [[ray_triangle_intersect]] (for computing FBS and SBS positions)
 - [[ray_point_intersect]] (for calculating beam interactions with sampling points)
@@ -153,9 +153,9 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const auto mtl_prop = qd_mex_struct2map<double>(prhs[6], "mtl_prop");
     const auto fbs_ind = qd_mex_get_Col<unsigned>(prhs[7], false, "fbs_ind");
     const auto sbs_ind = qd_mex_get_Col<unsigned>(prhs[8], false, "sbs_ind");
-    const auto trivec = (nrhs < 10) ? arma::mat() : qd_mex_get_Mat<double>(prhs[9], false, "trivec");
-    const auto tridir = (nrhs < 11) ? arma::mat() : qd_mex_get_Mat<double>(prhs[10], false, "tridir");
-    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 12) ? nullptr : prhs[11], {}, "flags");
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 10) ? nullptr : prhs[9], {}, "flags");
+    const auto trivec = (nrhs < 11) ? arma::mat() : qd_mex_get_Mat<double>(prhs[10], false, "trivec");
+    const auto tridir = (nrhs < 12) ? arma::mat() : qd_mex_get_Mat<double>(prhs[11], false, "tridir");
     const bool compact = flags.has("compact");
 
     // Number of output rays: all rays without "compact", else only rays that hit (fbs_ind != 0)
@@ -227,11 +227,11 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     CALL_QD(quadriga_lib::ray_mesh_interact<double>(
         interaction_type, center_freq,
         &orig, &dest, &mesh, p_mtl_ind, p_mtl_prop, &fbs_ind, &sbs_ind,
-        p_trivec, p_tridir,
-        p_origN, p_destN, p_fbsN, p_sbsN, p_gainN, p_polmatN,
-        p_trivecN, p_tridirN,
-        p_fbs_angleN, p_thicknessN, p_edge_lengthN, p_normal_vecN, p_out_typeN,
-        p_path_dirN, flags, p_ray_indN));
+        flags, p_trivec,
+        p_tridir, p_origN, p_destN, p_fbsN, p_sbsN, p_gainN,
+        p_polmatN, p_trivecN,
+        p_tridirN, p_fbs_angleN, p_thicknessN, p_edge_lengthN, p_normal_vecN,
+        p_out_typeN, p_path_dirN, p_ray_indN));
 
     if (nlhs > 12) // out_typeN: bit-encoded uint8 -> uint32
     {

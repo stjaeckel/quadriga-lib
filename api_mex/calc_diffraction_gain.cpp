@@ -12,82 +12,82 @@ SECTION!*/
 
 /*!MD
 # CALC_DIFFRACTION_GAIN
-Calculate diffraction gain for multiple TX-RX pairs using a 3D triangular mesh
+Calculate the diffraction gain of links in a triangle mesh
 
-- Estimates diffraction gain by evaluating Fresnel ellipsoid obstruction; each TX-RX path is divided
-  into `n_path` elliptic-arc paths (controlled by `lod`), each approximated by `n_seg` line segments
-- Segment attenuation is combined via weighted summation calibrated to 2D UTD coefficients,
-  generalized to arbitrary 3D shapes
-- Optional sub-mesh indexing (see [[triangle_mesh_segmentation]]) accelerates computation by skipping
-  triangles whose bounding box does not intersect the TX-RX path
-- The material model and its columns: <a target="_blank" rel="noopener noreferrer" href="quadriga_lib_material_model.md">The quadriga-lib Material Model and Ray-Surface Physics</a>; the CSV format
-  of the material table: <a href="http://quadriga-lib.org/formats.html">Data Formats</a>
+- The gain estimates how much of the Fresnel ellipsoid between Tx and Rx is blocked by the mesh. The ellipsoid is
+  sampled by elliptic arcs that consist of straight segments. Each segment loses power at the faces it crosses (see the
+  [material model](http://quadriga-lib.org/quadriga_lib_material_model.md)), and a weighted sum over all arcs gives the
+  gain. The weights are fitted to the diffraction at a 2D edge (UTD) and applied to any 3D shape.
+- With sub-meshes, an arc skips all faces of a sub-mesh whose bounding box it misses.
 
 ## Usage:
 ```
-[ gain, polmat, coord ] = quadriga_lib.calc_diffraction_gain( orig, dest, mesh, mtl_ind, mtl_prop, ...
-    center_freq, lod, verbose, sub_mesh_ind, use_kernel, gpu_id, flags, thin_slab_threshold );
+[ gain, polmat, coord ] = quadriga_lib.calc_diffraction_gain( tx_pos, rx_pos, mesh, mtl_ind, ...
+    mtl_prop, center_freq, lod, flags, thin_slab_threshold, sub_mesh_ind, use_kernel, gpu_id );
 ```
 
 ## Inputs:
-- **`orig`** — TX positions; `[n_pos, 3]`
-- **`dest`** — RX positions; `[n_pos, 3]`
-- **`mesh`** — Triangle vertices, each row `{X1,Y1,Z1,X2,Y2,Z2,X3,Y3,Z3}`; `[n_mesh, 9]`
-- **`mtl_ind`** — 1-based material index per face (0 = no material; the `csv_ind` output of [[obj_file_read]]); `[n_mesh]`
-- **`mtl_prop`** — Material properties as a struct; each field is one column (the `csv_prop` output of
-  [[obj_file_read]]); each field holds a vector of length `n_mtl`
-- **`center_freq`** — Center frequency in Hz; in scalar mode the acoustic frequency
-- **`lod`** — Level of detail (0–7), controls `n_path` and `n_seg`; 0 = direct ray only (`n_path = 1`, `n_seg = 1`);
-  1–7 as in the table of [[generate_diffraction_paths]]; default: 2
-- **`verbose`** — Verbosity level; default: 0 (no output)
-- **`sub_mesh_ind`** — 1-based sub-mesh index for acceleration; see [[triangle_mesh_segmentation]]; `[n_sub, 1]`;
-  default: `[]` (not using sub-meshes)
-- **`use_kernel`** — Kernel selection: 0 = auto, 1 = GENERIC, 2 = AVX2, 3 = CUDA; error if unavailable; auto as in [[ray_triangle_intersect]]; default: 0
-- **`gpu_id`** — CUDA device ID; ignored for non-CUDA kernels; default: 0
+- **`tx_pos`** — Tx positions in [m]; `[n_pos, 3]`
+- **`rx_pos`** — Rx positions in [m], one per Tx position; `[n_pos, 3]`
+- **`mesh`** — Triangle mesh; `[n_mesh, 9]`
+- **`mtl_ind`** — Material of each face, 1-based, 0 = none (the `csv_ind` output of [[obj_read]]); `[n_mesh]`
+- **`mtl_prop`** — Material table, a struct with one field per column (the `csv_prop` output of [[obj_read]])
+- **`center_freq`** — Frequency in [Hz]
+- **`lod`** — Level of detail of the ellipsoid; default: 2<br><br>
+   | `lod` | Arcs per link | Segments per arc | Use |
+   | ----- | ------------- | ---------------- | --- |
+   | 0     | 1             | 1                | direct line only |
+   | 1     | 7             | 3                | coarse |
+   | 2     | 19            | 3                | default |
+   | 3     | 37            | 4                | fine |
+   | 4     | 61            | 5                | finest |
+   | 5, 6  | 1, 2          | 2                | tests; all arcs on the direct line |
+   | 7     | 1             | 10               | direct line in 10 segments |
+
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
-  - `'scalar'`: scalar transmission (TE-only reflection coefficient, energy-conservation transmission) instead of EM
-    TE/TM averaging
-  - `'fspl'`: folds the geometric spreading loss into `gain`, making it an absolute propagation gain instead of a
-    value relative to FSPL. The reference distance is the direct TX-RX distance, matching the `path_length` used by
-    [[qrt_file_read]] for a transmission-only path. EM mode: `32.45 + 20*log10(f_GHz) + 20*log10(d_m)` dB; scalar
-    mode: `20*log10(d_m) + alpha(f)*d_m` dB, with `alpha` from ISO 9613-1 at T = 20 °C, RH = 50 %, p = 1 atm
-  - `'phase'`: multiplies `polmat` by the propagation phase `exp(-j*2*pi*d/lambda)` using the same direct TX-RX
-    distance. The wavelength follows from `center_freq` and the medium wave speed (speed of light in EM mode, speed
-    of sound in scalar mode). The term has unit magnitude, so `polmat` stays normalized. This is the phase
-    [[get_channels_spherical]] would otherwise add from `path_length`
-- **`thin_slab_threshold`** — Thin-slab (Fabry-Pérot) resolve threshold; 0 = resolve always,
-  1 = resolve never; default: 0
+  - `'scalar'`: scalar mode (section intro), e.g. for acoustics, with the speed of sound
+  - `'fspl'`: `gain` includes the free-space loss of the direct distance (Notes)
+  - `'phase'`: `polmat` includes the phase of the direct distance (Notes)
+  - `'verbose'`: prints the progress per segment
+- **`thin_slab_threshold`** — Amplitude of one round trip inside a layer (the product of its two reflection coefficients
+  and its loss) at or above which the bounces inside the layer are summed in closed form; below it, the bounces are left
+  out; 0: always summed; default: 0
+- **`sub_mesh_ind`** — First row of each sub-mesh, 1-based (from [[triangle_mesh_segmentation]]); `[n_sub]`;
+  default: `[]`, no sub-meshes
+- **`use_kernel`** — Kernel of the intersections (section intro); 0 selects as [[ray_triangle_intersect]]; default: 0
+- **`gpu_id`** — CUDA device; default: 0
 
 ## Outputs:
-- **`gain`** — Diffraction gain per TX-RX pair, linear power scale; `[n_pos, 1]`. Relative to FSPL by
-  default (bounded by 0 and 1), absolute propagation gain with the flag `'fspl'`
-- **`polmat`** — Normalized polarization transfer matrix: the amplitude carries no path gain (max column
-  power is 1), only the relative polarization coupling and phase; `gain` holds the power. EM mode:
-  interleaved complex, col-major `[ReVV ImVV ReHV ImHV ReVH ImVH ReHH ImHH]` with labels `<rx><tx>`:
-  rows 1-2 = (V rx, V tx), rows 3-4 = (H rx, V tx), rows 5-6 = (V rx, H tx), rows 7-8 = (H rx, H tx), the row order
-  of `polmat` in [[get_channels_spherical]]; `[8, n_pos]`; scalar mode: scalar pressure coefficient `[Re Im]`; `[2, n_pos]`
-- **`coord`** — Diffracted path coordinates excluding endpoints; `[3, n_seg-1, n_pos]` with `n_seg` from `lod`
-  (e.g. `[3, 2, n_pos]` for lod 2, `[3, 9, n_pos]` for lod 7, `[3, 0, n_pos]` for lod 0)
+- **`gain`** — Power gain of each link, linear: relative to free space, from 0 to 1; with `'fspl'` including the
+  free-space loss; `[n_pos, 1]`
+- **`polmat`** — Polarization transfer matrix (section intro), normalized to a largest column power of 1, so that it
+  holds only the polarization coupling and the phase; `[8, n_pos]`, or `[2, n_pos]` in scalar mode
+- **`coord`** — Inner points of the diffraction path in [m], the mean of all arcs weighted with their gains, without Tx
+  and Rx; `[3, n_seg - 1, n_pos]` with `n_seg` the segments per arc
+
+## Notes:
+- **Free-space loss** (`'fspl'`) of the direct distance `d` in [m], as [[qrt_file_read]] applies it to a path without
+  reflections: in EM mode `32.45 + 20·log10(f_GHz) + 20·log10(d)` dB; in scalar mode `20·log10(d) + α(f)·d` dB, with
+  the air absorption `α` of ISO 9613-1 at 20 °C, 50 % humidity and 1 atm.
+- **Phase** (`'phase'`): `exp(-j·2π·d/λ)` with the wavelength of `center_freq`, the phase that
+  [[get_channels_spherical]] adds from the path length. It has unit magnitude, so `polmat` stays normalized.
+- **Thin layers**: the default `thin_slab_threshold` 0 differs from the 0.15 of the C++ ray tracer (`ray_progress`).
 
 ## See also:
-- [[generate_diffraction_paths]] (controls path/segment count via `lod`)
-- [[triangle_mesh_segmentation]] (generates `sub_mesh_ind`)
-- [[obj_file_read]] (defines `mtl_prop` format)
-- [[qrt_file_read]] (same path-loss model, used by `'fspl'`)
-- [[get_channels_spherical]] (applies the same propagation phase as `'phase'`)
+- [[triangle_mesh_segmentation]] (makes the sub-meshes)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-    if (nrhs < 6 || nrhs > 13)
+    if (nrhs < 6 || nrhs > 12)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
 
     if (nlhs > 3)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
 
-    const arma::mat orig = qd_mex_get_Mat<double>(prhs[0], false, "orig");
-    const arma::mat dest = qd_mex_get_Mat<double>(prhs[1], false, "dest");
+    const arma::mat tx_pos = qd_mex_get_Mat<double>(prhs[0], false, "tx_pos");
+    const arma::mat rx_pos = qd_mex_get_Mat<double>(prhs[1], false, "rx_pos");
     const arma::mat mesh = qd_mex_get_Mat<double>(prhs[2], false, "mesh");
     const arma::uvec mtl_ind = qd_mex_get_Col<arma::uword>(prhs[3], false, "mtl_ind"); // 1-based, 0 = none; no shift intended
 
@@ -97,15 +97,13 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Input 'center_freq' cannot be empty.");
     double center_freq = qd_mex_get_scalar<double>(prhs[5], "center_freq");
     int lod = (nrhs < 7) ? 2 : qd_mex_get_scalar<int>(prhs[6], "lod", 2);
-    int verbose = (nrhs < 8) ? 0 : qd_mex_get_scalar<int>(prhs[7], "verbose", 0);
-    arma::u32_vec sub_mesh_ind = (nrhs < 9) ? arma::u32_vec() : qd_mex_get_index_Col<unsigned>(prhs[8], "sub_mesh_ind"); // 1-based -> 0-based
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 8) ? nullptr : prhs[7], {}, "flags");
+    double thin_slab_threshold = (nrhs < 9) ? 0.0 : qd_mex_get_scalar<double>(prhs[8], "thin_slab_threshold", 0.0);
+    arma::u32_vec sub_mesh_ind = (nrhs < 10) ? arma::u32_vec() : qd_mex_get_index_Col<unsigned>(prhs[9], "sub_mesh_ind"); // 1-based -> 0-based
+    int use_kernel = (nrhs < 11) ? 0 : qd_mex_get_scalar<int>(prhs[10], "use_kernel", 0);
+    int gpu_id = (nrhs < 12) ? 0 : qd_mex_get_scalar<int>(prhs[11], "gpu_id", 0);
 
-    int use_kernel = (nrhs < 10) ? 0 : qd_mex_get_scalar<int>(prhs[9], "use_kernel", 0);
-    int gpu_id = (nrhs < 11) ? 0 : qd_mex_get_scalar<int>(prhs[10], "gpu_id", 0);
-    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 12) ? nullptr : prhs[11], {}, "flags");
-    double thin_slab_threshold = (nrhs < 13) ? 0.0 : qd_mex_get_scalar<double>(prhs[12], "thin_slab_threshold", 0.0);
-
-    arma::uword n_pos = orig.n_rows;
+    arma::uword n_pos = tx_pos.n_rows;
 
     arma::vec gain;
     arma::mat polmat;
@@ -119,9 +117,8 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     arma::mat *p_polmat = (nlhs > 1) ? &polmat : nullptr;
     arma::cube *p_coord = (nlhs > 2) ? &coord : nullptr; // Size depends on lod, set by C++
 
-    CALL_QD(quadriga_lib::calc_diffraction_gain(orig, dest, mesh, mtl_ind, mtl_prop,
-                                                center_freq, lod, &gain, p_polmat, p_coord, verbose,
-                                                sub_mesh_ind, use_kernel, gpu_id, flags, thin_slab_threshold));
+    CALL_QD(quadriga_lib::calc_diffraction_gain(tx_pos, rx_pos, mesh, mtl_ind, mtl_prop, center_freq, lod, flags,
+                                                &gain, p_polmat, p_coord, thin_slab_threshold, sub_mesh_ind, use_kernel, gpu_id));
 
     if (nlhs > 2) // Keep the [3, 0, n_pos] shape for lod 0
         plhs[2] = qd_mex_copy2matlab(&coord);

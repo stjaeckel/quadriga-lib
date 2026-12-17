@@ -134,7 +134,7 @@ vegetation 6.8, the padding-foam row with upholstery 3.8); rows waiting for data
 
 - **Deliverable:** one shipped acoustic material table, a CSV in `data/` in the format of
   `tools/data_formats_md/format_materials.md` (name: section 10, proposed). Every row is asserted by a test that reads
-  the CSV. At the end it replaces the preliminary rows of page 11.4. The built-in EM table of `obj_file_read` and
+  the CSV. At the end it replaces the preliminary rows of page 11.4. The built-in EM table of `obj_read` and
   `data/materials_rf.csv` are not touched.
 - **Material scope:** one or more rows per acceptance class (the ten classes of notes 8.4 and the resonant family of
   notes 9.3), plus the materials of the listening room.
@@ -409,7 +409,7 @@ rug on a leaf floor). The table below is the first entry only; the issue file is
       `md/acoustic_modeling_guidelines.md`; a procedure for adding materials later; no CSV, no code in phase 2;
       then a research round on the gaps; phase 3 in a following session.
     - Engine findings are recorded, not fixed, until every material is in.
-    - `obj_file_read` names (reviewed 2026-10-26, `src/obj_file.cpp` `base_material_name`, `resolve_csv`): exact
+    - `obj_read` names (reviewed 2026-10-26, `src/obj_file.cpp` `base_material_name`, `resolve_csv`): exact
       name, then the part before the first dot; no fallback across suffixes; case-sensitive; a dot inside a row name
       breaks Blender duplicates; unmatched names become air unless `csv_strict`.
   - a02 done 2026-10-26: draft 0 of `md/acoustic_materials.md` (64 entries: 21 structural, 8 hard furnishing, 9
@@ -466,7 +466,7 @@ rug on a leaf floor). The table below is the first entry only; the issue file is
     listening room's rows first). Manager checks: data line 1845 is the lined brick wall (TL 69-287, + gypsum board on
     furring; 1845 − 1847 = −0.3 / −1.4 / 8.4 / 9.9 / 8.6 / 5.4 dB); line 870 is Attenborough 2016; 1729 − 1847 =
     5.3 / 7.4 / 8.4 / 9.2 / 6.2 / 5.5 dB; 1050 − 1049 = −0.6 / 7.6 / 9.9 / 11.0 / 6.2 / −1.9 / 0.6 dB;
-    `Material::same_as` compares `alpha` (`src/ray_mesh_interact.cpp:635`), so an air-matched lossy volume is not air.
+    `Material::same_as` compares `alpha` (`src/ray_mesh_interact.cpp`), so an air-matched lossy volume is not air.
     The reviewer's "of little value" list includes `ice` and `box_fridge`, which Stephan asked for: kept unless he says
     otherwise.
   - **Decisions on r01 (Stephan, 2026-10-26):**
@@ -1147,7 +1147,7 @@ rug on a leaf floor). The table below is the first entry only; the issue file is
 
 **The CSV.** `data/materials_acoustic.csv`, next to `data/materials_rf.csv`. The old name `materials_ac.csv` is avoided
 on purpose: it was the outdated one-parameter table removed in 5e06f7d, and the history should not mix the two. The
-file is read by `obj_file_read` with an empty `.obj` name (only the table), so it obeys the reader:
+file is read by `obj_read` with an empty `.obj` name (only the table), so it obeys the reader:
 - only `name` is text; every other cell is a number; no comments, no class or source columns (the class, the sources
   and the residuals live in the test case and in the notes);
 - every row fills every column that has a non-zero default (`fRef`, `a`, `e`, `side`), since an empty cell reads as 0

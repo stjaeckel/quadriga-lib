@@ -21,16 +21,11 @@ SECTION!*/
 
 /*!MD
 # ray_triangle_intersect
-Compute ray-triangle intersections in 3D using the Möller–Trumbore algorithm
+Find where rays hit a triangle mesh
 
-- Counts the total number of intersections between `orig` and `dest`
-- Computes the coordinates and object IDs of the first two intersections per ray (FBS/SBS)
-- The AVX2 and CUDA kernels compute in single precision, GENERIC in the precision of the input; with `double` input,
-  the AVX2 kernel forms the vectors between ray origin, vertices and bounding boxes in `double` before rounding them, so
-  its precision depends on the size of the scene, not on its distance from the coordinate origin (e.g. UTM coordinates);
-  the CUDA kernel rounds the coordinates themselves, so its errors grow with the distance from the origin
-- Triangle edges and vertices count as hits; hits at the same distance (e.g. on a shared edge) are reported in the
-  order of the mesh index, the lower index first (all kernels)
+- For each ray from `orig` to `dest`, returns the number of faces it crosses and the first two hits (FBS and SBS)
+  with their face indices. The hit test is the Möller–Trumbore algorithm; edges and corners count as hits.
+- With sub-meshes, a ray skips all faces of a sub-mesh whose bounding box it misses.
 
 ## Declaration:
 ```
@@ -43,37 +38,40 @@ void quadriga_lib::ray_triangle_intersect(
     arma::u32_vec *n_interact = nullptr,
     arma::u32_vec *fbs_ind = nullptr,
     arma::u32_vec *sbs_ind = nullptr,
-    const arma::u32_vec &sub_mesh_ind = arma::u32_vec(),
-    const arma::Mat<dtype> &aabb = arma::Mat<dtype>(),
+    const arma::u32_vec &sub_mesh_ind = {},
+    const arma::Mat<dtype> &aabb = {},
     int use_kernel = 0,
     int gpu_id = 0);
 ```
 
 ## Inputs:
-- **`orig`** — Ray origins in GCS; `[n_ray, 3]`
-- **`dest`** — Ray destinations in GCS; `[n_ray, 3]`
-- **`mesh`** — Triangular mesh; each row: `{x1 y1 z1 x2 y2 z2 x3 y3 z3}`; further columns are ignored; `[n_mesh, 9]`
-- **`sub_mesh_ind`** *(optional)* — Start indices of sub-meshes in `mesh`; enables AABB-accelerated traversal; `[n_sub]`
-- **`aabb`** *(optional)* — Pre-computed axis-aligned bounding boxes per sub-mesh; each row: `{x_min x_max y_min y_max z_min z_max}`; if empty, AABBs are computed from `mesh`; `[n_sub, 6]`
-- **`use_kernel`** *(optional)* — Compute kernel selector; throws if unavailable and for other values:
-  - 0 = auto: CUDA for large problems (`n_mesh >= 1e4` and `n_ray * n_mesh >= 2e9`) when CUDA is available and can
-    take the sub-meshes, else AVX2, else GENERIC
-  - 1 = GENERIC, 2 = AVX2, 3 = CUDA (at most 65535 sub-meshes)
-- **`gpu_id`** *(optional)* — CUDA device ID; ignored when not using CUDA
+- **`orig`** — Ray origins in [m]; `[n_ray, 3]`
+- **`dest`** — Ray destinations in [m]; `[n_ray, 3]`
+- **`mesh`** — Triangle mesh; further columns are ignored; `[n_mesh, 9]`
+- **`sub_mesh_ind`** *(optional)* — First row of each sub-mesh, 0-based (from [[triangle_mesh_segmentation]]);
+  `[n_sub]`
+- **`aabb`** *(optional)* — Bounding boxes of the sub-meshes (from [[triangle_mesh_aabb]]); empty: computed here;
+  `[n_sub, 6]`
+- **`use_kernel`** *(optional)* — Kernel (section intro); 0 selects CUDA for large problems (`n_mesh` ≥ 1e4 and
+  `n_ray·n_mesh` ≥ 2e9) if available, else AVX2, else the generic code; CUDA takes at most 65535 sub-meshes
+- **`gpu_id`** *(optional)* — CUDA device
 
 ## Outputs:
-- **`fbs`** *(optional)* — First-bounce intersection points in GCS; `[n_ray, 3]`
-- **`sbs`** *(optional)* — Second-bounce intersection points in GCS; `[n_ray, 3]`
-- **`n_interact`** *(optional)* — Total number of intersections per ray between `orig` and `dest`; `[n_ray]`
-- **`fbs_ind`** *(optional)* — 1-based index of first intersected mesh element; 0 = none; `[n_ray]`
-- **`sbs_ind`** *(optional)* — 1-based index of second intersected mesh element; 0 = none; `[n_ray]`
+- **`fbs`** *(optional)* — First hit in [m]; `[n_ray, 3]`
+- **`sbs`** *(optional)* — Second hit in [m]; `[n_ray, 3]`
+- **`n_interact`** *(optional)* — Number of faces between `orig` and `dest`; `[n_ray]`
+- **`fbs_ind`** *(optional)* — Face of the first hit, 1-based, 0 = no hit (used by [[ray_mesh_interact]]); `[n_ray]`
+- **`sbs_ind`** *(optional)* — Face of the second hit, 1-based, 0 = none (used by [[ray_mesh_interact]]); `[n_ray]`
+
+## Notes:
+- **Precision**: the AVX2 and CUDA kernels compute in single precision, the generic code in the precision of the
+  input. With `double` input, the AVX2 kernel forms the vectors between ray origins, corners and boxes in `double`
+  first, so its accuracy depends on the size of the scene, not on its distance from the coordinate origin (e.g. UTM
+  coordinates); the CUDA kernel rounds the coordinates themselves.
+- **Equal distances**: hits at the same distance, e.g. on a shared edge, come in the order of the face index.
 
 ## See also:
-- [[obj_file_read]] (load mesh from OBJ file)
-- [[triangle_mesh_segmentation]] (compute sub-mesh indices and AABBs)
-- [[ray_point_intersect]] (beam interactions with sampling points)
-- [[icosphere]] (generate ray beams)
-- [[subdivide_rays]] (split ray beams into sub-beams)
+- [[ray_point_intersect]] (hits of ray tubes with points)
 MD!*/
 
 template <typename dtype>

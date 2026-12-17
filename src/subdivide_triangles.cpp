@@ -12,58 +12,53 @@ SECTION!*/
 
 /*!MD
 # subdivide_triangles
-Subdivide triangles into smaller triangles
+Split each triangle of a mesh into smaller triangles
 
-- Uniformly subdivides each input triangle into `n_div x n_div` smaller triangles
-- Output count: `n_triangles_out = n_triangles_in x n_div x n_div`
-- Material indices are duplicated from the parent triangle to all sub-triangles
-- Throws `std::invalid_argument` when `n_div` is so large that the number of output values exceeds 64 bits
+- Each triangle is split into `n_div²` triangles of equal size, which keep its material index.
 
 ## Declaration:
 ```
-arma::uword quadriga_lib::subdivide_triangles(
+arma::Mat<dtype> quadriga_lib::subdivide_triangles(
+    const arma::Mat<dtype> &mesh,
     arma::uword n_div,
-    const arma::Mat<dtype> &triangles_in,
-    arma::Mat<dtype> &triangles_out,
-    const arma::uvec &mtl_ind = arma::uvec(),
+    const arma::uvec &mtl_ind = {},
     arma::uvec *mtl_ind_out = nullptr);
 ```
 
 ## Inputs:
-- **`n_div`** — Number of subdivisions per edge
-- **`triangles_in`** — Mesh vertices as `{x1,y1,z1,x2,y2,z2,x3,y3,z3}`; `[n_triangles_in, 9]`
-- **`mtl_ind`** *(optional)* — Material indices per triangle (the `csv_ind` output of [[obj_file_read]]); `[n_triangles_in]`
+- **`mesh`** — Triangle mesh; `[n_mesh, 9]`
+- **`n_div`** — Subdivisions per edge
+- **`mtl_ind`** *(optional)* — Material index of each face (e.g. the `csv_ind` output of [[obj_read]]); `[n_mesh]`
 
 ## Outputs:
-- **`triangles_out`** — Subdivided mesh vertices, same column layout as `triangles_in`; `[n_triangles_out, 9]`
-- **`mtl_ind_out`** *(optional)* — Material indices for subdivided triangles; empty when `mtl_ind` is empty;
-  `[n_triangles_out]`
+- **`mtl_ind_out`** *(optional)* — Material index of each new face; empty when `mtl_ind` is empty; `[n_mesh·n_div²]`
 
 ## Returns:
-- `n_triangles_out` — Number of generated triangles
+- Subdivided mesh; `[n_mesh·n_div², 9]`
+
+## See also:
+- [[cube]], [[plane]] (build meshes with subdivision)
 MD!*/
 
 // Subdivide triangles into smaller triangles
 template <typename dtype>
-arma::uword quadriga_lib::subdivide_triangles(arma::uword n_div,
-                                              const arma::Mat<dtype> &triangles_in,
-                                              arma::Mat<dtype> &triangles_out,
-                                              const arma::uvec &mtl_ind,
-                                              arma::uvec *mtl_ind_out)
+arma::Mat<dtype> quadriga_lib::subdivide_triangles(const arma::Mat<dtype> &mesh,
+                                                   arma::uword n_div,
+                                                   const arma::uvec &mtl_ind,
+                                                   arma::uvec *mtl_ind_out)
 {
     if (n_div == 0)
         throw std::invalid_argument("Input 'n_div' cannot be 0.");
 
-    if (triangles_in.n_elem == 0)
-        throw std::invalid_argument("Input 'triangles_in' cannot be empty.");
+    if (mesh.n_elem == 0)
+        throw std::invalid_argument("Input 'mesh' cannot be empty.");
 
-    if (triangles_in.n_cols != 9)
-        throw std::invalid_argument("Input 'triangles_in' must have 9 columns containing x,y,z coordinates of 3 vertices.");
+    if (mesh.n_cols != 9)
+        throw std::invalid_argument("Input 'mesh' must have 9 columns containing x,y,z coordinates of 3 vertices.");
 
-    qd_check_alias(&triangles_out, "triangles_out", &triangles_in);
     qd_check_alias(mtl_ind_out, "mtl_ind_out", &mtl_ind);
 
-    arma::uword n_triangles_in = (arma::uword)triangles_in.n_rows;
+    arma::uword n_triangles_in = (arma::uword)mesh.n_rows;
 
     // The number of output values, n_triangles_in * n_div^2 * 9, must fit into 64 bits
     const arma::uword uword_max = std::numeric_limits<arma::uword>::max();
@@ -75,11 +70,11 @@ arma::uword quadriga_lib::subdivide_triangles(arma::uword n_div,
     bool process_mtl_ind = (mtl_ind.n_elem != 0) && (mtl_ind_out != nullptr);
 
     if (process_mtl_ind && mtl_ind.n_elem != n_triangles_in)
-        throw std::invalid_argument("Number of triangles in 'triangles_in' and length of 'mtl_ind' do not match.");
+        throw std::invalid_argument("Number of triangles in 'mesh' and length of 'mtl_ind' do not match.");
     if (mtl_ind_out != nullptr && mtl_ind.n_elem == 0)
         mtl_ind_out->reset();
 
-    triangles_out.set_size(n_triangles_out, 9);
+    arma::Mat<dtype> triangles_out(n_triangles_out, 9, arma::fill::none);
 
     if (process_mtl_ind)
         mtl_ind_out->set_size(n_triangles_out);
@@ -87,7 +82,7 @@ arma::uword quadriga_lib::subdivide_triangles(arma::uword n_div,
     // Process each triangle
     arma::uword cnt = 0;
     dtype stp = dtype(1.0) / dtype(n_div);
-    const dtype *p_triangles_in = triangles_in.memptr();
+    const dtype *p_triangles_in = mesh.memptr();
     dtype *p_triangles_out = triangles_out.memptr();
     const arma::uword *p_mtl_ind = process_mtl_ind ? mtl_ind.memptr() : nullptr;
     arma::uword *p_mtl_ind_out = process_mtl_ind ? mtl_ind_out->memptr() : nullptr;
@@ -167,11 +162,11 @@ arma::uword quadriga_lib::subdivide_triangles(arma::uword n_div,
             }
         }
     }
-    return n_triangles_out;
+    return triangles_out;
 }
 
-template arma::uword quadriga_lib::subdivide_triangles(arma::uword n_div, const arma::Mat<float> &triangles_in, arma::Mat<float> &triangles_out,
-                                                       const arma::uvec &mtl_ind, arma::uvec *mtl_ind_out);
+template arma::Mat<float> quadriga_lib::subdivide_triangles(const arma::Mat<float> &mesh, arma::uword n_div, const arma::uvec &mtl_ind,
+                                                            arma::uvec *mtl_ind_out);
 
-template arma::uword quadriga_lib::subdivide_triangles(arma::uword n_div, const arma::Mat<double> &triangles_in, arma::Mat<double> &triangles_out,
-                                                       const arma::uvec &mtl_ind, arma::uvec *mtl_ind_out);
+template arma::Mat<double> quadriga_lib::subdivide_triangles(const arma::Mat<double> &mesh, arma::uword n_div, const arma::uvec &mtl_ind,
+                                                             arma::uvec *mtl_ind_out);

@@ -194,7 +194,7 @@ static inline arma::uword qd_check_mesh(const arma::Mat<dtype> &mesh)
     return mesh.n_rows;
 }
 
-// Number of materials n_mtl in the material property columns 'mtl_prop' (the csv_prop output of obj_file_read);
+// Number of materials n_mtl in the material property columns 'mtl_prop' (the csv_prop output of obj_read);
 // empty columns are skipped, all others must have n_mtl entries. With 'state_words', n_mtl is limited to 16383, the
 // 14-bit material index of the state words of ray_state_update.
 // Used by:
@@ -260,7 +260,7 @@ static inline arma::uword qd_check_orig(const arma::fmat &orig)
 // Writes the sequence [sequence_length] repeat_sequence times, each value repeat_value times in a row, converted to
 // dtypeOut; output has sequence_length * repeat_value * repeat_sequence values
 // Used by:
-// - generate_diffraction_paths.cpp (generate_diffraction_paths)
+// - calc_diffraction_gain.cpp (qd_diffraction_arcs)
 // - point_inside_mesh.cpp (point_inside_mesh)
 template <typename dtypeIn, typename dtypeOut>
 static inline void qd_repeat_sequence(const dtypeIn *sequence, size_t sequence_length, size_t repeat_value, size_t repeat_sequence, dtypeOut *output)
@@ -274,5 +274,28 @@ static inline void qd_repeat_sequence(const dtypeIn *sequence, size_t sequence_l
                 output[pos++] = val;
         }
 }
+
+// Linear gain of a ray traversing a homogeneous lossy medium (material model page); iM is 1-based (0 = air), dist in [m],
+// center_freq in [Hz] (acoustic Hz with the flag "scalar"). Defined in ray_mesh_interact.cpp with the material model.
+// Used by:
+// - calc_diffraction_gain.cpp (calc_diffraction_gain)
+// - ray_commit.cpp (ray_commit)
+// - ray_progress.cpp (ray_progress)
+template <typename dtype>
+dtype qd_medium_gain(const std::unordered_map<std::string, std::vector<dtype>> &mtl_prop, // Material properties; Length: [n_mtl]
+                     arma::uword iM,                                                      // 1-based material index
+                     double dist,                                                         // Length of the ray inside the medium
+                     double center_freq,                                                  // Frequency in Hz; acoustic Hz in scalar mode
+                     const quadriga_lib::flag_list &flags = {});                          // Options "scalar" (acoustic: center_freq in acoustic Hz); default: none
+
+// Real refractive index n = Re(sqrt(eta*mu)) of a medium; iM is 1-based (0 = air -> 1.0). Defined in
+// ray_mesh_interact.cpp with the material model.
+// Used by:
+// - calc_diffraction_gain.cpp (calc_diffraction_gain)
+template <typename dtype>
+dtype qd_refractive_index(const std::unordered_map<std::string, std::vector<dtype>> &mtl_prop, // Material properties; Length: [n_mtl]
+                          arma::uword iM,                                                      // 1-based material index
+                          double center_freq,                                                  // Frequency in Hz; acoustic Hz in scalar mode
+                          const quadriga_lib::flag_list &flags = {});                          // Options "scalar" (acoustic: center_freq in acoustic Hz); default: none
 
 #endif

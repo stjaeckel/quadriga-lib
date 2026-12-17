@@ -12,14 +12,11 @@ SECTION!*/
 
 /*!MD
 # RAY_POINT_INTERSECT
-Calculate intersections of ray beams with points in 3D space
+Find the points that lie inside ray tubes
 
-- Models rays as volumetric beams defined by a triangular wavefront that diverges from the
-  origin, enabling energy spread simulation
-- Returns, for each point, the list of ray indices whose beam intersects that point
-- All internal computations use single precision; with `double` input, coordinates are taken relative
-  to the median of the points before rounding, so the precision depends on the size of the scene, not on
-  its distance from the coordinate origin (e.g. UTM coordinates)
+- Each ray tube starts at its origin with the triangle `trivec` and widens along the three corner rays `tridir`. For
+  each point, the function returns the tubes that contain it, e.g. to find which receivers a ray tube reaches.
+- With sub-clouds, a tube skips all points of a sub-cloud whose bounding box it misses.
 
 ## Usage:
 ```
@@ -28,31 +25,29 @@ Calculate intersections of ray beams with points in 3D space
 ```
 
 ## Inputs:
-- **`points`** — 3D point cloud coordinates; `[n_points, 3]`
-- **`orig`** — Ray origin positions in global Cartesian coordinates; `[n_ray, 3]`
-- **`trivec`** — Vectors from ray origin center to triangular wavefront vertices, order
-  `{v1x, v1y, v1z, v2x, v2y, v2z, v3x, v3y, v3z}`; `[n_ray, 9]`
-- **`tridir`** — Direction vectors of the three vertex-rays in Cartesian coordinates; not normalized;
-  order `{d1x, d1y, d1z, d2x, d2y, d2z, d3x, d3y, d3z}`; `[n_ray, 9]`
-- **`sub_cloud_ind`** — Segment boundary indices for the point cloud, 1-based; use [[point_cloud_segmentation]] to generate;
-  sub-clouds need not be aligned to the SIMD vector size (padding with `vec_size` is optional and only improves speed);
-  `[n_sub]`; default: `[]` (not using sub-clouds)
-- **`use_kernel`** — Compute kernel selector; throws if unavailable and for other values; default: 0
-  - 0 = auto: CUDA for large problems (`n_points >= 1e4` and `n_points * n_ray >= 1e8`) when CUDA is available and
-    can take the sub-clouds, else AVX2, else GENERIC
-  - 1 = GENERIC, 2 = AVX2, 3 = CUDA (at most 65535 sub-clouds)
-- **`gpu_id`** — CUDA device ID; ignored when not using CUDA; default: 0
+- **`points`** — Points in [m]; `[n_points, 3]`
+- **`orig`** — Ray origins in [m]; `[n_ray, 3]`
+- **`trivec`** — Corners of the wavefront relative to the origin, [x1, y1, z1, ..., z3] in [m]; `[n_ray, 9]`
+- **`tridir`** — Directions of the three corner rays, Cartesian, need not be normalized; `[n_ray, 9]`
+- **`sub_cloud_ind`** — First row of each sub-cloud, 1-based (from [[point_cloud_segmentation]]); `[n_sub]`;
+  default: `[]`, no sub-clouds
+- **`use_kernel`** — Kernel (section intro); 0 selects CUDA for large problems (`n_points` ≥ 1e4 and
+  `n_points·n_ray` ≥ 1e8) if available, else AVX2, else the generic code; CUDA takes at most 65535 sub-clouds;
+  default: 0
+- **`gpu_id`** — CUDA device; default: 0
 
 ## Outputs:
-- **`hit_count`** — Number of beams intersecting each point; uint32; `[n_points, 1]`
-- **`ray_ind`** — Per-point list of 1-based ray indices that intersected that point; zero-padded to
-  a regular 2D array (zero entries indicate unused slots); uint32; `[max_hits, n_points]`
+- **`hit_count`** — Number of rays that contain each point; uint32; `[n_points, 1]`
+- **`ray_ind`** — Rays that contain each point, 1-based, one column per point, filled up with 0; uint32;
+  `[max_hits, n_points]` with `max_hits` the largest `hit_count`
+
+## Notes:
+- **Precision**: the computation is in single precision. With `double` input, coordinates are taken relative to the
+  median of the points first, so the accuracy depends on the size of the scene, not on its distance from the
+  coordinate origin.
 
 ## See also:
-- [[icosphere]] (generate ray beams)
-- [[point_cloud_segmentation]] (generate sub-cloud index)
-- [[ray_triangle_intersect]] (ray–triangle intersection)
-- [[ray_mesh_interact]] (beam–mesh interaction)
+- [[icosphere]] (makes ray tubes)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])

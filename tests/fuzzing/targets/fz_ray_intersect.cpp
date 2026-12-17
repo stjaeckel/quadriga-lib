@@ -67,7 +67,7 @@ static void run(fz::input &in)
     if (in.ConsumeBool())
     {
         arma::Mat<T> center;
-        fz::clean([&] { quadriga_lib::icosphere<T>(in.ConsumeIntegralInRange<arma::uword>(1, 2), T(1), center, nullptr, &trivec, &tridir, "xyz"); });
+        fz::clean([&] { quadriga_lib::icosphere<T>(in.ConsumeIntegralInRange<arma::uword>(1, 2), T(1), "xyz", &center, nullptr, &trivec, &tridir); });
         n_ray = center.n_rows;
         orig = center;
         for (arma::uword c = 0; c < 3 && n_ray != 0; ++c)
@@ -165,8 +165,8 @@ static void run(fz::input &in)
         destN.set_size(transposed ? 3 : n, transposed ? n : 3);
     }
     fz::clean([&]
-              { quadriga_lib::subdivide_rays<T>(orig, trivec, tridir_s, fz::opt(use_dest, dest), &origN, &trivecN, &tridirN,
-                                                &destN, fz::opt(use_index, index), qdt_flags({{"transpose", transposed}})); });
+              { quadriga_lib::subdivide_rays<T>(orig, trivec, tridir_s, qdt_flags({{"transpose", transposed}}), fz::opt(use_dest, dest), &origN, &trivecN,
+                                                &tridirN, &destN, fz::opt(use_index, index)); });
 }
 
 void fuzz_one(const uint8_t *data, size_t size)

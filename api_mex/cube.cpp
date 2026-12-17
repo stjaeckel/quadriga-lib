@@ -12,15 +12,12 @@ SECTION!*/
 
 /*!MD
 # CUBE
-Construct a triangulated cube mesh
+Build a triangle mesh of a cube
 
-- Generates a Blender-style cube: a 2 x 2 x 2 box centered at the origin (vertices at +/-1)
-- Each of the 6 faces is split into 2 triangles, yielding 12 triangles at n_div = 1
-- Optional uniform subdivision produces 12 · n_div^2 triangles
-- Triangle winding is consistent (outward-facing normals), compatible with obj_file_write
-- Scale, rotation, and translation are applied in that order (scale -> rotate -> translate)
-- A negative scale mirrors the cube; when the product of the scales is negative, the winding is swapped so that
-  the normals stay outward (as Blender's "Apply Scale")
+- The cube is the Blender default cube, a 2 × 2 × 2 box centered at the origin. Each of its 6 sides consists of 2
+  triangles, or of `2·n_div²` triangles with subdivision.
+- The cube is scaled, rotated and moved, in this order. The normals point outward, also after a mirroring scale (as
+  with "Apply Scale" in Blender).
 
 ## Usage:
 ```
@@ -28,20 +25,17 @@ mesh = quadriga_lib.cube( scale, rotation, location, n_div );
 ```
 
 ## Inputs:
-- **`scale`** — Length 1 scales all axes uniformly; length 3 scales {x,y,z}
-  independently; default: `[]` (1, no scaling)
-- **`rotation`** — Euler angles about {x,y,z}, applied as R = Rz·Ry·Rx (Blender
-  XYZ); length 3; default: `[]` (no rotation)
-- **`location`** — Translation {x,y,z}; length 3; default: `[]` (origin)
-- **`n_div`** — Number of subdivisions per edge; yields 12 · n_div^2 triangles;
-  default: 1
+- **`scale`** — Scale factors [x, y, z], or one factor for all axes; default: `[]`, 1
+- **`rotation`** — Euler angles [x, y, z] in [rad], applied as `R = Rz·Ry·Rx` (Blender XYZ); default: `[]`, none
+- **`location`** — Position of the center [x, y, z] in [m]; default: `[]`, origin
+- **`n_div`** — Subdivisions per edge; default: 1
 
-## Output:
-- **`mesh`** — Triangle mesh; each row holds {x1,y1,z1,x2,y2,z2,x3,y3,z3}; `[12 · n_div^2, 9]`
+## Outputs:
+- **`mesh`** — Triangle mesh; `[12·n_div², 9]`
 
 ## See also:
-- [[icosphere]]
-- [[obj_file_write]]
+- [[plane]], [[icosphere]] (other bodies)
+- [[obj_write]] (writes the mesh to a file)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])

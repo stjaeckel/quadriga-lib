@@ -9,6 +9,7 @@
 // ray_state_update, acoustic: cases that evaluate a material with the mass column (m > 0).
 
 #include "ray_test_helpers.hpp"
+#include "qd_helpers_site.hpp"
 
 // A palette with the side column at zero: the infinite plate, for the cases whose statement is written for it - a
 // bonded run, the mass cosine, a resonance, the bending stiffness, a closed plate, a peaked face - rather than for the
@@ -460,9 +461,9 @@ TEST_CASE("Leak reciprocity - a mass-law panel on a rigid wall as a sheet and as
             arma::mat origN, destN, xprmatN;
             arma::vec gainN;
             quadriga_lib::ray_mesh_interact(4, api_freq(f_hz, true), &orig, &dest, &mesh, &mtl_ind, &mtl,
-                                            &fbs_ind, &sbs_ind, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                            &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                            &gainN, &xprmatN);
+                                            &fbs_ind, &sbs_ind, {}, (arma::mat *)nullptr,
+                                            (arma::mat *)nullptr, &origN, &destN, (arma::mat *)nullptr,
+                                            (arma::mat *)nullptr, &gainN, &xprmatN);
             REQUIRE(gainN.n_elem == 1);
             return (double)gainN(0);
         };
@@ -967,9 +968,9 @@ TEST_CASE("Ports of a mass-law face from inside - the reflect port is the other 
         arma::mat origN, destN, xprmatN;
         arma::vec gainN;
         quadriga_lib::ray_mesh_interact(itype, api_freq(f_hz, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &mtl,
-                                        &fbs_ind, &sbs_ind, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        &gainN, &xprmatN);
+                                        &fbs_ind, &sbs_ind, {}, (arma::mat *)nullptr,
+                                        (arma::mat *)nullptr, &origN, &destN, (arma::mat *)nullptr,
+                                        (arma::mat *)nullptr, &gainN, &xprmatN);
         REQUIRE(gainN.n_elem == 1);
         return Port{(double)gainN(0), std::complex<double>(xprmatN(0, 0), xprmatN(1, 0))};
     };
@@ -1165,10 +1166,10 @@ TEST_CASE("Leak direction - a closed face hands the wall behind a traced layer t
         E.o = orig, E.d = dest;
         arma::vec gain, fang;
         std::vector<uint8_t> ot, rt;
-        quadriga_lib::ray_mesh_interact(itype, api_freq(f_hz, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &pal, &fi, &si, (arma::mat *)nullptr,
-                                        (arma::mat *)nullptr, &E.origN, &E.destN, &E.fbs, &sbsN, &gain, &E.xpr,
-                                        (arma::mat *)nullptr, (arma::mat *)nullptr, &fang, (arma::vec *)nullptr,
-                                        (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, {}, (arma::u32_vec *)nullptr);
+        quadriga_lib::ray_mesh_interact(itype, api_freq(f_hz, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &pal, &fi, &si, {},
+                                        (arma::mat *)nullptr, (arma::mat *)nullptr, &E.origN, &E.destN, &E.fbs, &sbsN, &gain,
+                                        &E.xpr, (arma::mat *)nullptr, (arma::mat *)nullptr, &fang,
+                                        (arma::vec *)nullptr, (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, (arma::u32_vec *)nullptr);
         arma::Col<short> mf(1), ms(1);
         mf(0) = fi(0) ? (short)mtl_ind(fi(0) - 1) : (short)0, ms(0) = si(0) ? (short)mtl_ind(si(0) - 1) : (short)0;
         quadriga_lib::ray_state_update(itype, api_freq(f_hz, itype >= 3), &orig, &dest, &E.fbs, &sbsN, &nh, &fang, &nv, &ot, &pal, &mf, &ms,
@@ -1485,8 +1486,8 @@ TEST_CASE("Leak direction - a closed face hands the wall behind a traced layer t
                 Tb E;
                 arma::vec gain, fang;
                 std::vector<uint8_t> ot, rt;
-                quadriga_lib::ray_mesh_interact(5, api_freq(f_hz, true), &oo, &dd, &mesh, &mi, &mtl, &fi, &si, &tv, &td, &E.origN, &E.destN, &fbsN, &sbsN, &gain, &E.xpr,
-                                                &E.tvN, &E.tdN, &fang, (arma::vec *)nullptr, (arma::vec *)nullptr, &nv, &ot, &E.dirN, {},
+                quadriga_lib::ray_mesh_interact(5, api_freq(f_hz, true), &oo, &dd, &mesh, &mi, &mtl, &fi, &si, {}, &tv, &td, &E.origN, &E.destN, &fbsN, &sbsN, &gain,
+                                                &E.xpr, &E.tvN, &E.tdN, &fang, (arma::vec *)nullptr, (arma::vec *)nullptr, &nv, &ot, &E.dirN,
                                                 (arma::u32_vec *)nullptr);
                 arma::Col<short> mf(1), ms(1);
                 mf(0) = fi(0) ? (short)mi(fi(0) - 1) : (short)0, ms(0) = si(0) ? (short)mi(si(0) - 1) : (short)0;
@@ -1574,10 +1575,10 @@ TEST_CASE("Bonded mass - the plate at any depth", "[acoustic]")
         Ev E;
         arma::vec gain, fang;
         std::vector<uint8_t> ot, rt;
-        quadriga_lib::ray_mesh_interact(itype, api_freq(f_hz, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &pal, &fi, &si, (arma::mat *)nullptr,
-                                        (arma::mat *)nullptr, &E.origN, &E.destN, &E.fbs, &sbsN, &gain, &E.xpr,
-                                        (arma::mat *)nullptr, (arma::mat *)nullptr, &fang, (arma::vec *)nullptr,
-                                        (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, {}, (arma::u32_vec *)nullptr);
+        quadriga_lib::ray_mesh_interact(itype, api_freq(f_hz, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &pal, &fi, &si, {},
+                                        (arma::mat *)nullptr, (arma::mat *)nullptr, &E.origN, &E.destN, &E.fbs, &sbsN, &gain,
+                                        &E.xpr, (arma::mat *)nullptr, (arma::mat *)nullptr, &fang,
+                                        (arma::vec *)nullptr, (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, (arma::u32_vec *)nullptr);
         arma::Col<short> mf(1), ms(1);
         mf(0) = fi(0) ? (short)mtl_ind(fi(0) - 1) : (short)0, ms(0) = si(0) ? (short)mtl_ind(si(0) - 1) : (short)0;
         quadriga_lib::ray_state_update(itype, api_freq(f_hz, itype >= 3), &orig, &dest, &E.fbs, &sbsN, &nh, &fang, &nv, &ot, &pal, &mf, &ms,
@@ -2964,10 +2965,10 @@ TEST_CASE("Direction - a ray leaves a parallel slab parallel to how it arrived -
         Ev E;
         arma::vec gain, fang;
         std::vector<uint8_t> ot, rt;
-        quadriga_lib::ray_mesh_interact(itype, api_freq(f_hz, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &pal, &fi, &si, (arma::mat *)nullptr,
-                                        (arma::mat *)nullptr, &E.origN, &E.destN, &fbsN, &sbsN, &gain, &E.xpr,
-                                        (arma::mat *)nullptr, (arma::mat *)nullptr, &fang, (arma::vec *)nullptr,
-                                        (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, {}, (arma::u32_vec *)nullptr);
+        quadriga_lib::ray_mesh_interact(itype, api_freq(f_hz, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &pal, &fi, &si, {},
+                                        (arma::mat *)nullptr, (arma::mat *)nullptr, &E.origN, &E.destN, &fbsN, &sbsN, &gain,
+                                        &E.xpr, (arma::mat *)nullptr, (arma::mat *)nullptr, &fang,
+                                        (arma::vec *)nullptr, (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, (arma::u32_vec *)nullptr);
         arma::Col<short> mf(1), ms(1);
         mf(0) = fi(0) ? (short)mtl_ind(fi(0) - 1) : (short)0, ms(0) = si(0) ? (short)mtl_ind(si(0) - 1) : (short)0;
         quadriga_lib::ray_state_update(itype, api_freq(f_hz, itype >= 3), &orig, &dest, &fbsN, &sbsN, &nh, &fang, &nv, &ot, &pal, &mf, &ms,
@@ -3084,10 +3085,10 @@ TEST_CASE("Refracting tracer - a traced bend is known from the state and the leg
         Ev E;
         arma::vec gain, fang;
         std::vector<uint8_t> ot, rt;
-        quadriga_lib::ray_mesh_interact(itype, api_freq(f, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &pal, &fi, &si, (arma::mat *)nullptr,
-                                        (arma::mat *)nullptr, &E.origN, &E.destN, &E.fbs, &sbsN, &gain, &E.xpr,
-                                        (arma::mat *)nullptr, (arma::mat *)nullptr, &fang, (arma::vec *)nullptr,
-                                        (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, {}, (arma::u32_vec *)nullptr);
+        quadriga_lib::ray_mesh_interact(itype, api_freq(f, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &pal, &fi, &si, {},
+                                        (arma::mat *)nullptr, (arma::mat *)nullptr, &E.origN, &E.destN, &E.fbs, &sbsN, &gain,
+                                        &E.xpr, (arma::mat *)nullptr, (arma::mat *)nullptr, &fang,
+                                        (arma::vec *)nullptr, (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, (arma::u32_vec *)nullptr);
         arma::Col<short> mf(1), ms(1);
         mf(0) = fi(0) ? (short)mtl_ind(fi(0) - 1) : (short)0, ms(0) = si(0) ? (short)mtl_ind(si(0) - 1) : (short)0;
         quadriga_lib::ray_state_update(itype, api_freq(f, itype >= 3), &orig, &dest, &E.fbs, &sbsN, &nh, &fang, &nv, &ot, &pal, &mf, &ms,
@@ -3243,10 +3244,10 @@ TEST_CASE("Phase reference - a traversal carries the phase at the point the poly
         Ev E;
         arma::vec gain, fang;
         std::vector<uint8_t> ot, rt;
-        quadriga_lib::ray_mesh_interact(itype, api_freq(f, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &pal, &fi, &si, (arma::mat *)nullptr,
-                                        (arma::mat *)nullptr, &E.origN, &E.destN, &E.fbs, &sbsN, &gain, &E.xpr,
-                                        (arma::mat *)nullptr, (arma::mat *)nullptr, &fang, (arma::vec *)nullptr,
-                                        (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, {}, (arma::u32_vec *)nullptr);
+        quadriga_lib::ray_mesh_interact(itype, api_freq(f, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &pal, &fi, &si, {},
+                                        (arma::mat *)nullptr, (arma::mat *)nullptr, &E.origN, &E.destN, &E.fbs, &sbsN, &gain,
+                                        &E.xpr, (arma::mat *)nullptr, (arma::mat *)nullptr, &fang,
+                                        (arma::vec *)nullptr, (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, (arma::u32_vec *)nullptr);
         arma::Col<short> mf(1), ms(1);
         mf(0) = fi(0) ? (short)mtl_ind(fi(0) - 1) : (short)0, ms(0) = si(0) ? (short)mtl_ind(si(0) - 1) : (short)0;
         quadriga_lib::ray_state_update(itype, api_freq(f, itype >= 3), &orig, &dest, &E.fbs, &sbsN, &nh, &fang, &nv, &ot, &pal, &mf, &ms,
@@ -3410,10 +3411,10 @@ TEST_CASE("Leak direction - a wave held in a mass-law body keeps its direction a
         Ev E;
         arma::vec gain, fang;
         std::vector<uint8_t> ot, rt;
-        quadriga_lib::ray_mesh_interact(itype, api_freq(f_hz, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &pal, &fi, &si, (arma::mat *)nullptr,
-                                        (arma::mat *)nullptr, &E.origN, &E.destN, &E.fbs, &sbsN, &gain, &E.xpr,
-                                        (arma::mat *)nullptr, (arma::mat *)nullptr, &fang, (arma::vec *)nullptr,
-                                        (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, {}, (arma::u32_vec *)nullptr);
+        quadriga_lib::ray_mesh_interact(itype, api_freq(f_hz, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &pal, &fi, &si, {},
+                                        (arma::mat *)nullptr, (arma::mat *)nullptr, &E.origN, &E.destN, &E.fbs, &sbsN, &gain,
+                                        &E.xpr, (arma::mat *)nullptr, (arma::mat *)nullptr, &fang,
+                                        (arma::vec *)nullptr, (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, (arma::u32_vec *)nullptr);
         arma::Col<short> mf(1), ms(1);
         mf(0) = fi(0) ? (short)mtl_ind(fi(0) - 1) : (short)0, ms(0) = si(0) ? (short)mtl_ind(si(0) - 1) : (short)0;
         quadriga_lib::ray_state_update(itype, api_freq(f_hz, itype >= 3), &orig, &dest, &E.fbs, &sbsN, &nh, &fang, &nv, &ot, &pal, &mf, &ms,
@@ -3627,10 +3628,10 @@ TEST_CASE("Measurement - the mirror behind a second solid and behind a sheet ins
         Ev E;
         arma::vec gain, fang;
         std::vector<uint8_t> ot, rt;
-        quadriga_lib::ray_mesh_interact(itype, api_freq(f, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &pal, &fi, &si, (arma::mat *)nullptr,
-                                        (arma::mat *)nullptr, &E.origN, &E.destN, &E.fbs, &sbsN, &gain, &E.xpr,
-                                        (arma::mat *)nullptr, (arma::mat *)nullptr, &fang, (arma::vec *)nullptr,
-                                        (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, {}, (arma::u32_vec *)nullptr);
+        quadriga_lib::ray_mesh_interact(itype, api_freq(f, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &pal, &fi, &si, {},
+                                        (arma::mat *)nullptr, (arma::mat *)nullptr, &E.origN, &E.destN, &E.fbs, &sbsN, &gain,
+                                        &E.xpr, (arma::mat *)nullptr, (arma::mat *)nullptr, &fang,
+                                        (arma::vec *)nullptr, (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, (arma::u32_vec *)nullptr);
         arma::Col<short> mf(1), ms(1);
         mf(0) = fi(0) ? (short)mtl_ind(fi(0) - 1) : (short)0, ms(0) = si(0) ? (short)mtl_ind(si(0) - 1) : (short)0;
         quadriga_lib::ray_state_update(itype, api_freq(f, itype >= 3), &orig, &dest, &E.fbs, &sbsN, &nh, &fang, &nv, &ot, &pal, &mf, &ms,
@@ -3819,10 +3820,10 @@ TEST_CASE("Lossy verdict - a lossy second medium has no critical angle - the mas
         Ev E;
         arma::vec gain, fang;
         std::vector<uint8_t> ot, rt;
-        quadriga_lib::ray_mesh_interact(itype, api_freq(f, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &pal, &fi, &si, (arma::mat *)nullptr,
-                                        (arma::mat *)nullptr, &E.origN, &E.destN, &E.fbs, &sbsN, &gain, &E.xpr,
-                                        (arma::mat *)nullptr, (arma::mat *)nullptr, &fang, (arma::vec *)nullptr,
-                                        (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, {}, (arma::u32_vec *)nullptr);
+        quadriga_lib::ray_mesh_interact(itype, api_freq(f, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &pal, &fi, &si, {},
+                                        (arma::mat *)nullptr, (arma::mat *)nullptr, &E.origN, &E.destN, &E.fbs, &sbsN, &gain,
+                                        &E.xpr, (arma::mat *)nullptr, (arma::mat *)nullptr, &fang,
+                                        (arma::vec *)nullptr, (arma::vec *)nullptr, &nv, &ot, &E.path_dirN, (arma::u32_vec *)nullptr);
         E.xpr0 = E.xpr, E.dir0 = E.path_dirN, E.ot = ot[0], E.nh = nh(0);
         arma::Col<short> mf(1), ms(1);
         mf(0) = fi(0) ? (short)mtl_ind(fi(0) - 1) : (short)0, ms(0) = si(0) ? (short)mtl_ind(si(0) - 1) : (short)0;
@@ -5404,7 +5405,7 @@ TEST_CASE("Coincidence column - a table that carries coiA loads and the column c
     std::snprintf(rows, sizeof(rows), "air,1,0,0,1,0,0,0,0\npane,8.4794e-10,0.05,20,4.5805e-05,0,%.9g,66.7,6\nsheet,8.4794e-10,0.05,20,4.5805e-05,0.004,%.9g,66.7,6\n", cF, cF);
     const char *ROWS = rows;
 
-    // a table with a coiA column, read through obj_file_read (table only, name-keyed, schema-blind)
+    // a table with a coiA column, read through obj_read (table only, name-keyed, schema-blind)
     std::unordered_map<std::string, std::vector<double>> pal;
     {
         std::ofstream csv(FN);
@@ -5414,8 +5415,8 @@ TEST_CASE("Coincidence column - a table that carries coiA loads and the column c
         csv.close();
         arma::uvec csv_ind;
         std::vector<std::string> csv_names;
-        REQUIRE_NOTHROW(quadriga_lib::obj_file_read<double>("", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
-                                                            FN, &csv_ind, &csv_names, &pal));
+        REQUIRE_NOTHROW(quadriga_lib::obj_read<double>("", FN, {}, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                                       nullptr, nullptr, &csv_ind, &csv_names, &pal));
         std::remove(FN);
         REQUIRE(csv_names.size() == 3);
         REQUIRE(pal.count("coiA") == 1); // the column is read and handed on
@@ -5424,7 +5425,6 @@ TEST_CASE("Coincidence column - a table that carries coiA loads and the column c
     bare.erase("coiA");
 
     const double f = cF * 1.0e9;
-    CHECK(quadriga_lib::interface_gain(pal, 2, f) == quadriga_lib::interface_gain(bare, 2, f));
     for (int kind = 0; kind < 2; ++kind) // 0 traced solid 4 mm, 1 sheet 4 mm
         for (int tr : {1, 4, 5})
             for (double thd : {0.0, 30.0, 59.8})
@@ -5596,7 +5596,7 @@ TEST_CASE("Finite plate - side 0 is the infinite plate, a table without the colu
     {
         // side < 0 is refused
         std::unordered_map<std::string, std::vector<double>> bad = {{"a", {8.4794e-10}}, {"m", {20.0}}, {"fRef", {fRef}}, {"side", {-1.0}}};
-        CHECK_THROWS_AS(quadriga_lib::medium_gain<double>(bad, 1, 0.1, 1.0e9), std::invalid_argument);
+        CHECK_THROWS_AS(qd_medium_gain<double>(bad, 1, 0.1, 1.0e9), std::invalid_argument);
     }
     {
         // a bonded run: two 152 mm concrete bodies, one solid on the other, the first of side 1.35 m, the second of
@@ -5673,7 +5673,7 @@ TEST_CASE("Two-parameter mapping - air | water, a hard wall's phase, a porous la
             arma::mat orig = {{-1.0, -std::tan(t), 0.0}}, dest = {{1.0, std::tan(t), 0.0}}, origN, destN, fbsN, sbsN, xpr;
             arma::u32_vec fbs = {1}, sbs = {0};
             arma::vec gain;
-            quadriga_lib::ray_mesh_interact<double>(3, api_freq(FRQ, true), &orig, &dest, &mesh, &mi, &pal, &fbs, &sbs, nullptr, nullptr, &origN, &destN, &fbsN, &sbsN, &gain, &xpr);
+            quadriga_lib::ray_mesh_interact<double>(3, api_freq(FRQ, true), &orig, &dest, &mesh, &mi, &pal, &fbs, &sbs, {}, nullptr, nullptr, &origN, &destN, &fbsN, &sbsN, &gain, &xpr);
             const double ph = std::atan2(xpr(1, 0), xpr(0, 0)) * 180.0 / QPI, st = std::sin(t) / nr;
             const std::complex<double> c2 = (st < 1.0) ? std::complex<double>(std::sqrt(1.0 - st * st), 0.0) : std::complex<double>(0.0, -std::sqrt(st * st - 1.0));
             const std::complex<double> rr = (std::cos(t) - zr * c2) / (std::cos(t) + zr * c2);

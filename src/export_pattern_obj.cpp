@@ -120,46 +120,23 @@ void quadriga_lib::export_pattern_obj(const std::string &fn, const arrayant<dtyp
     arma::u32_mat faces_icosphere;
     size_t n_faces, n_vert;
     {
-        arma::mat center, vert;
-        n_faces = quadriga_lib::icosphere<double>(icosphere_n_div, 1.0, center, nullptr, &vert);
+        const arma::mat mesh = quadriga_lib::icosphere<double>(icosphere_n_div, 1.0);
+        n_faces = mesh.n_rows;
 
         vertices_icosphere.set_size(3 * n_faces, 3);
         faces_icosphere.set_size(n_faces, 3);
 
-        double *pc = center.memptr(), *pv = vert.memptr(), *v = vertices_icosphere.memptr();
+        const double *pm = mesh.memptr();
+        double *v = vertices_icosphere.memptr();
         unsigned *f_ico = faces_icosphere.memptr();
 
         for (size_t i_face = 0; i_face < n_faces; ++i_face)
-        {
-            double x, y, z;
-
-            x = pc[i_face] + pv[i_face];
-            y = pc[i_face + n_faces] + pv[i_face + n_faces];
-            z = pc[i_face + 2 * n_faces] + pv[i_face + 2 * n_faces];
-
-            v[3 * i_face] = x;
-            v[3 * i_face + 3 * n_faces] = y;
-            v[3 * i_face + 6 * n_faces] = z;
-            f_ico[i_face] = 3 * (unsigned)i_face + 1;
-
-            x = pc[i_face] + pv[i_face + 3 * n_faces];
-            y = pc[i_face + n_faces] + pv[i_face + 4 * n_faces];
-            z = pc[i_face + 2 * n_faces] + pv[i_face + 5 * n_faces];
-
-            v[3 * i_face + 1] = x;
-            v[3 * i_face + 3 * n_faces + 1] = y;
-            v[3 * i_face + 6 * n_faces + 1] = z;
-            f_ico[i_face + n_faces] = 3 * (unsigned)i_face + 2;
-
-            x = pc[i_face] + pv[i_face + 6 * n_faces];
-            y = pc[i_face + n_faces] + pv[i_face + 7 * n_faces];
-            z = pc[i_face + 2 * n_faces] + pv[i_face + 8 * n_faces];
-
-            v[3 * i_face + 2] = x;
-            v[3 * i_face + 3 * n_faces + 2] = y;
-            v[3 * i_face + 6 * n_faces + 2] = z;
-            f_ico[i_face + 2 * n_faces] = 3 * (unsigned)i_face + 3;
-        }
+            for (size_t k = 0; k < 3; ++k) // Vertex k of the face, rows {x, y, z}
+            {
+                for (size_t c = 0; c < 3; ++c)
+                    v[3 * i_face + k + c * 3 * n_faces] = pm[i_face + (3 * k + c) * n_faces];
+                f_ico[i_face + k * n_faces] = 3 * (unsigned)i_face + (unsigned)k + 1;
+            }
     }
     n_vert = 3 * n_faces;
 

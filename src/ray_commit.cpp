@@ -39,7 +39,7 @@ Commit the paths of a launch configuration that reach a receiver
 - Rays flagged in `subdiv_flag_in` are skipped entirely — they reappear as sub-beams in the next
   generation and would otherwise be committed twice. Subdivision is not detected internally.
 - A ray traveling inside a medium is committed with the in-layer attenuation of the final leg folded into
-  its coefficients, per frequency, via [[medium_gain]] on `mtl_ind_current & 0x3FFF`.
+  its coefficients, per frequency, with the in-medium gain of the material model on `mtl_ind_current & 0x3FFF`.
 - In EM mode a receive-side mirror (`VV = 1`, `HH = -1`) is applied per frequency; in SCALAR mode only the gain is applied.
 - The receiver index is written to the committed path's `i_cir`, 0-based. Without `point_ind` it indexes
   `rx_points` as passed in; with `point_ind` it indexes the caller's original, unsegmented point list, so a
@@ -67,9 +67,9 @@ arma::uword quadriga_lib::ray_commit(
     const arma::fmat &tridir,
     const arma::Col<short> &mtl_ind_current,
     const arma::fmat &rx_points,
-    const arma::u32_vec &sub_cloud_ind = arma::u32_vec(),
-    const arma::u32_vec &point_ind = arma::u32_vec(),
-    const std::vector<bool> &subdiv_flag_in = std::vector<bool>(),
+    const arma::u32_vec &sub_cloud_ind = {},
+    const arma::u32_vec &point_ind = {},
+    const std::vector<bool> &subdiv_flag_in = {},
     float max_path_length = 10e3,
     float min_gain_dB = -140.0f,
     uint8_t min_segments = 0,
@@ -80,7 +80,7 @@ arma::uword quadriga_lib::ray_commit(
 - **`paths`** — In-flight per-ray [[path]] objects; `[n_ray]`. Frequency count and layout define those of the committed paths; not modified
 - **`mesh`** — Faces of the triangular mesh; each row `{x1 y1 z1 x2 y2 z2 x3 y3 z3}`; `[n_mesh, 9]`. Only the
   faces named by `fbs_ind` are read, for the shading plane
-- **`mtl_prop`** — Material properties keyed by column name (the `csv_prop` output of [[obj_file_read]]);
+- **`mtl_prop`** — Material properties keyed by column name (the `csv_prop` output of [[obj_read]]);
   each value has length `n_mtl` (max 16383)
 - **`center_freq`** — Center frequencies in [Hz], in scalar mode the acoustic frequencies; `[n_freq]`, 1 to 127
   entries, must match the layout of `paths`. `center_freq[0]` is the reference frequency for the gain gate
@@ -157,7 +157,7 @@ arma::uword quadriga_lib::ray_commit(const std::vector<quadriga_lib::path> &path
 
     // Called for its checks of the material table: medium_gain checks it on every call, so checked once here, it cannot
     // throw in the parallel passes
-    quadriga_lib::medium_gain(mtl_prop, 0, 0.0, fRef_Hz);
+    qd_medium_gain(mtl_prop, 0, 0.0, fRef_Hz);
 
     // Ray count is defined by 'orig'; all other per-ray inputs must match it
     const arma::uword n_ray = qd_check_orig(orig);
@@ -352,7 +352,7 @@ arma::uword quadriga_lib::ray_commit(const std::vector<quadriga_lib::path> &path
             if (g[GATE_IN_MEDIUM])
             {
                 const unsigned material = unsigned(p_current[iR] & 0x3FFFu);
-                medium_g = quadriga_lib::medium_gain(mtl_prop, material, seg_length, fRef_Hz, mg_flags);
+                medium_g = qd_medium_gain(mtl_prop, material, seg_length, fRef_Hz, mg_flags);
             }
             if (medium_g * paths[iR].calc_gain(fRef_Hz, 0, len) <= min_gain_linear)
                 continue;
@@ -440,7 +440,7 @@ arma::uword quadriga_lib::ray_commit(const std::vector<quadriga_lib::path> &path
             // One coefficient update per frequency: mirror and medium loss in a single call
             for (size_t i_freq = 0; i_freq < n_freq; ++i_freq)
             {
-                float medium_g = material ? quadriga_lib::medium_gain(mtl_prop, material, seg_length, center_freq[i_freq], mg_flags) : 1.0f;
+                float medium_g = material ? qd_medium_gain(mtl_prop, material, seg_length, center_freq[i_freq], mg_flags) : 1.0f;
                 C.polmat_update(p_mirror, medium_g, i_freq);
             }
         }

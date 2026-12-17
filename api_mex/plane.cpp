@@ -12,17 +12,12 @@ SECTION!*/
 
 /*!MD
 # PLANE
-Construct a triangulated plane mesh
+Build a triangle mesh of a plane
 
-- Generates a Blender-style plane: a 2 x 2 quad in the xy-plane centered at the origin (vertices
-  at +/-1, z = 0)
-- The quad is split into 2 triangles, yielding 2 triangles at n_div = 1
-- Optional uniform subdivision produces 2 · n_div^2 triangles
-- Triangle winding is consistent (normals point in +z direction), compatible with obj_file_write
-- The plane has no thickness in z-direction; scaling therefore only affects x and y
-- Scale, rotation, and translation are applied in that order (scale -> rotate -> translate)
-- When the product of the x and y scales is negative (mirrored plane), the winding is swapped so that the normals
-  still point in +z direction before the rotation; the z scale is ignored
+- The plane is the Blender default plane, a 2 × 2 square in the x-y plane centered at the origin. It consists of 2
+  triangles, or of `2·n_div²` triangles with subdivision.
+- The plane is scaled, rotated and moved, in this order. Before the rotation the normals point in +z direction, also
+  after a mirroring scale.
 
 ## Usage:
 ```
@@ -30,22 +25,18 @@ mesh = quadriga_lib.plane( scale, rotation, location, n_div );
 ```
 
 ## Inputs:
-- **`scale`** — Length 1 scales x and y uniformly; length 2 scales {x,y}
-  independently; length 3 is accepted for compatibility with `cube`, but the third element is
-  ignored; default: `[]` (1, no scaling)
-- **`rotation`** — Euler angles about {x,y,z}, applied as R = Rz·Ry·Rx (Blender
-  XYZ); length 3; default: `[]` (no rotation)
-- **`location`** — Translation {x,y,z}; length 3; default: `[]` (origin)
-- **`n_div`** — Number of subdivisions per edge; yields 2 · n_div^2 triangles;
-  default: 1
+- **`scale`** — Scale factors [x, y], or one factor for both axes; a third value is ignored, so that the arguments
+  of [[cube]] fit; default: `[]`, 1
+- **`rotation`** — Euler angles [x, y, z] in [rad], applied as `R = Rz·Ry·Rx` (Blender XYZ); default: `[]`, none
+- **`location`** — Position of the center [x, y, z] in [m]; default: `[]`, origin
+- **`n_div`** — Subdivisions per edge; default: 1
 
-## Output:
-- **`mesh`** — Triangle mesh; each row holds {x1,y1,z1,x2,y2,z2,x3,y3,z3}; `[2 · n_div^2, 9]`
+## Outputs:
+- **`mesh`** — Triangle mesh; `[2·n_div², 9]`
 
 ## See also:
-- [[cube]]
-- [[icosphere]]
-- [[obj_file_write]]
+- [[cube]], [[icosphere]] (other bodies)
+- [[obj_write]] (writes the mesh to a file)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])

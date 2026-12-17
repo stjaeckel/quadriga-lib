@@ -108,7 +108,7 @@ TEST_CASE("thread_count - per-thread buffers hold more threads than CPUs")
     const arma::mat pos = 20.0 * arma::randu(128, 3);
 
     arma::mat orig, trivec, tridir;
-    quadriga_lib::icosphere<double>(12, 1.0, orig, nullptr, &trivec, &tridir, "xyz"); // 2880 rays
+    quadriga_lib::icosphere<double>(12, 1.0, "xyz", &orig, nullptr, &trivec, &tridir); // 2880 rays
     const arma::mat points = 10.0 * arma::randu(64, 3) - 5.0;
 
     for (int kernel = 1; kernel <= (avx2 ? 2 : 1); ++kernel)

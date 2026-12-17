@@ -46,14 +46,14 @@ namespace mt
     static double rad(double d) { return d * QPI / 180.0; }
     static Row with(Row r, const char *k, double v) { return r[k] = v, r; }
 
-    // ---- the table: data/materials_acoustic.csv through obj_file_read, one row by name ----
+    // ---- the table: data/materials_acoustic.csv through obj_read, one row by name ----
     struct Table { std::vector<std::string> names; std::unordered_map<std::string, std::vector<double>> prop; };
     static const Table &table()
     {
         static Table T;
         if (T.names.empty())
-            quadriga_lib::obj_file_read<double>("", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, "data/materials_acoustic.csv",
-                                                nullptr, &T.names, &T.prop);
+            quadriga_lib::obj_read<double>("", "data/materials_acoustic.csv", {}, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                           nullptr, nullptr, &T.names, &T.prop);
         return T;
     }
     static Row row(const std::string &name)
@@ -177,7 +177,7 @@ namespace mt
         {
             arma::fvec g;
             arma::fmat x; // [2, n]: the normalized coefficient; the power is in g
-            quadriga_lib::calc_diffraction_gain<float>(o, d, S.mesh, S.mi, S.pal, (float)G.f[q], 0, &g, &x, nullptr, 0, {}, 0, 0, "scalar", 0.0);
+            quadriga_lib::calc_diffraction_gain<float>(o, d, S.mesh, S.mi, S.pal, (float)G.f[q], 0, "scalar", &g, &x, nullptr, 0.0, {}, 0, 0);
             for (size_t i = 0; i < n; ++i)
                 T[i][q] = std::polar(std::sqrt((double)g(i)), std::arg(cd(x(0, i), x(1, i))));
         }
@@ -213,8 +213,8 @@ namespace mt
             arma::Col<short> prev(n, arma::fill::zeros), cur(n, arma::fill::zeros), buf(n, arma::fill::zeros);
             for (int g = 0; g < cap && orig.n_rows; ++g)
             {
-                quadriga_lib::ray_progress(S.mesh, S.mi, S.pal, cf, {-1.0f, 0.37f, 0.0f}, orig, dest, prev, cur, buf, pd, acc, paths, nullptr, nullptr,
-                                           {}, {}, 60, 255, 255, 0, -120.0f, 3.0f, 0.0f, "scalar");
+                quadriga_lib::ray_progress(S.mesh, S.mi, S.pal, cf, {-1.0f, 0.37f, 0.0f}, orig, dest, prev, cur, buf, pd, acc, paths, "scalar", nullptr,
+                                           nullptr, {}, {}, 60, 255, 255, 0, -120.0f, 3.0f, 0.0f);
                 ++calls, rays += (long)orig.n_rows;
                 for (arma::uword i = 0; i < orig.n_rows; ++i)
                 {
@@ -672,8 +672,8 @@ namespace mt
                 quadriga_lib::ray_triangle_intersect<float>(orig, dest, mesh, nullptr, nullptr, &noi, &fbs, &sbs);
                 for (size_t q = 0; q < nf; ++q)
                     miss[q] = power(q, true);
-                quadriga_lib::ray_progress(mesh, mi, pal, cf, {0.0f, 0.0f, 0.0f}, orig, dest, prev, cur, buf, pd, acc, paths, nullptr, nullptr, {}, {}, 10, 3, 255, 0,
-                                           -60.0f, 3.0f, 0.0f, "scalar", noi, fbs, sbs);
+                quadriga_lib::ray_progress(mesh, mi, pal, cf, {0.0f, 0.0f, 0.0f}, orig, dest, prev, cur, buf, pd, acc, paths, "scalar", nullptr, nullptr, {}, {}, 10, 3, 255,
+                                           0, -60.0f, 3.0f, 0.0f, noi, fbs, sbs);
                 for (size_t q = 0; q < nf; ++q)
                     R.A[q] += dx * dx * (pin[q] - miss[q] - power(q, false)) * 2.0 / n_dir, pin[q] = power(q, false);
             }

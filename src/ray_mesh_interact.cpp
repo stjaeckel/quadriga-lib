@@ -4,11 +4,12 @@
 
 // The material model and the ray-surface physics of the ray tracer.
 //
+// Internal functions, declared in qd_helpers_site.hpp:
+//   qd_medium_gain       power gain of a path through a homogeneous medium: attenuation, and the mass term of a
+//                        mass-law material at normal incidence
+//   qd_refractive_index  Re sqrt(eps mu) of a material
+
 // Public functions (each documented in the API block above its definition):
-//   medium_gain        power gain of a path through a homogeneous medium: attenuation, and the mass term of a
-//                      mass-law material at normal incidence
-//   interface_gain     the lumped penetration gain (att) of entering a material
-//   refractive_index   Re sqrt(eps mu) of a material
 //   ray_mesh_interact  one face event per ray: the hit geometry, the interface coefficients (Fresnel / Jones, or
 //                      the composite of a thin sheet), the outgoing direction, the relaunch segment and the ray
 //                      tube. It sees faces only and assumes air on every side the mesh does not name.
@@ -19,7 +20,7 @@
 //                      the state words and the ledger for the next event.
 // ray_progress and calc_diffraction_gain trace a segment per ray (ray_triangle_intersect) and call
 // ray_mesh_interact and then ray_state_update twice per event: once for the reflect pass (types 0, 3), once for
-// the transmit pass (1, 2, 4, 5). ray_commit uses medium_gain for the last leg to a receiver inside a medium.
+// the transmit pass (1, 2, 4, 5). ray_commit uses qd_medium_gain for the last leg to a receiver inside a medium.
 //
 // Conventions
 // - Frequency in Hz at the API, GHz inside (fGHz). Lengths in m. All arithmetic is double in both templates;
@@ -85,22 +86,22 @@
 //
 // Sections of the anonymous namespace: 1 constants and vector helpers; 2 material model; 3 interface physics;
 // 4 slab and stack solver; 5 sheets (both ray functions); 6 face-hit geometry (ray_mesh_interact); 7 the pure
-// parts of the state machine (ray_state_update). Then the public functions, each after its API block.
+// parts of the state machine (ray_state_update). Then the internal functions, and the public ones, each after its API block.
 
 #include "quadriga_tools.hpp"
+#include "bits.hpp"
 #include "qd_helpers_shared.hpp"
 #include "qd_helpers_site.hpp"
 #include "qd_number_format.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <complex>
+#include <cstdint>
+#include <stdexcept>
+#include <string>
 #include <unordered_map>
 #include <vector>
-#include <string>
-#include <stdexcept>
-#include <cmath>
-#include <cstdint>
-
-#include "bits.hpp"
 
 namespace
 {
@@ -2391,186 +2392,52 @@ namespace
     }
 }
 
-/*!SECTION
-Site-specific simulation tools
-SECTION!*/
-
-/*!MD
-# medium_gain
-Linear gain of a ray traversing a homogeneous lossy medium
-
-- Computes `g = 10^(-A/10)` for a path of length `dist` inside material `iM`, where `A` [dB] sums:
-  - the conductivity loss of the ITU-R P.2040 model, `8.686·k₀·|Im √(ε_r·μ_r)|` dB/m, with
-    `ε_r = a·(f/fRef)^b − j·17.98·σ/f[GHz]`, `σ = c·(f/fRef)^d`, `μ_r` from `e`, `f`, `g`, `h` in the same form,
-    and for a material without the mass column the permittivity resonance (`resF`, `resQ`, `resS`);
-  - the distance absorption `alpha·(f/fRef)^alphaB` dB/m (excess loss not captured by `σ`, e.g. foliage);
-  - for a mass-law material (`m > 0`, the acoustic switch) the mass term, added once and not per meter where
-    `dist` exceeds 1.5 mm: `20·log10((f/fRef)·dist)` dB with `dist` as the normal thickness, the resonance and
-    coincidence columns acting on it, zero where it would be negative. With a panel size `side > 0` (√area in m,
-    3.29 where the column is absent) Davy's radiation efficiency of a finite panel enters: a panel small in
-    wavelengths insulates more than the infinite plate (`side = 0`).
-- One path length at normal incidence: the angle dependence of the mass term, the bonded plate of several
-  bodies and the refracted path inside a traced solid are applied by [[ray_state_update]], not here.
-- The penetration-loss columns `att`, `attB` are not used here ([[interface_gain]]).
-
-## Declaration:
-```
-dtype quadriga_lib::medium_gain(
-    const std::unordered_map<std::string, std::vector<dtype>> &mtl_prop,
-    arma::uword iM,
-    double dist,
-    double center_freq,
-    const flag_list &flags = {});
-```
-
-## Inputs:
-- **`mtl_prop`** — Material properties keyed by column name (the `csv_prop` output of [[obj_file_read]]); each value has length `n_mtl`
-- **`iM`** —  1-based material index (0 = no material / air)
-- **`dist`** — Path length of the ray inside the medium in [m], ≥ 0
-- **`center_freq`** — Center frequency in [Hz]; in scalar mode the acoustic frequency
-- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
-  - `"scalar"`: acoustic: `center_freq` is mapped to the EM-equivalent frequency of the material table
-
-## Returns:
-- Linear in-medium gain in `[0, 1]`; multiply by the incident field/power gain to get the value after the medium
-
-## See also:
-- <a target="_blank" rel="noopener noreferrer" href="quadriga_lib_material_model.md">The quadriga-lib Material Model and Ray-Surface Physics</a> (the formulas and the columns)
-- [[ray_mesh_interact]] (for complex ray-material interactions)
-- [[obj_file_read]] (defines mtl_prop format)
-MD!*/
-
+// Checks the arguments shared by qd_medium_gain and qd_refractive_index; returns material 'iM' and the frequency 'fGHz' of the model
 template <typename dtype>
-dtype quadriga_lib::medium_gain(const std::unordered_map<std::string, std::vector<dtype>> &mtl_prop,
-                                arma::uword iM, double dist_in, double center_freq_in, const flag_list &flags)
+static Material qd_get_material(const std::unordered_map<std::string, std::vector<dtype>> &mtl_prop,
+                                arma::uword iM, double center_freq_in, const quadriga_lib::flag_list &flags, double &fGHz)
 {
     flags.check({"scalar"});
-    const bool scalar_mode = flags.has("scalar");
-    const dtype dist = dtype(dist_in);
     const dtype center_freq = dtype(center_freq_in);
     if (!std::isfinite((double)center_freq) || center_freq <= (dtype)0.0)
         throw std::invalid_argument("Input 'center_freq' must be finite and > 0.");
+    const MaterialCols<dtype> cols(mtl_prop); // validates column lengths and physical sanity
+    if (iM > cols.n_mtl)
+        throw std::invalid_argument("Input 'iM' is out of range; 'mtl_prop' has " + std::to_string(cols.n_mtl) + " materials.");
+    fGHz = qd_material_fGHz((double)center_freq, flags.has("scalar"));
+    return Material(cols, iM);
+}
+
+template <typename dtype>
+dtype qd_medium_gain(const std::unordered_map<std::string, std::vector<dtype>> &mtl_prop,
+                     arma::uword iM, double dist_in, double center_freq, const quadriga_lib::flag_list &flags)
+{
+    const dtype dist = dtype(dist_in);
     if (!std::isfinite((double)dist) || dist < (dtype)0.0)
         throw std::invalid_argument("Input 'dist' must be finite and >= 0.");
-    MaterialCols<dtype> cols(mtl_prop); // validates column lengths and physical sanity
-    if (iM > cols.n_mtl)
-        throw std::invalid_argument("Input 'iM' is out of range; 'mtl_prop' has " + std::to_string(cols.n_mtl) + " materials.");
-    return (dtype)Material(cols, iM).medium_gain((double)dist, qd_material_fGHz((double)center_freq, scalar_mode));
+    double fGHz;
+    const Material M = qd_get_material(mtl_prop, iM, center_freq, flags, fGHz);
+    return (dtype)M.medium_gain((double)dist, fGHz);
 }
 
-template float quadriga_lib::medium_gain(const std::unordered_map<std::string, std::vector<float>> &mtl_prop, arma::uword iM, double dist, double center_freq, const flag_list &flags);
-template double quadriga_lib::medium_gain(const std::unordered_map<std::string, std::vector<double>> &mtl_prop, arma::uword iM, double dist, double center_freq, const flag_list &flags);
-
-/*!MD
-# interface_gain
-Linear gain of the lumped penetration loss of entering a material
-
-- Computes `g = 10^(-A/10)` with `A = att·(f/fRef)^attB` [dB], the loss applied once where a ray enters material
-  `iM`, on top of the Fresnel term of the face (e.g. a building-entry loss of 3GPP TR 38.901). `att` must be
-  `≥ 0` (the material table is checked when it is read), so `g` is in `[0, 1]`.
-- Only `att`, `attB` and `fRef` are read; the face reflection is computed by [[ray_mesh_interact]] and
-  [[ray_state_update]], the distance-dependent loss by [[medium_gain]]. Columns the material model does not know
-  are ignored.
-
-## Declaration:
-```
-dtype quadriga_lib::interface_gain(
-    const std::unordered_map<std::string, std::vector<dtype>> &mtl_prop,
-    arma::uword iM,
-    double center_freq,
-    const flag_list &flags = {});
-```
-
-## Inputs:
-- **`mtl_prop`** — Material properties keyed by column name (the `csv_prop` output of [[obj_file_read]]); each value has length `n_mtl`
-- **`iM`** — 1-based material index (0 = no material / air)
-- **`center_freq`** — Center frequency in [Hz]; in scalar mode the acoustic frequency
-- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
-  - `"scalar"`: acoustic: `center_freq` is mapped to the EM-equivalent frequency of the material table
-
-## Returns:
-- Linear interface gain in `[0, 1]`; multiply by the incident field/power gain to get the value after the interface
-
-## See also:
-- <a target="_blank" rel="noopener noreferrer" href="quadriga_lib_material_model.md">The quadriga-lib Material Model and Ray-Surface Physics</a> (the formulas and the columns)
-- [[medium_gain]] (for the distance-dependent in-medium loss)
-- [[ray_mesh_interact]] (for complex ray-material interactions)
-- [[obj_file_read]] (defines mtl_prop format)
-MD!*/
+template float qd_medium_gain(const std::unordered_map<std::string, std::vector<float>> &mtl_prop, arma::uword iM, double dist, double center_freq, const quadriga_lib::flag_list &flags);
+template double qd_medium_gain(const std::unordered_map<std::string, std::vector<double>> &mtl_prop, arma::uword iM, double dist, double center_freq, const quadriga_lib::flag_list &flags);
 
 template <typename dtype>
-dtype quadriga_lib::interface_gain(const std::unordered_map<std::string, std::vector<dtype>> &mtl_prop,
-                                   arma::uword iM, double center_freq_in, const flag_list &flags)
+dtype qd_refractive_index(const std::unordered_map<std::string, std::vector<dtype>> &mtl_prop,
+                          arma::uword iM, double center_freq, const quadriga_lib::flag_list &flags)
 {
-    flags.check({"scalar"});
-    const bool scalar_mode = flags.has("scalar");
-    const dtype center_freq = dtype(center_freq_in);
-    if (!std::isfinite((double)center_freq) || center_freq <= (dtype)0.0)
-        throw std::invalid_argument("Input 'center_freq' must be finite and > 0.");
-    MaterialCols<dtype> cols(mtl_prop);
-    if (iM > cols.n_mtl)
-        throw std::invalid_argument("Input 'iM' is out of range; 'mtl_prop' has " + std::to_string(cols.n_mtl) + " materials.");
-    return (dtype)Material(cols, iM).interface_gain(qd_material_fGHz((double)center_freq, scalar_mode));
-}
-
-template float quadriga_lib::interface_gain(const std::unordered_map<std::string, std::vector<float>> &mtl_prop, arma::uword iM, double center_freq, const flag_list &flags);
-template double quadriga_lib::interface_gain(const std::unordered_map<std::string, std::vector<double>> &mtl_prop, arma::uword iM, double center_freq, const flag_list &flags);
-
-/*!MD
-# refractive_index
-Real refractive index of a homogeneous medium
-
-- Returns `n = Re √(ε_r·μ_r)` of material `iM`, with the ITU-R P.2040 model `ε_r = a·(f/fRef)^b − j·17.98·σ/f[GHz]`,
-  `σ = c·(f/fRef)^d`, and `μ_r` from `e`, `f`, `g`, `h` in the same form. For a material without the mass column
-  the permittivity resonance (`resF`, `resQ`, `resS`) is part of `ε_r`.
-- For a mass-law material (`m > 0`) `ε_r` and `μ_r` are an impedance mapping and `n` is not a propagation index.
-- Air (`iM = 0`) returns `1`.
-
-## Declaration:
-```
-dtype quadriga_lib::refractive_index(
-    const std::unordered_map<std::string, std::vector<dtype>> &mtl_prop,
-    arma::uword iM,
-    double center_freq,
-    const flag_list &flags = {});
-```
-
-## Inputs:
-- **`mtl_prop`** — Material properties keyed by column name (the `csv_prop` output of [[obj_file_read]]); each value has length `n_mtl`
-- **`iM`** — 1-based material index (0 = no material / air)
-- **`center_freq`** — Center frequency in [Hz]; in scalar mode the acoustic frequency
-- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
-  - `"scalar"`: acoustic: `center_freq` is mapped to the EM-equivalent frequency of the material table
-
-## Returns:
-- Real refractive index of the medium relative to air
-
-## See also:
-- <a target="_blank" rel="noopener noreferrer" href="quadriga_lib_material_model.md">The quadriga-lib Material Model and Ray-Surface Physics</a> (the formulas and the columns)
-- [[medium_gain]] (for the distance-dependent in-medium loss)
-- [[ray_mesh_interact]] (for complex ray-material interactions)
-- [[obj_file_read]] (defines mtl_prop format)
-MD!*/
-
-template <typename dtype>
-dtype quadriga_lib::refractive_index(const std::unordered_map<std::string, std::vector<dtype>> &mtl_prop,
-                                     arma::uword iM, double center_freq_in, const flag_list &flags)
-{
-    flags.check({"scalar"});
-    const bool scalar_mode = flags.has("scalar");
-    const dtype center_freq = dtype(center_freq_in);
-    if (!std::isfinite((double)center_freq) || center_freq <= (dtype)0.0)
-        throw std::invalid_argument("Input 'center_freq' must be finite and > 0.");
-    MaterialCols<dtype> cols(mtl_prop); // validates column lengths and physical sanity
-    if (iM > cols.n_mtl)
-        throw std::invalid_argument("Input 'iM' is out of range; 'mtl_prop' has " + std::to_string(cols.n_mtl) + " materials.");
-    Material M(cols, iM);
-    double fGHz = qd_material_fGHz((double)center_freq, scalar_mode);
+    double fGHz;
+    const Material M = qd_get_material(mtl_prop, iM, center_freq, flags, fGHz);
     return (dtype)std::real(std::sqrt(M.eta(fGHz) * M.mu(fGHz)));
 }
 
-template float quadriga_lib::refractive_index(const std::unordered_map<std::string, std::vector<float>> &mtl_prop, arma::uword iM, double center_freq, const flag_list &flags);
-template double quadriga_lib::refractive_index(const std::unordered_map<std::string, std::vector<double>> &mtl_prop, arma::uword iM, double center_freq, const flag_list &flags);
+template float qd_refractive_index(const std::unordered_map<std::string, std::vector<float>> &mtl_prop, arma::uword iM, double center_freq, const quadriga_lib::flag_list &flags);
+template double qd_refractive_index(const std::unordered_map<std::string, std::vector<double>> &mtl_prop, arma::uword iM, double center_freq, const quadriga_lib::flag_list &flags);
+
+/*!SECTION
+Site-specific simulation tools
+SECTION!*/
 
 /*!MD
 # ray_mesh_interact
@@ -2612,6 +2479,7 @@ void quadriga_lib::ray_mesh_interact(
     const std::unordered_map<std::string, std::vector<dtype>> *mtl_prop,
     const arma::u32_vec *fbs_ind,
     const arma::u32_vec *sbs_ind,
+    const flag_list &flags = {},
     const arma::Mat<dtype> *trivec = nullptr,
     const arma::Mat<dtype> *tridir = nullptr,
     arma::Mat<dtype> *origN = nullptr,
@@ -2628,7 +2496,6 @@ void quadriga_lib::ray_mesh_interact(
     arma::Mat<dtype> *normal_vecN = nullptr,
     std::vector<uint8_t> *out_typeN = nullptr,
     arma::Mat<dtype> *path_dirN = nullptr,
-    const flag_list &flags = {},
     arma::u32_vec *ray_indN = nullptr);
 ```
 
@@ -2636,17 +2503,17 @@ void quadriga_lib::ray_mesh_interact(
 - **`interaction_type`** — 0 = EM reflection, 1 = EM transmission, 2 = EM refraction, 3 = scalar reflection, 4 = scalar transmission, 5 = scalar refraction
 - **`center_freq`** — Center frequency in [Hz]; for types 3–5 the acoustic frequency
 - **`orig`**, **`dest`** — Ray origin and destination in GCS; `[n_ray, 3]`
-- **`mesh`** — Triangle mesh faces; see [[obj_file_read]]; `[n_mesh, 9]`
-- **`mtl_ind`** — 1-based material index per face (the `csv_ind` output of [[obj_file_read]]); `[n_mesh]`.
+- **`mesh`** — Triangle mesh faces; see [[obj_read]]; `[n_mesh, 9]`
+- **`mtl_ind`** — 1-based material index per face (the `csv_ind` output of [[obj_read]]); `[n_mesh]`.
   0 = face has no material (air). NULL → all faces treated as air.
-- **`mtl_prop`** — Material properties keyed by column name (the `csv_prop` output of [[obj_file_read]]);
+- **`mtl_prop`** — Material properties keyed by column name (the `csv_prop` output of [[obj_read]]);
   each value has length `n_mtl`. NULL → air defaults used.
 - **`fbs_ind`**, **`sbs_ind`** — 1-based mesh face indices per ray (0 = no hit); `[n_ray]`
-- **`trivec`** *(optional)* — Beam wavefront triangle vertices relative to origin; `[n_ray, 9]`, order `[v1x v1y v1z v2x v2y v2z v3x v3y v3z]`
-- **`tridir`** *(optional)* — Vertex-ray directions; `[n_ray, 6]` for spherical `[v1az v1el v2az v2el v3az v3el]` or `[n_ray, 9]` for Cartesian
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"compact"`: no-hit rays are dropped and `n_rayN <= n_ray`; without it, all rays are kept (`n_rayN = n_ray`) and
     no-hit rays are written as a transparent pass-through (gain 1, identity `polmat`, `out_type = 0`)
+- **`trivec`** *(optional)* — Beam wavefront triangle vertices relative to origin; `[n_ray, 9]`, order `[v1x v1y v1z v2x v2y v2z v3x v3y v3z]`
+- **`tridir`** *(optional)* — Vertex-ray directions; `[n_ray, 6]` for spherical `[v1az v1el v2az v2el v3az v3el]` or `[n_ray, 9]` for Cartesian
 
 ## Outputs:
 - **`origN`** *(optional)* — New origins, nudged off the face along the travel direction by 8 float ULP of the hit point's
@@ -2657,7 +2524,7 @@ void quadriga_lib::ray_mesh_interact(
 - **`polmatN`** *(optional)* — Polarization transfer matrix of amplitude coefficients that carry the interaction gain. Types 0–2:
   interleaved complex, col-major `[ReVV ImVV ReHV ImHV ReVH ImVH ReHH ImHH]`, labels `<out><in>` (= `<rx><tx>`), the Jones matrix `J = [VV VH; HV HH]`
   acting as `e_out = J · e_in`, the incoming V/H basis from the incident direction and the outgoing one from
-  `path_dirN` (`eH = ẑ × k̂` normalized, `eV = eH × k̂`); `[8, n_rayN]`. Types 3–5: `[Re Im]` of the scalar pressure
+  `path_dirN` (`eH = ẑ × k̂` normalized, `eV = k̂ × eH`); `[8, n_rayN]`. Types 3–5: `[Re Im]` of the scalar pressure
   coefficient; `[2, n_rayN]`. A transmitted coefficient includes the entered material's `interface_gain`.
 - **`trivecN`**, **`tridirN`** *(optional)* — Updated beam geometry/direction (format matches input); empty if inputs not provided
 - **`fbs_angleN`** *(optional)* — Incidence angle at FBS in rad, the angle to the face (≥ 0 for a front-side hit); `[n_rayN]`
@@ -2715,7 +2582,7 @@ void quadriga_lib::ray_mesh_interact(
 
 ## See also:
 - <a target="_blank" rel="noopener noreferrer" href="quadriga_lib_material_model.md">The quadriga-lib Material Model and Ray-Surface Physics</a> (companion document)
-- [[obj_file_read]] (for loading `mesh` and `mtl_prop` from OBJ file)
+- [[obj_read]] (for loading `mesh` and `mtl_prop` from OBJ file)
 - [[ray_state_update]] (inside/outside state machine)
 - [[icosphere]] (for generating beams)
 - [[ray_triangle_intersect]] (for computing FBS and SBS positions)
@@ -2732,6 +2599,7 @@ void quadriga_lib::ray_mesh_interact(int interaction_type,
                                      const std::unordered_map<std::string, std::vector<dtype>> *mtl_prop,
                                      const arma::u32_vec *fbs_ind,
                                      const arma::u32_vec *sbs_ind,
+                                     const flag_list &flags,
                                      const arma::Mat<dtype> *trivec,
                                      const arma::Mat<dtype> *tridir,
                                      arma::Mat<dtype> *origN,
@@ -2748,7 +2616,6 @@ void quadriga_lib::ray_mesh_interact(int interaction_type,
                                      arma::Mat<dtype> *normal_vecN,
                                      std::vector<uint8_t> *out_typeN,
                                      arma::Mat<dtype> *path_dirN,
-                                     const flag_list &flags,
                                      arma::u32_vec *ray_indN)
 {
     flags.check({"compact"});
@@ -3174,33 +3041,27 @@ void quadriga_lib::ray_mesh_interact(int interaction_type,
     }
 }
 
-template void quadriga_lib::ray_mesh_interact(int interaction_type, double center_freq,
-                                              const arma::Mat<float> *orig, const arma::Mat<float> *dest,
-                                              const arma::Mat<float> *mesh, const arma::uvec *mtl_ind,
+template void quadriga_lib::ray_mesh_interact(int interaction_type, double center_freq, const arma::Mat<float> *orig,
+                                              const arma::Mat<float> *dest, const arma::Mat<float> *mesh, const arma::uvec *mtl_ind,
                                               const std::unordered_map<std::string, std::vector<float>> *mtl_prop,
-                                              const arma::u32_vec *fbs_ind, const arma::u32_vec *sbs_ind,
-                                              const arma::Mat<float> *trivec, const arma::Mat<float> *tridir,
-                                              arma::Mat<float> *origN, arma::Mat<float> *destN,
-                                              arma::Mat<float> *fbsN, arma::Mat<float> *sbsN,
-                                              arma::Col<float> *gainN, arma::Mat<float> *polmatN,
-                                              arma::Mat<float> *trivecN, arma::Mat<float> *tridirN,
-                                              arma::Col<float> *fbs_angleN, arma::Col<float> *thicknessN, arma::Col<float> *edge_lengthN,
-                                              arma::Mat<float> *normal_vecN, std::vector<uint8_t> *out_typeN,
-                                              arma::Mat<float> *path_dirN, const flag_list &flags, arma::u32_vec *ray_indN);
+                                              const arma::u32_vec *fbs_ind, const arma::u32_vec *sbs_ind, const flag_list &flags,
+                                              const arma::Mat<float> *trivec, const arma::Mat<float> *tridir, arma::Mat<float> *origN,
+                                              arma::Mat<float> *destN, arma::Mat<float> *fbsN, arma::Mat<float> *sbsN,
+                                              arma::Col<float> *gainN, arma::Mat<float> *polmatN, arma::Mat<float> *trivecN,
+                                              arma::Mat<float> *tridirN, arma::Col<float> *fbs_angleN, arma::Col<float> *thicknessN,
+                                              arma::Col<float> *edge_lengthN, arma::Mat<float> *normal_vecN,
+                                              std::vector<uint8_t> *out_typeN, arma::Mat<float> *path_dirN, arma::u32_vec *ray_indN);
 
-template void quadriga_lib::ray_mesh_interact(int interaction_type, double center_freq,
-                                              const arma::Mat<double> *orig, const arma::Mat<double> *dest,
-                                              const arma::Mat<double> *mesh, const arma::uvec *mtl_ind,
+template void quadriga_lib::ray_mesh_interact(int interaction_type, double center_freq, const arma::Mat<double> *orig,
+                                              const arma::Mat<double> *dest, const arma::Mat<double> *mesh, const arma::uvec *mtl_ind,
                                               const std::unordered_map<std::string, std::vector<double>> *mtl_prop,
-                                              const arma::u32_vec *fbs_ind, const arma::u32_vec *sbs_ind,
-                                              const arma::Mat<double> *trivec, const arma::Mat<double> *tridir,
-                                              arma::Mat<double> *origN, arma::Mat<double> *destN,
-                                              arma::Mat<double> *fbsN, arma::Mat<double> *sbsN,
-                                              arma::Col<double> *gainN, arma::Mat<double> *polmatN,
-                                              arma::Mat<double> *trivecN, arma::Mat<double> *tridirN,
-                                              arma::Col<double> *fbs_angleN, arma::Col<double> *thicknessN, arma::Col<double> *edge_lengthN,
-                                              arma::Mat<double> *normal_vecN, std::vector<uint8_t> *out_typeN,
-                                              arma::Mat<double> *path_dirN, const flag_list &flags, arma::u32_vec *ray_indN);
+                                              const arma::u32_vec *fbs_ind, const arma::u32_vec *sbs_ind, const flag_list &flags,
+                                              const arma::Mat<double> *trivec, const arma::Mat<double> *tridir, arma::Mat<double> *origN,
+                                              arma::Mat<double> *destN, arma::Mat<double> *fbsN, arma::Mat<double> *sbsN,
+                                              arma::Col<double> *gainN, arma::Mat<double> *polmatN, arma::Mat<double> *trivecN,
+                                              arma::Mat<double> *tridirN, arma::Col<double> *fbs_angleN, arma::Col<double> *thicknessN,
+                                              arma::Col<double> *edge_lengthN, arma::Mat<double> *normal_vecN,
+                                              std::vector<uint8_t> *out_typeN, arma::Mat<double> *path_dirN, arma::u32_vec *ray_indN);
 
 /*!MD
 # ray_state_update
@@ -3276,7 +3137,7 @@ void quadriga_lib::ray_state_update(
   The plane of the VBS, and the test whether the two faces of an entry are parallel.
 - **`out_typeN`** — Interaction type code from [[ray_mesh_interact]], compact set; `[n_rayN]`. Its total-reflection
   bit is re-evaluated at the VBS angle; a thin-sheet code takes the sheet path.
-- **`mtl_prop`** — Material properties keyed by column name (the `csv_prop` output of [[obj_file_read]]); at most
+- **`mtl_prop`** — Material properties keyed by column name (the `csv_prop` output of [[obj_read]]); at most
   16383 materials.
 - **`mtl_ind_fbsN`**, **`mtl_ind_sbsN`** — Material indices of the FBS / SBS faces, compact set; `[n_rayN]` (0 = air).
   The sheet case of a hit is re-derived from the code and the two faces' materials.

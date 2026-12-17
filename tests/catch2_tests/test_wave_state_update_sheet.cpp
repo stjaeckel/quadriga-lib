@@ -965,12 +965,12 @@ TEST_CASE("Traced solid - air | slab | air chain against the analytic slab", "[w
             arma::mat origN, destN, xprmatN, path_dirN, normal_vecN;
             arma::vec gainN;
             quadriga_lib::ray_mesh_interact(4, api_freq(f_hz, true), &orig, &dest, &mesh, &mtl_ind, &mtl,
-                                            &fbs_ind, &sbs_ind, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                            &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                            &gainN, &xprmatN, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                            (arma::vec *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
-                                            &normal_vecN, (std::vector<uint8_t> *)nullptr,
-                                            &path_dirN, "compact", (arma::u32_vec *)nullptr);
+                                            &fbs_ind, &sbs_ind, "compact", (arma::mat *)nullptr,
+                                            (arma::mat *)nullptr, &origN, &destN, (arma::mat *)nullptr,
+                                            (arma::mat *)nullptr, &gainN, &xprmatN, (arma::mat *)nullptr,
+                                            (arma::mat *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
+                                            (arma::vec *)nullptr, &normal_vecN,
+                                            (std::vector<uint8_t> *)nullptr, &path_dirN, (arma::u32_vec *)nullptr);
 
             REQUIRE(path_dirN.n_rows == 1);
             std::complex<double> a_entry(xprmatN(0, 0), xprmatN(1, 0));
@@ -1117,12 +1117,12 @@ TEST_CASE("Permeability - the traced solid and a magnetic layer in a stack", "[w
             arma::mat origN, destN, xprmatN, path_dirN, normal_vecN;
             arma::vec gainN;
             quadriga_lib::ray_mesh_interact(4, api_freq(f_hz, true), &orig, &dest, &mesh, &mtl_ind, &mtl,
-                                            &fbs_ind, &sbs_ind, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                            &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                            &gainN, &xprmatN, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                            (arma::vec *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
-                                            &normal_vecN, (std::vector<uint8_t> *)nullptr,
-                                            &path_dirN, "compact", (arma::u32_vec *)nullptr);
+                                            &fbs_ind, &sbs_ind, "compact", (arma::mat *)nullptr,
+                                            (arma::mat *)nullptr, &origN, &destN, (arma::mat *)nullptr,
+                                            (arma::mat *)nullptr, &gainN, &xprmatN, (arma::mat *)nullptr,
+                                            (arma::mat *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
+                                            (arma::vec *)nullptr, &normal_vecN,
+                                            (std::vector<uint8_t> *)nullptr, &path_dirN, (arma::u32_vec *)nullptr);
 
             REQUIRE(path_dirN.n_rows == 1);
             std::complex<double> a_entry(xprmatN(0, 0), xprmatN(1, 0));
@@ -3464,12 +3464,12 @@ TEST_CASE("Layered wall - a glued exit behind a bare-entered second layer exits 
         arma::mat origN, destN, xprmatN, path_dirN, normal_vecN;
         arma::vec gainN;
         quadriga_lib::ray_mesh_interact(4, api_freq(f_hz, true), &orig, &dest, &mesh, &mtl_ind, &mtl,
-                                        &fbs_ind, &sbs_ind, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        &gainN, &xprmatN, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        (arma::vec *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
-                                        &normal_vecN, (std::vector<uint8_t> *)nullptr,
-                                        &path_dirN, "compact", (arma::u32_vec *)nullptr);
+                                        &fbs_ind, &sbs_ind, "compact", (arma::mat *)nullptr,
+                                        (arma::mat *)nullptr, &origN, &destN, (arma::mat *)nullptr,
+                                        (arma::mat *)nullptr, &gainN, &xprmatN, (arma::mat *)nullptr,
+                                        (arma::mat *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
+                                        (arma::vec *)nullptr, &normal_vecN,
+                                        (std::vector<uint8_t> *)nullptr, &path_dirN, (arma::u32_vec *)nullptr);
         REQUIRE(path_dirN.n_rows == 1);
         Ent E;
         E.te = std::complex<double>(xprmatN(0, 0), xprmatN(1, 0));
@@ -3866,12 +3866,12 @@ TEST_CASE("Measurement - a host entered from a lossy solid across a bare face", 
             arma::mat origN, destN, xprmatN, path_dirN, normal_vecN;
             arma::vec gainN;
             quadriga_lib::ray_mesh_interact(4, api_freq(f_hz, true), &orig, &dest, &mesh, &mtl_ind, &mtl,
-                                            &fbs_ind, &sbs_ind, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                            &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                            &gainN, &xprmatN, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                            (arma::vec *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
-                                            &normal_vecN, (std::vector<uint8_t> *)nullptr,
-                                            &path_dirN, "compact", (arma::u32_vec *)nullptr);
+                                            &fbs_ind, &sbs_ind, "compact", (arma::mat *)nullptr,
+                                            (arma::mat *)nullptr, &origN, &destN, (arma::mat *)nullptr,
+                                            (arma::mat *)nullptr, &gainN, &xprmatN, (arma::mat *)nullptr,
+                                            (arma::mat *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
+                                            (arma::vec *)nullptr, &normal_vecN,
+                                            (std::vector<uint8_t> *)nullptr, &path_dirN, (arma::u32_vec *)nullptr);
             REQUIRE(path_dirN.n_rows == 1);
             std::complex<double> a0(xprmatN(0, 0), xprmatN(1, 0));
             double nx = normal_vecN(0, 0), ny = normal_vecN(0, 1), nz = normal_vecN(0, 2);
@@ -3972,12 +3972,12 @@ TEST_CASE("Recovery behind a lossy solid - EM, a second transition and a sheet i
         arma::mat origN, destN, xprmatN, path_dirN, normal_vecN;
         arma::vec gainN;
         quadriga_lib::ray_mesh_interact(itype, api_freq(f_hz, itype >= 3), &orig, &dest, &mesh, &mtl_ind, &mtl,
-                                        &fbs_ind, &sbs_ind, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        &gainN, &xprmatN, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        (arma::vec *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
-                                        &normal_vecN, (std::vector<uint8_t> *)nullptr,
-                                        &path_dirN, "compact", (arma::u32_vec *)nullptr);
+                                        &fbs_ind, &sbs_ind, "compact", (arma::mat *)nullptr,
+                                        (arma::mat *)nullptr, &origN, &destN, (arma::mat *)nullptr,
+                                        (arma::mat *)nullptr, &gainN, &xprmatN, (arma::mat *)nullptr,
+                                        (arma::mat *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
+                                        (arma::vec *)nullptr, &normal_vecN,
+                                        (std::vector<uint8_t> *)nullptr, &path_dirN, (arma::u32_vec *)nullptr);
         REQUIRE(path_dirN.n_rows == 1);
         Ent E;
         E.te = std::complex<double>(xprmatN(0, 0), xprmatN(1, 0));

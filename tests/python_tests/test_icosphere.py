@@ -2,7 +2,7 @@
 # Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 # Part of quadriga-lib — see LICENSE for terms.
 
-# Tests of quadriga_lib.RTtools.icosphere: arguments, radius check, flag, output size limit.
+# Tests of quadriga_lib.RTtools.icosphere: arguments, defaults, outputs, radius check, flag, output size limit.
 
 import sys
 import os
@@ -21,14 +21,27 @@ class test_case(unittest.TestCase):
 
     def test(self):
 
-        center, length, vert, direction = RTtools.icosphere(1, 1.0)
-        with self.assertRaises(TypeError):  # n_div and radius are mandatory, as in C++
-            RTtools.icosphere(1)
-
+        mesh, center, length, trivec, tridir = RTtools.icosphere(1, 1.0)
+        self.assertEqual(mesh.shape, (20,9))
         self.assertEqual(center.shape, (20,3))
         self.assertEqual(length.shape, (20,))
-        self.assertEqual(vert.shape, (20,9))
-        self.assertEqual(direction.shape, (20,6))
+        self.assertEqual(trivec.shape, (20,9))
+        self.assertEqual(tridir.shape, (20,6))
+
+        # The mesh holds the vertices center + trivec, at the radius
+        np.testing.assert_allclose(mesh, np.tile(center, (1, 3)) + trivec, atol=1e-14, rtol=0)
+        np.testing.assert_allclose(np.linalg.norm(mesh[:, 3:6], axis=1), 1.0, atol=1e-14, rtol=0)
+
+        # Defaults: n_div = 1, radius = 1; by position and by keyword
+        for out in (RTtools.icosphere(), RTtools.icosphere(1), RTtools.icosphere(n_div=1, radius=1.0)):
+            for a, b in zip(out, (mesh, center, length, trivec, tridir)):
+                np.testing.assert_array_equal(a, b)
+        mesh2 = RTtools.icosphere(radius=2.0)[0]
+        np.testing.assert_allclose(mesh2, 2.0 * mesh, atol=1e-14, rtol=0)
+
+        # Cartesian vertex directions with the flag "xyz"
+        tridir_xyz = RTtools.icosphere(2, 1.0, flags="xyz")[4]
+        self.assertEqual(tridir_xyz.shape, (80,9))
 
     def test_invalid_radius(self):
         # The radius must be finite and positive

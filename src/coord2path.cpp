@@ -11,12 +11,12 @@ SECTION!*/
 
 /*!MD
 # coord2path
-Convert path interaction coordinates into FBS/LBS positions, path length, and angles
+Calculate the length, angles and bounce points of paths from their interaction points
 
-- `n_interact` is a vector of length `n_path` with the number of interactions per path
-- `interact_coord` stores all coordinates concatenated in path order, size `[3, sum(n_interact)]`
-- LOS paths (`n_interact[i] == 0`) get a virtual FBS/LBS at the midpoint between TX and RX
-- The flag `"reverse"` swaps TX/RX and reverses all interaction sequences
+- A path runs from Tx through its interaction points to Rx. The function returns its length, its departure and arrival
+  angles, the first and last interaction point (FBS, LBS) and the complete point list, e.g. to export paths for
+  display with [[path_to_tube]].
+- A LOS path (no interaction) gets the midpoint between Tx and Rx as FBS and LBS.
 
 ## Declaration:
 ```
@@ -25,35 +25,39 @@ void quadriga_lib::coord2path(
     const double_mat &rx_pos,
     const arma::u32_vec &n_interact,
     const arma::Mat<dtype> &interact_coord,
+    const flag_list &flags = {},
     arma::Col<dtype> *path_length = nullptr,
     arma::Mat<dtype> *fbs_pos = nullptr,
     arma::Mat<dtype> *lbs_pos = nullptr,
     arma::Mat<dtype> *path_angles = nullptr,
-    std::vector<arma::Mat<dtype>> *path_coord = nullptr,
-    const flag_list &flags = {});
+    std::vector<arma::Mat<dtype>> *path_coord = nullptr);
 ```
 
 ## Inputs:
-- **`tx_pos`** — Transmitter position in Cartesian coordinates; `[3, 1]` or `[1, 3]`
-- **`rx_pos`** — Receiver position in Cartesian coordinates; `[3, 1]` or `[1, 3]`
-- **`n_interact`** — Number of interactions per path (0 = LOS); `[n_path]`
-- **`interact_coord`** — Interaction coordinates in path order; must have 3 rows; `[3, sum(n_interact)]`
+- **`tx_pos`** — Tx position in [m]; `[3, 1]` or `[1, 3]`
+- **`rx_pos`** — Rx position in [m]; `[3, 1]` or `[1, 3]`
+- **`n_interact`** — Number of interaction points of each path, 0 for LOS; `[n_path]`
+- **`interact_coord`** — Interaction points in [m], path after path; `[3, sum(n_interact)]`
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
-  - `"reverse"`: swap TX/RX and reverse the interaction sequences
+  - `"reverse"`: swaps Tx and Rx and reverses the order of the interaction points (the reverse link)
 
 ## Outputs:
-- **`path_length`** *(optional)* — Absolute path length TX to RX; `[n_path]`
-- **`fbs_pos`** *(optional)* — First-bounce scatterer positions; `[3, n_path]`
-- **`lbs_pos`** *(optional)* — Last-bounce scatterer positions; `[3, n_path]`
-- **`path_angles`** *(optional)* — Departure and arrival angles {AOD, EOD, AOA, EOA}; `[n_path, 4]`
-- **`path_coord`** *(optional)* — Full path coordinates including TX and RX; vector of `n_path` matrices, each `[3, n_interact+2]`
+- **`path_length`** *(optional)* — Length from Tx to Rx in [m]; `[n_path]`
+- **`fbs_pos`** *(optional)* — First interaction point in [m]; `[3, n_path]`
+- **`lbs_pos`** *(optional)* — Last interaction point in [m]; `[3, n_path]`
+- **`path_angles`** *(optional)* — Angles {AOD, EOD, AOA, EOA} in [rad]; `[n_path, 4]`
+- **`path_coord`** *(optional)* — All points of each path including Tx and Rx in [m]; `n_path` matrices of
+  `[3, n_interact + 2]`
+
+## See also:
+- [[combine_irs_coord]] (interaction points of paths over an IRS)
 MD!*/
 
 template <typename dtype>
-void quadriga_lib::coord2path(const double_mat &tx_pos_in, const double_mat &rx_pos_in,
-                              const arma::u32_vec &n_interact, const arma::Mat<dtype> &interact_coord,
-                              arma::Col<dtype> *path_length, arma::Mat<dtype> *fbs_pos, arma::Mat<dtype> *lbs_pos,
-                              arma::Mat<dtype> *path_angles, std::vector<arma::Mat<dtype>> *path_coord, const flag_list &flags)
+void quadriga_lib::coord2path(const double_mat &tx_pos_in, const double_mat &rx_pos_in, const arma::u32_vec &n_interact,
+                              const arma::Mat<dtype> &interact_coord, const flag_list &flags, arma::Col<dtype> *path_length,
+                              arma::Mat<dtype> *fbs_pos, arma::Mat<dtype> *lbs_pos, arma::Mat<dtype> *path_angles,
+                              std::vector<arma::Mat<dtype>> *path_coord)
 {
     flags.check({"reverse"});
     const bool reverse_path = flags.has("reverse");
@@ -237,8 +241,12 @@ void quadriga_lib::coord2path(const double_mat &tx_pos_in, const double_mat &rx_
     }
 }
 
-template void quadriga_lib::coord2path(const double_mat &tx_pos, const double_mat &rx_pos, const arma::u32_vec &n_interact, const arma::Mat<float> &interact_coord,
-                                       arma::Col<float> *path_length, arma::Mat<float> *fbs_pos, arma::Mat<float> *lbs_pos, arma::Mat<float> *path_angles, std::vector<arma::Mat<float>> *path_coord, const flag_list &flags);
+template void quadriga_lib::coord2path(const double_mat &tx_pos, const double_mat &rx_pos, const arma::u32_vec &n_interact,
+                                       const arma::Mat<float> &interact_coord, const flag_list &flags, arma::Col<float> *path_length,
+                                       arma::Mat<float> *fbs_pos, arma::Mat<float> *lbs_pos, arma::Mat<float> *path_angles,
+                                       std::vector<arma::Mat<float>> *path_coord);
 
-template void quadriga_lib::coord2path(const double_mat &tx_pos, const double_mat &rx_pos, const arma::u32_vec &n_interact, const arma::Mat<double> &interact_coord,
-                                       arma::Col<double> *path_length, arma::Mat<double> *fbs_pos, arma::Mat<double> *lbs_pos, arma::Mat<double> *path_angles, std::vector<arma::Mat<double>> *path_coord, const flag_list &flags);
+template void quadriga_lib::coord2path(const double_mat &tx_pos, const double_mat &rx_pos, const arma::u32_vec &n_interact,
+                                       const arma::Mat<double> &interact_coord, const flag_list &flags, arma::Col<double> *path_length,
+                                       arma::Mat<double> *fbs_pos, arma::Mat<double> *lbs_pos, arma::Mat<double> *path_angles,
+                                       std::vector<arma::Mat<double>> *path_coord);

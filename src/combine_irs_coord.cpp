@@ -13,13 +13,13 @@ SECTION!*/
 
 /*!MD
 # combine_irs_coord
-Combine path interaction coordinates for IRS-assisted TX → RX channels
+Combine the interaction points of the two halves of paths over an IRS
 
-- Merges two propagation segments (TX → IRS and IRS → RX) into complete path interaction coordinate sequences
-- Interaction coordinates use a compressed format: `n_interact` counts interactions per path, `interact_coord` stores all coordinates sequentially in path order
-- Each combined path appends segment 1 coordinates (optionally reversed) then the IRS position then segment 2 coordinates (optionally reversed); reversing affects coordinate order only, not endpoint positions
-- Output contains at most `n_path_1 × n_path_2` paths; `active_path` (typically the `active_path_out` output of [[get_channels_irs]]) reduces this to active combinations only
-- Typically used after [[get_channels_irs]] to produce interaction data for path visualization (e.g. in Blender) via [[coord2path]]
+- A path over an intelligent reflecting surface (IRS) consists of a path from Tx to the IRS and one from the IRS to
+  Rx. The function joins every path of the first half with every path of the second half: the points of the first,
+  the IRS position, then the points of the second.
+- [[get_channels_irs]] computes the channels of these combinations; its `active_path_out` selects the combinations it
+  kept, so that the points match its paths, e.g. for [[coord2path]].
 
 ## Declaration:
 ```
@@ -32,29 +32,25 @@ void quadriga_lib::combine_irs_coord(
     arma::u32_vec &n_interact,
     arma::Mat<dtype> &interact_coord,
     const flag_list &flags = {},
-    const std::vector<bool> &active_path = std::vector<bool>());
+    const std::vector<bool> &active_path = {});
 ```
 
 ## Inputs:
-- **`irs_pos`** — IRS position in Cartesian coordinates; `[3, 1]` or `[1, 3]`
-- **`n_interact_1`** — Number of interaction points per path for segment 1 (TX → IRS); `[n_path_1]`
-- **`interact_coord_1`** — Interaction coordinates for segment 1; `[3, sum(n_interact_1)]`; any other size throws
-  `std::invalid_argument` (an empty matrix is accepted when `sum(n_interact_1)` is 0)
-- **`n_interact_2`** — Number of interaction points per path for segment 2 (IRS → RX); `[n_path_2]`
-- **`interact_coord_2`** — Interaction coordinates for segment 2; `[3, sum(n_interact_2)]`; same check as for
-  `interact_coord_1`
+- **`irs_pos`** — IRS position in [m]; `[3, 1]` or `[1, 3]`
+- **`n_interact_1`** — Number of interaction points of each path from Tx to the IRS; `[n_path_1]`
+- **`interact_coord_1`** — Their interaction points in [m], path after path; `[3, sum(n_interact_1)]`
+- **`n_interact_2`** — Number of interaction points of each path from the IRS to Rx; `[n_path_2]`
+- **`interact_coord_2`** — Their interaction points in [m], path after path; `[3, sum(n_interact_2)]`
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
-  - `"reverse1"`: reverse the interaction coordinate order within segment 1
-  - `"reverse2"`: reverse the interaction coordinate order within segment 2
-- **`active_path`** *(optional)* — Boolean mask selecting path combinations to include; pass the `active_path_out` output of [[get_channels_irs]] directly; `[n_path_1 × n_path_2]`
+  - `"reverse1"`: reverses the order of the points of each path of the first half
+  - `"reverse2"`: reverses the order of the points of each path of the second half
+- **`active_path`** *(optional)* — Combinations to keep (the `active_path_out` output of [[get_channels_irs]]); empty:
+  all; `[n_path_1·n_path_2]`
 
 ## Outputs:
-- **`n_interact`** — Number of interaction points per combined path; `[n_path_irs]`
-- **`interact_coord`** — Combined interaction coordinates for all output paths; `[3, sum(n_interact)]`
-
-## See also:
-- [[get_channels_irs]] (generates `active_path` and channel coefficients for IRS channels)
-- [[coord2path]] (consumes interaction coordinates to compute angles and path geometry)
+- **`n_interact`** — Number of interaction points of each combined path; `[n_path_irs]` with `n_path_irs` the number
+  of kept combinations
+- **`interact_coord`** — Their interaction points in [m], path after path; `[3, sum(n_interact)]`
 MD!*/
 
 // Combine path interaction coordinates for Intelligent Reflective Surfaces (IRS)

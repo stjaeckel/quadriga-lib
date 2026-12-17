@@ -12,16 +12,14 @@ SECTION!*/
 
 /*!MD
 # TRIANGLE_MESH_SEGMENTATION
-Reorganize a 3D triangular mesh into spatially clustered sub-meshes for faster processing
+Sort the faces of a mesh into spatial clusters (sub-meshes) for fast intersection tests
 
-- Recursively partitions mesh by axis-aligned bounding box until each sub-mesh contains no more
-  than `target_size` triangles; a sub-mesh that cannot be split with at least 10 % of its triangles
-  on each side stays larger
-- Output mesh retains all original triangles but in reordered sequence; sub-meshes are padded with
-  zero-sized dummy triangles to align row counts to `vec_size`
-- Dummy triangles are placed at the AABB center of their sub-mesh; `mesh_ind` uses 0 to mark
-  padding entries
-- If `mtl_ind` is provided, material indices are reordered and padded in the same way
+- The mesh is split at the middle of its bounding box, along the longest side where possible, again and again, until
+  no sub-mesh has more than `target_size` faces. A sub-mesh that cannot be split with at least 10 % of its faces on
+  each side stays larger.
+- The intersection functions test the bounding box of a sub-mesh first and skip all its faces when a ray misses it.
+- Each sub-mesh can be padded to a multiple of `vec_size` faces for the AVX2 and CUDA kernels; the padding faces have
+  zero size, lie at the center of the sub-mesh and have material index 0.
 
 ## Usage:
 ```
@@ -30,19 +28,23 @@ Reorganize a 3D triangular mesh into spatially clustered sub-meshes for faster p
 ```
 
 ## Inputs:
-- **`mesh`** — Triangle vertices, each row `{x1,y1,z1,x2,y2,z2,x3,y3,z3}`; `[n_mesh, 9]`
-- **`target_size`** — Target triangle count per sub-mesh; for best performance set near sqrt(n_mesh); default: 1024
-- **`vec_size`** — SIMD/GPU alignment size (e.g. 8 for AVX2, 32 for CUDA); each sub-mesh row count is rounded
-  up to a multiple of this value; default: 1
-- **`mtl_ind`** — 1-based material index per face (the `csv_ind` output of [[obj_file_read]]);
-  0 = no material; `[n_mesh]` or empty; passed through unchanged; default: `[]`
+- **`mesh`** — Triangle mesh; `[n_mesh, 9]`
+- **`target_size`** — Largest number of faces per sub-mesh; about `sqrt(n_mesh)` is usually fastest; default: 1024
+- **`vec_size`** — Faces per sub-mesh are padded to a multiple of this (e.g. 8 for AVX2, 32 for CUDA); default: 1, no
+  padding
+- **`mtl_ind`** — Material index of each face (e.g. the `csv_ind` output of [[obj_read]]); `[n_mesh]`;
+  default: `[]`
 
 ## Outputs:
-- **`mesh_out`** — Reordered and padded triangle vertices; `[n_mesh_out, 9]`
-- **`sub_mesh_ind`** — 1-based start indices of sub-meshes in `mesh_out`; uint32; `[n_sub, 1]`
-- **`mesh_ind`** — 1-based row in `mesh` of each row of `mesh_out` (0 = padding); uint32; `[n_mesh_out, 1]`
-- **`mtl_ind_out`** — Reordered and padded material indices, 1-based; padding entries get 0 (no material); uint64;
-  `[n_mesh_out, 1]`; only populated if `mtl_ind` is given
+- **`mesh_out`** — Faces sorted by sub-mesh, with padding; `[n_mesh_out, 9]`
+- **`sub_mesh_ind`** — First row of each sub-mesh in `mesh_out`, 1-based; uint32; `[n_sub, 1]`
+- **`mesh_ind`** — Row in `mesh` of each row of `mesh_out`, 1-based, 0 for padding; uint32; `[n_mesh_out, 1]`
+- **`mtl_ind_out`** — Material index of each row of `mesh_out`; empty when `mtl_ind` is empty; uint64;
+  `[n_mesh_out, 1]`
+
+## See also:
+- [[triangle_mesh_aabb]] (bounding boxes of the sub-meshes)
+- [[ray_triangle_intersect]], [[calc_diffraction_gain]] (take `mesh_out` and `sub_mesh_ind`)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])

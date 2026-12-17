@@ -20,39 +20,32 @@ SECTION!*/
 
 /*!MD
 # point_inside_mesh
-Test whether 3D points are inside a triangle mesh using raycasting
+Test whether points lie inside the objects of a mesh
 
-- Always casts 4 rays per point in near-tetrahedral directions (rotated regular tetrahedron,
-  scaled to 1000 m) for inside/outside detection
-- When `distance > 0`, adds icosphere-sampled rays at subdivision level ⌈distance⌉ + 1
-  (e.g. subdiv 2 for distance ≤ 1 m, subdiv 3 for ≤ 2 m), substantially increasing ray count
-- A point is inside if any ray hits a face with a negative incidence angle, or if the ray
-  thickness at FBS is below 1 mm (surface proximity)
-- Mesh must be watertight with all normals pointing outward
-- If `obj_ind` is provided, `result` holds the 1-based enclosing object index instead of binary 0/1
+- Four rays are cast from each point. A point is inside when one of its rays first hits a face from the back side. With
+  `obj_ind`, the function returns the object that contains each point.
+- The objects must be closed and have outward normals; [[mesh_check]] finds objects that are not. Remove open faces from
+  the mesh before the call, also the sheets of the ray tracer (`thk` > 0): points behind them count as inside.
+- With `distance` > 0, points close to a face also count as inside. This test casts more rays, in the directions of an
+  [[icosphere]], takes longer, and can miss points near thin or small objects.
 
 ## Declaration:
 ```
 arma::uvec quadriga_lib::point_inside_mesh(
     const arma::Mat<dtype> &points,
     const arma::Mat<dtype> &mesh,
-    const arma::uvec &obj_ind = arma::uvec(),
+    const arma::uvec &obj_ind = {},
     double distance = 0.0);
 ```
 
 ## Inputs:
-- **`points`** — 3D coordinates of test points; `[n_points, 3]`
-- **`mesh`** — Triangle faces in row-major vertex format  `{x1,y1,z1,x2,y2,z2,x3,y3,z3}`; `[n_mesh, 9]`
-- **`obj_ind`** *(optional)* — 0-based object index per mesh element; enables per-object output; `[n_mesh]`
-- **`distance`** *(optional)* — Surface proximity threshold; points within this distance
-  of the mesh surface are classified as inside; increases ray count to 4 + N_icosphere(⌈distance⌉ + 1);
-  range: 0–20 m (default: 0)
+- **`points`** — Points in [m]; `[n_points, 3]`
+- **`mesh`** — Triangle mesh; `[n_mesh, 9]`
+- **`obj_ind`** *(optional)* — Object of each face, 0-based (e.g. from [[obj_read]]); `[n_mesh]`
+- **`distance`** *(optional)* — Distance to a face in [m] below which a point counts as inside, 0 to 20
 
 ## Returns:
-- `result`: `0` = outside, `1` = inside any object (no `obj_ind`), or 1-based object index (with `obj_ind`); `[n_points]`
-
-## See also:
-- [[obj_file_read]] (for reading `mesh` and `obj_ind` from an .obj file)
+- 0 for a point outside; for a point inside 1, or with `obj_ind` the object index plus 1; `[n_points]`
 MD!*/
 
 template <typename dtype>
@@ -92,7 +85,7 @@ arma::uvec quadriga_lib::point_inside_mesh(const arma::Mat<dtype> &points,
     {
         arma::Mat<dtype> tmp;
         auto n_div = (arma::uword)std::ceil(distance) + 1;
-        quadriga_lib::icosphere<dtype>(n_div, 1000.0, tmp);
+        quadriga_lib::icosphere<dtype>(n_div, 1000.0, {}, &tmp); // face centers
         n_cast += tmp.n_rows;
 
         direction.set_size(n_cast, 3);
@@ -161,14 +154,12 @@ arma::uvec quadriga_lib::point_inside_mesh(const arma::Mat<dtype> &points,
     quadriga_lib::ray_mesh_interact<dtype>(0, 1.0e9, &orig, &dest, &meshR,
                                            nullptr, nullptr,                   // mtl_ind, mtl_prop
                                            &fbs_ind, &sbs_ind,                 // fbs_ind, sbs_ind
+                                           "compact",                          // Compact output
                                            nullptr, nullptr,                   // trivec, tridir
                                            nullptr, nullptr, nullptr, nullptr, // origN, destN, fbsN, sbsN
                                            nullptr, nullptr,                   // gainN, polmatN
                                            nullptr, nullptr,                   // trivecN, tridirN
-                                           &fbs_angle, &thickness,             // fbs_angle, thickness
-                                           nullptr, nullptr,                   // edge_lengthN, normal_vecN
-                                           nullptr, nullptr,                   // out_typeN, path_dirN
-                                           "compact");                          // Compact output
+                                           &fbs_angle, &thickness);            // fbs_angle, thickness
 
     // Check inside condition
     arma::uvec result(n_points, arma::fill::zeros);

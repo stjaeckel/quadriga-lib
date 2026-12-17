@@ -9,6 +9,7 @@
 // ray_mesh_interact, wave.
 
 #include "ray_test_helpers.hpp"
+#include "qd_helpers_site.hpp"
 
 #include <catch2/matchers/catch_matchers_string.hpp>
 
@@ -66,9 +67,9 @@ TEST_CASE("Ray-Mesh Interact - Air to Air (x-z plane)", "[wave]")
 
     // Reflection with a spherical tridir; fbsN and sbsN are the hit points
     quadriga_lib::ray_mesh_interact(0, 10.0e9, &orig, &dest, &cube, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind,
-                                    &trivec, &tridir_sph,
-                                    &origN, &destN, &fbsN, &sbsN, &gainN, &xprmatN, &trivecN, &tridir_sphN,
-                                    &fbs_angleN, &thicknessN, &edge_lengthN, &normal_vecN);
+                                    {}, &trivec,
+                                    &tridir_sph, &origN, &destN, &fbsN, &sbsN, &gainN, &xprmatN, &trivecN,
+                                    &tridir_sphN, &fbs_angleN, &thicknessN, &edge_lengthN, &normal_vecN);
 
     CHECK(tridir_sphN.n_cols == 6);
 
@@ -77,9 +78,9 @@ TEST_CASE("Ray-Mesh Interact - Air to Air (x-z plane)", "[wave]")
     CHECK(arma::approx_equal(sbsN, sbs, "absdiff", 1e-6));
 
     quadriga_lib::ray_mesh_interact(0, 10.0e9, &orig, &dest, &cube, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind,
-                                    &trivec, &tridir_crt,
-                                    &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr, &gainN, &xprmatN, &trivecN, &tridir_crtN,
-                                    &fbs_angleN, &thicknessN, &edge_lengthN, &normal_vecN);
+                                    {}, &trivec,
+                                    &tridir_crt, &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr, &gainN, &xprmatN, &trivecN,
+                                    &tridir_crtN, &fbs_angleN, &thicknessN, &edge_lengthN, &normal_vecN);
 
     CHECK(tridir_crtN.n_cols == 9);
 
@@ -128,8 +129,8 @@ TEST_CASE("Ray-Mesh Interact - Air to Air (x-z plane)", "[wave]")
     CHECK(arma::approx_equal(normal_vecN, T, "absdiff", 1e-6));
 
     // Test transmission on air
-    quadriga_lib::ray_mesh_interact(1, 10.0e9, &orig, &dest, &cube, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind, &trivec, &tridir_sph,
-                                    &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr, &gainN, &xprmatN, &trivecN, &tridir_sphN);
+    quadriga_lib::ray_mesh_interact(1, 10.0e9, &orig, &dest, &cube, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind, {}, &trivec,
+                                    &tridir_sph, &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr, &gainN, &xprmatN, &trivecN, &tridir_sphN);
 
     T = {{-1.0, 0.0, 0.5}};
     CHECK(arma::approx_equal(origN, T, "absdiff", 1e-6));
@@ -188,8 +189,8 @@ TEST_CASE("Ray-Mesh Interact - Air to Dielectric Medium (x-z plane)", "[wave]")
     mtl_matrix_to_map<double>(mtl_prop, mtl_ind, mtl_map);
 
     // Test reflection
-    quadriga_lib::ray_mesh_interact(0, 10.0e9, &orig, &dest, &cube, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind, &trivec, &tridir,
-                                    &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr, &gainN, &xprmatN, &trivecN, &tridirN);
+    quadriga_lib::ray_mesh_interact(0, 10.0e9, &orig, &dest, &cube, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind, {}, &trivec,
+                                    &tridir, &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr, &gainN, &xprmatN, &trivecN, &tridirN);
 
     T = {{-1.0, 0.0, 0.5}};
     CHECK(arma::approx_equal(origN, T, "absdiff", 1e-6));
@@ -218,8 +219,8 @@ TEST_CASE("Ray-Mesh Interact - Air to Dielectric Medium (x-z plane)", "[wave]")
     CHECK(arma::approx_equal(tridirN, T * deg2rad, "absdiff", 1e-6));
 
     // Test refraction into medium
-    quadriga_lib::ray_mesh_interact(2, 10.0e9, &orig, &dest, &cube, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind, &trivec, &tridir,
-                                    &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr, &gainN, &xprmatN, &trivecN, &tridirN);
+    quadriga_lib::ray_mesh_interact(2, 10.0e9, &orig, &dest, &cube, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind, {}, &trivec,
+                                    &tridir, &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr, &gainN, &xprmatN, &trivecN, &tridirN);
 
     // Refraction angle calculated from Snell's law
     double th2 = std::asin(std::sin(45.0 * deg2rad) / std::sqrt(eps));
@@ -258,8 +259,8 @@ TEST_CASE("Ray-Mesh Interact - Air to Dielectric Medium (x-z plane)", "[wave]")
     CHECK(arma::approx_equal(tridirN, T, "absdiff", 1e-6));
 
     // Test transmission into medium
-    quadriga_lib::ray_mesh_interact(1, 10.0e9, &orig, &dest, &cube, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind, &trivec, &tridir,
-                                    &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr, &gainN, &xprmatN, &trivecN, &tridirN);
+    quadriga_lib::ray_mesh_interact(1, 10.0e9, &orig, &dest, &cube, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind, {}, &trivec,
+                                    &tridir, &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr, &gainN, &xprmatN, &trivecN, &tridirN);
 
     T = {{-1.0, 0.0, 0.5}};
     CHECK(arma::approx_equal(origN, T, "absdiff", 1e-6));
@@ -329,8 +330,8 @@ TEST_CASE("Ray-Mesh Interact - Dielectric Medium to Air (x-y plane, float)", "[w
     mtl_matrix_to_map<float>(mtl_prop, mtl_ind, mtl_map);
 
     // Test reflection
-    quadriga_lib::ray_mesh_interact(0, 10.0e9f, &orig, &dest, &cube, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind, &trivec, &tridir,
-                                    &origN, &destN, (arma::fmat *)nullptr, (arma::fmat *)nullptr, &gainN, &xprmatN, &trivecN, &tridirN);
+    quadriga_lib::ray_mesh_interact(0, 10.0e9f, &orig, &dest, &cube, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind, {}, &trivec,
+                                    &tridir, &origN, &destN, (arma::fmat *)nullptr, (arma::fmat *)nullptr, &gainN, &xprmatN, &trivecN, &tridirN);
 
     float cos_th = std::cos(45.0 * deg2rad);
     T = {{1.0f, 0.6f, 0.0f}};
@@ -361,8 +362,8 @@ TEST_CASE("Ray-Mesh Interact - Dielectric Medium to Air (x-y plane, float)", "[w
     CHECK(arma::approx_equal(tridirN, T * deg2rad, "absdiff", 1e-07));
 
     // Test refraction
-    quadriga_lib::ray_mesh_interact(2, 10.0e9f, &orig, &dest, &cube, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind, &trivec, &tridir,
-                                    &origN, &destN, (arma::fmat *)nullptr, (arma::fmat *)nullptr, &gainN, &xprmatN, &trivecN, &tridirN);
+    quadriga_lib::ray_mesh_interact(2, 10.0e9f, &orig, &dest, &cube, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind, {}, &trivec,
+                                    &tridir, &origN, &destN, (arma::fmat *)nullptr, (arma::fmat *)nullptr, &gainN, &xprmatN, &trivecN, &tridirN);
 
     float th2 = std::acos(cos_th2);
     float x = 1.0f;
@@ -401,8 +402,8 @@ TEST_CASE("Ray-Mesh Interact - Dielectric Medium to Air (x-y plane, float)", "[w
     CHECK(arma::approx_equal(tridirN, T, "absdiff", 1e-6));
 
     // Transmission from inside to outside without refraction
-    quadriga_lib::ray_mesh_interact(1, 10.0e9f, &orig, &dest, &cube, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind, &trivec, &tridir,
-                                    &origN, &destN, (arma::fmat *)nullptr, (arma::fmat *)nullptr, &gainN, &xprmatN, &trivecN, &tridirN);
+    quadriga_lib::ray_mesh_interact(1, 10.0e9f, &orig, &dest, &cube, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind, {}, &trivec,
+                                    &tridir, &origN, &destN, (arma::fmat *)nullptr, (arma::fmat *)nullptr, &gainN, &xprmatN, &trivecN, &tridirN);
 
     U = {(float)calc_transition_gain(1, 45.0, 0.0, 0.0, eta1, eta2)};
     CHECK(arma::approx_equal(gainN, U, "absdiff", 1e-6));
@@ -415,8 +416,8 @@ TEST_CASE("Ray-Mesh Interact - Dielectric Medium to Air (x-y plane, float)", "[w
     mtl_prop = repmat(mtl_prop, 12, 1);
     mtl_matrix_to_map<float>(mtl_prop, mtl_ind, mtl_map);
 
-    quadriga_lib::ray_mesh_interact(0, 10.0e9f, &orig, &dest, &cube, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind, &trivec, &tridir,
-                                    &origN, &destN, (arma::fmat *)nullptr, (arma::fmat *)nullptr, &gainN, &xprmatN, &trivecN, &tridirN);
+    quadriga_lib::ray_mesh_interact(0, 10.0e9f, &orig, &dest, &cube, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind, {}, &trivec,
+                                    &tridir, &origN, &destN, (arma::fmat *)nullptr, (arma::fmat *)nullptr, &gainN, &xprmatN, &trivecN, &tridirN);
     U = {1.0f};
     CHECK(arma::approx_equal(gainN, U, "absdiff", 1e-6));
 
@@ -428,8 +429,8 @@ TEST_CASE("Ray-Mesh Interact - Dielectric Medium to Air (x-y plane, float)", "[w
     CHECK(std::abs(std::atan2(xprmatN(1), xprmatN(0))) < 1e-3f);
     CHECK(std::abs(std::atan2(xprmatN(7), xprmatN(6))) < 1e-3f);
 
-    quadriga_lib::ray_mesh_interact(2, 10.0e9f, &orig, &dest, &cube, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind, &trivec, &tridir,
-                                    &origN, &destN, (arma::fmat *)nullptr, (arma::fmat *)nullptr, &gainN, &xprmatN, &trivecN, &tridirN);
+    quadriga_lib::ray_mesh_interact(2, 10.0e9f, &orig, &dest, &cube, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind, {}, &trivec,
+                                    &tridir, &origN, &destN, (arma::fmat *)nullptr, (arma::fmat *)nullptr, &gainN, &xprmatN, &trivecN, &tridirN);
     U = {0.0f};
     CHECK(arma::approx_equal(gainN, U, "absdiff", 1e-6));
 
@@ -441,8 +442,8 @@ TEST_CASE("Ray-Mesh Interact - Dielectric Medium to Air (x-y plane, float)", "[w
     mtl_prop = repmat(mtl_prop, 12, 1);
     mtl_matrix_to_map<float>(mtl_prop, mtl_ind, mtl_map);
 
-    quadriga_lib::ray_mesh_interact(0, 10.0e9f, &orig, &dest, &cube, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind, &trivec, &tridir,
-                                    &origN, &destN, (arma::fmat *)nullptr, (arma::fmat *)nullptr, &gainN, &xprmatN, &trivecN, &tridirN);
+    quadriga_lib::ray_mesh_interact(0, 10.0e9f, &orig, &dest, &cube, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind, {}, &trivec,
+                                    &tridir, &origN, &destN, (arma::fmat *)nullptr, (arma::fmat *)nullptr, &gainN, &xprmatN, &trivecN, &tridirN);
     U = {1.0f};
     CHECK(arma::approx_equal(gainN, U, "absdiff", 1e-6));
 
@@ -496,8 +497,8 @@ TEST_CASE("Ray-Mesh Interact - Medium to Medium (x-y plane, double)", "[wave]")
     arma::vec gainN, fbs_angleN, thicknessN, edge_lengthN, U;
 
     // Test reflection
-    quadriga_lib::ray_mesh_interact(0, 10.0e9, &orig, &dest, &msh, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind, &trivec, &tridir,
-                                    &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr, &gainN, &xprmatN, &trivecN, &tridirN);
+    quadriga_lib::ray_mesh_interact(0, 10.0e9, &orig, &dest, &msh, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind, {}, &trivec,
+                                    &tridir, &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr, &gainN, &xprmatN, &trivecN, &tridirN);
 
     double cos_th = std::cos(45.0 * deg2rad);
     T = {{1.0, 0.6, 0.0}};
@@ -529,8 +530,8 @@ TEST_CASE("Ray-Mesh Interact - Medium to Medium (x-y plane, double)", "[wave]")
     CHECK(arma::approx_equal(tridirN, T * deg2rad, "absdiff", 1e-07));
 
     // Test refraction
-    quadriga_lib::ray_mesh_interact(2, 10.0e9, &orig, &dest, &msh, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind, &trivec, &tridir,
-                                    &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr, &gainN, &xprmatN, &trivecN, &tridirN);
+    quadriga_lib::ray_mesh_interact(2, 10.0e9, &orig, &dest, &msh, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind, {}, &trivec,
+                                    &tridir, &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr, &gainN, &xprmatN, &trivecN, &tridirN);
 
     // The entered medium carries att = 3 dB, a lumped interface loss on the transmission-class gain; the in-medium
     // distance loss is not in it.
@@ -613,8 +614,8 @@ TEST_CASE("Ray-Mesh Interact - Conductive to Dielectric (x-y plane, double)", "[
     arma::vec gainN, fbs_angleN, thicknessN, edge_lengthN, U;
 
     // Test reflection
-    quadriga_lib::ray_mesh_interact(0, 10.0e9, &orig, &dest, &msh, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind, &trivec, &tridir,
-                                    &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr, &gainN, &xprmatN, &trivecN, &tridirN);
+    quadriga_lib::ray_mesh_interact(0, 10.0e9, &orig, &dest, &msh, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind, {}, &trivec,
+                                    &tridir, &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr, &gainN, &xprmatN, &trivecN, &tridirN);
 
     double cos_th = std::cos(45.0 * deg2rad);
 
@@ -647,11 +648,11 @@ TEST_CASE("Ray-Mesh Interact - Conductive to Dielectric (x-y plane, double)", "[
     Delta = std::sqrt(Delta) * 0.0477135 / (10.0 * std::sqrt(std::real(eta1)));
     double A = 8.686 * thickness / Delta;        // Attenuation in db/m, ITU-R P.2040-1, eq. (26)
     double gain_bulk = std::pow(10.0, -0.1 * A); // Gain caused by conductive medium in linear scale
-    CHECK(std::abs(quadriga_lib::medium_gain(mtl_map, 1, thickness, 10.0e9) - gain_bulk) < 1e-9);
+    CHECK(std::abs(qd_medium_gain(mtl_map, 1, thickness, 10.0e9) - gain_bulk) < 1e-9);
 
     // Test refraction
-    quadriga_lib::ray_mesh_interact(2, 10.0e9, &orig, &dest, &msh, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind, &trivec, &tridir,
-                                    &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr, &gainN, &xprmatN, &trivecN, &tridirN);
+    quadriga_lib::ray_mesh_interact(2, 10.0e9, &orig, &dest, &msh, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind, {}, &trivec,
+                                    &tridir, &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr, &gainN, &xprmatN, &trivecN, &tridirN);
 
     // Wave direction is not defined precisely due to the complex angles
     std::complex<double> th2 = std::acos(cos_th2);
@@ -718,11 +719,11 @@ TEST_CASE("Ray-Mesh Interact - fRef parameterization equivalence", "[wave]")
     arma::vec gainNa, gainNb;
 
     quadriga_lib::ray_mesh_interact(2, 10.0e9, &orig, &dest, &cube, &mtl_ind_A, &mtl_map_A, &fbs_ind, &sbs_ind,
-                                    &trivec, &tridir,
-                                    &origNa, &destNa, (arma::mat *)nullptr, (arma::mat *)nullptr, &gainNa, &xprmatNa, &trivecNa, &tridirNa);
+                                    {}, &trivec,
+                                    &tridir, &origNa, &destNa, (arma::mat *)nullptr, (arma::mat *)nullptr, &gainNa, &xprmatNa, &trivecNa, &tridirNa);
     quadriga_lib::ray_mesh_interact(2, 10.0e9, &orig, &dest, &cube, &mtl_ind_B, &mtl_map_B, &fbs_ind, &sbs_ind,
-                                    &trivec, &tridir,
-                                    &origNb, &destNb, (arma::mat *)nullptr, (arma::mat *)nullptr, &gainNb, &xprmatNb, &trivecNb, &tridirNb);
+                                    {}, &trivec,
+                                    &tridir, &origNb, &destNb, (arma::mat *)nullptr, (arma::mat *)nullptr, &gainNb, &xprmatNb, &trivecNb, &tridirNb);
 
     CHECK(arma::approx_equal(gainNa, gainNb, "absdiff", 1e-12));
     CHECK(arma::approx_equal(xprmatNa, xprmatNb, "absdiff", 1e-12));
@@ -757,8 +758,8 @@ TEST_CASE("Ray-Mesh Interact - Penetration loss frequency scaling", "[wave]")
     arma::vec gainN;
 
     quadriga_lib::ray_mesh_interact(1, 10.0e9, &orig, &dest, &cube, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind,
-                                    &trivec, &tridir,
-                                    &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr, &gainN, &xprmatN, &trivecN, &tridirN);
+                                    {}, &trivec,
+                                    &tridir, &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr, &gainN, &xprmatN, &trivecN, &tridirN);
 
     // transition_gain = 10^(-0.1 · 30) = 1e-3
     arma::vec U = {1.0e-3};
@@ -795,8 +796,8 @@ TEST_CASE("Ray-Mesh Interact - Alpha in-medium absorption (medium_gain)", "[wave
     arma::vec gainN;
 
     quadriga_lib::ray_mesh_interact(0, 10.0e9, &orig, &dest, &cube, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind,
-                                    &trivec, &tridir,
-                                    &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr, &gainN, &xprmatN, &trivecN, &tridirN);
+                                    {}, &trivec,
+                                    &tridir, &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr, &gainN, &xprmatN, &trivecN, &tridirN);
 
     // The reflection gain is the lossless Fresnel term; the α loss is medium_gain's.
     std::complex<double> eta1(1.5, 0.0), eta2(1.0, 0.0);
@@ -808,7 +809,7 @@ TEST_CASE("Ray-Mesh Interact - Alpha in-medium absorption (medium_gain)", "[wave
     double thickness = std::sqrt(0.5 * 0.5 + 0.5 * 0.5) + 0.001; // OF_length + ray_offset
     double alpha_10 = 2.0 * std::pow(10.0 / 5.0, 1.0);           // 4 dB/m
     double alpha_loss = std::pow(10.0, -0.1 * thickness * alpha_10);
-    CHECK(std::abs(quadriga_lib::medium_gain(mtl_map, 1, thickness, 10.0e9) - alpha_loss) < 1e-9);
+    CHECK(std::abs(qd_medium_gain(mtl_map, 1, thickness, 10.0e9) - alpha_loss) < 1e-9);
 }
 
 TEST_CASE("Ray-Mesh Interact - Permeability defaults to 1 (backward compatible)", "[wave]")
@@ -841,9 +842,9 @@ TEST_CASE("Ray-Mesh Interact - Permeability defaults to 1 (backward compatible)"
     for (int it : {0, 1, 2}) // reflection, transmission, refraction
     {
         quadriga_lib::ray_mesh_interact(it, api_freq(10.0e9, it >= 3), &orig, &dest, &cube, &ind0, &map0, &fbs_ind, &sbs_ind,
-                                        &trivec, &tridir, &o0, &d0, (arma::mat *)nullptr, (arma::mat *)nullptr, &g0, &x0, &tv0, &td0);
+                                        {}, &trivec, &tridir, &o0, &d0, (arma::mat *)nullptr, (arma::mat *)nullptr, &g0, &x0, &tv0, &td0);
         quadriga_lib::ray_mesh_interact(it, api_freq(10.0e9, it >= 3), &orig, &dest, &cube, &ind1, &map1, &fbs_ind, &sbs_ind,
-                                        &trivec, &tridir, &o1, &d1, (arma::mat *)nullptr, (arma::mat *)nullptr, &g1, &x1, &tv1, &td1);
+                                        {}, &trivec, &tridir, &o1, &d1, (arma::mat *)nullptr, (arma::mat *)nullptr, &g1, &x1, &tv1, &td1);
         CHECK(arma::approx_equal(g0, g1, "absdiff", 1e-12));
         CHECK(arma::approx_equal(x0, x1, "absdiff", 1e-12)); // xprmat must be bit-stable too
         CHECK(arma::approx_equal(d0, d1, "absdiff", 1e-12));
@@ -852,7 +853,7 @@ TEST_CASE("Ray-Mesh Interact - Permeability defaults to 1 (backward compatible)"
 
     // Anchor mu=1 to the oracle (single-eps reflection)
     quadriga_lib::ray_mesh_interact(0, 10.0e9, &orig, &dest, &cube, &ind1, &map1, &fbs_ind, &sbs_ind,
-                                    &trivec, &tridir, &o1, &d1, (arma::mat *)nullptr, (arma::mat *)nullptr, &g1, &x1, &tv1, &td1);
+                                    {}, &trivec, &tridir, &o1, &d1, (arma::mat *)nullptr, (arma::mat *)nullptr, &g1, &x1, &tv1, &td1);
     arma::vec U = {calc_transition_gain_mu(0, 45.0, 0.0, 0.0, {1.0, 0.0}, {1.5, 0.0}, {1.0, 0.0}, {1.0, 0.0})};
     CHECK(arma::approx_equal(g1, U, "absdiff", 1e-9));
 }
@@ -888,17 +889,17 @@ TEST_CASE("Ray-Mesh Interact - Permeability decouples reflection from refraction
 
     // Refraction: identical n -> identical bending and path
     quadriga_lib::ray_mesh_interact(2, 10.0e9, &orig, &dest, &cube, &indA, &mapA, &fbs_ind, &sbs_ind,
-                                    &trivec, &tridir, &oA, &dA, (arma::mat *)nullptr, (arma::mat *)nullptr, &gA, &xA, &tvA, &tdA);
+                                    {}, &trivec, &tridir, &oA, &dA, (arma::mat *)nullptr, (arma::mat *)nullptr, &gA, &xA, &tvA, &tdA);
     quadriga_lib::ray_mesh_interact(2, 10.0e9, &orig, &dest, &cube, &indB, &mapB, &fbs_ind, &sbs_ind,
-                                    &trivec, &tridir, &oB, &dB, (arma::mat *)nullptr, (arma::mat *)nullptr, &gB, &xB, &tvB, &tdB);
+                                    {}, &trivec, &tridir, &oB, &dB, (arma::mat *)nullptr, (arma::mat *)nullptr, &gB, &xB, &tvB, &tdB);
     CHECK(arma::approx_equal(tdA, tdB, "absdiff", 1e-9));
     CHECK(arma::approx_equal(dA, dB, "absdiff", 1e-9));
 
     // Reflection: different admittance sqrt(eps/mu) -> different reflected power
     quadriga_lib::ray_mesh_interact(0, 10.0e9, &orig, &dest, &cube, &indA, &mapA, &fbs_ind, &sbs_ind,
-                                    &trivec, &tridir, &oA, &dA, (arma::mat *)nullptr, (arma::mat *)nullptr, &gA, &xA, &tvA, &tdA);
+                                    {}, &trivec, &tridir, &oA, &dA, (arma::mat *)nullptr, (arma::mat *)nullptr, &gA, &xA, &tvA, &tdA);
     quadriga_lib::ray_mesh_interact(0, 10.0e9, &orig, &dest, &cube, &indB, &mapB, &fbs_ind, &sbs_ind,
-                                    &trivec, &tridir, &oB, &dB, (arma::mat *)nullptr, (arma::mat *)nullptr, &gB, &xB, &tvB, &tdB);
+                                    {}, &trivec, &tridir, &oB, &dB, (arma::mat *)nullptr, (arma::mat *)nullptr, &gB, &xB, &tvB, &tdB);
     double refA = calc_transition_gain_mu(0, 45.0, 0.0, 0.0, {1.0, 0.0}, {2.0, 0.0}, {1.0, 0.0}, {3.0, 0.0});
     double refB = calc_transition_gain_mu(0, 45.0, 0.0, 0.0, {1.0, 0.0}, {6.0, 0.0}, {1.0, 0.0}, {1.0, 0.0});
     CHECK(std::abs(refA - refB) > 0.05); // the two genuinely differ
@@ -934,17 +935,17 @@ TEST_CASE("Ray-Mesh Interact - Permeability impedance-matches a dense medium", "
     arma::vec g, U;
 
     quadriga_lib::ray_mesh_interact(0, 10.0e9, &orig, &dest, &cube, &indM, &mapM, &fbs_ind, &sbs_ind,
-                                    &trivec, &tridir, &o, &d, (arma::mat *)nullptr, (arma::mat *)nullptr, &g, &x, &tv, &td);
+                                    {}, &trivec, &tridir, &o, &d, (arma::mat *)nullptr, (arma::mat *)nullptr, &g, &x, &tv, &td);
     U = {0.0};
     CHECK(arma::approx_equal(g, U, "absdiff", 1e-9)); // matched -> no reflection
 
     quadriga_lib::ray_mesh_interact(1, 10.0e9, &orig, &dest, &cube, &indM, &mapM, &fbs_ind, &sbs_ind,
-                                    &trivec, &tridir, &o, &d, (arma::mat *)nullptr, (arma::mat *)nullptr, &g, &x, &tv, &td);
+                                    {}, &trivec, &tridir, &o, &d, (arma::mat *)nullptr, (arma::mat *)nullptr, &g, &x, &tv, &td);
     U = {1.0};
     CHECK(arma::approx_equal(g, U, "absdiff", 1e-9)); // matched -> full transmission
 
     quadriga_lib::ray_mesh_interact(0, 10.0e9, &orig, &dest, &cube, &indU, &mapU, &fbs_ind, &sbs_ind,
-                                    &trivec, &tridir, &o, &d, (arma::mat *)nullptr, (arma::mat *)nullptr, &g, &x, &tv, &td);
+                                    {}, &trivec, &tridir, &o, &d, (arma::mat *)nullptr, (arma::mat *)nullptr, &g, &x, &tv, &td);
     U = {1.0 / 9.0};
     CHECK(arma::approx_equal(g, U, "absdiff", 1e-9)); // unmatched -> ((1-2)/(1+2))^2
 }
@@ -978,9 +979,9 @@ TEST_CASE("Ray-Mesh Interact - eps<->mu swap leaves reflected power invariant", 
     arma::mat oA, dA, xA, tvA, tdA, oB, dB, xB, tvB, tdB;
     arma::vec gA, gB;
     quadriga_lib::ray_mesh_interact(0, 10.0e9, &orig, &dest, &cube, &indA, &mapA, &fbs_ind, &sbs_ind,
-                                    &trivec, &tridir, &oA, &dA, (arma::mat *)nullptr, (arma::mat *)nullptr, &gA, &xA, &tvA, &tdA);
+                                    {}, &trivec, &tridir, &oA, &dA, (arma::mat *)nullptr, (arma::mat *)nullptr, &gA, &xA, &tvA, &tdA);
     quadriga_lib::ray_mesh_interact(0, 10.0e9, &orig, &dest, &cube, &indB, &mapB, &fbs_ind, &sbs_ind,
-                                    &trivec, &tridir, &oB, &dB, (arma::mat *)nullptr, (arma::mat *)nullptr, &gB, &xB, &tvB, &tdB);
+                                    {}, &trivec, &tridir, &oB, &dB, (arma::mat *)nullptr, (arma::mat *)nullptr, &gB, &xB, &tvB, &tdB);
 
     CHECK(arma::approx_equal(gA, gB, "absdiff", 1e-10));
     CHECK(gA(0) > 1e-6); // non-trivial reflection, so the equality is not vacuous
@@ -1014,7 +1015,7 @@ TEST_CASE("Ray-Mesh Interact - Permeability drives in-medium loss (medium_gain)"
     arma::mat o, d, x, tv, td;
     arma::vec g;
     quadriga_lib::ray_mesh_interact(0, 10.0e9, &orig, &dest, &cube, &ind, &map, &fbs_ind, &sbs_ind,
-                                    &trivec, &tridir, &o, &d, (arma::mat *)nullptr, (arma::mat *)nullptr, &g, &x, &tv, &td);
+                                    {}, &trivec, &tridir, &o, &d, (arma::mat *)nullptr, (arma::mat *)nullptr, &g, &x, &tv, &td);
 
     std::complex<double> eta1(1.5, 0.0), eta2(1.0, 0.0);
     std::complex<double> mu1(1.0, -17.98 * 0.003 / 10.0), mu2(1.0, 0.0);
@@ -1028,7 +1029,7 @@ TEST_CASE("Ray-Mesh Interact - Permeability drives in-medium loss (medium_gain)"
     CHECK(arma::approx_equal(g, U, "absdiff", 1e-9));
 
     double bulk = full / refl_only; // the loss factor medium_gain carries
-    CHECK(std::abs(quadriga_lib::medium_gain(map, 1, thickness, 10.0e9) - bulk) < 1e-9);
+    CHECK(std::abs(qd_medium_gain(map, 1, thickness, 10.0e9) - bulk) < 1e-9);
     CHECK(bulk < 0.7); // mu attenuates the path; eps alone is real here
 }
 
@@ -1057,13 +1058,13 @@ TEST_CASE("Ray-Mesh Interact - path_dirN direction contract (45° dielectric, x-
     {
         quadriga_lib::ray_mesh_interact(
             type, api_freq(10.0e9, type >= 3), &orig, &dest, &cube, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind,
+            "compact", (arma::mat *)nullptr,
+            (arma::mat *)nullptr, &origN, &destN, (arma::mat *)nullptr,
+            (arma::mat *)nullptr, (arma::vec *)nullptr,
             (arma::mat *)nullptr, (arma::mat *)nullptr,
-            &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr,
+            (arma::mat *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
             (arma::vec *)nullptr, (arma::mat *)nullptr,
-            (arma::mat *)nullptr, (arma::mat *)nullptr,
-            (arma::vec *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
-            (arma::mat *)nullptr, (std::vector<uint8_t> *)nullptr,
-            &path_dirN, "compact", &ray_indN);
+            (std::vector<uint8_t> *)nullptr, &path_dirN, &ray_indN);
     };
 
     // Manual unit-norm helpers (avoid arma::norm / arma::normalise, which pull in BLAS)
@@ -1130,13 +1131,13 @@ TEST_CASE("Ray-Mesh Interact - ray_indN compaction round-trip", "[wave]")
         arma::mat origN, destN, path_dirN;
         quadriga_lib::ray_mesh_interact(
             1, 10.0e9, &orig, &dest, &cube, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind,
+            "compact", (arma::mat *)nullptr,
+            (arma::mat *)nullptr, &origN, &destN, (arma::mat *)nullptr,
+            (arma::mat *)nullptr, (arma::vec *)nullptr,
             (arma::mat *)nullptr, (arma::mat *)nullptr,
-            &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr,
+            (arma::mat *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
             (arma::vec *)nullptr, (arma::mat *)nullptr,
-            (arma::mat *)nullptr, (arma::mat *)nullptr,
-            (arma::vec *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
-            (arma::mat *)nullptr, (std::vector<uint8_t> *)nullptr,
-            &path_dirN, "compact", &ray_indN);
+            (std::vector<uint8_t> *)nullptr, &path_dirN, &ray_indN);
     };
 
     SECTION("mixed hits and misses")
@@ -1193,9 +1194,9 @@ TEST_CASE("Ray-Mesh Interact - Scalar interactions (types 3/4/5) gains, invarian
     auto run = [&](int type)
     {
         quadriga_lib::ray_mesh_interact(type, api_freq(10.0e9, type >= 3), &orig, &dest, &cube, &mtl_ind, &mtl_map,
-                                        &fbs_ind, &sbs_ind, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr, &gainN, &xprmatN,
-                                        (arma::mat *)nullptr, (arma::mat *)nullptr);
+                                        &fbs_ind, &sbs_ind, {}, (arma::mat *)nullptr,
+                                        (arma::mat *)nullptr, &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr, &gainN,
+                                        &xprmatN, (arma::mat *)nullptr, (arma::mat *)nullptr);
     };
     auto vnorm = [](const arma::rowvec &v)
     { return std::sqrt(v(0) * v(0) + v(1) * v(1) + v(2) * v(2)); };
@@ -1241,9 +1242,9 @@ TEST_CASE("Ray-Mesh Interact - Scalar interactions (types 3/4/5) gains, invarian
         arma::mat mp = repmat(arma::mat{{1.5, 0.0, 0.0, 0.0, att, 0.0, 0.0, 0.0, 1.0}}, 12, 1);
         mtl_matrix_to_map<double>(mp, mtl_ind, mtl_map);
         quadriga_lib::ray_mesh_interact(type, api_freq(10.0e9, type >= 3), &orig_in, &dest_in, &cube, &mtl_ind, &mtl_map,
-                                        &fbs_in_ind, &sbs_in_ind, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr, &gainN, &xprmatN,
-                                        (arma::mat *)nullptr, (arma::mat *)nullptr);
+                                        &fbs_in_ind, &sbs_in_ind, {}, (arma::mat *)nullptr,
+                                        (arma::mat *)nullptr, &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr, &gainN,
+                                        &xprmatN, (arma::mat *)nullptr, (arma::mat *)nullptr);
         return gainN(0);
     };
     double t4_ratio = gain_of(4, 3.0) / gain_of(4, 0.0);
@@ -1287,9 +1288,9 @@ TEST_CASE("Ray-Mesh Interact - Transmission factor splits reflection/transmissio
     auto run = [&](int type)
     {
         quadriga_lib::ray_mesh_interact(type, api_freq(10.0e9, type >= 3), &orig, &dest, &cube, &mtl_ind, &mtl_map,
-                                        &fbs_ind, &sbs_ind, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr, &gainN, &xprmatN,
-                                        (arma::mat *)nullptr, (arma::mat *)nullptr);
+                                        &fbs_ind, &sbs_ind, {}, (arma::mat *)nullptr,
+                                        (arma::mat *)nullptr, &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr, &gainN,
+                                        &xprmatN, (arma::mat *)nullptr, (arma::mat *)nullptr);
         return gainN(0);
     };
 
@@ -1352,8 +1353,8 @@ TEST_CASE("Ray-Mesh Interact - Ray-tube TIR straddle forces whole-tube pass-thro
     auto run = [&](arma::mat &tridir)
     {
         quadriga_lib::ray_mesh_interact(2, 10.0e9, &orig, &dest, &cube, &mtl_ind, &mtl_map,
-                                        &fbs_ind, &sbs_ind, &trivec, &tridir,
-                                        &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr, &gainN, &xprmatN, &trivecN, &tridirN);
+                                        &fbs_ind, &sbs_ind, {}, &trivec,
+                                        &tridir, &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr, &gainN, &xprmatN, &trivecN, &tridirN);
     };
 
     // Baseline: all edges parallel to the spine (45 deg) -> clean refraction, spine bends
@@ -1399,11 +1400,11 @@ TEST_CASE("Ray-Mesh Interact - path_dirN collapses to undeviated under spine TIR
     auto run = [&](int type)
     {
         quadriga_lib::ray_mesh_interact(type, api_freq(10.0e9, type >= 3), &orig, &dest, &cube, &mtl_ind, &mtl_map,
-                                        &fbs_ind, &sbs_ind, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        (arma::vec *)nullptr, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        (arma::mat *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
-                                        (arma::vec *)nullptr, (arma::mat *)nullptr, (std::vector<uint8_t> *)nullptr, &path_dirN, "compact", &ray_indN);
+                                        &fbs_ind, &sbs_ind, "compact", (arma::mat *)nullptr,
+                                        (arma::mat *)nullptr, &origN, &destN, (arma::mat *)nullptr,
+                                        (arma::mat *)nullptr, (arma::vec *)nullptr, (arma::mat *)nullptr,
+                                        (arma::mat *)nullptr, (arma::mat *)nullptr, (arma::vec *)nullptr,
+                                        (arma::vec *)nullptr, (arma::vec *)nullptr, (arma::mat *)nullptr, (std::vector<uint8_t> *)nullptr, &path_dirN, &ray_indN);
     };
     auto vnorm = [](const arma::rowvec &v)
     { return std::sqrt(v(0) * v(0) + v(1) * v(1) + v(2) * v(2)); };
@@ -1450,8 +1451,8 @@ TEST_CASE("Ray-Mesh Interact - Spherical ray-tube keeps undeviated directions on
     auto run = [&](int type)
     {
         quadriga_lib::ray_mesh_interact(type, api_freq(10.0e9, type >= 3), &orig, &dest, &cube, &mtl_ind, &mtl_map,
-                                        &fbs_ind, &sbs_ind, &trivec, &tridir,
-                                        &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr, &gainN, &xprmatN, &trivecN, &tridirN);
+                                        &fbs_ind, &sbs_ind, {}, &trivec,
+                                        &tridir, &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr, &gainN, &xprmatN, &trivecN, &tridirN);
     };
 
     // Undeviated transmission (type 1): vertex az/el unchanged (== input), NOT reset to (0,0)
@@ -1467,7 +1468,7 @@ TEST_CASE("Ray-Mesh Interact - Spherical ray-tube keeps undeviated directions on
     CHECK(arma::approx_equal(tridirN, tridir, "absdiff", 1e-6));
 }
 
-TEST_CASE("Ray-Mesh Interact - Public helpers: refractive_index, interface_gain, medium_gain", "[wave]")
+TEST_CASE("Ray-Mesh Interact - Material helpers: qd_refractive_index, qd_medium_gain", "[wave]")
 {
     // refractive_index = Re(sqrt(eps_r * mu_r)); air (medium 0) is 1
     {
@@ -1475,15 +1476,15 @@ TEST_CASE("Ray-Mesh Interact - Public helpers: refractive_index, interface_gain,
         arma::uvec ind;
         std::unordered_map<std::string, std::vector<double>> map;
         mtl_matrix_to_map<double>(m, ind, map); // eps = 4, mu = 1 -> n = 2
-        CHECK(std::abs(quadriga_lib::refractive_index(map, 1, 10.0e9) - 2.0) < 1e-9);
-        CHECK(std::abs(quadriga_lib::refractive_index(map, 0, 10.0e9) - 1.0) < 1e-12); // air
+        CHECK(std::abs(qd_refractive_index(map, 1, 10.0e9) - 2.0) < 1e-9);
+        CHECK(std::abs(qd_refractive_index(map, 0, 10.0e9) - 1.0) < 1e-12); // air
     }
     {
         arma::mat m = repmat(arma::mat{{1.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0}}, 12, 1);
         arma::uvec ind;
         std::unordered_map<std::string, std::vector<double>> map;
         mtl_matrix_to_map<double>(m, ind, map); // eps = 1.5, mu = 1 -> n = sqrt(1.5)
-        CHECK(std::abs(quadriga_lib::refractive_index(map, 1, 10.0e9) - std::sqrt(1.5)) < 1e-9);
+        CHECK(std::abs(qd_refractive_index(map, 1, 10.0e9) - std::sqrt(1.5)) < 1e-9);
     }
     {
         arma::mat m = repmat(arma::mat{{4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0}}, 12, 1);
@@ -1491,30 +1492,19 @@ TEST_CASE("Ray-Mesh Interact - Public helpers: refractive_index, interface_gain,
         std::unordered_map<std::string, std::vector<double>> map;
         mtl_matrix_to_map<double>(m, ind, map);
         set_mu<double>(map, 4.0, 0.0, 0.0, 0.0); // eps = 4, mu = 4 -> n = 4 (mu participates)
-        CHECK(std::abs(quadriga_lib::refractive_index(map, 1, 10.0e9) - 4.0) < 1e-9);
+        CHECK(std::abs(qd_refractive_index(map, 1, 10.0e9) - 4.0) < 1e-9);
     }
     {
         // dispersion through b: eps = a (f / fRef)^b; at 2 fRef, eps = 4 * 4 = 16 -> n = 4
         std::unordered_map<std::string, std::vector<double>> map;
         map["a"] = {4.0}, map["b"] = {2.0}, map["fRef"] = {5.0};
-        CHECK(std::abs(quadriga_lib::refractive_index(map, 1, 10.0e9) - 4.0) < 1e-9);
+        CHECK(std::abs(qd_refractive_index(map, 1, 10.0e9) - 4.0) < 1e-9);
 
-        // The coincidence columns leave a wave medium's index and interface gain alone: coiF and coiQ act only on a
+        // The coincidence columns leave a wave medium's index alone: coiF and coiQ act only on a
         // mass-law plate, and coiA is no column (it is read and ignored)
         std::unordered_map<std::string, std::vector<double>> coi = map;
         coi["coiF"] = {20.0}, coi["coiQ"] = {5.0}, coi["coiA"] = {6.0};
-        CHECK(std::abs(quadriga_lib::refractive_index(coi, 1, 10.0e9) - quadriga_lib::refractive_index(map, 1, 10.0e9)) < 1e-12);
-        CHECK(quadriga_lib::interface_gain(coi, 1, 20.0e9) == quadriga_lib::interface_gain(map, 1, 20.0e9)); // at coiF
-    }
-
-    // interface_gain: att = 6 dB @ 2 GHz, attB = 1 -> 30 dB @ 10 GHz -> 1e-3; air is 1
-    {
-        arma::mat m = repmat(arma::mat{{1.0, 0.0, 0.0, 0.0, 6.0, 1.0, 0.0, 0.0, 2.0}}, 12, 1);
-        arma::uvec ind;
-        std::unordered_map<std::string, std::vector<double>> map;
-        mtl_matrix_to_map<double>(m, ind, map);
-        CHECK(std::abs(quadriga_lib::interface_gain(map, 1, 10.0e9) - 1.0e-3) < 1e-9);
-        CHECK(std::abs(quadriga_lib::interface_gain(map, 0, 10.0e9) - 1.0) < 1e-12); // air
+        CHECK(std::abs(qd_refractive_index(coi, 1, 10.0e9) - qd_refractive_index(map, 1, 10.0e9)) < 1e-12);
     }
 
     // medium_gain: eps = 1, sigma = 0, alpha = 10 dB/m (alphaB = 0), dist = 2 -> 20 dB -> 1e-2
@@ -1523,8 +1513,40 @@ TEST_CASE("Ray-Mesh Interact - Public helpers: refractive_index, interface_gain,
         arma::uvec ind;
         std::unordered_map<std::string, std::vector<double>> map;
         mtl_matrix_to_map<double>(m, ind, map);
-        CHECK(std::abs(quadriga_lib::medium_gain(map, 1, 2.0, 10.0e9) - 1.0e-2) < 1e-9);
-        CHECK(std::abs(quadriga_lib::medium_gain(map, 0, 2.0, 10.0e9) - 1.0) < 1e-12); // air
+        CHECK(std::abs(qd_medium_gain(map, 1, 2.0, 10.0e9) - 1.0e-2) < 1e-9);
+        CHECK(std::abs(qd_medium_gain(map, 0, 2.0, 10.0e9) - 1.0) < 1e-12); // air
+    }
+}
+
+TEST_CASE("Ray-Mesh Interact - penetration loss att with its frequency exponent attB", "[wave]")
+{
+    // A ray that enters a medium with eps = 1 (no reflection) loses att (f / fRef)^attB dB: 6 dB at 2 GHz with attB = 1
+    // is 30 dB at 10 GHz, a gain of 1e-3, for all transmission types; air takes nothing. The coincidence columns act on
+    // mass-law materials only, so they change nothing here, also at the coincidence frequency.
+    const arma::mat cube = quadriga_lib::cube<double>();
+    const arma::mat orig = {{-3.0, 0.1, 0.2}}, dest = {{0.0, 0.1, 0.2}};
+    arma::u32_vec fbs_ind, sbs_ind;
+    quadriga_lib::ray_triangle_intersect<double>(orig, dest, cube, nullptr, nullptr, nullptr, &fbs_ind, &sbs_ind);
+    REQUIRE(fbs_ind(0) != 0);
+
+    const std::unordered_map<std::string, std::vector<double>> mtl = {{"a", {1.0}}, {"fRef", {2.0}}, {"att", {6.0}}, {"attB", {1.0}}};
+    auto coi = mtl;
+    coi["coiF"] = {10.0}, coi["coiQ"] = {5.0};
+
+    for (int type : {1, 2, 4, 5})
+    {
+        INFO("type " << type);
+        auto gain_of = [&](const std::unordered_map<std::string, std::vector<double>> &m, arma::uword i_mtl)
+        {
+            const arma::uvec mtl_ind(cube.n_rows, arma::fill::value(i_mtl));
+            arma::vec gain;
+            quadriga_lib::ray_mesh_interact<double>(type, api_freq(10.0e9, type >= 3), &orig, &dest, &cube, &mtl_ind, &m, &fbs_ind, &sbs_ind,
+                                                    {}, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &gain);
+            return gain(0);
+        };
+        CHECK(std::abs(gain_of(mtl, 1) - 1.0e-3) < 1e-9);
+        CHECK(std::abs(gain_of(coi, 1) - 1.0e-3) < 1e-9);
+        CHECK(std::abs(gain_of(mtl, 0) - 1.0) < 1e-12); // air
     }
 }
 
@@ -1549,12 +1571,12 @@ TEST_CASE("Ray-Mesh Interact - out_typeN bit encoding", "[wave]")
 
         std::vector<uint8_t> otype;
         quadriga_lib::ray_mesh_interact(1, 10.0e9, &orig, &dest, &cube, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind,
+                                        {}, (arma::mat *)nullptr,
+                                        (arma::mat *)nullptr, &origN, &destN, (arma::mat *)nullptr,
+                                        (arma::mat *)nullptr, &gainN,
                                         (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        &gainN, (arma::mat *)nullptr,
-                                        (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        (arma::vec *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
-                                        (arma::mat *)nullptr, &otype);
+                                        (arma::mat *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
+                                        (arma::vec *)nullptr, (arma::mat *)nullptr, &otype);
         REQUIRE(otype.size() == 1);
         CHECK((int)otype[0] == 3); // OK(1) | front(2)
     }
@@ -1575,12 +1597,12 @@ TEST_CASE("Ray-Mesh Interact - out_typeN bit encoding", "[wave]")
 
         std::vector<uint8_t> otype;
         quadriga_lib::ray_mesh_interact(1, 10.0e9, &orig, &dest, &cube, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind,
+                                        {}, (arma::mat *)nullptr,
+                                        (arma::mat *)nullptr, &origN, &destN, (arma::mat *)nullptr,
+                                        (arma::mat *)nullptr, &gainN,
                                         (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        &gainN, (arma::mat *)nullptr,
-                                        (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        (arma::vec *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
-                                        (arma::mat *)nullptr, &otype);
+                                        (arma::mat *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
+                                        (arma::vec *)nullptr, (arma::mat *)nullptr, &otype);
         REQUIRE(otype.size() == 1);
         CHECK((int)otype[0] == 1);        // OK, back face, no TIR
         CHECK(((int)otype[0] & 32) == 0); // TIR bit clear
@@ -1607,12 +1629,12 @@ TEST_CASE("Ray-Mesh Interact - out_typeN bit encoding", "[wave]")
 
         std::vector<uint8_t> otype;
         quadriga_lib::ray_mesh_interact(1, 10.0e9, &orig, &dest, &msh, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind,
+                                        {}, (arma::mat *)nullptr,
+                                        (arma::mat *)nullptr, &origN, &destN, (arma::mat *)nullptr,
+                                        (arma::mat *)nullptr, &gainN,
                                         (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        &gainN, (arma::mat *)nullptr,
-                                        (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        (arma::vec *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
-                                        (arma::mat *)nullptr, &otype);
+                                        (arma::mat *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
+                                        (arma::vec *)nullptr, (arma::mat *)nullptr, &otype);
         REQUIRE(otype.size() == 1);
         CHECK(((int)otype[0] & 4) != 0); // co-located bit set
 
@@ -1636,12 +1658,12 @@ TEST_CASE("Ray-Mesh Interact - out_typeN bit encoding", "[wave]")
 
         std::vector<uint8_t> otype;
         quadriga_lib::ray_mesh_interact(0, 10.0e9, &orig, &dest, &cube, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind,
+                                        {}, (arma::mat *)nullptr,
+                                        (arma::mat *)nullptr, &origN, &destN, (arma::mat *)nullptr,
+                                        (arma::mat *)nullptr, &gainN,
                                         (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        &gainN, (arma::mat *)nullptr,
-                                        (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        (arma::vec *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
-                                        (arma::mat *)nullptr, &otype);
+                                        (arma::mat *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
+                                        (arma::vec *)nullptr, (arma::mat *)nullptr, &otype);
         REQUIRE(otype.size() == 1);
         CHECK(((int)otype[0] & 32) != 0); // TIR bit set
         CHECK((int)otype[0] == 33);       // exit(1) | TIR(32)
@@ -1673,13 +1695,13 @@ TEST_CASE("Ray-Mesh Interact - compact = false keeps missed rays in place", "[wa
 
     // compact = false: all three rays are retained, in input order
     quadriga_lib::ray_mesh_interact(0, 10.0e9, &orig, &dest, &cube, &mtl_ind, &mtl_map, &fbs_ind, &sbs_ind,
-                                    (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                    &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                    &gainN, &xprmatN,
-                                    (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                    (arma::vec *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
-                                    (arma::mat *)nullptr, &otype,
-                                    (arma::mat *)nullptr, {}, &ray_indN);
+                                    {}, (arma::mat *)nullptr,
+                                    (arma::mat *)nullptr, &origN, &destN, (arma::mat *)nullptr,
+                                    (arma::mat *)nullptr, &gainN,
+                                    &xprmatN, (arma::mat *)nullptr,
+                                    (arma::mat *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
+                                    (arma::vec *)nullptr, (arma::mat *)nullptr,
+                                    &otype, (arma::mat *)nullptr, &ray_indN);
 
     REQUIRE(gainN.n_elem == 3);
     REQUIRE(otype.size() == 3);
@@ -1743,9 +1765,9 @@ TEST_CASE("Diagnostic - Interface energy split per polarization", "[wave]")
             arma::mat origN, destN, xprmatN;
             arma::vec gainN;
             quadriga_lib::ray_mesh_interact(type, api_freq(f_hz, type >= 3), &orig, &dest, &mesh, &mtl_ind, &mtl,
-                                            &fbs_ind, &sbs_ind, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                            &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                            &gainN, &xprmatN, (arma::mat *)nullptr, (arma::mat *)nullptr);
+                                            &fbs_ind, &sbs_ind, {}, (arma::mat *)nullptr,
+                                            (arma::mat *)nullptr, &origN, &destN, (arma::mat *)nullptr,
+                                            (arma::mat *)nullptr, &gainN, &xprmatN, (arma::mat *)nullptr, (arma::mat *)nullptr);
 
             REQUIRE(gainN.n_elem == 1);
             double vv2 = xprmatN(0, 0) * xprmatN(0, 0) + xprmatN(1, 0) * xprmatN(1, 0);
@@ -1872,12 +1894,12 @@ TEST_CASE("Diagnostic - Transmission convention baseline, single interface", "[w
                     std::vector<uint8_t> otype;
                     quadriga_lib::ray_mesh_interact(type, api_freq(f_hz, type >= 3), &orig, &dest, &mesh, &mtl_ind, &mtl,
                                                     &fbs_ind, &sbs_ind,
-                                                    (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                                    &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                                    &gainN, &xprmatN,
-                                                    (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                                    (arma::vec *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
-                                                    (arma::mat *)nullptr, &otype);
+                                                    {}, (arma::mat *)nullptr,
+                                                    (arma::mat *)nullptr, &origN, &destN, (arma::mat *)nullptr,
+                                                    (arma::mat *)nullptr, &gainN,
+                                                    &xprmatN, (arma::mat *)nullptr,
+                                                    (arma::mat *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
+                                                    (arma::vec *)nullptr, (arma::mat *)nullptr, &otype);
 
                     REQUIRE(gainN.n_elem == 1);
                     REQUIRE(otype.size() == 1);
@@ -1997,9 +2019,9 @@ TEST_CASE("Diagnostic - Thin sheet composite vs analytic slab", "[wave]")
             arma::mat origN, destN, xprmatN;
             arma::vec gainN;
             quadriga_lib::ray_mesh_interact(1, f_hz, &orig, &dest, &mesh, &mtl_ind, &mtl,
-                                            &fbs_ind, &sbs_ind, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                            &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                            &gainN, &xprmatN, (arma::mat *)nullptr, (arma::mat *)nullptr);
+                                            &fbs_ind, &sbs_ind, {}, (arma::mat *)nullptr,
+                                            (arma::mat *)nullptr, &origN, &destN, (arma::mat *)nullptr,
+                                            (arma::mat *)nullptr, &gainN, &xprmatN, (arma::mat *)nullptr, (arma::mat *)nullptr);
 
             REQUIRE(gainN.n_elem == 1);
 
@@ -2007,9 +2029,9 @@ TEST_CASE("Diagnostic - Thin sheet composite vs analytic slab", "[wave]")
             arma::mat origR, destR, xprmatR;
             arma::vec gainR;
             quadriga_lib::ray_mesh_interact(0, f_hz, &orig, &dest, &mesh, &mtl_ind, &mtl,
-                                            &fbs_ind, &sbs_ind, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                            &origR, &destR, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                            &gainR, &xprmatR, (arma::mat *)nullptr, (arma::mat *)nullptr);
+                                            &fbs_ind, &sbs_ind, {}, (arma::mat *)nullptr,
+                                            (arma::mat *)nullptr, &origR, &destR, (arma::mat *)nullptr,
+                                            (arma::mat *)nullptr, &gainR, &xprmatR, (arma::mat *)nullptr, (arma::mat *)nullptr);
             REQUIRE(gainR.n_elem == 1);
             double rvv2 = xprmatR(0, 0) * xprmatR(0, 0) + xprmatR(1, 0) * xprmatR(1, 0);
             double rhh2 = xprmatR(6, 0) * xprmatR(6, 0) + xprmatR(7, 0) * xprmatR(7, 0);
@@ -2119,9 +2141,9 @@ TEST_CASE("Thin sheet - permeability and the lumped columns through ray_mesh_int
         arma::mat origN, destN, xprmatN;
         arma::vec gainN;
         quadriga_lib::ray_mesh_interact(type, api_freq(f_hz, type >= 3), &orig, &dest, &mesh, &mtl_ind, &mtl,
-                                        &fbs_ind, &sbs_ind, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        &gainN, &xprmatN, (arma::mat *)nullptr, (arma::mat *)nullptr);
+                                        &fbs_ind, &sbs_ind, {}, (arma::mat *)nullptr,
+                                        (arma::mat *)nullptr, &origN, &destN, (arma::mat *)nullptr,
+                                        (arma::mat *)nullptr, &gainN, &xprmatN, (arma::mat *)nullptr, (arma::mat *)nullptr);
         REQUIRE(gainN.n_elem == 1);
         Out O;
         O.vv = std::complex<double>(xprmatN(0, 0), xprmatN(1, 0));
@@ -2284,13 +2306,13 @@ TEST_CASE("Diagnostic - In-slab cosine projection, two ways", "[wave]")
 
         arma::mat origN, destN, path_dirN, normal_vecN;
         quadriga_lib::ray_mesh_interact(1, f_hz, &orig, &dest, &mesh, &mtl_ind, &mtl,
-                                        &fbs_ind, &sbs_ind, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        (arma::vec *)nullptr, (arma::mat *)nullptr,
+                                        &fbs_ind, &sbs_ind, "compact", (arma::mat *)nullptr,
+                                        (arma::mat *)nullptr, &origN, &destN, (arma::mat *)nullptr,
+                                        (arma::mat *)nullptr, (arma::vec *)nullptr,
                                         (arma::mat *)nullptr, (arma::mat *)nullptr,
-                                        (arma::vec *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
-                                        &normal_vecN, (std::vector<uint8_t> *)nullptr,
-                                        &path_dirN, "compact", (arma::u32_vec *)nullptr);
+                                        (arma::mat *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
+                                        (arma::vec *)nullptr, &normal_vecN,
+                                        (std::vector<uint8_t> *)nullptr, &path_dirN, (arma::u32_vec *)nullptr);
 
         REQUIRE(path_dirN.n_rows == 1);
         double nx = normal_vecN(0, 0), ny = normal_vecN(0, 1), nz = normal_vecN(0, 2);
@@ -2393,9 +2415,9 @@ TEST_CASE("Resonance - the public index and in-medium gain carry the permittivit
     {
         const std::complex<double> e = r.a + pole(r.rF, r.rQ, r.rS, fG);
         auto M = pal(r.a, 0.0, r.rF, r.rQ, r.rS);
-        const double n = quadriga_lib::refractive_index<double>(M, 1, f), g = quadriga_lib::medium_gain<double>(M, 1, L, f);
+        const double n = qd_refractive_index<double>(M, 1, f), g = qd_medium_gain<double>(M, 1, L, f);
         const double n_ref = std::real(std::sqrt(e));
-        const double g_ref = (std::real(e) > 0.0) ? quadriga_lib::medium_gain<double>(pal(std::real(e), std::max(0.0, -std::imag(e)) / 17.98, 0.0, 0.0, 0.0), 1, L, f)
+        const double g_ref = (std::real(e) > 0.0) ? qd_medium_gain<double>(pal(std::real(e), std::max(0.0, -std::imag(e)) / 17.98, 0.0, 0.0, 0.0), 1, L, f)
                                                   : std::pow(10.0, -0.1 * 8.686 * k0 * std::abs(std::imag(std::sqrt(e))) * L);
         QD_DIAG("%s,%.6f,%.6f,%.9f,%.3e,%.6f,%.3e\n", r.name, std::real(e), std::imag(e), n, std::abs(n - n_ref), 10.0 * std::log10(g), std::abs(10.0 * std::log10(g / g_ref)));
         INFO("resonant medium " << r.name);
@@ -2416,7 +2438,7 @@ TEST_CASE("Coincidence column - a table that carries coiA loads and the column c
     const char *HEADER = "name,a,c,att,fRef,thk,coiF,coiQ,coiA";
     const char *ROWS = "air,1,0,0,1,0,0,0,0\nslab,2.5,0.02,3,1,0,3,5,6\nsheet,2.5,0.02,3,1,0.01,3,5,6\n";
 
-    // a table with a coiA column, read through obj_file_read (table only, name-keyed, schema-blind)
+    // a table with a coiA column, read through obj_read (table only, name-keyed, schema-blind)
     std::unordered_map<std::string, std::vector<double>> pal;
     {
         std::ofstream csv(FN);
@@ -2426,8 +2448,8 @@ TEST_CASE("Coincidence column - a table that carries coiA loads and the column c
         csv.close();
         arma::uvec csv_ind;
         std::vector<std::string> csv_names;
-        REQUIRE_NOTHROW(quadriga_lib::obj_file_read<double>("", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
-                                                            FN, &csv_ind, &csv_names, &pal));
+        REQUIRE_NOTHROW(quadriga_lib::obj_read<double>("", FN, {}, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                                       nullptr, nullptr, &csv_ind, &csv_names, &pal));
         std::remove(FN);
         REQUIRE(csv_names.size() == 3);
         REQUIRE(pal.count("coiA") == 1); // the column is read and handed on
@@ -2436,8 +2458,6 @@ TEST_CASE("Coincidence column - a table that carries coiA loads and the column c
     bare.erase("coiA");
 
     const double f = 3.0e9;
-    CHECK(quadriga_lib::interface_gain(pal, 2, f) == quadriga_lib::interface_gain(bare, 2, f));
-    CHECK(quadriga_lib::interface_gain(pal, 3, f) == quadriga_lib::interface_gain(bare, 3, f));
     for (int kind = 0; kind < 2; ++kind) // 0 traced solid 0.2 m, 1 sheet 10 mm
         for (int tr : {1, 4, 5})
             for (double thd : {0.0, 30.0, 60.0})
@@ -2487,9 +2507,9 @@ TEST_CASE("Acoustic - convergence with acoustic terms absent", "[wave]")
     arma::mat x1, x2;
     arma::cube c1, c2;
     quadriga_lib::calc_diffraction_gain<double>(dorig, ddest, cube_mesh, mtl_ind, mtl, api_freq(f, true), 3,
-                                                &g1, &x1, &c1, 0, {}, 0, 0, "scalar", 1.0);
+                                                "scalar", &g1, &x1, &c1, 1.0, {}, 0, 0);
     quadriga_lib::calc_diffraction_gain<double>(dorig, ddest, cube_mesh, mtl_ind2, mtl2, api_freq(f, true), 3,
-                                                &g2, &x2, &c2, 0, {}, 0, 0, "scalar", 1.0);
+                                                "scalar", &g2, &x2, &c2, 1.0, {}, 0, 0);
     CHECK(arma::approx_equal(g1, g2, "absdiff", 1e-12));
     CHECK(arma::approx_equal(x1, x2, "absdiff", 1e-12));
     CHECK(arma::approx_equal(c1, c2, "absdiff", 1e-12));
@@ -2570,7 +2590,7 @@ TEST_CASE("Acoustic - pass-through calibration", "[wave]")
         arma::mat oB = {{-t / 2.0 + 1e-4, 0.0, 0.0}}, dB = {{d, 0.0, 0.0}};
         double g_exit = rmi_gain(4, f, oB, dB, slab, mtl_ind, mtl);
 
-        double g_med = quadriga_lib::medium_gain<double>(mtl, 1, t, f); // normal incidence -> path = t
+        double g_med = qd_medium_gain<double>(mtl, 1, t, f); // normal incidence -> path = t
         return g_entry * g_med * g_exit;
     };
 
@@ -2584,7 +2604,7 @@ TEST_CASE("Acoustic - pass-through calibration", "[wave]")
         arma::mat orig = {{-d, 0.0, 0.0}}, dest = {{d, 0.0, 0.0}};
         arma::vec gain;
         quadriga_lib::calc_diffraction_gain<double>(orig, dest, slab, mtl_ind, mtl, api_freq(f, true), 0,
-                                                    &gain, nullptr, nullptr, 0, {}, 0, 0, "scalar", 1.0);
+                                                    "scalar", &gain, nullptr, nullptr, 1.0, {}, 0, 0);
         return gain(0);
     };
 
@@ -2646,7 +2666,7 @@ TEST_CASE("Acoustic - embedded material counted once", "[wave]")
         mtl["fRef"] = {fRef_GHz, fRef_GHz};
         arma::vec gain;
         quadriga_lib::calc_diffraction_gain<double>(orig, dest, mesh, mtl_ind, mtl, api_freq(f, true), 0,
-                                                    &gain, nullptr, nullptr, 0, {}, 0, 0, "scalar", 1.0);
+                                                    "scalar", &gain, nullptr, nullptr, 1.0, {}, 0, 0);
         return gain(0);
     };
 
@@ -2669,25 +2689,25 @@ TEST_CASE("ray_mesh_interact - outputs that alias inputs", "[wave]")
 
     arma::mat origN, destN, fbsN, xprmatN, trivecN;
     arma::vec gainN;
-    CHECK_NOTHROW(quadriga_lib::ray_mesh_interact<double>(0, 1.0e9, &orig, &dest, &cube, &mtl_ind, &air, &fbs_ind, &sbs_ind, &trivec, &tridir,
-                                                  &origN, &destN, &fbsN, nullptr, &gainN, &xprmatN, &trivecN));
+    CHECK_NOTHROW(quadriga_lib::ray_mesh_interact<double>(0, 1.0e9, &orig, &dest, &cube, &mtl_ind, &air, &fbs_ind, &sbs_ind, {}, &trivec,
+                                                  &tridir, &origN, &destN, &fbsN, nullptr, &gainN, &xprmatN, &trivecN));
 
-    CHECK_THROWS_AS(quadriga_lib::ray_mesh_interact<double>(0, 1.0e9, &orig, &dest, &cube, &mtl_ind, &air, &fbs_ind, &sbs_ind, &trivec, &tridir,
-                                                    &orig), std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::ray_mesh_interact<double>(0, 1.0e9, &orig, &dest, &cube, &mtl_ind, &air, &fbs_ind, &sbs_ind, &trivec, &tridir,
-                                                    &origN, &destN, nullptr, nullptr, nullptr, nullptr, &trivec), std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::ray_mesh_interact<double>(0, 1.0e9, &orig, &dest, &cube, &mtl_ind, &air, &fbs_ind, &sbs_ind, &trivec, &tridir,
-                                                    &origN, &origN), std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::ray_mesh_interact<double>(0, 1.0e9, &orig, &dest, &cube, &mtl_ind, &air, &fbs_ind, &sbs_ind, &trivec, &tridir,
-                                                    &origN, &destN, nullptr, nullptr, nullptr, &xprmatN, nullptr, &xprmatN), std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::ray_mesh_interact<double>(0, 1.0e9, &orig, &dest, &cube, &mtl_ind, &air, &fbs_ind, &sbs_ind, nullptr, nullptr,
-                                                    &origN, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
-                                                    nullptr, nullptr, nullptr, nullptr, {}, &fbs_ind), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::ray_mesh_interact<double>(0, 1.0e9, &orig, &dest, &cube, &mtl_ind, &air, &fbs_ind, &sbs_ind, {}, &trivec,
+                                                    &tridir, &orig), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::ray_mesh_interact<double>(0, 1.0e9, &orig, &dest, &cube, &mtl_ind, &air, &fbs_ind, &sbs_ind, {}, &trivec,
+                                                    &tridir, &origN, &destN, nullptr, nullptr, nullptr, nullptr, &trivec), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::ray_mesh_interact<double>(0, 1.0e9, &orig, &dest, &cube, &mtl_ind, &air, &fbs_ind, &sbs_ind, {}, &trivec,
+                                                    &tridir, &origN, &origN), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::ray_mesh_interact<double>(0, 1.0e9, &orig, &dest, &cube, &mtl_ind, &air, &fbs_ind, &sbs_ind, {}, &trivec,
+                                                    &tridir, &origN, &destN, nullptr, nullptr, nullptr, &xprmatN, nullptr, &xprmatN), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::ray_mesh_interact<double>(0, 1.0e9, &orig, &dest, &cube, &mtl_ind, &air, &fbs_ind, &sbs_ind, {}, nullptr,
+                                                    nullptr, &origN, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                                    nullptr, nullptr, nullptr, nullptr, nullptr, &fbs_ind), std::invalid_argument);
     CHECK(arma::approx_equal(orig, o0, "absdiff", 0.0));
 
     arma::vec view(dest.memptr(), 1, false, true);
-    CHECK_THROWS_AS(quadriga_lib::ray_mesh_interact<double>(0, 1.0e9, &orig, &dest, &cube, &mtl_ind, &air, &fbs_ind, &sbs_ind, nullptr, nullptr,
-                                                    &origN, nullptr, nullptr, nullptr, &view), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::ray_mesh_interact<double>(0, 1.0e9, &orig, &dest, &cube, &mtl_ind, &air, &fbs_ind, &sbs_ind, {}, nullptr,
+                                                    nullptr, &origN, nullptr, nullptr, nullptr, &view), std::invalid_argument);
 }
 
 TEST_CASE("ray_mesh_interact - a non-finite center frequency throws", "[wave]")
@@ -2701,12 +2721,12 @@ TEST_CASE("ray_mesh_interact - a non-finite center frequency throws", "[wave]")
     arma::mat fbsN;
     for (double f : {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity()})
         CHECK_THROWS_WITH(quadriga_lib::ray_mesh_interact<double>(0, f, &orig, &dest, &cube, &mtl_ind, &air, &fbs_ind,
-                                                                  &sbs_ind, nullptr, nullptr, nullptr, nullptr, &fbsN),
+                                                                  &sbs_ind, {}, nullptr, nullptr, nullptr, nullptr, &fbsN),
                           Catch::Matchers::ContainsSubstring("center_freq"));
     CHECK_THROWS_WITH(quadriga_lib::ray_mesh_interact<double>(0, 1.0e9, &orig, &dest, &cube, &mtl_ind, &air, &fbs_ind, &sbs_ind,
-                                                              nullptr, nullptr, nullptr, nullptr, &fbsN, nullptr, nullptr, nullptr,
+                                                              "bogus", nullptr, nullptr, nullptr, nullptr, &fbsN, nullptr, nullptr,
                                                               nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
-                                                              "bogus"),
+                                                              nullptr),
                       "Input 'flags' has the unknown flag 'bogus'; allowed: 'compact'.");
 }
 
@@ -2715,21 +2735,23 @@ TEST_CASE("Material helpers - negative distance and non-finite material columns 
     // The ITU-R table shipped with the library, as users read it
     std::unordered_map<std::string, std::vector<double>> mp;
     std::vector<std::string> names;
-    quadriga_lib::obj_file_read<double>("", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
-                                        "data/materials_rf.csv", nullptr, &names, &mp);
+    quadriga_lib::obj_read<double>("", "data/materials_rf.csv", {}, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                   nullptr, nullptr, nullptr, &names, &mp);
     REQUIRE(names.size() >= 11);
     const double nan = std::numeric_limits<double>::quiet_NaN(), inf = std::numeric_limits<double>::infinity();
     using Catch::Matchers::ContainsSubstring;
 
-    CHECK(quadriga_lib::medium_gain(mp, 11, 0.0, 1e9) == 1.0);
+    CHECK(qd_medium_gain(mp, 11, 0.0, 1e9) == 1.0);
     for (double dist : {-1.0, nan, inf})
-        CHECK_THROWS_WITH(quadriga_lib::medium_gain(mp, 11, dist, 1e9), ContainsSubstring("dist"));
+        CHECK_THROWS_WITH(qd_medium_gain(mp, 11, dist, 1e9), ContainsSubstring("dist"));
 
     for (double f : {nan, inf})
-        CHECK_THROWS_WITH(quadriga_lib::interface_gain(mp, 11, f), ContainsSubstring("center_freq"));
-    CHECK_THROWS_WITH(quadriga_lib::medium_gain(mp, 11, 0.1, 1e9, "bogus"), "Input 'flags' has the unknown flag 'bogus'; allowed: 'scalar'.");
-    CHECK_THROWS_WITH(quadriga_lib::interface_gain(mp, 11, 1e9, "bogus"), "Input 'flags' has the unknown flag 'bogus'; allowed: 'scalar'.");
-    CHECK_THROWS_WITH(quadriga_lib::refractive_index(mp, 11, 1e9, "bogus"), "Input 'flags' has the unknown flag 'bogus'; allowed: 'scalar'.");
+    {
+        CHECK_THROWS_WITH(qd_medium_gain(mp, 11, 0.1, f), ContainsSubstring("center_freq"));
+        CHECK_THROWS_WITH(qd_refractive_index(mp, 11, f), ContainsSubstring("center_freq"));
+    }
+    CHECK_THROWS_WITH(qd_medium_gain(mp, 11, 0.1, 1e9, "bogus"), "Input 'flags' has the unknown flag 'bogus'; allowed: 'scalar'.");
+    CHECK_THROWS_WITH(qd_refractive_index(mp, 11, 1e9, "bogus"), "Input 'flags' has the unknown flag 'bogus'; allowed: 'scalar'.");
 
     // A non-finite value in a column of the material model rejects the table in every helper, for every material
     for (const char *col : {"a", "b"})
@@ -2738,13 +2760,12 @@ TEST_CASE("Material helpers - negative distance and non-finite material columns 
             auto mp2 = mp;
             mp2[col].back() = bad; // the last material: the whole table is checked
             const std::string name = std::string("'") + col + "'";
-            CHECK_THROWS_WITH(quadriga_lib::refractive_index(mp2, 11, 1e9), ContainsSubstring(name));
-            CHECK_THROWS_WITH(quadriga_lib::medium_gain(mp2, 1, 0.1, 1e9), ContainsSubstring(name));
-            CHECK_THROWS_WITH(quadriga_lib::interface_gain(mp2, 11, 1e9), ContainsSubstring(name));
+            CHECK_THROWS_WITH(qd_refractive_index(mp2, 11, 1e9), ContainsSubstring(name));
+            CHECK_THROWS_WITH(qd_medium_gain(mp2, 1, 0.1, 1e9), ContainsSubstring(name));
         }
 
     // Columns the material model does not know are not read
     auto mp3 = mp;
     mp3["note"] = std::vector<double>(names.size(), nan);
-    CHECK_NOTHROW(quadriga_lib::refractive_index(mp3, 11, 1e9));
+    CHECK_NOTHROW(qd_refractive_index(mp3, 11, 1e9));
 }

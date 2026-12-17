@@ -5,7 +5,7 @@
 // The private CSV unit qd_csv.hpp: quoted cells and escapes, comments and blank lines, byte order mark, CRLF, short and
 // long rows, header rules, number syntax and conversion, list and matrix cells, line numbers in the errors, the writer
 // (quoting rules, round trips), the independence of the global locale, a table of 100,000 rows, and the material reader
-// of obj_file_read, which is built on the unit. The number text of the writer is tested in test_qd_number_format.cpp.
+// of obj_read, which is built on the unit. The number text of the writer is tested in test_qd_number_format.cpp.
 //
 // Oracles: texts and values typed by hand; the expected doubles are C++ literals, which the compiler converts. The round
 // trips use the reader as the supporting function.
@@ -817,16 +817,16 @@ TEST_CASE("qd_csv - a table of 100,000 rows")
     CHECK(A(1, 1) == 270.0);
 }
 
-TEST_CASE("qd_csv - material table of obj_file_read")
+TEST_CASE("qd_csv - material table of obj_read")
 {
-    // The material reader of obj_file_read is built on the unit: quoting, comments, BOM and CRLF are accepted, a number
+    // The material reader of obj_read is built on the unit: quoting, comments, BOM and CRLF are accepted, a number
     // must be one finite decimal number, long rows and equal column names are tolerated, errors name file and line
     auto read_table = [](const std::string &text, std::vector<std::string> &names,
                          std::unordered_map<std::string, std::vector<double>> &prop)
     {
         temp_file f("test_qd_csv_mtl.csv", text);
-        quadriga_lib::obj_file_read<double>("", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, f.fn,
-                                            nullptr, &names, &prop);
+        quadriga_lib::obj_read<double>("", f.fn, {}, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                       nullptr, nullptr, &names, &prop);
     };
     std::vector<std::string> names;
     std::unordered_map<std::string, std::vector<double>> prop;
@@ -891,8 +891,8 @@ TEST_CASE("qd_csv - material table of obj_file_read")
     CHECK(!what([&] { read_table("# only a comment\n", names, prop); }).empty());
 
     // The built-in table is read by the same code
-    quadriga_lib::obj_file_read<double>("", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, "", nullptr,
-                                        &names, &prop);
+    quadriga_lib::obj_read<double>("", "", {}, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                   nullptr, &names, &prop);
     CHECK(names.size() == 25);
     CHECK(names[0] == "vacuum");
     CHECK(names[9] == "itu_concrete");

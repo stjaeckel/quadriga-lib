@@ -2,7 +2,7 @@
 // Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
-// Tests of quadriga_lib::obj_file_write: round trips through obj_file_read of geometry, objects, materials,
+// Tests of quadriga_lib::obj_write: round trips through obj_read of geometry, objects, materials,
 // BSDF data and the CSV material table, the derived vertex list and face indices (vertex welding), duplicate
 // material names, splitting into loose parts, faces without material, and input validation. Oracles are the
 // written inputs and the text of the written .obj / .mtl / .csv files; the fixture is a 2 x 2 x 2 cube.
@@ -130,7 +130,7 @@ TEST_CASE("Test OBJ File Write - Mesh round-trip (geometry only)")
     // Write from mesh; no objects, no materials
     arma::mat vlo;
     arma::umat fio;
-    quadriga_lib::obj_file_write<double>("cube.obj", mesh, {}, {}, {}, {}, &vlo, &fio);
+    quadriga_lib::obj_write<double>("cube.obj", {}, mesh, {}, {}, {}, {}, {}, {}, {}, 0.001, {}, {}, {}, &vlo, &fio);
 
     // The derived outputs should weld the cube down to 8 unique vertices
     CHECK(vlo.n_rows == 8);
@@ -149,9 +149,9 @@ TEST_CASE("Test OBJ File Write - Mesh round-trip (geometry only)")
     std::vector<std::string> obj_names_rd, mtl_names_rd, csv_names_rd;
     std::unordered_map<std::string, std::vector<double>> csv_prop_rd;
 
-    auto n_faces = quadriga_lib::obj_file_read<double>("cube.obj", &mesh_rd, &vert_list_rd, &face_ind_rd,
-                                                       &obj_ind_rd, &obj_names_rd, &mtl_ind_rd, &mtl_names_rd, nullptr,
-                                                       "", &csv_ind_rd, &csv_names_rd, &csv_prop_rd);
+    auto n_faces = quadriga_lib::obj_read<double>("cube.obj", "", {}, &mesh_rd,
+                                                  &vert_list_rd, &face_ind_rd, &obj_ind_rd, &obj_names_rd, &mtl_ind_rd,
+                                                  &mtl_names_rd, nullptr, &csv_ind_rd, &csv_names_rd, &csv_prop_rd);
 
     CHECK(n_faces == 12ULL);
     CHECK(vert_list_rd.n_rows == 8);
@@ -180,8 +180,8 @@ TEST_CASE("Test OBJ File Write - vert_list / face_ind round-trip")
     // Write directly from vertex list + face indices (no mesh)
     arma::mat vlo;
     arma::umat fio;
-    quadriga_lib::obj_file_write<double>("cube.obj", {}, {}, {}, {}, {},
-                                         &vlo, &fio, V, F);
+    quadriga_lib::obj_write<double>("cube.obj", {}, {}, {}, {}, {},
+                                    {}, V, F, {}, 0.001, {}, {}, {}, &vlo, &fio);
 
     // In this mode the outputs are exact copies of the inputs
     CHECK(arma::approx_equal(vlo, V, "absdiff", 1e-14));
@@ -192,7 +192,7 @@ TEST_CASE("Test OBJ File Write - vert_list / face_ind round-trip")
     // Read back and compare the reconstructed geometry
     arma::mat vert_list_rd;
     arma::umat face_ind_rd;
-    quadriga_lib::obj_file_read<double>("cube.obj", nullptr, &vert_list_rd, &face_ind_rd);
+    quadriga_lib::obj_read<double>("cube.obj", "", {}, nullptr, &vert_list_rd, &face_ind_rd);
 
     arma::mat mesh_expected = make_mesh(V, F);
     CHECK(arma::approx_equal(make_mesh(vert_list_rd, face_ind_rd), mesh_expected, "absdiff", 1e-12));
@@ -217,16 +217,16 @@ TEST_CASE("Test OBJ File Write - Materials round-trip")
         mtl_ind.subvec(4, 11).fill(2); // faces 0-3 = material 1, 4-11 = material 2 (1-based)
         std::vector<std::string> mtl_names = {"itu_concrete", "itu_wood"};
 
-        quadriga_lib::obj_file_write<double>("cube.obj", mesh, obj_ind, mtl_ind, obj_names, mtl_names, &vlo, &fio);
+        quadriga_lib::obj_write<double>("cube.obj", {}, mesh, obj_ind, mtl_ind, obj_names, mtl_names, {}, {}, {}, 0.001, {}, {}, {}, &vlo, &fio);
         CHECK(std::filesystem::exists("cube.mtl"));
 
         // Read back; resolve EM properties from the built-in default table (names are ITU materials)
         arma::uvec mtl_ind_rd, csv_ind_rd;
         std::vector<std::string> mtl_names_rd, csv_names_rd;
         std::unordered_map<std::string, std::vector<double>> csv_prop_rd;
-        quadriga_lib::obj_file_read<double>("cube.obj", nullptr, nullptr, nullptr, nullptr, nullptr,
-                                            &mtl_ind_rd, &mtl_names_rd, nullptr,
-                                            "", &csv_ind_rd, &csv_names_rd, &csv_prop_rd);
+        quadriga_lib::obj_read<double>("cube.obj", "", {}, nullptr, nullptr, nullptr,
+                                       nullptr, nullptr, &mtl_ind_rd,
+                                       &mtl_names_rd, nullptr, &csv_ind_rd, &csv_names_rd, &csv_prop_rd);
 
         REQUIRE(mtl_names_rd.size() == 2);
         CHECK(mtl_names_rd[0] == "itu_concrete");
@@ -248,7 +248,7 @@ TEST_CASE("Test OBJ File Write - Materials round-trip")
         arma::uvec mtl_ind = arma::ones<arma::uvec>(12); // 1-based: material 1 = "glass"
         std::vector<std::string> mtl_names = {"glass"};
 
-        quadriga_lib::obj_file_write<double>("cube.obj", mesh, obj_ind, mtl_ind, obj_names, mtl_names, &vlo, &fio);
+        quadriga_lib::obj_write<double>("cube.obj", {}, mesh, obj_ind, mtl_ind, obj_names, mtl_names, {}, {}, {}, 0.001, {}, {}, {}, &vlo, &fio);
 
         // EM properties come from a CSV, not from the OBJ/MTL
         std::ofstream csv_file("custom_materials.csv");
@@ -261,9 +261,9 @@ TEST_CASE("Test OBJ File Write - Materials round-trip")
         arma::uvec mtl_ind_rd, csv_ind_rd;
         std::vector<std::string> mtl_names_rd, csv_names_rd;
         std::unordered_map<std::string, std::vector<double>> csv_prop_rd;
-        quadriga_lib::obj_file_read<double>("cube.obj", nullptr, nullptr, nullptr, nullptr, nullptr,
-                                            &mtl_ind_rd, &mtl_names_rd, nullptr,
-                                            "custom_materials.csv", &csv_ind_rd, &csv_names_rd, &csv_prop_rd);
+        quadriga_lib::obj_read<double>("cube.obj", "custom_materials.csv", {}, nullptr, nullptr, nullptr,
+                                       nullptr, nullptr, &mtl_ind_rd,
+                                       &mtl_names_rd, nullptr, &csv_ind_rd, &csv_names_rd, &csv_prop_rd);
 
         REQUIRE(mtl_names_rd.size() == 1);
         CHECK(mtl_names_rd[0] == "glass");
@@ -305,15 +305,15 @@ TEST_CASE("Test OBJ File Write - BSDF round-trip")
 
     arma::mat vlo;
     arma::umat fio;
-    quadriga_lib::obj_file_write<double>("cube.obj", mesh, obj_ind, mtl_ind, obj_names, mtl_names,
-                                         &vlo, &fio, {}, {}, bsdf);
+    quadriga_lib::obj_write<double>("cube.obj", {}, mesh, obj_ind, mtl_ind, obj_names,
+                                    mtl_names, {}, {}, bsdf, 0.001, {}, {}, {}, &vlo, &fio);
     REQUIRE(std::filesystem::exists("cube.mtl"));
 
     arma::mat bsdf_rd;
     arma::uvec mtl_ind_rd;
     std::vector<std::string> mtl_names_rd;
-    quadriga_lib::obj_file_read<double>("cube.obj", nullptr, nullptr, nullptr, nullptr, nullptr,
-                                        &mtl_ind_rd, &mtl_names_rd, &bsdf_rd);
+    quadriga_lib::obj_read<double>("cube.obj", "", {}, nullptr, nullptr, nullptr,
+                                   nullptr, nullptr, &mtl_ind_rd, &mtl_names_rd, &bsdf_rd);
 
     REQUIRE(bsdf_rd.n_rows == 1);
     REQUIRE(bsdf_rd.n_cols == 17);
@@ -340,7 +340,7 @@ TEST_CASE("Test OBJ File Write - Multiple objects")
 
     arma::mat vlo;
     arma::umat fio;
-    quadriga_lib::obj_file_write<double>("cubes.obj", mesh, obj_ind, {}, obj_names, {}, &vlo, &fio);
+    quadriga_lib::obj_write<double>("cubes.obj", {}, mesh, obj_ind, {}, obj_names, {}, {}, {}, {}, 0.001, {}, {}, {}, &vlo, &fio);
 
     // No cross-object merging -> 8 + 8 vertices
     CHECK(vlo.n_rows == 16);
@@ -349,8 +349,8 @@ TEST_CASE("Test OBJ File Write - Multiple objects")
     arma::umat face_ind_rd;
     arma::uvec obj_ind_rd;
     std::vector<std::string> obj_names_rd;
-    auto n_faces = quadriga_lib::obj_file_read<double>("cubes.obj", nullptr, &vert_list_rd, &face_ind_rd,
-                                                       &obj_ind_rd, &obj_names_rd);
+    auto n_faces = quadriga_lib::obj_read<double>("cubes.obj", "", {}, nullptr,
+                                                  &vert_list_rd, &face_ind_rd, &obj_ind_rd, &obj_names_rd);
 
     CHECK(n_faces == 24ULL);
     CHECK(vert_list_rd.n_rows == 16);
@@ -377,23 +377,23 @@ TEST_CASE("Test OBJ File Write - Error handling")
     arma::umat fio;
 
     // Both mesh and vert_list/face_ind given
-    CHECK_THROWS_AS(quadriga_lib::obj_file_write<double>("x.obj", mesh, {}, {}, {}, {},
-                                                         nullptr, nullptr, V, F),
+    CHECK_THROWS_AS(quadriga_lib::obj_write<double>("x.obj", {}, mesh, {}, {}, {},
+                                                    {}, V, F, {}, 0.001, {}, {}, {}, nullptr, nullptr),
                     std::invalid_argument);
 
     // Neither geometry source given
-    CHECK_THROWS_AS(quadriga_lib::obj_file_write<double>("x.obj", {}, {}, {}, {}, {},
-                                                         nullptr, nullptr, {}, {}),
+    CHECK_THROWS_AS(quadriga_lib::obj_write<double>("x.obj", {}, {}, {}, {}, {},
+                                                    {}, {}, {}, {}, 0.001, {}, {}, {}, nullptr, nullptr),
                     std::invalid_argument);
 
     // vert_list without face_ind
-    CHECK_THROWS_AS(quadriga_lib::obj_file_write<double>("x.obj", {}, {}, {}, {}, {},
-                                                         nullptr, nullptr, V, {}),
+    CHECK_THROWS_AS(quadriga_lib::obj_write<double>("x.obj", {}, {}, {}, {}, {},
+                                                    {}, V, {}, {}, 0.001, {}, {}, {}, nullptr, nullptr),
                     std::invalid_argument);
 
     // Unknown flag
-    CHECK_THROWS_WITH(quadriga_lib::obj_file_write<double>("x.obj", mesh, {}, {}, {}, {}, nullptr, nullptr, {}, {}, {}, 0.001,
-                                                           {}, {}, {}, "bogus"),
+    CHECK_THROWS_WITH(quadriga_lib::obj_write<double>("x.obj", "bogus", mesh, {}, {}, {}, {}, {}, {}, {}, 0.001, {},
+                                                      {}, {}, nullptr, nullptr),
                       "Input 'flags' has the unknown flag 'bogus'; allowed: 'defaults', 'split'.");
 
     // Non-contiguous obj_ind: {0,0,1,1,0,...} -> object 0 reappears
@@ -402,27 +402,27 @@ TEST_CASE("Test OBJ File Write - Error handling")
         obj_bad(2) = 1;
         obj_bad(3) = 1;
         std::vector<std::string> on = {"A", "B"};
-        CHECK_THROWS_AS(quadriga_lib::obj_file_write<double>("x.obj", mesh, obj_bad, {}, on, {},
-                                                             nullptr, nullptr),
+        CHECK_THROWS_AS(quadriga_lib::obj_write<double>("x.obj", {}, mesh, obj_bad, {}, on,
+                                                        {}, {}, {}, {}, 0.001, {}, {}, {}, nullptr, nullptr),
                         std::invalid_argument);
     }
 
     // File name does not end in .obj
-    CHECK_THROWS_AS(quadriga_lib::obj_file_write<double>("cube.txt", mesh, {}, {}, {}, {},
-                                                         &vlo, &fio),
+    CHECK_THROWS_AS(quadriga_lib::obj_write<double>("cube.txt", {}, mesh, {}, {}, {},
+                                                    {}, {}, {}, {}, 0.001, {}, {}, {}, &vlo, &fio),
                     std::invalid_argument);
 
     // The folder does not exist: a file problem, not an argument error
-    CHECK_THROWS_AS(quadriga_lib::obj_file_write<double>("test_no_such_dir_obj/cube.obj", mesh, {}, {},
-                                                         {}, {}, &vlo, &fio),
+    CHECK_THROWS_AS(quadriga_lib::obj_write<double>("test_no_such_dir_obj/cube.obj", {}, mesh, {},
+                                                    {}, {}, {}, {}, {}, {}, 0.001, {}, {}, {}, &vlo, &fio),
                     std::runtime_error);
 
     // obj_names too short for obj_ind (0-based: max index 1 needs 2 names)
     {
         arma::uvec obj_ind = arma::join_cols(arma::zeros<arma::uvec>(6), arma::ones<arma::uvec>(6));
         std::vector<std::string> on = {"OnlyOne"};
-        CHECK_THROWS_AS(quadriga_lib::obj_file_write<double>("x.obj", mesh, obj_ind, {}, on, {},
-                                                             &vlo, &fio),
+        CHECK_THROWS_AS(quadriga_lib::obj_write<double>("x.obj", {}, mesh, obj_ind, {}, on,
+                                                        {}, {}, {}, {}, 0.001, {}, {}, {}, &vlo, &fio),
                         std::invalid_argument);
     }
 
@@ -431,16 +431,16 @@ TEST_CASE("Test OBJ File Write - Error handling")
         arma::uvec mtl_ind = arma::ones<arma::uvec>(12);
         mtl_ind.subvec(6, 11).fill(2);
         std::vector<std::string> mn = {"OnlyOne"};
-        CHECK_THROWS_AS(quadriga_lib::obj_file_write<double>("x.obj", mesh, {}, mtl_ind, {}, mn,
-                                                             &vlo, &fio),
+        CHECK_THROWS_AS(quadriga_lib::obj_write<double>("x.obj", {}, mesh, {}, mtl_ind, {},
+                                                        mn, {}, {}, {}, 0.001, {}, {}, {}, &vlo, &fio),
                         std::invalid_argument);
     }
 
     // bsdf given without mtl_ind / mtl_names
     {
         arma::mat bsdf(1, 17, arma::fill::zeros);
-        CHECK_THROWS_AS(quadriga_lib::obj_file_write<double>("x.obj", mesh, {}, {}, {}, {},
-                                                             &vlo, &fio, {}, {}, bsdf),
+        CHECK_THROWS_AS(quadriga_lib::obj_write<double>("x.obj", {}, mesh, {}, {}, {},
+                                                        {}, {}, {}, bsdf, 0.001, {}, {}, {}, &vlo, &fio),
                         std::invalid_argument);
     }
 
@@ -458,7 +458,7 @@ TEST_CASE("Test OBJ File Write - Outputs only (empty filename)")
     // Empty filename: derive vert_list / face_ind from mesh, write no file
     arma::mat vlo;
     arma::umat fio;
-    CHECK_NOTHROW(quadriga_lib::obj_file_write<double>("", mesh, {}, {}, {}, {}, &vlo, &fio));
+    CHECK_NOTHROW(quadriga_lib::obj_write<double>("", {}, mesh, {}, {}, {}, {}, {}, {}, {}, 0.001, {}, {}, {}, &vlo, &fio));
 
     CHECK(vlo.n_rows == 8);
     CHECK(vlo.n_cols == 3);
@@ -495,9 +495,9 @@ TEST_CASE("Test OBJ File Write - CSV material table round-trip")
 
     arma::mat vlo;
     arma::umat fio;
-    quadriga_lib::obj_file_write<double>("cube.obj", mesh, obj_ind, mtl_ind, obj_names, mtl_names,
-                                         &vlo, &fio, {}, {}, {}, 0.001,
-                                         csv_ind, csv_names, csv_prop, {});
+    quadriga_lib::obj_write<double>("cube.obj", {}, mesh, obj_ind, mtl_ind, obj_names,
+                                    mtl_names, {}, {}, {}, 0.001, csv_ind,
+                                    csv_names, csv_prop, &vlo, &fio);
 
     REQUIRE(std::filesystem::exists("cube.obj"));
     REQUIRE(std::filesystem::exists("cube.mtl"));
@@ -506,9 +506,9 @@ TEST_CASE("Test OBJ File Write - CSV material table round-trip")
     arma::uvec mtl_ind_rd, csv_ind_rd;
     std::vector<std::string> mtl_names_rd, csv_names_rd;
     std::unordered_map<std::string, std::vector<double>> csv_prop_rd;
-    quadriga_lib::obj_file_read<double>("cube.obj", nullptr, nullptr, nullptr, nullptr, nullptr,
-                                        &mtl_ind_rd, &mtl_names_rd, nullptr,
-                                        "cube.csv", &csv_ind_rd, &csv_names_rd, &csv_prop_rd);
+    quadriga_lib::obj_read<double>("cube.obj", "cube.csv", {}, nullptr, nullptr, nullptr,
+                                   nullptr, nullptr, &mtl_ind_rd,
+                                   &mtl_names_rd, nullptr, &csv_ind_rd, &csv_names_rd, &csv_prop_rd);
 
     // CSV table preserved (full table, in written order)
     REQUIRE(csv_names_rd.size() == 2);
@@ -550,9 +550,9 @@ TEST_CASE("Test OBJ File Write - CSV columns, defaults and validation")
 
     SECTION("without the flag \"defaults\" -> only present columns, canonical order then extras")
     {
-        quadriga_lib::obj_file_write<double>("cube.obj", mesh, obj_ind, mtl_ind, obj_names, mtl_names,
-                                             &vlo, &fio, {}, {}, {}, 0.001,
-                                             {}, csv_names, csv_prop, {});
+        quadriga_lib::obj_write<double>("cube.obj", {}, mesh, obj_ind, mtl_ind, obj_names,
+                                        mtl_names, {}, {}, {}, 0.001, {},
+                                        csv_names, csv_prop, &vlo, &fio);
         REQUIRE(std::filesystem::exists("cube.csv"));
 
         std::ifstream f("cube.csv");
@@ -571,9 +571,9 @@ TEST_CASE("Test OBJ File Write - CSV columns, defaults and validation")
 
     SECTION("the flag \"defaults\" -> full canonical set with defaults")
     {
-        quadriga_lib::obj_file_write<double>("cube.obj", mesh, obj_ind, mtl_ind, obj_names, mtl_names,
-                                             &vlo, &fio, {}, {}, {}, 0.001,
-                                             {}, csv_names, csv_prop, "defaults");
+        quadriga_lib::obj_write<double>("cube.obj", "defaults", mesh, obj_ind, mtl_ind, obj_names,
+                                        mtl_names, {}, {}, {}, 0.001, {},
+                                        csv_names, csv_prop, &vlo, &fio);
         REQUIRE(std::filesystem::exists("cube.csv"));
 
         std::ifstream f("cube.csv");
@@ -597,9 +597,9 @@ TEST_CASE("Test OBJ File Write - CSV columns, defaults and validation")
         prop_thk["att"] = {3.0};
         prop_thk["thk"] = {0.2};
         prop_thk["h"] = {0.5};
-        quadriga_lib::obj_file_write<double>("cube.obj", mesh, obj_ind, mtl_ind, obj_names, mtl_names,
-                                             &vlo, &fio, {}, {}, {}, 0.001,
-                                             {}, csv_names, prop_thk, {});
+        quadriga_lib::obj_write<double>("cube.obj", {}, mesh, obj_ind, mtl_ind, obj_names,
+                                        mtl_names, {}, {}, {}, 0.001, {},
+                                        csv_names, prop_thk, &vlo, &fio);
         std::ifstream f("cube.csv");
         std::string header, row;
         std::getline(f, header);
@@ -612,8 +612,8 @@ TEST_CASE("Test OBJ File Write - CSV columns, defaults and validation")
         arma::uvec ci;
         std::vector<std::string> cn;
         std::unordered_map<std::string, std::vector<double>> cp;
-        quadriga_lib::obj_file_read<double>("cube.obj", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
-                                            "cube.csv", &ci, &cn, &cp);
+        quadriga_lib::obj_read<double>("cube.obj", "cube.csv", {}, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                       nullptr, nullptr, &ci, &cn, &cp);
         REQUIRE(cp.count("thk") == 1);
         CHECK(cp["thk"][0] == 0.2);
 
@@ -627,9 +627,9 @@ TEST_CASE("Test OBJ File Write - CSV columns, defaults and validation")
         std::unordered_map<std::string, std::vector<double>> bad_prop;
         bad_prop["a"] = {1.0, 2.0}; // length 2, csv_names has 1 entry
         CHECK_THROWS_AS(
-            quadriga_lib::obj_file_write<double>("cube.obj", mesh, obj_ind, mtl_ind, obj_names, mtl_names,
-                                                 &vlo, &fio, {}, {}, {}, 0.001,
-                                                 {}, csv_names, bad_prop, {}),
+            quadriga_lib::obj_write<double>("cube.obj", {}, mesh, obj_ind, mtl_ind, obj_names,
+                                            mtl_names, {}, {}, {}, 0.001, {},
+                                            csv_names, bad_prop, &vlo, &fio),
             std::invalid_argument);
     }
 
@@ -638,18 +638,18 @@ TEST_CASE("Test OBJ File Write - CSV columns, defaults and validation")
         arma::uvec csv_ind_bad = arma::ones<arma::uvec>(12);
         csv_ind_bad(0) = 5; // csv_names has 1 entry -> max valid index is 1
         CHECK_THROWS_AS(
-            quadriga_lib::obj_file_write<double>("cube.obj", mesh, obj_ind, mtl_ind, obj_names, mtl_names,
-                                                 &vlo, &fio, {}, {}, {}, 0.001,
-                                                 csv_ind_bad, csv_names, csv_prop, {}),
+            quadriga_lib::obj_write<double>("cube.obj", {}, mesh, obj_ind, mtl_ind, obj_names,
+                                            mtl_names, {}, {}, {}, 0.001, csv_ind_bad,
+                                            csv_names, csv_prop, &vlo, &fio),
             std::invalid_argument);
     }
 
     SECTION("Validation: csv inputs without csv_names throw")
     {
         CHECK_THROWS_AS(
-            quadriga_lib::obj_file_write<double>("cube.obj", mesh, obj_ind, mtl_ind, obj_names, mtl_names,
-                                                 &vlo, &fio, {}, {}, {}, 0.001,
-                                                 {}, {}, csv_prop, {}),
+            quadriga_lib::obj_write<double>("cube.obj", {}, mesh, obj_ind, mtl_ind, obj_names,
+                                            mtl_names, {}, {}, {}, 0.001, {},
+                                            {}, csv_prop, &vlo, &fio),
             std::invalid_argument);
     }
 }
@@ -675,7 +675,7 @@ TEST_CASE("Test OBJ File Write - Duplicate material names")
     {
         std::vector<std::string> mtl_names = {"concrete", "concrete", "steel"};
 
-        quadriga_lib::obj_file_write<double>("cube.obj", mesh, obj_ind, mtl_ind, obj_names, mtl_names, &vlo, &fio);
+        quadriga_lib::obj_write<double>("cube.obj", {}, mesh, obj_ind, mtl_ind, obj_names, mtl_names, {}, {}, {}, 0.001, {}, {}, {}, &vlo, &fio);
         REQUIRE(std::filesystem::exists("cube.mtl"));
 
         // Both "concrete" entries share one .mtl block
@@ -692,8 +692,8 @@ TEST_CASE("Test OBJ File Write - Duplicate material names")
 
         arma::uvec mtl_ind_rd;
         std::vector<std::string> mtl_names_rd;
-        quadriga_lib::obj_file_read<double>("cube.obj", nullptr, nullptr, nullptr, nullptr, nullptr,
-                                            &mtl_ind_rd, &mtl_names_rd);
+        quadriga_lib::obj_read<double>("cube.obj", "", {}, nullptr, nullptr, nullptr,
+                                       nullptr, nullptr, &mtl_ind_rd, &mtl_names_rd);
 
         REQUIRE(mtl_names_rd.size() == 2);
         const arma::uword iC = name_index(mtl_names_rd, "concrete");
@@ -720,8 +720,8 @@ TEST_CASE("Test OBJ File Write - Duplicate material names")
         bsdf.col(7).fill(0.5);                                               // Ks
         bsdf(2, 4) = 0.9;                                                    // steel differs, rows 0 and 1 identical
 
-        quadriga_lib::obj_file_write<double>("cube.obj", mesh, obj_ind, mtl_ind, obj_names, mtl_names,
-                                             &vlo, &fio, {}, {}, bsdf);
+        quadriga_lib::obj_write<double>("cube.obj", {}, mesh, obj_ind, mtl_ind, obj_names,
+                                        mtl_names, {}, {}, bsdf, 0.001, {}, {}, {}, &vlo, &fio);
         REQUIRE(std::filesystem::exists("cube.mtl"));
 
         auto written = collect_after("cube.mtl", "newmtl ");
@@ -732,8 +732,8 @@ TEST_CASE("Test OBJ File Write - Duplicate material names")
         arma::mat bsdf_rd;
         arma::uvec mtl_ind_rd;
         std::vector<std::string> mtl_names_rd;
-        quadriga_lib::obj_file_read<double>("cube.obj", nullptr, nullptr, nullptr, nullptr, nullptr,
-                                            &mtl_ind_rd, &mtl_names_rd, &bsdf_rd);
+        quadriga_lib::obj_read<double>("cube.obj", "", {}, nullptr, nullptr, nullptr,
+                                       nullptr, nullptr, &mtl_ind_rd, &mtl_names_rd, &bsdf_rd);
 
         REQUIRE(mtl_names_rd.size() == 2);
         REQUIRE(bsdf_rd.n_rows == 2);
@@ -763,8 +763,8 @@ TEST_CASE("Test OBJ File Write - Duplicate material names")
         bsdf(1, 4) = 0.2; // second "concrete" has a different roughness
         bsdf(2, 4) = 0.9;
 
-        quadriga_lib::obj_file_write<double>("cube.obj", mesh, obj_ind, mtl_ind, obj_names, mtl_names,
-                                             &vlo, &fio, {}, {}, bsdf);
+        quadriga_lib::obj_write<double>("cube.obj", {}, mesh, obj_ind, mtl_ind, obj_names,
+                                        mtl_names, {}, {}, bsdf, 0.001, {}, {}, {}, &vlo, &fio);
         REQUIRE(std::filesystem::exists("cube.mtl"));
 
         // Written in material-row order: rows 0, 1, 2
@@ -784,8 +784,8 @@ TEST_CASE("Test OBJ File Write - Duplicate material names")
         arma::mat bsdf_rd;
         arma::uvec mtl_ind_rd;
         std::vector<std::string> mtl_names_rd;
-        quadriga_lib::obj_file_read<double>("cube.obj", nullptr, nullptr, nullptr, nullptr, nullptr,
-                                            &mtl_ind_rd, &mtl_names_rd, &bsdf_rd);
+        quadriga_lib::obj_read<double>("cube.obj", "", {}, nullptr, nullptr, nullptr,
+                                       nullptr, nullptr, &mtl_ind_rd, &mtl_names_rd, &bsdf_rd);
 
         REQUIRE(mtl_names_rd.size() == 3);
         REQUIRE(bsdf_rd.n_rows == 3);
@@ -825,8 +825,8 @@ TEST_CASE("Test OBJ File Write - Duplicate material names")
         bsdf(1, 4) = 0.2;
         bsdf(2, 4) = 0.9;
 
-        quadriga_lib::obj_file_write<double>("cube.obj", mesh, obj_ind, mtl_ind, obj_names, mtl_names,
-                                             &vlo, &fio, {}, {}, bsdf);
+        quadriga_lib::obj_write<double>("cube.obj", {}, mesh, obj_ind, mtl_ind, obj_names,
+                                        mtl_names, {}, {}, bsdf, 0.001, {}, {}, {}, &vlo, &fio);
         REQUIRE(std::filesystem::exists("cube.mtl"));
 
         auto written = collect_after("cube.mtl", "newmtl ");
@@ -879,16 +879,16 @@ TEST_CASE("Test OBJ File Write - Separate by loose parts")
 
     SECTION("Disabled -> single object, faces in input order")
     {
-        quadriga_lib::obj_file_write<double>("cubes.obj", mesh, obj_ind, mtl_ind, obj_names, mtl_names,
-                                             &vlo, &fio, {}, {}, {}, 0.001,
-                                             {}, {}, {}, {});
+        quadriga_lib::obj_write<double>("cubes.obj", {}, mesh, obj_ind, mtl_ind, obj_names,
+                                        mtl_names, {}, {}, {}, 0.001, {},
+                                        {}, {}, &vlo, &fio);
 
         auto blocks = collect_after("cubes.obj", "o ");
         REQUIRE(blocks.size() == 1);
         CHECK(blocks[0] == "Cube");
 
         arma::mat mesh_rd;
-        auto n_faces = quadriga_lib::obj_file_read<double>("cubes.obj", &mesh_rd);
+        auto n_faces = quadriga_lib::obj_read<double>("cubes.obj", "", {}, &mesh_rd);
         CHECK(n_faces == 24ULL);
         CHECK(arma::approx_equal(mesh_rd, mesh, "absdiff", 1e-12));
 
@@ -898,9 +898,9 @@ TEST_CASE("Test OBJ File Write - Separate by loose parts")
 
     SECTION("Enabled -> one object per connected component")
     {
-        quadriga_lib::obj_file_write<double>("cubes.obj", mesh, obj_ind, mtl_ind, obj_names, mtl_names,
-                                             &vlo, &fio, {}, {}, {}, 0.001,
-                                             {}, {}, {}, "split");
+        quadriga_lib::obj_write<double>("cubes.obj", "split", mesh, obj_ind, mtl_ind, obj_names,
+                                        mtl_names, {}, {}, {}, 0.001, {},
+                                        {}, {}, &vlo, &fio);
 
         // The split object is renamed; parts are numbered by their first face
         auto blocks = collect_after("cubes.obj", "o ");
@@ -916,8 +916,8 @@ TEST_CASE("Test OBJ File Write - Separate by loose parts")
         arma::uvec obj_ind_rd, mtl_ind_rd;
         std::vector<std::string> obj_names_rd, mtl_names_rd;
 
-        auto n_faces = quadriga_lib::obj_file_read<double>("cubes.obj", &mesh_rd, &vert_list_rd, &face_ind_rd,
-                                                           &obj_ind_rd, &obj_names_rd, &mtl_ind_rd, &mtl_names_rd);
+        auto n_faces = quadriga_lib::obj_read<double>("cubes.obj", "", {}, &mesh_rd,
+                                                      &vert_list_rd, &face_ind_rd, &obj_ind_rd, &obj_names_rd, &mtl_ind_rd, &mtl_names_rd);
 
         CHECK(n_faces == 24ULL);
         CHECK(vert_list_rd.n_rows == 16);
@@ -962,9 +962,9 @@ TEST_CASE("Test OBJ File Write - Separate by loose parts")
         arma::uvec obj_ind2 = arma::join_cols(arma::zeros<arma::uvec>(24), arma::ones<arma::uvec>(12));
         std::vector<std::string> obj_names2 = {"Multi", "Single"};
 
-        quadriga_lib::obj_file_write<double>("cubes.obj", mesh2, obj_ind2, {}, obj_names2, {},
-                                             &vlo, &fio, {}, {}, {}, 0.001,
-                                             {}, {}, {}, "split");
+        quadriga_lib::obj_write<double>("cubes.obj", "split", mesh2, obj_ind2, {}, obj_names2,
+                                        {}, {}, {}, {}, 0.001, {},
+                                        {}, {}, &vlo, &fio);
 
         auto blocks = collect_after("cubes.obj", "o ");
         REQUIRE(blocks.size() == 3);
@@ -975,7 +975,7 @@ TEST_CASE("Test OBJ File Write - Separate by loose parts")
         CHECK(vlo.n_rows == 24);
 
         arma::mat mesh_rd;
-        auto n_faces = quadriga_lib::obj_file_read<double>("cubes.obj", &mesh_rd);
+        auto n_faces = quadriga_lib::obj_read<double>("cubes.obj", "", {}, &mesh_rd);
         CHECK(n_faces == 36ULL);
         CHECK(rows_match_unordered(mesh_rd, mesh2));
 
@@ -1003,7 +1003,7 @@ TEST_CASE("Test OBJ File Write - Vertex welding")
                 mesh.row(r++) = arma::rowvec{x, y, 0.0, x + 1.0, y + 1.0, 0.0, x, y + 1.0, 0.0};
             }
 
-        quadriga_lib::obj_file_write<double>("", mesh, {}, {}, {}, {}, &vlo, &fio);
+        quadriga_lib::obj_write<double>("", {}, mesh, {}, {}, {}, {}, {}, {}, {}, 0.001, {}, {}, {}, &vlo, &fio);
 
         CHECK(vlo.n_rows == (N + 1) * (N + 1)); // 3721 unique lattice points
         CHECK(fio.n_rows == 2 * N * N);
@@ -1019,15 +1019,15 @@ TEST_CASE("Test OBJ File Write - Vertex welding")
         mesh.row(1) = arma::rowvec{1.0004, 0.0, 0.0, 2.0, 0.0, 0.0, 2.0, 1.0, 0.0};
 
         // 0.9 mm apart -> merged at a 1 mm threshold
-        quadriga_lib::obj_file_write<double>("", mesh, {}, {}, {}, {}, &vlo, &fio, {},
-                                             {}, {}, 0.001);
+        quadriga_lib::obj_write<double>("", {}, mesh, {}, {}, {}, {}, {}, {},
+                                        {}, 0.001, {}, {}, {}, &vlo, &fio);
         CHECK(vlo.n_rows == 3);
         CHECK(fio(0, 0) == fio(1, 0));
         CHECK(vlo(0, 0) == 0.9995); // the first vertex seen wins
 
         // Same geometry, tighter threshold -> kept apart
-        quadriga_lib::obj_file_write<double>("", mesh, {}, {}, {}, {}, &vlo, &fio, {},
-                                             {}, {}, 0.0005);
+        quadriga_lib::obj_write<double>("", {}, mesh, {}, {}, {}, {}, {}, {},
+                                        {}, 0.0005, {}, {}, {}, &vlo, &fio);
         CHECK(vlo.n_rows == 4);
         CHECK(fio(0, 0) != fio(1, 0));
     }
@@ -1038,8 +1038,8 @@ TEST_CASE("Test OBJ File Write - Vertex welding")
         mesh.row(0) = arma::rowvec{-0.0004, 0.0, 0.0, -2.0, 0.0, 0.0, -2.0, 1.0, 0.0};
         mesh.row(1) = arma::rowvec{-0.0013, 0.0, 0.0, -2.0, 0.0, 0.0, -2.0, 1.0, 0.0};
 
-        quadriga_lib::obj_file_write<double>("", mesh, {}, {}, {}, {}, &vlo, &fio, {},
-                                             {}, {}, 0.001);
+        quadriga_lib::obj_write<double>("", {}, mesh, {}, {}, {}, {}, {}, {},
+                                        {}, 0.001, {}, {}, {}, &vlo, &fio);
         CHECK(vlo.n_rows == 3);
         CHECK(fio(0, 0) == fio(1, 0));
     }
@@ -1054,7 +1054,7 @@ TEST_CASE("Test OBJ File Write - Vertex welding")
         arma::uvec obj_ind = {0, 1};
         std::vector<std::string> obj_names = {"A", "B"};
 
-        quadriga_lib::obj_file_write<double>("", mesh, obj_ind, {}, obj_names, {}, &vlo, &fio);
+        quadriga_lib::obj_write<double>("", {}, mesh, obj_ind, {}, obj_names, {}, {}, {}, {}, 0.001, {}, {}, {}, &vlo, &fio);
         CHECK(vlo.n_rows == 6);
     }
 }
@@ -1075,15 +1075,15 @@ TEST_CASE("Test OBJ File Write - Faces without material keep mtl_ind 0 in the ro
     {
         arma::uvec obj_ind = {0, 0, 0}, mtl_ind = {1, 0, 2};
         std::vector<std::string> obj_names = {"box"};
-        quadriga_lib::obj_file_write<double>("null_mtl.obj", mesh, obj_ind, mtl_ind, obj_names, mtl_names);
+        quadriga_lib::obj_write<double>("null_mtl.obj", {}, mesh, obj_ind, mtl_ind, obj_names, mtl_names);
         CHECK(count_null("null_mtl.obj") == 1);
         CHECK(collect_after("null_mtl.mtl", "newmtl ") == mtl_names); // no "(null)" entry in the .mtl
 
         arma::uvec mi, ci;
         arma::mat bsdf;
         std::vector<std::string> mn;
-        quadriga_lib::obj_file_read<double>("null_mtl.obj", nullptr, nullptr, nullptr, nullptr, nullptr, &mi, &mn, &bsdf,
-                                            "", &ci, nullptr, nullptr, "strictmtl");
+        quadriga_lib::obj_read<double>("null_mtl.obj", "", "strictmtl", nullptr, nullptr, nullptr, nullptr, nullptr, &mi,
+                                       &mn, &bsdf, &ci, nullptr, nullptr);
         CHECK(arma::all(mi == arma::uvec({1, 0, 2})));
         CHECK(mn == mtl_names);
         CHECK(bsdf.n_rows == 2);
@@ -1094,8 +1094,8 @@ TEST_CASE("Test OBJ File Write - Faces without material keep mtl_ind 0 in the ro
 
         // Only the face index output requested: the marker is parsed the same way
         arma::uvec ci2;
-        quadriga_lib::obj_file_read<double>("null_mtl.obj", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
-                                            nullptr, "", &ci2);
+        quadriga_lib::obj_read<double>("null_mtl.obj", "", {}, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                       nullptr, nullptr, nullptr, &ci2);
         CHECK(arma::all(ci2 == ci));
     }
 
@@ -1104,11 +1104,11 @@ TEST_CASE("Test OBJ File Write - Faces without material keep mtl_ind 0 in the ro
         // Faces without material before the first material, and an object start, need no marker
         arma::uvec obj_ind = {0, 1, 1}, mtl_ind = {1, 0, 2};
         std::vector<std::string> obj_names = {"a", "b"};
-        quadriga_lib::obj_file_write<double>("null_mtl.obj", mesh, obj_ind, mtl_ind, obj_names, mtl_names);
+        quadriga_lib::obj_write<double>("null_mtl.obj", {}, mesh, obj_ind, mtl_ind, obj_names, mtl_names);
         CHECK(count_null("null_mtl.obj") == 0);
 
         arma::uvec mi;
-        quadriga_lib::obj_file_read<double>("null_mtl.obj", nullptr, nullptr, nullptr, nullptr, nullptr, &mi);
+        quadriga_lib::obj_read<double>("null_mtl.obj", "", {}, nullptr, nullptr, nullptr, nullptr, nullptr, &mi);
         CHECK(arma::all(mi == arma::uvec({1, 0, 2})));
     }
 
@@ -1117,11 +1117,11 @@ TEST_CASE("Test OBJ File Write - Faces without material keep mtl_ind 0 in the ro
         arma::mat mesh6 = arma::join_cols(mesh, mesh + 20.0);
         arma::uvec obj_ind(6, arma::fill::zeros), mtl_ind = {1, 0, 0, 2, 0, 2}; // read back in order of first use
         std::vector<std::string> obj_names = {"box"};
-        quadriga_lib::obj_file_write<double>("null_mtl.obj", mesh6, obj_ind, mtl_ind, obj_names, mtl_names);
+        quadriga_lib::obj_write<double>("null_mtl.obj", {}, mesh6, obj_ind, mtl_ind, obj_names, mtl_names);
         CHECK(count_null("null_mtl.obj") == 2);
 
         arma::uvec mi;
-        quadriga_lib::obj_file_read<double>("null_mtl.obj", nullptr, nullptr, nullptr, nullptr, nullptr, &mi);
+        quadriga_lib::obj_read<double>("null_mtl.obj", "", {}, nullptr, nullptr, nullptr, nullptr, nullptr, &mi);
         CHECK(arma::all(mi == mtl_ind));
     }
 
@@ -1132,15 +1132,15 @@ TEST_CASE("Test OBJ File Write - Faces without material keep mtl_ind 0 in the ro
         m3.row(2) = arma::rowvec{1, 0, 0, 2, 0, 0, 1, 1, 0};
         arma::uvec obj_ind = {0, 0, 0}, mtl_ind = {1, 2, 0};
         std::vector<std::string> obj_names = {"box"};
-        quadriga_lib::obj_file_write<double>("null_mtl.obj", m3, obj_ind, mtl_ind, obj_names, mtl_names,
-                                             nullptr, nullptr, {}, {}, {}, 0.001,
-                                             {}, {}, {}, "split");
+        quadriga_lib::obj_write<double>("null_mtl.obj", "split", m3, obj_ind, mtl_ind, obj_names,
+                                        mtl_names, {}, {}, {}, 0.001, {},
+                                        {}, {}, nullptr, nullptr);
         CHECK(collect_after("null_mtl.obj", "o ") == std::vector<std::string>{"box.001", "box.002"});
         CHECK(count_null("null_mtl.obj") == 1);
 
         arma::mat mesh_rd;
         arma::uvec mi;
-        quadriga_lib::obj_file_read<double>("null_mtl.obj", &mesh_rd, nullptr, nullptr, nullptr, nullptr, &mi);
+        quadriga_lib::obj_read<double>("null_mtl.obj", "", {}, &mesh_rd, nullptr, nullptr, nullptr, nullptr, &mi);
         REQUIRE(mesh_rd.n_rows == 3);
         CHECK(arma::approx_equal(mesh_rd.row(0), m3.row(0), "absdiff", 1e-12));
         CHECK(arma::approx_equal(mesh_rd.row(1), m3.row(2), "absdiff", 1e-12));
@@ -1162,30 +1162,30 @@ TEST_CASE("Test OBJ File Write - A used material named '(null)' is rejected")
 
     // Material 2 "(null)" is used: throws before any file is written
     arma::uvec mtl_used = {1, 2, 0};
-    CHECK_THROWS_AS(quadriga_lib::obj_file_write<double>("null_name.obj", mesh, obj_ind, mtl_used, obj_names, mtl_names),
+    CHECK_THROWS_AS(quadriga_lib::obj_write<double>("null_name.obj", {}, mesh, obj_ind, mtl_used, obj_names, mtl_names),
                     std::invalid_argument);
     CHECK_FALSE(std::filesystem::exists("null_name.obj"));
     CHECK_FALSE(std::filesystem::exists("null_name.mtl"));
 
     // Blanks around the name are not read either
-    CHECK_THROWS_AS(quadriga_lib::obj_file_write<double>("null_name.obj", mesh, obj_ind, mtl_used, obj_names,
-                                                         {"itu_wood", " (null) "}),
+    CHECK_THROWS_AS(quadriga_lib::obj_write<double>("null_name.obj", {}, mesh, obj_ind, mtl_used,
+                                                    obj_names, {"itu_wood", " (null) "}),
                     std::invalid_argument);
     CHECK_FALSE(std::filesystem::exists("null_name.obj"));
 
     // The same list with "(null)" unused writes fine and reads back
     arma::uvec mtl_unused = {1, 0, 1};
-    quadriga_lib::obj_file_write<double>("null_name.obj", mesh, obj_ind, mtl_unused, obj_names, mtl_names);
+    quadriga_lib::obj_write<double>("null_name.obj", {}, mesh, obj_ind, mtl_unused, obj_names, mtl_names);
     CHECK(collect_after("null_name.mtl", "newmtl ") == std::vector<std::string>{"itu_wood"});
     arma::uvec mi;
-    quadriga_lib::obj_file_read<double>("null_name.obj", nullptr, nullptr, nullptr, nullptr, nullptr, &mi);
+    quadriga_lib::obj_read<double>("null_name.obj", "", {}, nullptr, nullptr, nullptr, nullptr, nullptr, &mi);
     CHECK(arma::all(mi == mtl_unused));
 
     std::remove("null_name.obj");
     std::remove("null_name.mtl");
 }
 
-// Without mtl_ind, csv_ind is stored as the usemtl names (csv_names), so obj_file_read gets it back with the written
+// Without mtl_ind, csv_ind is stored as the usemtl names (csv_names), so obj_read gets it back with the written
 // .csv; with both, each face must name the same material on both sides
 TEST_CASE("Test OBJ File Write - csv_ind round trip through the material names")
 {
@@ -1197,18 +1197,18 @@ TEST_CASE("Test OBJ File Write - csv_ind round trip through the material names")
                      const std::vector<std::string> &c_names)
     {
         std::unordered_map<std::string, std::vector<double>> p = {{"a", std::vector<double>(c_names.size(), 1.0)}};
-        quadriga_lib::obj_file_write<double>("csv_ind.obj", mesh, obj_ind, m_ind, obj_names, m_names, nullptr, nullptr,
-                                             {}, {}, {}, 0.001, c_ind, c_names, p);
+        quadriga_lib::obj_write<double>("csv_ind.obj", {}, mesh, obj_ind, m_ind, obj_names, m_names, {},
+                                        {}, {}, 0.001, c_ind, c_names, p, nullptr, nullptr);
     };
     auto read_back = [&]()
     {
-        quadriga_lib::obj_file_read<double>("csv_ind.obj", nullptr, nullptr, nullptr, nullptr, nullptr, &mi, &mn, nullptr,
-                                            "csv_ind.csv", &ci);
+        quadriga_lib::obj_read<double>("csv_ind.obj", "csv_ind.csv", {}, nullptr, nullptr, nullptr, nullptr, nullptr, &mi,
+                                       &mn, nullptr, &ci);
     };
 
     // csv_ind alone: the faces get the csv names as material names, the .mtl lists them
-    quadriga_lib::obj_file_write<double>("csv_ind.obj", mesh, obj_ind, {}, obj_names, {}, nullptr, nullptr, {}, {}, {},
-                                         0.001, csv_ind, csv_names, csv_prop);
+    quadriga_lib::obj_write<double>("csv_ind.obj", {}, mesh, obj_ind, {}, obj_names, {}, {}, {}, {}, 0.001,
+                                    csv_ind, csv_names, csv_prop, nullptr, nullptr);
     read_back();
     CHECK(arma::all(ci == csv_ind));
     CHECK(mn == std::vector<std::string>{"y", "z"});
@@ -1257,9 +1257,9 @@ TEST_CASE("Test OBJ File Write - csv_ind round trip through the material names")
         arma::mat bsdf2(2, 17, arma::fill::value(0.5));
         bsdf2(1, 0) = 0.1;
         std::unordered_map<std::string, std::vector<double>> p3 = {{"a", {1.0, 2.0}}};
-        CHECK_THROWS_AS(quadriga_lib::obj_file_write<double>("csv_ind.obj", mesh, obj_ind, {1, 2, 1}, obj_names,
-                                                             {"concrete.gray", "concrete.gray"}, nullptr, nullptr, {}, {},
-                                                             bsdf2, 0.001, {1, 1, 1}, {"concrete.gray", "x"}, p3),
+        CHECK_THROWS_AS(quadriga_lib::obj_write<double>("csv_ind.obj", {}, mesh, obj_ind, {1, 2, 1},
+                                                        obj_names, {"concrete.gray", "concrete.gray"}, {}, {}, bsdf2,
+                                                        0.001, {1, 1, 1}, {"concrete.gray", "x"}, p3, nullptr, nullptr),
                         std::invalid_argument);
     }
 
@@ -1268,8 +1268,8 @@ TEST_CASE("Test OBJ File Write - csv_ind round trip through the material names")
     bsdf(1, 0) = 0.1;
     std::vector<std::string> wall_names = {"wall", "wall"}, wall_csv = {"wall", "wall.001"};
     std::unordered_map<std::string, std::vector<double>> p2 = {{"a", {1.0, 2.0}}};
-    quadriga_lib::obj_file_write<double>("csv_ind.obj", mesh, obj_ind, {1, 2, 1}, obj_names, wall_names, nullptr, nullptr,
-                                         {}, {}, bsdf, 0.001, {1, 1, 1}, wall_csv, p2);
+    quadriga_lib::obj_write<double>("csv_ind.obj", {}, mesh, obj_ind, {1, 2, 1}, obj_names, wall_names, {},
+                                    {}, bsdf, 0.001, {1, 1, 1}, wall_csv, p2, nullptr, nullptr);
     read_back();
     CHECK(arma::all(ci == 1));
 
@@ -1286,45 +1286,45 @@ TEST_CASE("Test OBJ File Write - Object names must not be empty")
     std::vector<std::string> on;
     std::remove("obj_names.obj");
 
-    CHECK_THROWS_AS(quadriga_lib::obj_file_write<double>("obj_names.obj", mesh, obj_ind, {}, {"a", ""}), std::invalid_argument);
-    CHECK_THROWS_WITH(quadriga_lib::obj_file_write<double>("obj_names.obj", mesh, obj_ind, {}, {"a", ""}),
+    CHECK_THROWS_AS(quadriga_lib::obj_write<double>("obj_names.obj", {}, mesh, obj_ind, {}, {"a", ""}), std::invalid_argument);
+    CHECK_THROWS_WITH(quadriga_lib::obj_write<double>("obj_names.obj", {}, mesh, obj_ind, {}, {"a", ""}),
                       Catch::Matchers::ContainsSubstring("Entry 1:"));
-    CHECK_THROWS_AS(quadriga_lib::obj_file_write<double>("obj_names.obj", mesh, obj_ind, {}, {"a", " \t"}), std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::obj_file_write<double>("obj_names.obj", mesh, obj_ind, {}, {"a", "b", ""}), std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::obj_file_write<double>("obj_names.obj", mesh, {}, {}, {""}), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::obj_write<double>("obj_names.obj", {}, mesh, obj_ind, {}, {"a", " \t"}), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::obj_write<double>("obj_names.obj", {}, mesh, obj_ind, {}, {"a", "b", ""}), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::obj_write<double>("obj_names.obj", {}, mesh, {}, {}, {""}), std::invalid_argument);
 
     // A line break in an object or material name would split its "o" or "usemtl" line
-    CHECK_THROWS_AS(quadriga_lib::obj_file_write<double>("obj_names.obj", mesh, obj_ind, {}, {"a", "b\nc"}), std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::obj_file_write<double>("obj_names.obj", mesh, obj_ind, {}, {"a", "b\rc"}), std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::obj_file_write<double>("obj_names.obj", mesh, obj_ind, {1, 1, 1}, {"a", "b"}, {"x\ny"}),
+    CHECK_THROWS_AS(quadriga_lib::obj_write<double>("obj_names.obj", {}, mesh, obj_ind, {}, {"a", "b\nc"}), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::obj_write<double>("obj_names.obj", {}, mesh, obj_ind, {}, {"a", "b\rc"}), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::obj_write<double>("obj_names.obj", {}, mesh, obj_ind, {1, 1, 1}, {"a", "b"}, {"x\ny"}),
                     std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::obj_file_write<double>("obj_names.obj", mesh, obj_ind, {1, 1, 1}, {"a", "b"}, {"x", "y\nz"}),
+    CHECK_THROWS_AS(quadriga_lib::obj_write<double>("obj_names.obj", {}, mesh, obj_ind, {1, 1, 1}, {"a", "b"}, {"x", "y\nz"}),
                     std::invalid_argument); // also an unused entry
     CHECK_FALSE(std::filesystem::exists("obj_names.obj"));
 
-    quadriga_lib::obj_file_write<double>("obj_names.obj", mesh, obj_ind, {}, {"a", "b"});
-    quadriga_lib::obj_file_read<double>("obj_names.obj", nullptr, nullptr, nullptr, &oi, &on);
+    quadriga_lib::obj_write<double>("obj_names.obj", {}, mesh, obj_ind, {}, {"a", "b"});
+    quadriga_lib::obj_read<double>("obj_names.obj", "", {}, nullptr, nullptr, nullptr, &oi, &on);
     CHECK(arma::all(oi == obj_ind));
     CHECK(on == std::vector<std::string>{"a", "b"});
     std::remove("obj_names.obj");
 }
 
-TEST_CASE("obj_file_write - outputs that alias inputs")
+TEST_CASE("obj_write - outputs that alias inputs")
 {
     arma::mat mesh = quadriga_lib::cube<double>(), vlo;
     arma::umat fio;
     arma::uvec obj_ind(mesh.n_rows, arma::fill::zeros);
     std::vector<std::string> obj_names = {"cube"};
-    CHECK_NOTHROW(quadriga_lib::obj_file_write<double>("", mesh, obj_ind, {}, obj_names, {}, &vlo, &fio));
+    CHECK_NOTHROW(quadriga_lib::obj_write<double>("", {}, mesh, obj_ind, {}, obj_names, {}, {}, {}, {}, 0.001, {}, {}, {}, &vlo, &fio));
 
     arma::mat m = mesh;
     arma::umat oi(obj_ind.memptr(), obj_ind.n_elem, 1, false, true);
-    CHECK_THROWS_AS(quadriga_lib::obj_file_write<double>("", m, obj_ind, {}, obj_names, {}, &m, &fio), std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::obj_file_write<double>("", mesh, obj_ind, {}, obj_names, {}, &vlo, &oi), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::obj_write<double>("", {}, m, obj_ind, {}, obj_names, {}, {}, {}, {}, 0.001, {}, {}, {}, &m, &fio), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::obj_write<double>("", {}, mesh, obj_ind, {}, obj_names, {}, {}, {}, {}, 0.001, {}, {}, {}, &vlo, &oi), std::invalid_argument);
     CHECK(arma::approx_equal(m, mesh, "absdiff", 0.0));
 
     arma::umat fi = fio;
-    CHECK_THROWS_AS(quadriga_lib::obj_file_write<double>("", {}, {}, {}, {}, {}, &vlo, &fi, vlo, fi), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::obj_write<double>("", {}, {}, {}, {}, {}, {}, vlo, fi, {}, 0.001, {}, {}, {}, &vlo, &fi), std::invalid_argument);
 }
 
 TEST_CASE("Test OBJ File Write - Non-finite and very large coordinates")
@@ -1334,8 +1334,8 @@ TEST_CASE("Test OBJ File Write - Non-finite and very large coordinates")
     {
         arma::mat vert;
         arma::umat faces;
-        quadriga_lib::obj_file_write<double>("", mesh, {}, {}, {}, {}, &vert, &faces, {}, {},
-                                             {}, threshold);
+        quadriga_lib::obj_write<double>("", {}, mesh, {}, {}, {}, {}, {}, {}, {},
+                                        threshold, {}, {}, {}, &vert, &faces);
         return vert.n_rows;
     };
     const arma::mat base = {{0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0},
@@ -1371,12 +1371,12 @@ TEST_CASE("Test OBJ File Write - Double values read back in single precision")
     arma::mat bsdf(1, 17, arma::fill::value(0.25));
     bsdf(0, 0) = a, bsdf(0, 4) = b, bsdf(0, 6) = 1.0 + c; // red, roughness, index of refraction
     std::unordered_map<std::string, std::vector<double>> prop = {{"a", {a}}, {"att", {c}}};
-    quadriga_lib::obj_file_write<double>("test_obj_double_text.obj", arma::mat(), arma::uvec(), arma::uvec{1}, {}, {"wall"},
-                                         nullptr, nullptr, vert_list, face_ind, bsdf, 0.001, arma::uvec(), {"wall"}, prop);
+    quadriga_lib::obj_write<double>("test_obj_double_text.obj", {}, arma::mat(), arma::uvec(), arma::uvec{1}, {},
+                                    {"wall"}, vert_list, face_ind, bsdf, 0.001, arma::uvec(), {"wall"}, prop, nullptr, nullptr);
     arma::mat mesh, bsdf_in;
     std::unordered_map<std::string, std::vector<double>> prop_in;
-    quadriga_lib::obj_file_read<double>("test_obj_double_text.obj", &mesh, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
-                                        &bsdf_in, "test_obj_double_text.csv", nullptr, nullptr, &prop_in);
+    quadriga_lib::obj_read<double>("test_obj_double_text.obj", "test_obj_double_text.csv", {}, &mesh, nullptr, nullptr, nullptr, nullptr,
+                                   nullptr, nullptr, &bsdf_in, nullptr, nullptr, &prop_in);
     std::ifstream fo("test_obj_double_text.obj");
     const std::string obj_text((std::istreambuf_iterator<char>(fo)), std::istreambuf_iterator<char>());
     fo.close();
@@ -1405,9 +1405,9 @@ TEST_CASE("Test OBJ File Write - Float vertices read back without double roundin
     float x;
     std::memcpy(&x, &u, sizeof(x));
     arma::fmat mesh = {{x, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, -x}};
-    quadriga_lib::obj_file_write<float>("test_obj_float_text.obj", mesh);
+    quadriga_lib::obj_write<float>("test_obj_float_text.obj", {}, mesh);
     arma::fmat back;
-    quadriga_lib::obj_file_read<float>("test_obj_float_text.obj", &back);
+    quadriga_lib::obj_read<float>("test_obj_float_text.obj", "", {}, &back);
     std::remove("test_obj_float_text.obj");
     REQUIRE(back.n_rows == 1);
     REQUIRE(back.n_cols == 9);
@@ -1423,7 +1423,7 @@ TEST_CASE("Test OBJ File Write - A value beyond single precision is an error")
 {
     std::remove("test_obj_range.obj");
     arma::mat mesh = {{0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1e-50}};
-    CHECK_THROWS_WITH(quadriga_lib::obj_file_write<double>("test_obj_range.obj", mesh),
+    CHECK_THROWS_WITH(quadriga_lib::obj_write<double>("test_obj_range.obj", {}, mesh),
                       Catch::Matchers::ContainsSubstring("Input 'mesh' has a value (1e-50) beyond the range of single precision"));
     CHECK(!std::filesystem::exists("test_obj_range.obj"));
 }

@@ -12,7 +12,7 @@ fn = 'missing_%s%n%d.obj';
 if exist(fn, 'file')
     delete(fn);
 end
-check_error(@() quadriga_lib.obj_file_read(fn), 0, fn);
+check_error(@() quadriga_lib.obj_read(fn), 0, fn);
 
 % A material name with printf directives that is not in the material table, read with the flag 'strictmtl'.
 % The material lookup runs only when the material index output (9th) is requested.
@@ -26,7 +26,7 @@ fprintf(f, '%s\n', 'v 0 1 0');
 fprintf(f, '%s\n', ['usemtl ', mtl]);
 fprintf(f, '%s\n', 'f 1 2 3');
 fclose(f);
-check_error(@() quadriga_lib.obj_file_read(fn, '', 'strictmtl'), 9, mtl);
+check_error(@() quadriga_lib.obj_read(fn, '', 'strictmtl'), 9, mtl);
 delete(fn);
 
 end

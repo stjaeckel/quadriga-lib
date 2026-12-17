@@ -7,37 +7,40 @@ function test_icosphere
 
 quadriga_lib.icosphere(1, 1);
 
-center = quadriga_lib.icosphere(1, 1);
-assertEqual( size(center), [20,3] );
+% Defaults: n_div = 1, radius = 1; [] gives the default
+mesh = quadriga_lib.icosphere();
+assertEqual( size(mesh), [20,9] );
+assertElementsAlmostEqual( sqrt(sum(mesh(:,1:3).^2,2)), ones(20,1), 'absolute', 1e-14 );
+assertEqual( quadriga_lib.icosphere(1), mesh );
+assertEqual( quadriga_lib.icosphere([], []), mesh );
 
-% n_div and radius are mandatory, as in C++
-assert_cpp_error( @() quadriga_lib.icosphere(), 'Wrong number of input arguments.' );
-assert_cpp_error( @() quadriga_lib.icosphere(1), 'Wrong number of input arguments.' );
+mesh2 = quadriga_lib.icosphere(1,2);
+assertElementsAlmostEqual( 2*mesh, mesh2, 'absolute', 1e-14 );
 
-center2 = quadriga_lib.icosphere(1,2);
-assertElementsAlmostEqual( 2*center, center2, 'absolute', 1e-14 );
-
-[center, length] = quadriga_lib.icosphere(1,3);
+% The mesh holds the vertices: center + trivec, at the radius
+[mesh, center, length, trivec] = quadriga_lib.icosphere(2, 1.5);
+assertEqual( size(mesh), [80,9] );
+assertEqual( size(center), [80,3] );
+assertEqual( size(length), [80,1] );
+assertEqual( size(trivec), [80,9] );
+assertElementsAlmostEqual( mesh, repmat(center, 1, 3) + trivec, 'absolute', 1e-14 );
 assertElementsAlmostEqual( sqrt(sum(center.^2,2)), length, 'absolute', 1e-14 );
+assertElementsAlmostEqual( sqrt(sum(mesh(:,4:6).^2,2)), 1.5*ones(80,1), 'absolute', 1e-14 );
 
-[center, ~, vert] = quadriga_lib.icosphere(2, 1);
-assertElementsAlmostEqual( sum((center + vert(:,1:3)).^2,2), ones(80,1), 'absolute', 1e-14 );
-assertElementsAlmostEqual( sum((center + vert(:,4:6)).^2,2), ones(80,1), 'absolute', 1e-14 );
-assertElementsAlmostEqual( sum((center + vert(:,7:9)).^2,2), ones(80,1), 'absolute', 1e-14 );
-
-[~, ~, ~, dir] = quadriga_lib.icosphere(2, 1);
+[~, ~, ~, ~, dir] = quadriga_lib.icosphere(2, 1);
+assertEqual( size(dir), [80,6] );
 assertTrue( all(all(abs(dir(:,[1,3,5]) )<=pi)) );
 assertTrue( all(all(abs(dir(:,[2,4,6]) )<=pi/2)) );
 
-[~, ~, ~, dir] = quadriga_lib.icosphere(2, 1, 'xyz');
+[~, ~, ~, ~, dir] = quadriga_lib.icosphere(2, 1, 'xyz');
 
 assertTrue( all(sum(dir(:,1:3).^2,2) - 1 < 1e-14));
 assertTrue( all(sum(dir(:,4:6).^2,2) - 1 < 1e-14));
 assertTrue( all(sum(dir(:,7:9).^2,2) - 1 < 1e-14));
 
 %% Errors
-try % 5 outputs
-    [~,~,~,~,~] = quadriga_lib.icosphere(1, 1);
+try % 6 outputs
+    [~,~,~,~,~,~] = quadriga_lib.icosphere(1, 1);
     error('moxunit:exceptionNotRaised', 'Expected an error!');
 catch ME
     expectedErrorMessage = 'Wrong number of output arguments.';
@@ -64,10 +67,10 @@ assert_cpp_error( @() quadriga_lib.icosphere( Inf, 1 ), 'Input ''n_div'' must be
 assert_cpp_error( @() quadriga_lib.icosphere( 1e30, 1 ), 'Input ''n_div'' must be a non-negative integer.' );
 assert_cpp_error( @() quadriga_lib.icosphere( int32(-1), 1 ), 'Input ''n_div'' must be a non-negative integer.' );
 assert_cpp_error( @() quadriga_lib.icosphere( sparse(2), 1 ), 'Input ''n_div'' is sparse' );
-center = quadriga_lib.icosphere( 2.0, 1 );                                    % integer-valued double is fine
-assertEqual( size(center), [80,3] );
-center = quadriga_lib.icosphere( uint64(2), 1 );
-assertEqual( size(center), [80,3] );
+mesh = quadriga_lib.icosphere( 2.0, 1 );                                      % integer-valued double is fine
+assertEqual( size(mesh), [80,9] );
+mesh = quadriga_lib.icosphere( uint64(2), 1 );
+assertEqual( size(mesh), [80,9] );
 
 % The radius must be finite and positive; n_div must not overflow the output size
 assert_cpp_error( @() quadriga_lib.icosphere( 1, 0 ), 'Input ''radius'' must be a finite positive number.' );
@@ -79,9 +82,9 @@ assert_cpp_error( @() icosphere4( 2^31 + 1 ), 'Input ''n_div'' is too large.' );
 assert_cpp_error( @() icosphere4( 2^30 ), 'Input ''n_div'' is too large.' );
 end
 
-% Request all 4 outputs, so that the wrapper allocates them (an anonymous function requests none)
+% Request all 5 outputs, so that the wrapper allocates them (an anonymous function requests none)
 function icosphere4(n_div)
-[~, ~, ~, ~] = quadriga_lib.icosphere( n_div, 1 );
+[~, ~, ~, ~, ~] = quadriga_lib.icosphere( n_div, 1 );
 end
 
 % Assert that fn() raises quadriga_lib:CPPerror with a message that contains expected (substring).

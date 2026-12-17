@@ -25,7 +25,7 @@ static void calls_with_literals()
     quadriga_lib::channel<T> c;
     arma::Mat<T> m, m2, v;
     arma::Col<T> col;
-    arma::Cube<T> cu, cu2, cu3, cu4;
+    arma::Cube<T> cu, cu3;
     arma::Cube<std::complex<T>> cx_cu;
     arma::umat faces;
     arma::uvec ui;
@@ -75,19 +75,14 @@ static void calls_with_literals()
     col = quadriga_lib::calc_k_factor(vcol, vcol, m, m, {}, 0.01, &col);
     m2 = quadriga_lib::calc_xpr(vcol, vm, vcol, m, m, {}, 0.01, &col);
     quadriga_lib::calc_diffraction_gain(m, m, m, ui, prop, 3.5e9);
-    quadriga_lib::generate_diffraction_paths(m, m, 3.5e9, 2, cu, cu2, cu3, cu4);
-    quadriga_lib::icosphere(2, 1, m);
-    quadriga_lib::obj_file_write("a.obj", m, ui, ui, {}, {}, &v, &faces, m2, faces, m2, 0.001);
+    quadriga_lib::icosphere(2, 1, {}, &m);
+    quadriga_lib::obj_write("a.obj", {}, m, ui, ui, {}, {}, m2, faces, m2, 0.001, {}, {}, {}, &v, &faces);
     auto findings = quadriga_lib::mesh_check(m, ui, ui, prop, 1);
-    quadriga_lib::path_to_tube(m, v, faces, 0.1, 3);
+    m = quadriga_lib::path_to_tube(m, 0.1, 3, &v, &faces);
     quadriga_lib::point_inside_mesh(m, m, ui, 1);
     quadriga_lib::ray_mesh_interact(0, 3.5e9, &m, &m, &m, &ui, &prop, &u32, &u32);
     quadriga_lib::ray_state_update(0, 3.5e9, &m, &m, &m, &m, &u32, &col, &m, &u8, &prop, &sc, &sc);
-    T g = quadriga_lib::medium_gain(prop, 1, 1, 3.5e9);
-    g = quadriga_lib::interface_gain(prop, 1, 3.5e9);
-    g = quadriga_lib::refractive_index(prop, 1, 3.5e9);
-    quadriga_lib::write_png("a.png", m, "jet", 0, 1);
-    (void)g;
+    quadriga_lib::write_png("a.png", m, {}, "jet", 0, 1);
     (void)ad;
     (void)findings;
 }

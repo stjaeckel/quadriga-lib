@@ -103,9 +103,9 @@ int main()
         long rays = 0;
         for (int g = 0; g < 4000; ++g)
         {
-            quadriga_lib::ray_progress(mesh, mi, pal, cf, {Ox, Oy, Oz}, orig, dest, prev, cur, buf, pd, acc, paths, nullptr, nullptr, {}, {},
-                                       (uint8_t)maxint, 255, 255, 0, (float)floor_dB, 3.0f, (float)thr,
-                                       itype == 5 ? quadriga_lib::flag_list{"refract", "scalar"} : quadriga_lib::flag_list{"scalar"}, {}, {}, {}, {});
+            quadriga_lib::ray_progress(mesh, mi, pal, cf, {Ox, Oy, Oz}, orig, dest, prev, cur, buf, pd, acc, paths,
+                                       itype == 5 ? quadriga_lib::flag_list{"refract", "scalar"} : quadriga_lib::flag_list{"scalar"},
+                                       nullptr, nullptr, {}, {}, (uint8_t)maxint, 255, 255, 0, (float)floor_dB, 3.0f, (float)thr);
             if (orig.n_rows == 0)
                 break;
             rays += (long)orig.n_rows;

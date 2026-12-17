@@ -285,6 +285,11 @@ class TestRayTriangleIntersect(unittest.TestCase):
         npt.assert_array_equal(ifbs, ifbs_ref)
         npt.assert_array_equal(isbs, isbs_ref)
 
+    def test_kernel_invalid(self):
+        # The kernel number reaches C++, which rejects an unknown one
+        with self.assertRaises(ValueError):
+            RTtools.ray_triangle_intersect(self.orig, self.dest, self.cube, use_kernel=99)
+
     def test_kernel_avx2(self):
         fbs_ref, sbs_ref, no_hit_ref, ifbs_ref, isbs_ref = RTtools.ray_triangle_intersect(
             self.orig, self.dest, self.cube)

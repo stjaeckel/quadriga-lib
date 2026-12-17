@@ -83,6 +83,19 @@ class test_case(unittest.TestCase):
             quadriga_lib.tools.write_png(out_file, np.ones((2, 2)), colormap="jet", min_val=-np.inf)
         self.assertFalse(os.path.exists(out_file))
 
+    @unittest.skipUnless(Image is not None, "Pillow is not installed")
+    def test_colormap_is_used(self):
+        # The gray map has equal R, G and B and runs from dark to bright; jet does not
+        with tempfile.TemporaryDirectory() as tmp:
+            fn = os.path.join(tmp, "gray.png")
+            quadriga_lib.tools.write_png(fn, np.array([[0.0, 1.0]]), colormap="gray")
+            with Image.open(fn) as im:
+                px = np.asarray(im.convert("RGB")).astype(int)
+        for k in range(2):
+            self.assertEqual(px[0, k, 0], px[0, k, 1])
+            self.assertEqual(px[0, k, 0], px[0, k, 2])
+        self.assertLess(px[0, 0, 0], px[0, 1, 0])
+
     def test_data_must_be_2d(self):
         with tempfile.TemporaryDirectory() as tmp:
             fn = os.path.join(tmp, "a.png")

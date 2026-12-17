@@ -29,7 +29,7 @@ No publication on the ray tracer exists yet; this section rests on the commits.
 
 ### 2.2 The parameter mapping of January 2026
 
-The first acoustic piece was a stand-alone feasibility attempt written by Claude, with quadriga-lib in mind but independent of it, because it was not yet known whether the idea could work. It came into the repository on 2026-01-31 (a748ac4, v0.10.2) as a tool folder (a 915-line converter, a README, modeling guidelines and a 28-row material table), together with custom materials in `obj_file_read`, whose CSV format the table used.
+The first acoustic piece was a stand-alone feasibility attempt written by Claude, with quadriga-lib in mind but independent of it, because it was not yet known whether the idea could work. It came into the repository on 2026-01-31 (a748ac4, v0.10.2) as a tool folder (a 915-line converter, a README, modeling guidelines and a 28-row material table), together with custom materials in `obj_read`, whose CSV format the table used.
 
 Its idea: sound at kHz frequencies and radio waves at GHz frequencies have comparable wavelengths, so a radio ray tracer can trace sound if the frequency is scaled by $c_\text{light}/c_\text{sound} \approx 874{,}636$ and the materials are translated.
 
@@ -63,7 +63,7 @@ Fifteen phases, from the EM origin to the close of step 2. Line counts are those
 
 ### Phase 1: the parameter mapping (2026-01-31)
 
-a748ac4. The converter of section 2.2 and custom materials in `obj_file_read`. Retired: the two-parameter mapping replaced it (decided 2026-10-15 with 5f658f7); the material-model page teaches only the two-parameter form since 0336332; the converter and its table (in the data folder and as a byte-identical copy in the tool folder) were judged out of date on 2026-10-14 and used as a reference for nothing after that.
+a748ac4. The converter of section 2.2 and custom materials in `obj_read`. Retired: the two-parameter mapping replaced it (decided 2026-10-15 with 5f658f7); the material-model page teaches only the two-parameter form since 0336332; the converter and its table (in the data folder and as a byte-identical copy in the tool folder) were judged out of date on 2026-10-14 and used as a reference for nothing after that.
 
 Within three weeks two more pieces of an acoustic chain arrived outside the interface engine: a parametric loudspeaker directivity model (`generate_speaker`, piston, horn and omni drivers; 1bf3d2a, 2026-02-17) and multi-frequency channel generation (eba1ad5, 2026-02-18). With them the library had sources, materials and wideband channels: loudspeaker, room and listener.
 
@@ -510,7 +510,7 @@ The engine was developed with AI assistance throughout: Claude (Anthropic) wrote
 
 What the discipline caught is section 7. What the development took, from the record:
 - Calendar time: 2026-01-31 (the mapping) to 2026-10-21 (the last documentation commit). Source changes to the engine ran from April to October; the densest stretch was 2026-10-05 to 10-21.
-- Commits: 98 commits changed `src/ray_mesh_interact.cpp` from 2026-01-01 to a56950c; 167 touched the engine, its callers (`calc_diffraction_gain`, `obj_file_read`) or the ray tests.
+- Commits: 98 commits changed `src/ray_mesh_interact.cpp` from 2026-01-01 to a56950c; 167 touched the engine, its callers (`calc_diffraction_gain`, `obj_read`) or the ray tests.
 - Source size: `src/ray_mesh_interact.cpp` grew from 973 lines (349824b) to 5924 (3d75d3f) and ended at 4731, after the solver unification (−874 lines) and the restructuring (−486 lines).
 - Plan rounds: 45 versions of the sheet/solid plan in ten days.
 - Sessions and tokens of the October work, counted from the session transcripts (2026-10-05 to 10-21; one session per row unless noted; "input" is uncached input plus cache writes; the claude.ai chats before October left no counts):

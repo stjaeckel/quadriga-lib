@@ -97,19 +97,19 @@ TEST_CASE("File formats - numbers do not depend on the locale")
             txt_qdant = text("test_locale.qdant");
             ant_in = quadriga_lib::qdant_read<double>("test_locale.qdant", {1})[0];
 
-            quadriga_lib::obj_file_write<double>("test_locale.obj", arma::mat(), arma::uvec(), mtl_ind, {}, {"wall"},
-                                                 nullptr, nullptr, vert_list, face_ind, bsdf, 0.001, arma::uvec(),
-                                                 {"wall"}, prop);
+            quadriga_lib::obj_write<double>("test_locale.obj", {}, arma::mat(), arma::uvec(), mtl_ind, {},
+                                            {"wall"}, vert_list, face_ind, bsdf, 0.001, arma::uvec(), {"wall"},
+                                            prop, nullptr, nullptr);
             txt_obj = text("test_locale.obj"), txt_mtl = text("test_locale.mtl"), txt_csv = text("test_locale.csv");
-            quadriga_lib::obj_file_read<double>("test_locale.obj", &mesh_in, nullptr, nullptr, nullptr, nullptr, nullptr,
-                                                nullptr, &bsdf_in, "test_locale.csv", nullptr, nullptr, &prop_in);
+            quadriga_lib::obj_read<double>("test_locale.obj", "test_locale.csv", {}, &mesh_in, nullptr, nullptr, nullptr,
+                                           nullptr, nullptr, nullptr, &bsdf_in, nullptr, nullptr, &prop_in);
 
-            quadriga_lib::obj_file_write<float>("test_locale_f.obj", mesh_f);
+            quadriga_lib::obj_write<float>("test_locale_f.obj", {}, mesh_f);
             txt_obj_f = text("test_locale_f.obj");
-            quadriga_lib::obj_file_read<float>("test_locale_f.obj", &mesh_in_f);
+            quadriga_lib::obj_read<float>("test_locale_f.obj", "", {}, &mesh_in_f);
 
-            quadriga_lib::mitsuba_xml_file_write<double>("test_locale.xml", vert_list, face_ind, arma::uvec(n_face, arma::fill::zeros),
-                                                         mtl_ind, {"obj"}, {"mat"}, bsdf);
+            quadriga_lib::mitsuba_xml_write<double>("test_locale.xml", vert_list, face_ind, arma::uvec(n_face, arma::fill::zeros),
+                                                    mtl_ind, {"obj"}, {"mat"}, {}, bsdf);
             txt_xml = text("test_locale.xml");
 
             quadriga_lib::export_pattern_obj("test_locale_pat.obj", ant);

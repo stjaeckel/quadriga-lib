@@ -12,16 +12,14 @@ SECTION!*/
 
 /*!MD
 # POINT_INSIDE_MESH
-Test whether 3D points are inside a triangle mesh using raycasting
+Test whether points lie inside the objects of a mesh
 
-- Always casts 4 rays per point in near-tetrahedral directions (rotated regular tetrahedron,
-  scaled to 1000 m) for inside/outside detection
-- When `distance > 0`, adds icosphere-sampled rays at subdivision level ⌈distance⌉ + 1
-  (e.g. subdiv 2 for distance ≤ 1 m, subdiv 3 for ≤ 2 m), substantially increasing ray count
-- A point is inside if any ray hits a face with a negative incidence angle, or if the ray
-  thickness at FBS is below 1 mm (surface proximity)
-- Mesh must be watertight with all normals pointing outward
-- If `obj_ind` is provided, returns the 1-based enclosing object index instead of binary 0/1
+- Four rays are cast from each point. A point is inside when one of its rays first hits a face from the back side. With
+  `obj_ind`, the function returns the object that contains each point.
+- The objects must be closed and have outward normals. Remove open faces from the mesh before the call,
+  also the sheets of the ray tracer (`thk` > 0): points behind them count as inside.
+- With `distance` > 0, points close to a face also count as inside. This test casts more rays, in the directions of an
+  [[icosphere]], takes longer, and can miss points near thin or small objects.
 
 ## Usage:
 ```
@@ -29,15 +27,14 @@ result = quadriga_lib.point_inside_mesh( points, mesh, obj_ind, distance );
 ```
 
 ## Inputs:
-- **`points`** — 3D coordinates of test points; `[n_points, 3]`
-- **`mesh`** — Triangle faces in row-major vertex format `{x1,y1,z1,x2,y2,z2,x3,y3,z3}`; `[n_mesh, 9]`
-- **`obj_ind`** — Object index per mesh element; 1-based; enables per-object output; `[n_mesh]`
-- **`distance`** — Surface proximity threshold; points within this distance of the mesh surface are
-  classified as inside; increases ray count to 4 + N_icosphere(⌈distance⌉ + 1); range: 0–20 m; default: 0
+- **`points`** — Points in [m]; `[n_points, 3]`
+- **`mesh`** — Triangle mesh; `[n_mesh, 9]`
+- **`obj_ind`** — Object of each face, 1-based (e.g. from [[obj_read]]); `[n_mesh]`; default: `[]`
+- **`distance`** — Distance to a face in [m] below which a point counts as inside, 0 to 20; default: 0
 
-## Output:
-- **`result`** — Indicator: `0` = outside, `1` = inside any object (no `obj_ind`), or 1-based object
-  index (with `obj_ind`); uint64; `[n_points, 1]`
+## Outputs:
+- **`result`** — 0 for a point outside; for a point inside 1, or with `obj_ind` the object index; uint64;
+  `[n_points, 1]`
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])

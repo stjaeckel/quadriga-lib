@@ -12,42 +12,47 @@ SECTION!*/
 
 /*!MD
 # ICOSPHERE
-Construct a geodesic polyhedron from recursive icosahedron subdivision
+Build a triangle mesh of a sphere from a subdivided icosahedron
 
-- Produces 20 · n_div² triangular faces, each pointing outward from origin
-- All vertices lie on a sphere of specified radius
-- Suitable for uniform angular sampling (ray tracing, antenna patterns, spatial grids)
+- The icosphere has `20·n_div²` faces of nearly equal size, with all corners on the sphere, so its faces sample all
+  directions almost uniformly.
+- Its faces can also serve as ray tubes that cover all directions. The further outputs give the face centers as ray
+  origins, the corners of the wavefront and the directions of the corner rays.
 
 ## Usage:
 ```
-[ center, length, vert, direction ] = quadriga_lib.icosphere( n_div, radius, flags );
+[ mesh, center, length, trivec, tridir ] = quadriga_lib.icosphere( n_div, radius, flags );
 ```
 
 ## Inputs:
-- **`n_div`** — Number of subdivisions; generates 20 · n_div² faces
-- **`radius`** — Radius of icosphere in meters; finite and positive
+- **`n_div`** — Subdivisions per edge of the icosahedron; default: 1
+- **`radius`** — Radius in [m], > 0; default: 1
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
-  - `'xyz'`: output directions in Cartesian coordinates; without it, as spherical azimuth/elevation
+  - `'xyz'`: `tridir` as Cartesian vectors; without it, as azimuth and elevation
 
 ## Outputs:
-- **`center`** — Face center coordinates in Cartesian space; each vector points radially outward
-  from origin with magnitude equal to the inradius of the face; `[n_faces, 3]`
-- **`length`** — Distance from origin to face plane; equals the magnitude of each `center` vector; `[n_faces, 1]`
-- **`vert`** — Vertex offsets from face center `{x1,y1,z1,x2,y2,z2,x3,y3,z3}`; `[n_faces, 9]`
-- **`direction`** — Directions of the vertex rays; spherical `{az1,el1,az2,el2,az3,el3}` or Cartesian
-  `{x1,y1,z1,x2,y2,z2,x3,y3,z3}` (flag `'xyz'`); `[n_faces, 6]` or `[n_faces, 9]`
+- **`mesh`** — Triangle mesh with outward normals; `[n_face, 9]` with `n_face = 20·n_div²`
+- **`center`** — Face centers in [m]; `[n_face, 3]`
+- **`length`** — Distance of each face center from the sphere center in [m]; `[n_face, 1]`
+- **`trivec`** — Corners of each face relative to its center in [m]; `[n_face, 9]`
+- **`tridir`** — Directions of the three corner rays, [az, el] in [rad] per corner, or [x, y, z] with `'xyz'`;
+  `[n_face, 6]` or `[n_face, 9]`
+
+## See also:
+- [[cube]], [[plane]] (other bodies)
+- [[ray_point_intersect]] (takes the ray tubes)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-    if (nrhs < 2 || nrhs > 3)
+    if (nrhs > 3)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
-    if (nlhs > 4)
+    if (nlhs > 5)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
 
-    const arma::uword n_div = qd_mex_get_scalar<arma::uword>(prhs[0], "n_div", 0);
-    const double radius = qd_mex_get_scalar<double>(prhs[1], "radius");
+    const arma::uword n_div = (nrhs < 1) ? 1 : qd_mex_get_scalar<arma::uword>(prhs[0], "n_div", 1);
+    const double radius = (nrhs < 2) ? 1.0 : qd_mex_get_scalar<double>(prhs[1], "radius", 1.0);
     const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 3) ? nullptr : prhs[2], {}, "flags");
 
     // Output sizes are known up front; the largest output (20 * n_div^2 faces, 9 values each) must fit into 64 bits,
@@ -58,21 +63,24 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const arma::uword n_faces = 20 * n_div * n_div;
     const arma::uword n_dir_cols = flags.has("xyz") ? 9 : 6;
 
-    arma::mat center, vert, direction;
+    arma::mat mesh, center, trivec, tridir;
     arma::vec length;
 
-    plhs[0] = qd_mex_init_output(&center, n_faces, 3);
     if (nlhs > 1)
-        plhs[1] = qd_mex_init_output(&length, n_faces);
+        plhs[1] = qd_mex_init_output(&center, n_faces, 3);
     if (nlhs > 2)
-        plhs[2] = qd_mex_init_output(&vert, n_faces, 9);
+        plhs[2] = qd_mex_init_output(&length, n_faces);
     if (nlhs > 3)
-        plhs[3] = qd_mex_init_output(&direction, n_faces, n_dir_cols);
+        plhs[3] = qd_mex_init_output(&trivec, n_faces, 9);
+    if (nlhs > 4)
+        plhs[4] = qd_mex_init_output(&tridir, n_faces, n_dir_cols);
 
-    // center is mandatory in C++
-    arma::vec *p_length = length.empty() ? nullptr : &length;
-    arma::mat *p_vert = vert.empty() ? nullptr : &vert;
-    arma::mat *p_direction = direction.empty() ? nullptr : &direction;
+    arma::mat *p_center = (nlhs > 1) ? &center : nullptr;
+    arma::vec *p_length = (nlhs > 2) ? &length : nullptr;
+    arma::mat *p_trivec = (nlhs > 3) ? &trivec : nullptr;
+    arma::mat *p_tridir = (nlhs > 4) ? &tridir : nullptr;
 
-    CALL_QD(quadriga_lib::icosphere<double>(n_div, radius, center, p_length, p_vert, p_direction, flags));
+    CALL_QD(mesh = quadriga_lib::icosphere<double>(n_div, radius, flags, p_center, p_length, p_trivec, p_tridir));
+
+    plhs[0] = qd_mex_copy2matlab(&mesh);
 }

@@ -11,12 +11,10 @@ SECTION!*/
 
 /*!MD
 # point_cloud_aabb
-Compute the axis-aligned bounding boxes (AABB) of a 3D point cloud
+Calculate the axis-aligned bounding boxes of the sub-clouds of a point cloud
 
-- Each row of the output contains `{x_min, x_max, y_min, y_max, z_min, z_max}` for one sub-cloud
-- If `sub_cloud_ind` is empty or omitted, the entire input is treated as a single cloud; last
-  index spans to end of `points`
-- Output row count is zero-padded to the nearest multiple of `vec_size`; padding rows are zeros
+- Each box is one row [x_min, x_max, y_min, y_max, z_min, z_max] in [m]. The row count can be padded with rows of
+  zeros to a multiple of `vec_size`.
 
 ## Usage:
 ```
@@ -24,17 +22,16 @@ aabb = quadriga_lib.RTtools.point_cloud_aabb( points, sub_cloud_ind, *, vec_size
 ```
 
 ## Inputs:
-- **`points`** — 3D point coordinates; `(n_points, 3)`
-- **`sub_cloud_ind`** — 0-based row indices marking the start of each sub-cloud;
-  use [[point_cloud_segmentation]] to generate; `(n_sub,)`; default: `None`
-- **`vec_size`** — SIMD alignment padding factor (e.g. 4, 8, 16); default: 1
+- **`points`** — Points in [m]; `(n_points, 3)`
+- **`sub_cloud_ind`** — First row of each sub-cloud, 0-based (from [[point_cloud_segmentation]]); `(n_sub,)`;
+  default: `None`, the whole cloud is one box
+- **`vec_size`** — Rows are padded to a multiple of this; default: 1, no padding
 
-## Output:
-- **`aabb`** — Bounding box matrix; `(n_out, 6)` where `n_out` is `n_sub` padded to a multiple of `vec_size`
+## Outputs:
+- **`aabb`** — Bounding boxes; `(n_sub, 6)` before padding
 
 ## See also:
-- [[point_cloud_segmentation]] (generate sub-cloud indices)
-- [[ray_point_intersect]] (use AABBs for intersection)
+- [[point_cloud_segmentation]] (makes the sub-clouds)
 MD!*/
 
 py::array_t<double> point_cloud_aabb(const py::array_t<double> &points,
@@ -52,11 +49,15 @@ py::array_t<double> point_cloud_aabb(const py::array_t<double> &points,
 
 /*!MD
 # point_cloud_segmentation
-Reorganize a point cloud into spatial sub-clouds for efficient processing
+Sort a point cloud into spatial clusters (sub-clouds) for fast intersection tests
 
-- Recursively partitions a 3D point cloud into sub-clouds by splitting along bounding box axes at the midpoint
-- Sub-clouds can be padded to a multiple of `vec_size` for SIMD alignment; padding points are placed at the sub-cloud AABB center
-- Produces a reorganized point array and index maps to track reordering
+- The cloud is split at the middle of its bounding box, along the longest side where possible, again and again, until
+  no sub-cloud has more than `target_size` points. A sub-cloud that cannot be split with at least 10 % of its points
+  on each side stays larger.
+- [[ray_point_intersect]] tests the bounding box of a sub-cloud first and skips all its points when a ray tube misses
+  it.
+- Each sub-cloud can be padded to a multiple of `vec_size` points; the padding points lie at the center of the
+  sub-cloud. Padding only makes [[ray_point_intersect]] faster.
 
 ## Usage:
 ```
@@ -69,18 +70,18 @@ points_out, sub_cloud_ind, forward_ind, reverse_ind = \
 ```
 
 ## Inputs:
-- **`points`** — Original 3D point cloud; `(n_points, 3)`
-- **`target_size`** — Target number of points per sub-cloud before padding; a sub-cloud that cannot be split with
-  at least 10 % of its points on each side stays larger; default: 1024
-- **`vec_size`** — SIMD/CUDA alignment; sub-cloud size is padded to a multiple of
-  this value; no padding when `1`; `ray_point_intersect` accepts any value, padding (e.g. 8 for AVX2) only
-  improves its speed; default: 1
+- **`points`** — Points in [m]; `(n_points, 3)`
+- **`target_size`** — Largest number of points per sub-cloud before padding; default: 1024
+- **`vec_size`** — Points per sub-cloud are padded to a multiple of this (e.g. 8 for AVX2); default: 1, no padding
 
 ## Outputs:
-- **`points_out`** — Reorganized point cloud with points grouped by sub-cloud; `(n_points_out, 3)`
-- **`sub_cloud_ind`** — 0-based starting index of each sub-cloud within `points_out`; int64; `(n_sub,)`
-- **`forward_ind`** — 1-based row in `points` of each row of `points_out`; padding entries are `0`; int64; `(n_points_out,)`
-- **`reverse_ind`** — 0-based row in `points_out` of each row of `points`; int64; `(n_points,)`
+- **`points_out`** — Points sorted by sub-cloud, with padding; `(n_points_out, 3)`
+- **`sub_cloud_ind`** — First row of each sub-cloud in `points_out`, 0-based; int64; `(n_sub,)`
+- **`forward_ind`** — Row in `points` of each row of `points_out`, 1-based, 0 for padding; int64; `(n_points_out,)`
+- **`reverse_ind`** — Row in `points_out` of each row of `points`, 0-based; int64; `(n_points,)`
+
+## See also:
+- [[point_cloud_aabb]] (bounding boxes of the sub-clouds)
 MD!*/
 
 py::tuple point_cloud_segmentation(const py::array_t<double> &points,
@@ -105,12 +106,10 @@ py::tuple point_cloud_segmentation(const py::array_t<double> &points,
 
 /*!MD
 # triangle_mesh_aabb
-Calculate the axis-aligned bounding box (AABB) of a triangle mesh and its sub-meshes
+Calculate the axis-aligned bounding boxes of the sub-meshes of a mesh
 
-- Computes the AABB for each sub-mesh; used to accelerate ray tracing by cheaply excluding non-intersecting geometry
-- Each triangle row: `{x1, y1, z1, x2, y2, z2, x3, y3, z3}`
-- Output columns: `{x_min, x_max, y_min, y_max, z_min, z_max}`
-- If `vec_size > 1`, output rows are padded to the next multiple of `vec_size`
+- Each box is one row [x_min, x_max, y_min, y_max, z_min, z_max] in [m]. The row count can be padded to a multiple
+  of `vec_size` for the AVX2 and CUDA kernels.
 
 ## Usage:
 ```
@@ -118,16 +117,16 @@ aabb = quadriga_lib.RTtools.triangle_mesh_aabb( mesh, sub_mesh_ind, *, vec_size 
 ```
 
 ## Inputs:
-- **`mesh`** — Triangle mesh vertices in global Cartesian coordinates; further columns are ignored; `(n_triangles, 9)`
-- **`sub_mesh_ind`** — 0-based start indices of sub-meshes; if omitted, the AABB
-  of the entire mesh is returned; `(n_sub,)`; default: `None`
-- **`vec_size`** — Alignment size for SIMD/CUDA padding (e.g., `8` for AVX2, `32` for CUDA); default: 1
+- **`mesh`** — Triangle mesh; further columns are ignored; `(n_mesh, 9)`
+- **`sub_mesh_ind`** — First row of each sub-mesh, 0-based (from [[triangle_mesh_segmentation]]); `(n_sub,)`;
+  default: `None`, the whole mesh is one box
+- **`vec_size`** — Rows are padded to a multiple of this (e.g. 8 for AVX2, 32 for CUDA); default: 1, no padding
 
-## Output:
-- **`aabb`** — Axis-aligned bounding boxes, one row per sub-mesh; `(n_sub_aligned, 6)`
+## Outputs:
+- **`aabb`** — Bounding boxes; `(n_sub, 6)` before padding
 
 ## See also:
-- [[triangle_mesh_segmentation]] (for calculating sub-meshes)
+- [[ray_triangle_intersect]] (takes the boxes as `aabb`)
 MD!*/
 
 py::array_t<double> triangle_mesh_aabb(const py::array_t<double> &mesh,
@@ -144,17 +143,14 @@ py::array_t<double> triangle_mesh_aabb(const py::array_t<double> &mesh,
 
 /*!MD
 # triangle_mesh_segmentation
-Reorganize a 3D triangular mesh into spatially clustered sub-meshes for faster processing
+Sort the faces of a mesh into spatial clusters (sub-meshes) for fast intersection tests
 
-- Recursively partitions mesh by axis-aligned bounding box until each sub-mesh contains no more
-  than `target_size` triangles; a sub-mesh that cannot be split with at least 10 % of its triangles
-  on each side stays larger
-- Output mesh retains all original triangles but in reordered sequence; sub-meshes are padded with
-  zero-sized dummy triangles to align row counts to `vec_size`
-- Dummy triangles are placed at the AABB center of their sub-mesh; real entries in `mesh_ind` are
-  1-based, with 0 reserved to mark padding entries
-- If `mtl_ind` is provided, material indices are reordered and padded in the same way; padding
-  entries get index 0
+- The mesh is split at the middle of its bounding box, along the longest side where possible, again and again, until
+  no sub-mesh has more than `target_size` faces. A sub-mesh that cannot be split with at least 10 % of its faces on
+  each side stays larger.
+- The intersection functions test the bounding box of a sub-mesh first and skip all its faces when a ray misses it.
+- Each sub-mesh can be padded to a multiple of `vec_size` faces for the AVX2 and CUDA kernels; the padding faces have
+  zero size, lie at the center of the sub-mesh and have material index 0.
 
 ## Usage:
 ```
@@ -167,18 +163,23 @@ mesh_out, sub_mesh_ind, mesh_ind, mtl_ind_out = \
 ```
 
 ## Inputs:
-- **`mesh`** — Triangle vertices, each row `[x1,y1,z1,x2,y2,z2,x3,y3,z3]`; `(n_mesh, 9)`
-- **`target_size`** — Target triangle count per sub-mesh; for best performance set near sqrt(n_mesh); default: 1024
-- **`vec_size`** — SIMD/GPU alignment size (e.g. 8 for AVX2, 32 for CUDA); each sub-mesh row count
-  is rounded up to a multiple of this value; default: 1
-- **`mtl_ind`** — 1-based material index per face (0 = no material; the `mtl_ind`/`csv_ind` output of
-  [[obj_file_read]]); `(n_mesh,)` or `None`; default: `None`
+- **`mesh`** — Triangle mesh; `(n_mesh, 9)`
+- **`target_size`** — Largest number of faces per sub-mesh; about `sqrt(n_mesh)` is usually fastest; default: 1024
+- **`vec_size`** — Faces per sub-mesh are padded to a multiple of this (e.g. 8 for AVX2, 32 for CUDA); default: 1, no
+  padding
+- **`mtl_ind`** — Material index of each face (e.g. the `csv_ind` output of [[obj_read]]); `(n_mesh,)`;
+  default: `None`
 
 ## Outputs:
-- **`mesh_out`** — Reordered and padded triangle vertices; `(n_mesh_out, 9)`
-- **`sub_mesh_ind`** — 0-based start indices of sub-meshes in `mesh_out`; int64; `(n_sub,)`
-- **`mesh_ind`** — 1-based row in the input mesh of each output triangle (0 = padding); int64; `(n_mesh_out,)`
-- **`mtl_ind_out`** — Reordered and padded material indices; int64; `(n_mesh_out,)`; empty if `mtl_ind` is not provided
+- **`mesh_out`** — Faces sorted by sub-mesh, with padding; `(n_mesh_out, 9)`
+- **`sub_mesh_ind`** — First row of each sub-mesh in `mesh_out`, 0-based; int64; `(n_sub,)`
+- **`mesh_ind`** — Row in `mesh` of each row of `mesh_out`, 1-based, 0 for padding; int64; `(n_mesh_out,)`
+- **`mtl_ind_out`** — Material index of each row of `mesh_out`; empty when `mtl_ind` is `None` or empty; int64;
+  `(n_mesh_out,)`
+
+## See also:
+- [[triangle_mesh_aabb]] (bounding boxes of the sub-meshes)
+- [[ray_triangle_intersect]], [[calc_diffraction_gain]] (take `mesh_out` and `sub_mesh_ind`)
 MD!*/
 
 py::tuple triangle_mesh_segmentation(const py::array_t<double> &mesh,

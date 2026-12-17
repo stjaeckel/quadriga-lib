@@ -38,10 +38,10 @@ void quadriga_lib_tools(py::module_ &m)
           py::arg("fn"),
           py::arg("data").none(false),
           py::kw_only(),
+          py::arg("flags") = py::none(),
           py::arg("colormap") = "jet",
           py::arg("min_val") = NAN,
           py::arg("max_val") = NAN,
-          py::arg("flags") = py::none(),
           qd_python_doc("tools.write_png"));
 
     m.def("fast_geo2cart", &fast_geo2cart,

@@ -40,7 +40,7 @@ TEST_CASE("Write PNG")
 static std::vector<int> png_colour_rows(const arma::mat &data, double mi = NAN, double ma = NAN, bool lg = false)
 {
     const std::string fn = "test_png_range.png";
-    quadriga_lib::write_png<double>(fn, data, "jet", mi, ma, qdt_flags({{"log", lg}}));
+    quadriga_lib::write_png<double>(fn, data, qdt_flags({{"log", lg}}), "jet", mi, ma);
     std::vector<unsigned char> img;
     unsigned w = 0, h = 0;
     unsigned err = lodepng::decode(img, w, h, fn);
@@ -97,19 +97,19 @@ TEST_CASE("Write PNG - Degenerate ranges / NaN / Inf")
 
     // Errors: inverted user range, empty matrix
     std::remove("test_png_err.png");
-    CHECK_THROWS_AS(quadriga_lib::write_png<double>("test_png_err.png", arma::mat(4, 4, arma::fill::randu), "jet", 2.0, 1.0),
+    CHECK_THROWS_AS(quadriga_lib::write_png<double>("test_png_err.png", arma::mat(4, 4, arma::fill::randu), {}, "jet", 2.0, 1.0),
                     std::invalid_argument);
     CHECK_THROWS_AS(quadriga_lib::write_png<double>("test_png_err.png", arma::mat()), std::invalid_argument);
     // Infinite limits throw (NaN selects the data minimum / maximum)
     for (double v : {inf, -inf})
     {
-        CHECK_THROWS_AS(quadriga_lib::write_png<double>("test_png_err.png", arma::mat(4, 4, arma::fill::randu), "jet", v, nan),
+        CHECK_THROWS_AS(quadriga_lib::write_png<double>("test_png_err.png", arma::mat(4, 4, arma::fill::randu), {}, "jet", v, nan),
                         std::invalid_argument);
-        CHECK_THROWS_AS(quadriga_lib::write_png<double>("test_png_err.png", arma::mat(4, 4, arma::fill::randu), "jet", nan, v),
+        CHECK_THROWS_AS(quadriga_lib::write_png<double>("test_png_err.png", arma::mat(4, 4, arma::fill::randu), {}, "jet", nan, v),
                         std::invalid_argument);
     }
     CHECK_THROWS_AS(quadriga_lib::write_png<double>("test_png_err.png", arma::mat(0, 5)), std::invalid_argument);
-    CHECK_THROWS_WITH(quadriga_lib::write_png<double>("test_png_err.png", arma::mat(4, 4, arma::fill::randu), "jet", nan, nan, "nosuchflag"),
+    CHECK_THROWS_WITH(quadriga_lib::write_png<double>("test_png_err.png", arma::mat(4, 4, arma::fill::randu), "nosuchflag", "jet", nan, nan),
                       "Input 'flags' has the unknown flag 'nosuchflag'; allowed: 'log'.");
     CHECK_THROWS_WITH(quadriga_lib::colormap("jet", "nosuchflag"), "Input 'flags' has the unknown flag 'nosuchflag'; allowed: 'high'.");
     CHECK_FALSE(std::filesystem::exists("test_png_err.png"));

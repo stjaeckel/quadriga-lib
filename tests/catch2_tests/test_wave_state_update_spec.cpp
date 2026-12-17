@@ -1501,9 +1501,9 @@ struct RsuAliasCase
     {
         mtl_ind.zeros(cube.n_rows);
         quadriga_lib::ray_triangle_intersect<double>(orig, dest, cube, &fbs, &sbs, &n_interact, &fbs_ind, &sbs_ind);
-        quadriga_lib::ray_mesh_interact<double>(1, 1.0e9, &orig, &dest, &cube, &mtl_ind, &air, &fbs_ind, &sbs_ind, nullptr, nullptr,
-                                        nullptr, nullptr, &fbsN, &sbsN, &gainN, &xprmatN, nullptr, nullptr, &fbs_angleN, nullptr,
-                                        nullptr, &normal_vecN, &out_typeN, &path_dirN);
+        quadriga_lib::ray_mesh_interact<double>(1, 1.0e9, &orig, &dest, &cube, &mtl_ind, &air, &fbs_ind, &sbs_ind, {}, nullptr,
+                                        nullptr, nullptr, nullptr, &fbsN, &sbsN, &gainN, &xprmatN, nullptr, nullptr, &fbs_angleN,
+                                        nullptr, nullptr, &normal_vecN, &out_typeN, &path_dirN);
     }
     void run(arma::Col<short> *prev_out, arma::Col<short> *cur_out, arma::vec *acc_geoN, std::vector<uint8_t> *rtype,
              arma::vec *gain, const arma::vec *fang)
@@ -1567,8 +1567,8 @@ TEST_CASE("ray_state_update - material indices are checked with the mask they ar
     arma::fmat fbsN, sbsN, nv, pm;
     arma::fvec g, ang;
     std::vector<uint8_t> ot;
-    quadriga_lib::ray_mesh_interact<float>(1, 1e9, &orig, &dest, &mesh, &mi, &mp, &fi, &si, nullptr, nullptr, nullptr,
-                                           nullptr, &fbsN, &sbsN, &g, &pm, nullptr, nullptr, &ang, nullptr, nullptr, &nv, &ot);
+    quadriga_lib::ray_mesh_interact<float>(1, 1e9, &orig, &dest, &mesh, &mi, &mp, &fi, &si, {}, nullptr, nullptr,
+                                           nullptr, nullptr, &fbsN, &sbsN, &g, &pm, nullptr, nullptr, &ang, nullptr, nullptr, &nv, &ot);
 
     auto run = [&](short w_fbs, short w_sbs)
     {

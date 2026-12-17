@@ -43,6 +43,7 @@ arma::uword ray_init(
     arma::uword n_freq,
     const arma::fmat &orig_pos,
     float max_path_length,
+    const flag_list &flags = {},
     arma::fmat *orig = nullptr,
     arma::fmat *dest = nullptr,
     arma::fmat *trivec = nullptr,
@@ -53,11 +54,10 @@ arma::uword ray_init(
     arma::fcube *path_dir_prev = nullptr,
     arma::fmat *acc_dist = nullptr,
     std::vector<quadriga_lib::path> *paths = nullptr,
-    const arma::fmat &mesh = arma::fmat(),
-    const arma::u32_vec &sub_mesh_ind = arma::u32_vec(),
-    const arma::fmat &aabb = arma::fmat(),
-    const arma::fmat &rx_points = arma::fmat(),
-    const flag_list &flags = {});
+    const arma::fmat &mesh = {},
+    const arma::u32_vec &sub_mesh_ind = {},
+    const arma::fmat &aabb = {},
+    const arma::fmat &rx_points = {});
 ```
 
 ## Inputs:
@@ -66,7 +66,10 @@ arma::uword ray_init(
   is requested (the [[path]] layout)
 - **`orig_pos`** — Point-source (transmitter) position in GCS [m]; `[3, 1]` or `[1, 3]`
 - **`max_path_length`** — Maximum ray length [m]; sets `dest` and bounds the launch-sphere probe (floored at 0.01 m)
-- **`mesh`** *(optional)* — Triangle mesh faces; see [[obj_file_read]]; `[n_mesh, 9]`. Used only to auto-size
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
+  - `"scalar"`: path storage layout passed to `paths` is SCALAR (acoustic, one pressure coefficient per frequency);
+    without it, EM (2×2 Jones matrix per frequency)
+- **`mesh`** *(optional)* — Triangle mesh faces; see [[obj_read]]; `[n_mesh, 9]`. Used only to auto-size
   the launch sphere `r0`. Empty → the mesh does not bound `r0`.
 - **`sub_mesh_ind`** *(optional)* — Sub-mesh partition offsets for the accelerated intersect; 0-based,
   strictly increasing, first entry 0; passed to [[ray_triangle_intersect]]; `[n_sub]`. Empty → no partitioning
@@ -76,9 +79,6 @@ arma::uword ray_init(
   caller already holds for the tracing loop.
 - **`rx_points`** *(optional)* — Receive points in 3D space; `[n_point, 3]`. Used only to bound the launch
   sphere `r0`, so that no receiver starts inside it. Empty → receivers are not considered.
-- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
-  - `"scalar"`: path storage layout passed to `paths` is SCALAR (acoustic, one pressure coefficient per frequency);
-    without it, EM (2×2 Jones matrix per frequency)
 
 ## Outputs:
 - **`orig`** *(optional)* — Ray origins on the launch sphere, `O + r0·d̂`; `[n_ray, 3]`
@@ -114,6 +114,7 @@ arma::uword quadriga_lib::ray_init(arma::uword n_ray_target,
                                    arma::uword n_freq,
                                    const arma::fmat &orig_pos,
                                    float max_path_length,
+                                   const flag_list &flags,
                                    arma::fmat *orig,
                                    arma::fmat *dest,
                                    arma::fmat *trivec,
@@ -127,8 +128,7 @@ arma::uword quadriga_lib::ray_init(arma::uword n_ray_target,
                                    const arma::fmat &mesh,
                                    const arma::u32_vec &sub_mesh_ind,
                                    const arma::fmat &aabb,
-                                   const arma::fmat &rx_points,
-                                   const flag_list &flags)
+                                   const arma::fmat &rx_points)
 {
     flags.check({"scalar"});
     const bool scalar_mode = flags.has("scalar");
@@ -180,7 +180,8 @@ arma::uword quadriga_lib::ray_init(arma::uword n_ray_target,
             // Make a small icosphere
             arma::fmat orig_tmp, intersect_tmp;
             arma::fvec length_tmp;
-            arma::uword n_rays_test = quadriga_lib::icosphere<float>(12, 0.01f, orig_tmp, &length_tmp);
+            quadriga_lib::icosphere<float>(12, 0.01f, {}, &orig_tmp, &length_tmp);
+            const arma::uword n_rays_test = orig_tmp.n_rows;
 
             // Test origin and destinations
             arma::fmat dest_tmp(n_rays_test, 3, arma::fill::none);
@@ -250,7 +251,7 @@ arma::uword quadriga_lib::ray_init(arma::uword n_ray_target,
     // Generate rays
     arma::fmat orig_local;
     arma::fvec orig_length_local;
-    quadriga_lib::icosphere<float>(n_div, r0, orig_local, &orig_length_local, trivec, tridir, "xyz");
+    quadriga_lib::icosphere<float>(n_div, r0, "xyz", &orig_local, &orig_length_local, trivec, tridir);
     const float *p_orig_local = orig_local.memptr(), *p_length_local = orig_length_local.memptr();
 
     bool has_orig = orig != nullptr;

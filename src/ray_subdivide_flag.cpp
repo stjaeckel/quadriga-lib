@@ -32,7 +32,7 @@ Compute the per-ray subdivision decision from the beam-tube footprint at the fir
 
 ## Declaration:
 ```
-void quadriga_lib::ray_subdivide_flag(
+std::vector<bool> quadriga_lib::ray_subdivide_flag(
     const arma::fmat &mesh,
     const arma::fmat &orig,
     const arma::fmat &dest,
@@ -41,7 +41,6 @@ void quadriga_lib::ray_subdivide_flag(
     const arma::fmat &tridir,
     const std::vector<quadriga_lib::path> &paths,
     const arma::Col<short> &mtl_ind_current,
-    std::vector<bool> &subdiv_flag,
     uint8_t max_interactions = 20,
     uint8_t max_subdivisions = 2,
     float subdivision_tolerance = 3.0f);
@@ -65,8 +64,8 @@ void quadriga_lib::ray_subdivide_flag(
 - **`subdivision_tolerance`** *(optional)* — Maximum beam-tube edge length before a ray is split, in
   meters; must be greater than 0
 
-## Output:
-- **`subdiv_flag`** — `true` where the ray must be split; `n_ray` entries. Rays that miss the mesh
+## Returns:
+- `true` where the ray must be split; `n_ray` entries. Rays that miss the mesh
   (`fbs_ind = 0`) are always `false`. A beam whose tube only partially covers the face — a vertex ray
   running parallel to it, pointing away from it, or intersecting absurdly far away — is treated as
   having an infinite edge and is always flagged
@@ -78,18 +77,17 @@ void quadriga_lib::ray_subdivide_flag(
 - [[ray_mesh_interact]] (reports the same edge length as `edge_lengthN`)
 MD!*/
 
-void quadriga_lib::ray_subdivide_flag(const arma::fmat &mesh,
-                                      const arma::fmat &orig,
-                                      const arma::fmat &dest,
-                                      const arma::u32_vec &fbs_ind,
-                                      const arma::fmat &trivec,
-                                      const arma::fmat &tridir,
-                                      const std::vector<quadriga_lib::path> &paths,
-                                      const arma::Col<short> &mtl_ind_current,
-                                      std::vector<bool> &subdiv_flag,
-                                      uint8_t max_interactions,
-                                      uint8_t max_subdivisions,
-                                      float subdivision_tolerance)
+std::vector<bool> quadriga_lib::ray_subdivide_flag(const arma::fmat &mesh,
+                                                   const arma::fmat &orig,
+                                                   const arma::fmat &dest,
+                                                   const arma::u32_vec &fbs_ind,
+                                                   const arma::fmat &trivec,
+                                                   const arma::fmat &tridir,
+                                                   const std::vector<quadriga_lib::path> &paths,
+                                                   const arma::Col<short> &mtl_ind_current,
+                                                   uint8_t max_interactions,
+                                                   uint8_t max_subdivisions,
+                                                   float subdivision_tolerance)
 {
     const arma::uword n_mesh = qd_check_mesh(mesh);
 
@@ -120,10 +118,7 @@ void quadriga_lib::ray_subdivide_flag(const arma::fmat &mesh,
 
     // Nothing can be split, skip the geometry entirely
     if (max_subdivisions == 0 || max_interactions == 0)
-    {
-        subdiv_flag.assign(n_ray, false);
-        return;
-    }
+        return std::vector<bool>(n_ray, false);
 
     // Read pointers, all matrices are [n_ray, k] in column-major order
     const float *p_mesh = mesh.memptr();
@@ -246,7 +241,8 @@ void quadriga_lib::ray_subdivide_flag(const arma::fmat &mesh,
         throw std::invalid_argument("Some values in 'fbs_ind' exceed number of mesh elements.");
 
     // Pack down for the caller, bit-packed writes cannot be parallelized
-    subdiv_flag.resize(n_ray);
+    std::vector<bool> subdiv_flag(n_ray);
     for (arma::uword i_ray = 0; i_ray < n_ray; ++i_ray)
         subdiv_flag[i_ray] = (p_tmp[i_ray] != 0u);
+    return subdiv_flag;
 }

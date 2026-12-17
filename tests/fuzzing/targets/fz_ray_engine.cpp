@@ -93,9 +93,9 @@ static void run(fz::input &in)
                 v = (unsigned)in.index(n_mesh);
         }
         fz::clean([&] { quadriga_lib::calc_diffraction_gain<T>(orig, dest, mesh, mtl_ind, mtl_prop, freq, lod,
-                                                                (mask & 1) ? &gain : nullptr, (mask & 2) ? &polmat : nullptr,
-                                                                (mask & 4) ? &crd : nullptr, 0, smi, 1, 0,
-                                                                qdt_flags({{"scalar", scalar_mode}, {"fspl", fspl}, {"phase", phase}}), thin); });
+                                                                qdt_flags({{"scalar", scalar_mode}, {"fspl", fspl}, {"phase", phase}}), (mask & 1) ? &gain : nullptr,
+                                                                (mask & 2) ? &polmat : nullptr, (mask & 4) ? &crd : nullptr, thin, smi, 1,
+                                                                0); });
     }
 
     // Ray-mesh interaction
@@ -122,10 +122,10 @@ static void run(fz::input &in)
         arma::u32_vec rayN;
         auto o = [&](int bit, auto *p) { return (mask & (1 << bit)) ? p : nullptr; };
         fz::clean([&] { quadriga_lib::ray_mesh_interact<T>(type, freq, &orig, &dest, &mesh, &mtl_ind, &mtl_prop, &fbs_ind, &sbs_ind,
-                                                            use_beam ? &trivec : nullptr, use_beam ? &tridir : nullptr,
-                                                            o(0, &origN), o(1, &destN), o(2, &fbsN), o(3, &sbsN), o(4, &gainN), o(5, &polmatN),
-                                                            o(6, &trivecN), o(7, &tridirN), o(8, &angleN), o(9, &thickN), o(10, &edgeN),
-                                                            o(11, &normalN), o(12, &typeN), o(13, &pathN), qdt_flags({{"compact", compact}}), o(14, &rayN)); });
+                                                            qdt_flags({{"compact", compact}}), use_beam ? &trivec : nullptr,
+                                                            use_beam ? &tridir : nullptr, o(0, &origN), o(1, &destN), o(2, &fbsN), o(3, &sbsN), o(4, &gainN),
+                                                            o(5, &polmatN), o(6, &trivecN), o(7, &tridirN), o(8, &angleN), o(9, &thickN),
+                                                            o(10, &edgeN), o(11, &normalN), o(12, &typeN), o(13, &pathN), o(14, &rayN)); });
     }
 }
 

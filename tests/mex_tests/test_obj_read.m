@@ -2,9 +2,9 @@
 % Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 % Part of quadriga-lib — see LICENSE for terms.
 
-function test_obj_file_read
-% MEX interface test for quadriga_lib.obj_file_read.
-% Physics validation lives in the Catch2 suite (test_obj_file_read.cpp).
+function test_obj_read
+% MEX interface test for quadriga_lib.obj_read.
+% Physics validation lives in the Catch2 suite (test_obj_read.cpp).
 fn = 'cube.obj';
 if exist( fn,'file' )
     delete(fn);
@@ -41,11 +41,11 @@ face_ind_correct  = [ 5 3 1;  3 8 4; 7 6 8;  2 8 6;    1 4 2;  5 2 6;  5 7 3;  3
 mesh_correct = [ vert_list_correct( face_ind_correct(:,1),: ), vert_list_correct( face_ind_correct(:,2),: ), vert_list_correct( face_ind_correct(:,3),: ) ];
 
 % No output should be fine
-quadriga_lib.obj_file_read(fn);
+quadriga_lib.obj_read(fn);
 
 % Read all 11 outputs
 [ mesh, vert_list, face_ind, obj_ind, obj_names, mtl_ind, mtl_names, bsdf, ...
-    csv_ind, csv_names, csv_prop ] = quadriga_lib.obj_file_read(fn);
+    csv_ind, csv_names, csv_prop ] = quadriga_lib.obj_read(fn);
 
 assertEqual( size(mesh), [12,9] );
 assertEqual( size(vert_list), [8,3] );
@@ -112,7 +112,7 @@ fclose(f);
 
 % Read all
 [ mesh, vert_list, face_ind, obj_ind, obj_names, mtl_ind, mtl_names, bsdf, ...
-    csv_ind, csv_names, csv_prop ] = quadriga_lib.obj_file_read(fn);
+    csv_ind, csv_names, csv_prop ] = quadriga_lib.obj_read(fn);
 
 assertEqual( size(obj_names), [2,1] );
 
@@ -153,7 +153,7 @@ fprintf(f,'%s\n','f 2 4 3');
 fclose(f);
 
 [ mesh, vert_list, face_ind, obj_ind, obj_names, mtl_ind, mtl_names, bsdf, ...
-    csv_ind, csv_names, csv_prop ] = quadriga_lib.obj_file_read(fn, csv_fn);
+    csv_ind, csv_names, csv_prop ] = quadriga_lib.obj_read(fn, csv_fn);
 
 % Face 1 -> custom_material_1, face 2 -> custom_material_2
 assertElementsAlmostEqual( prop_at(csv_prop, 'a',   csv_ind(1)), 2.5,   'absolute', 1e-14 );
@@ -191,7 +191,7 @@ fprintf(f,'%s\n','usemtl wifi_wall');
 fprintf(f,'%s\n','f 1 2 3');
 fclose(f);
 
-[ ~, ~, ~, ~, ~, ~, ~, ~, csv_ind, ~, csv_prop ] = quadriga_lib.obj_file_read(fn, csv_fn);
+[ ~, ~, ~, ~, ~, ~, ~, ~, csv_ind, ~, csv_prop ] = quadriga_lib.obj_read(fn, csv_fn);
 
 assertElementsAlmostEqual( prop_at(csv_prop, 'a',    csv_ind(1)), 5.0,  'absolute', 1e-14 );
 assertElementsAlmostEqual( prop_at(csv_prop, 'c',    csv_ind(1)), 0.02, 'absolute', 1e-14 );
@@ -211,7 +211,7 @@ fprintf(f,'%s\n','usemtl not_a_real_material');
 fprintf(f,'%s\n','f 1 2 3');
 fclose(f);
 
-[ ~, ~, ~, ~, ~, ~, mtl_names, ~, csv_ind ] = quadriga_lib.obj_file_read(fn, '', {});
+[ ~, ~, ~, ~, ~, ~, mtl_names, ~, csv_ind ] = quadriga_lib.obj_read(fn, '', {});
 assertEqual( mtl_names{1,1}, 'not_a_real_material' );  % raw name kept on .mtl side
 assertTrue( all( csv_ind == 0 ) );                     % unmatched, non-strict -> no material
 
@@ -229,21 +229,21 @@ fprintf(f,'%s\n','f 1 2 3');
 fclose(f);
 
 % No file name
-assert_throws( @() quadriga_lib.obj_file_read(), 'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.obj_read(), 'Wrong number of input arguments.' );
 
 % An empty file name reads only the material table
-[ mesh_e, ~, ~, ~, ~, ~, ~, ~, ~, csv_names_e ] = quadriga_lib.obj_file_read('');
+[ mesh_e, ~, ~, ~, ~, ~, ~, ~, ~, csv_names_e ] = quadriga_lib.obj_read('');
 assertTrue( isempty(mesh_e) );
 assertTrue( numel(csv_names_e) > 0 );
 
 % Too many inputs
-assert_throws( @() quadriga_lib.obj_file_read(fn,'bla','strictmtl',99), 'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.obj_read(fn,'bla','strictmtl',99), 'Wrong number of input arguments.' );
 
 % Too many outputs (12 requested, max 11)
 assert_throws( @() out12(fn), 'Wrong number of output arguments.' );
 
 % Wrong file name
-assert_throws( @() quadriga_lib.obj_file_read('bla.obj'), 'File ''bla.obj'' does not exist.' );
+assert_throws( @() quadriga_lib.obj_read('bla.obj'), 'File ''bla.obj'' does not exist.' );
 
 % A vertex line with two numbers
 f = fopen( fn,'w' );
@@ -252,7 +252,7 @@ fprintf(f,'%s\n','v 0 1');
 fprintf(f,'%s\n','v 0 0 1');
 fprintf(f,'%s\n','f 1 2 3');
 fclose(f);
-assert_throws( @() quadriga_lib.obj_file_read(fn), 'line 2' );
+assert_throws( @() quadriga_lib.obj_read(fn), 'line 2' );
 
 % A file with vertices but no faces: vert_list holds all vertex positions
 f = fopen( fn,'w' );
@@ -260,7 +260,7 @@ fprintf(f,'%s\n','o points');
 fprintf(f,'%s\n','v 1 2 3');
 fprintf(f,'%s\n','v 4 5 6.5');
 fclose(f);
-[ mesh_v, vert_list_v, face_ind_v, ~, obj_names_v ] = quadriga_lib.obj_file_read(fn);
+[ mesh_v, vert_list_v, face_ind_v, ~, obj_names_v ] = quadriga_lib.obj_read(fn);
 assertEqual( vert_list_v, [1 2 3; 4 5 6.5] );
 assertEqual( size(mesh_v), [0 9] );
 assertEqual( size(face_ind_v), [0 3] );
@@ -297,12 +297,12 @@ catch ME
 end
 end
 
-% Request one output more than obj_file_read allows (11)
+% Request one output more than obj_read allows (11)
 function out12(varargin)
-[~, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~] = quadriga_lib.obj_file_read( varargin{:} ); %#ok<ASGLU>
+[~, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~] = quadriga_lib.obj_read( varargin{:} ); %#ok<ASGLU>
 end
 
 % Request the first 9 outputs (up to csv_ind)
 function out9(varargin)
-[~, ~, ~, ~, ~, ~, ~, ~, ~] = quadriga_lib.obj_file_read( varargin{:} ); %#ok<ASGLU>
+[~, ~, ~, ~, ~, ~, ~, ~, ~] = quadriga_lib.obj_read( varargin{:} ); %#ok<ASGLU>
 end

@@ -21,15 +21,11 @@ SECTION!*/
 
 /*!MD
 # ray_point_intersect
-Calculate intersections of ray beams with points in 3D space
+Find the points that lie inside ray tubes
 
-- Models rays as volumetric beams defined by a triangular wavefront that diverges from the origin, enabling energy spread simulation.
-- Reports, for each point, the list of 0-based ray indices whose beam intersects that point.
-- The primary output is a flat CSR pair (`hit_ind`, `hit_offset`); the ray indices of point `i` are `hit_ind[hit_offset[i] .. hit_offset[i+1]-1]`.
-- All outputs are optional and are only computed when a non-NULL pointer is passed.
-- All internal computations use single precision; with `double` input, coordinates are taken relative to the
-  median of the points before rounding, so the precision depends on the size of the scene, not on its distance from
-  the coordinate origin (e.g. UTM coordinates)
+- Each ray tube starts at its origin with the triangle `trivec` and widens along the three corner rays `tridir`. For
+  each point, the function returns the tubes that contain it, e.g. to find which receivers a ray tube reaches.
+- With sub-clouds, a tube skips all points of a sub-cloud whose bounding box it misses.
 
 ## Declaration:
 ```
@@ -42,36 +38,37 @@ void quadriga_lib::ray_point_intersect(
     arma::u32_vec *hit_offset = nullptr,
     arma::u32_vec *hit_count = nullptr,
     std::vector<arma::u32_vec> *hits_per_point = nullptr,
-    const arma::u32_vec &sub_cloud_ind = arma::u32_vec(),
+    const arma::u32_vec &sub_cloud_ind = {},
     int use_kernel = 0,
     int gpu_id = 0);
 ```
 
 ## Inputs:
-- **`points`** — 3D point cloud coordinates; `[n_points, 3]`
-- **`orig`** — Ray origin positions in global Cartesian coordinates; `[n_ray, 3]`
-- **`trivec`** — Vectors from ray origin center to triangular wavefront vertices, order `[v1x, v1y, v1z, v2x, v2y, v2z, v3x, v3y, v3z]`; `[n_ray, 9]`
-- **`tridir`** — Direction vectors of the three vertex-rays in Cartesian coordinates (need not be normalized), order `[d1x, d1y, d1z, d2x, d2y, d2z, d3x, d3y, d3z]`; `[n_ray, 9]`
-- **`sub_cloud_ind`** *(optional)* — Segment boundary indices for the point cloud (see [[point_cloud_segmentation]]); sub-clouds
-  need not be aligned to the SIMD vector size (padding with `vec_size` is optional and only improves speed); `[n_sub]`
-- **`use_kernel`** *(optional)* — Compute kernel selector; throws if unavailable and for other values:
-  - 0 = auto: CUDA for large problems (`n_points >= 1e4` and `n_points * n_ray >= 1e8`) when CUDA is available and
-    can take the sub-clouds, else AVX2, else GENERIC
-  - 1 = GENERIC, 2 = AVX2, 3 = CUDA (at most 65535 sub-clouds)
-- **`gpu_id`** *(optional)* — CUDA device ID; ignored when not using CUDA
+- **`points`** — Points in [m]; `[n_points, 3]`
+- **`orig`** — Ray origins in [m]; `[n_ray, 3]`
+- **`trivec`** — Corners of the wavefront relative to the origin, {x1, y1, z1, ..., z3} in [m]; `[n_ray, 9]`
+- **`tridir`** — Directions of the three corner rays, Cartesian, need not be normalized; `[n_ray, 9]`
+- **`sub_cloud_ind`** *(optional)* — First row of each sub-cloud, 0-based (from [[point_cloud_segmentation]]);
+  `[n_sub]`
+- **`use_kernel`** *(optional)* — Kernel (section intro); 0 selects CUDA for large problems (`n_points` ≥ 1e4 and
+  `n_points·n_ray` ≥ 1e8) if available, else AVX2, else the generic code; CUDA takes at most 65535 sub-clouds
+- **`gpu_id`** *(optional)* — CUDA device
 
 ## Outputs:
-- **`hit_ind`** *(optional)* — Flat list of 0-based ray indices, grouped by point; written by the compute kernel without an intermediate copy; `[n_hit]`
-- **`hit_offset`** *(optional)* — Start of each point's block within `hit_ind`, last element is `n_hit`; `[n_points + 1]`
-- **`hit_count`** *(optional)* — Number of rays intersecting each point, equals `hit_offset[i+1] - hit_offset[i]`; `[n_points]`
-- **`hits_per_point`** *(optional)* — Per-point list of 0-based ray indices; allocates one `arma::u32_vec` per non-empty point, so only request it when the split form is actually needed; `[n_points]`
+- **`hit_ind`** *(optional)* — Rays that contain each point, 0-based, point after point; `[n_hit]`
+- **`hit_offset`** *(optional)* — Start of each point's rays in `hit_ind`; the rays of point `i` are
+  `hit_ind[hit_offset[i]]` to `hit_ind[hit_offset[i+1] - 1]`; `[n_points + 1]`
+- **`hit_count`** *(optional)* — Number of rays that contain each point; `[n_points]`
+- **`hits_per_point`** *(optional)* — The rays of each point as one vector per point; slower for many points, prefer
+  `hit_ind`; `[n_points]`
+
+## Notes:
+- **Precision**: the computation is in single precision. With `double` input, coordinates are taken relative to the
+  median of the points first, so the accuracy depends on the size of the scene, not on its distance from the
+  coordinate origin.
 
 ## See also:
-- [[icosphere]] (generate ray beams)
-- [[point_cloud_segmentation]] (generate sub-cloud index)
-- [[subdivide_rays]] (subdivide beams into sub-beams)
-- [[ray_triangle_intersect]] (ray–triangle intersection)
-- [[ray_mesh_interact]] (beam–mesh interaction)
+- [[icosphere]], [[subdivide_rays]] (make ray tubes)
 MD!*/
 
 template <typename dtype>

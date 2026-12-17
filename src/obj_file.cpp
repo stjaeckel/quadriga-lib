@@ -691,39 +691,81 @@ static void qd_separate_loose_parts(const arma::umat &face_ind, // Face indices,
 Site-specific simulation tools
 SECTION!*/
 
-/*!MD
-# obj_file_read
-Read a Wavefront `.obj` file and extract geometry, visual materials, and EM/acoustic materials
+/*!SECTION_DESC
+These functions handle the geometry of a site and the propagation effects that depend on it. They read and write 3D
+models with their materials, build and check triangle meshes, sort meshes and point clouds for fast spatial searches,
+intersect rays with meshes and points, and compute the reflection and transmission at surfaces and the diffraction gain
+of a link. They are the building blocks of site-specific simulations, such as ray tracing in a city model or a room.
 
-- Parses a triangulated `.obj`; quads and n-gons are rejected. Face references may be `v`, `v/vt`, `v//vn` or
-  `v/vt/vn`; a negative (relative) index counts back from the last vertex defined before the face line (`-1` = that
-  vertex). Index 0, or an index beyond the vertices defined before the face, throws `std::runtime_error`. The file is
-  parsed and validated for any combination of requested outputs, also when no output is requested.
-- A vertex line `v x y z` needs three numbers (further values, such as `w`, are ignored); otherwise
-  `std::runtime_error` with the line number.
-- Lines may end in LF or CRLF (`.obj`, `.mtl` and material CSV).
-- In the material CSV, a cell may be quoted with `"` (`""` is a quote inside), lines starting with `#` and blank lines are skipped, and a number is one decimal number (no hexadecimal).
-- Two independent material systems are returned:
-  - Visual side, from the companion `.mtl`: `mtl_ind`, `mtl_names` (raw `usemtl` names), and `bsdf`.
-  - EM/acoustic side, from a material table (`fn_csv`, or a built-in ITU-R P.2040 default): `csv_ind`,`csv_names`, `csv_prop`.
-- A face's `usemtl` name is matched to the table by exact name, then by the base name (everything
-  before the first dot, so Blender sub-materials like `concrete.gray` map to `concrete`). Unmatched names
-  throw with the flag `"strictmtl"`; otherwise they map to index 0 (no material). The two index spaces are
-  decoupled, so several visual materials (e.g. `wall.001`, `wall.002`) may resolve to a single EM material.
-- `usemtl (null)` (written by [[obj_file_write]]) marks the following faces as having no material: index 0 in `mtl_ind`
-  and `csv_ind` (also with `"strictmtl"`); `(null)` is not listed in `mtl_names` or `bsdf`.
-- Geometry indices (`face_ind`, `obj_ind`) are 0-based. Material indices (`mtl_ind`, `csv_ind`) are
-  1-based, with 0 reserved for the outside / no-material state (faces with no assigned material;
-  for `csv_ind` without `"strictmtl"`, also materials absent from the table).
-- With an empty `fn`, geometry and `.mtl` outputs are empty and only the table (`csv_names`, `csv_prop`) 
-  is populated — useful for inspecting a CSV or the default library. If `fn_csv` is also empty, the built-in default table is returned.
-- The material model and its columns: <a target="_blank" rel="noopener noreferrer" href="quadriga_lib_material_model.md">The quadriga-lib Material Model and Ray-Surface Physics</a>; the CSV format
-  of the material table: <a href="http://quadriga-lib.org/formats.html">Data Formats</a>
-  
+**Functions by task**:
+
+- **Files**: [[obj_read]] reads a Wavefront OBJ model with its materials, [[obj_write]] writes one,
+  [[mitsuba_xml_write]] exports a scene for Mitsuba 3 and Sionna RT, [[write_png]] saves a map of values as an
+  image with the colors of [[colormap]].
+- **Meshes**: [[cube]], [[plane]] and [[icosphere]] build simple bodies, [[subdivide_triangles]] refines a mesh,
+  [[path_to_tube]] turns a path into a tube for display, [[mesh_check]] finds modeling errors, and [[point_inside_mesh]]
+  tests whether points lie inside objects.
+- **Spatial index**: [[triangle_mesh_segmentation]] and [[point_cloud_segmentation]] sort a mesh or a point cloud into
+  spatial clusters, and [[triangle_mesh_aabb]] and [[point_cloud_aabb]] give their bounding boxes. The intersection
+  functions use both to skip distant geometry.
+- **Rays**: [[ray_triangle_intersect]] finds where rays hit a mesh, [[ray_point_intersect]] finds the points inside ray
+  tubes, and [[subdivide_rays]] splits ray tubes into four.
+- **Propagation**: [[calc_diffraction_gain]] gives the diffraction gain of links in a mesh. [[ray_mesh_interact]] gives
+  the reflection and transmission at the faces that rays hit, and [[ray_state_update]] corrects them for the medium a
+  ray travels in.
+- **Path data**: [[path]] holds one traced path; [[coord2path]] and [[combine_irs_coord]] turn interaction coordinates
+  into path geometry.
+
+**Terms**:
+
+| Term | Meaning |
+| --- | --- |
+| Mesh | A surface made of triangles (faces), one row per face with the corners {x1, y1, z1, x2, y2, z2, x3, y3, z3} in [m]. The corners run counterclockwise when seen from the front side. |
+| Object | A group of faces that forms one body, such as a wall or a building (`obj_ind`). |
+| Material table | The properties of each material, one entry per property name (`mtl_prop`, the `csv_prop` output of [[obj_read]]). The [material model](http://quadriga-lib.org/quadriga_lib_material_model.md) defines the properties and formulas, the [materials format](formats.html#materials) the CSV file. |
+| Sheet | A face of a material with a thickness `thk` > 0. It stands for a thin layer, such as a window pane, that is not modeled as a body. |
+| Sub-mesh, sub-cloud | A spatial cluster of faces or points after segmentation; `sub_mesh_ind` and `sub_cloud_ind` hold the first row of each. |
+| AABB | Axis-aligned bounding box, one row {x_min, x_max, y_min, y_max, z_min, z_max} per sub-mesh or sub-cloud. |
+| Ray | A straight segment from an origin `orig` to a destination `dest`. |
+| Ray tube | A ray with a triangular cross-section that widens with distance: `trivec` holds the corners of the wavefront relative to the origin, `tridir` the directions of the three corner rays. |
+| FBS, SBS | The first and second point where a ray hits the mesh. |
+| EM mode, scalar mode | EM mode follows polarized waves with a 2×2 Jones matrix per path. Scalar mode (flag `"scalar"`) follows one complex coefficient, such as the sound pressure in acoustics. |
+
+**Conventions**:
+
+- Positions, points, faces and rays: one row per item, in [m] in the global Cartesian coordinate system. Path data
+  (`interact_coord`, `path_coord`) has one column per point, as in the [[channel]] class.
+- Link ends are `tx_pos` and `rx_pos`, ray segments `orig` and `dest`. For the reverse link, swap `tx_pos` and
+  `rx_pos`.
+- Indices: faces, vertices, objects, sub-meshes and sub-clouds are 0-based. Material indices are 1-based, with 0 for
+  no material (air). The hit indices `fbs_ind` and `sbs_ind` are 1-based, with 0 for no hit, and so are the row maps
+  `forward_ind` and `mesh_ind` of the segmentation functions, with 0 for padding.
+- Polarization transfer matrix `polmat`: in EM mode 8 rows per path, interleaved complex and column-major,
+  `[ReVV ImVV ReHV ImHV ReVH ImVH ReHH ImHH]`. The first letter is the receive polarization, the second the transmit
+  polarization, as in the `polmat` of [[get_channels_spherical]]. In scalar mode 2 rows `[Re Im]`.
+- Kernels: `use_kernel` 0 selects one automatically, 1 the generic C++ code, 2 AVX2 and 3 CUDA; a kernel that is not
+  available throws.
+SECTION_DESC!*/
+
+/*!MD
+# obj_read
+Read a Wavefront OBJ file with its geometry and materials
+
+- The file holds triangles only, as Blender exports them with "Triangulated Mesh". The function returns the faces as
+  a mesh and as a vertex list with indices, the object of each face, and two kinds of materials:
+  - visual materials from the MTL file next to the OBJ file (`mtl_ind`, `mtl_names`, `bsdf`), used for display;
+  - propagation materials from a material table (`csv_ind`, `csv_names`, `csv_prop`), read from a CSV file or taken
+    from the built-in table of ITU-R P.2040 materials.
+- A face gets the table entry whose name equals its `usemtl` name, or the part of that name before the first dot, so
+  that Blender copies such as `concrete.001` map to `concrete`. Several visual materials can share one table entry.
+- With an empty `fn`, only the material table is read, e.g. to inspect a CSV file or the built-in table.
+
 ## Declaration:
 ```
-arma::uword quadriga_lib::obj_file_read(
+arma::uword quadriga_lib::obj_read(
     const std::string &fn,
+    const std::string &fn_csv = "",
+    const flag_list &flags = {},
     arma::Mat<dtype> *mesh = nullptr,
     arma::Mat<dtype> *vert_list = nullptr,
     arma::umat *face_ind = nullptr,
@@ -732,53 +774,58 @@ arma::uword quadriga_lib::obj_file_read(
     arma::uvec *mtl_ind = nullptr,
     std::vector<std::string> *mtl_names = nullptr,
     arma::Mat<dtype> *bsdf = nullptr,
-    const std::string &fn_csv = "",
     arma::uvec *csv_ind = nullptr,
     std::vector<std::string> *csv_names = nullptr,
-    std::unordered_map<std::string, std::vector<dtype>> *csv_prop = nullptr,
-    const flag_list &flags = {});
+    std::unordered_map<std::string, std::vector<dtype>> *csv_prop = nullptr);
 ```
 
 ## Inputs:
-- **`fn`** — Path to the `.obj` file; empty loads only the material table
-- **`fn_csv`** *(optional)* — Path to an EM/acoustic material CSV; must contain a `name` column. Unmatched faces map
-  to index 0 (no material) unless the flag `"strictmtl"` is set. Empty uses the built-in ITU-R P.2040 default table.
+- **`fn`** — Path of the OBJ file; empty: only the material table is read
+- **`fn_csv`** *(optional)* — Path of the material table (format: [materials](formats.html#materials)); empty: the
+  built-in table
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
-  - `"strictmtl"`: throw when a `usemtl` material is absent from the table; without it, such faces map to index 0
-    (no material)
+  - `"strictmtl"`: a `usemtl` name without table entry throws; without it, the face gets material 0
 
 ## Outputs:
-- **`mesh`** *(optional)* — Triangle vertex coordinates `{x1,y1,z1,x2,y2,z2,x3,y3,z3}` per row; `[n_mesh, 9]`
-- **`vert_list`** *(optional)* — All vertex positions in the file; `[n_vert, 3]`
-- **`face_ind`** *(optional)* — 0-based vertex indices into `vert_list` per triangle; `[n_mesh, 3]`
-- **`obj_ind`** *(optional)* — 0-based object index per triangle; `[n_mesh]`
-- **`obj_names`** *(optional)* — Object names of the `o` lines in file order (`object` for faces before the first one),
-  also of objects without faces; indexed by `obj_ind`
-- **`mtl_ind`** *(optional)* — 1-based visual-material index per triangle (0 = no material); `[n_mesh]`
-- **`mtl_names`** *(optional)* — Visual material names (raw `usemtl`); length `n_mtl`
-- **`bsdf`** *(optional)* — Principled BSDF values from the `.mtl`; `[n_mtl, 17]`
-- **`csv_ind`** *(optional)* — 1-based EM/acoustic-material index per triangle (0 = no material); `[n_mesh]`
-- **`csv_names`** *(optional)* — Material names from the table; length `n_csv` (the full table)
-- **`csv_prop`** *(optional)* — Material properties keyed by CSV column name (excluding `name`); each value has
-  length `n_csv`. Columns absent from the table are defaulted by consumers; empty cells parse as 0.
+- **`mesh`** *(optional)* — Triangle mesh; `[n_mesh, 9]`
+- **`vert_list`** *(optional)* — All vertices of the file in [m]; `[n_vert, 3]`
+- **`face_ind`** *(optional)* — Corners of each face as 0-based rows of `vert_list`; `[n_mesh, 3]`
+- **`obj_ind`** *(optional)* — Object of each face, 0-based; `[n_mesh]`
+- **`obj_names`** *(optional)* — Names of the objects (`o` lines) in file order, also of objects without faces;
+  `object` for faces before the first `o` line
+- **`mtl_ind`** *(optional)* — Visual material of each face, 1-based, 0 = none; `[n_mesh]`
+- **`mtl_names`** *(optional)* — Names of the visual materials; `[n_mtl]`
+- **`bsdf`** *(optional)* — Principled BSDF values of the visual materials from the MTL file, columns
+  {R, G, B, alpha, roughness, metallic, ior, specular, emission R, G, B, sheen, clearcoat, clearcoat roughness,
+  anisotropic, anisotropic rotation, transmission}; empty without an MTL file; `[n_mtl, 17]`
+- **`csv_ind`** *(optional)* — Table material of each face, 1-based, 0 = none (used as `mtl_ind` by the propagation
+  functions); `[n_mesh]`
+- **`csv_names`** *(optional)* — Names of all materials of the table; `[n_csv]`
+- **`csv_prop`** *(optional)* — The material table: one vector of `n_csv` values per column name (used as `mtl_prop`
+  by the propagation functions)
 
 ## Returns:
-- Number of triangular mesh elements (`n_mesh`)
+- Number of faces `n_mesh`
+
+## Notes:
+- **OBJ syntax**: faces may be written as `v`, `v/vt`, `v//vn` or `v/vt/vn`; a negative index counts back from the
+  last vertex before the face line. Polygons with more than three corners, index 0, indices beyond the vertices
+  defined so far and vertex lines with fewer than three numbers throw `std::runtime_error` with the line number. Lines
+  may end in LF or CRLF.
+- **No material**: `usemtl (null)`, as [[obj_write]] writes it, gives material 0 in `mtl_ind` and `csv_ind`,
+  also with `"strictmtl"`.
 
 ## See also:
-- [[obj_file_write]] (for writing OBJ files)
-- [[mesh_check]] (finds overlaps, stacked sheets, and open or inside-out objects)
-- [[triangle_mesh_segmentation]] (used to calculate indexed mesh for faster processing)
-- [[ray_mesh_interact]] (calculating interactions between rays and the triangular mesh)
-- [[mitsuba_xml_file_write]] (for exporting to Mitsuba scene file format)
+- [[obj_write]], [[mitsuba_xml_write]] (write the model)
+- [[mesh_check]] (finds modeling errors)
 MD!*/
 
 template <typename dtype>
-arma::uword quadriga_lib::obj_file_read(const std::string &fn, arma::Mat<dtype> *mesh, arma::Mat<dtype> *vert_list,
-                                        arma::umat *face_ind, arma::uvec *obj_ind, std::vector<std::string> *obj_names,
-                                        arma::uvec *mtl_ind, std::vector<std::string> *mtl_names, arma::Mat<dtype> *bsdf,
-                                        const std::string &fn_csv, arma::uvec *csv_ind, std::vector<std::string> *csv_names,
-                                        std::unordered_map<std::string, std::vector<dtype>> *csv_prop, const flag_list &flags)
+arma::uword quadriga_lib::obj_read(const std::string &fn, const std::string &fn_csv, const flag_list &flags, arma::Mat<dtype> *mesh,
+                                   arma::Mat<dtype> *vert_list, arma::umat *face_ind, arma::uvec *obj_ind,
+                                   std::vector<std::string> *obj_names, arma::uvec *mtl_ind, std::vector<std::string> *mtl_names,
+                                   arma::Mat<dtype> *bsdf, arma::uvec *csv_ind, std::vector<std::string> *csv_names,
+                                   std::unordered_map<std::string, std::vector<dtype>> *csv_prop)
 {
     flags.check({"strictmtl"});
     const bool csv_strict = flags.has("strictmtl");
@@ -1089,7 +1136,7 @@ arma::uword quadriga_lib::obj_file_read(const std::string &fn, arma::Mat<dtype> 
         }
 
         // Material "usemtl " (defines the material for the following faces)
-        // "usemtl (null)" (written by obj_file_write) marks the following faces as having no material
+        // "usemtl (null)" (written by obj_write) marks the following faces as having no material
         if (line.rfind("usemtl ", 0) == 0)
         {
             std::string raw = qd_trim_ws(line.substr(7));
@@ -1146,116 +1193,116 @@ arma::uword quadriga_lib::obj_file_read(const std::string &fn, arma::Mat<dtype> 
     return n_faces;
 }
 
-template arma::uword quadriga_lib::obj_file_read(const std::string &fn, arma::Mat<float> *mesh, arma::Mat<float> *vert_list,
-                                                 arma::umat *face_ind, arma::uvec *obj_ind, std::vector<std::string> *obj_names,
-                                                 arma::uvec *mtl_ind, std::vector<std::string> *mtl_names, arma::Mat<float> *bsdf,
-                                                 const std::string &fn_csv, arma::uvec *csv_ind, std::vector<std::string> *csv_names,
-                                                 std::unordered_map<std::string, std::vector<float>> *csv_prop, const flag_list &flags);
+template arma::uword quadriga_lib::obj_read(const std::string &fn, const std::string &fn_csv, const flag_list &flags,
+                                            arma::Mat<float> *mesh, arma::Mat<float> *vert_list, arma::umat *face_ind,
+                                            arma::uvec *obj_ind, std::vector<std::string> *obj_names, arma::uvec *mtl_ind,
+                                            std::vector<std::string> *mtl_names, arma::Mat<float> *bsdf, arma::uvec *csv_ind,
+                                            std::vector<std::string> *csv_names,
+                                            std::unordered_map<std::string, std::vector<float>> *csv_prop);
 
-template arma::uword quadriga_lib::obj_file_read(const std::string &fn, arma::Mat<double> *mesh, arma::Mat<double> *vert_list,
-                                                 arma::umat *face_ind, arma::uvec *obj_ind, std::vector<std::string> *obj_names,
-                                                 arma::uvec *mtl_ind, std::vector<std::string> *mtl_names, arma::Mat<double> *bsdf,
-                                                 const std::string &fn_csv, arma::uvec *csv_ind, std::vector<std::string> *csv_names,
-                                                 std::unordered_map<std::string, std::vector<double>> *csv_prop, const flag_list &flags);
+template arma::uword quadriga_lib::obj_read(const std::string &fn, const std::string &fn_csv, const flag_list &flags,
+                                            arma::Mat<double> *mesh, arma::Mat<double> *vert_list, arma::umat *face_ind,
+                                            arma::uvec *obj_ind, std::vector<std::string> *obj_names, arma::uvec *mtl_ind,
+                                            std::vector<std::string> *mtl_names, arma::Mat<double> *bsdf, arma::uvec *csv_ind,
+                                            std::vector<std::string> *csv_names,
+                                            std::unordered_map<std::string, std::vector<double>> *csv_prop);
 
 /*!MD
-# obj_file_write
-Write a triangulated Wavefront .obj (and .mtl) file
+# obj_write
+Write a triangle mesh with its objects and materials as a Wavefront OBJ file
 
-- Supply geometry as either `mesh`, or as `vert_list` + `face_ind`; giving both, or neither, is an error
-- With `mesh`: `vert_list_out` + `face_ind_out` are derived from it, merging vertices of the same object that
-  are closer than `threshold` (no merging across objects). With `vert_list`/`face_ind`: each object gets its own block of
-  the vertices it uses, in first-use order, so [[obj_file_read]] returns the same faces with renumbered vertices;
-  unused vertices are dropped and vertices shared by several objects are written once per object
-- Faces are written grouped by object; the faces of each object must form a contiguous block in `obj_ind`
-- Without `obj_ind`/`obj_names`: a single object named `object` is written
-- With the flag `"split"`: objects are separated into connected components ("separate by loose parts"); connectivity
-  follows the welded vertex list, so unwelded input geometry yields one part per face
-- Without `mtl_ind` and `csv_ind`: no `usemtl` tags and no `.mtl` file are written. With `mtl_ind`, each face carries a
-  1-based material index (0 = no material, leaving that face unassigned); leave `mtl_ind` and `csv_ind` empty to omit materials entirely
-- A face with `mtl_ind = 0` that follows a face with a material in the same object (or part) is preceded by
-  `usemtl (null)`, which [[obj_file_read]] reads back as 0; the `.mtl` gets no `(null)` entry. Face order and objects
-  are unchanged. A material named `(null)` that is used by a face is therefore rejected (`std::invalid_argument`);
-  unused entries of `mtl_names` may carry the name
-- The `.mtl` (named after the `.obj`) lists each used material; values default to a gray material when `bsdf` is omitted
-- Duplicate entries in `mtl_names` are merged into one `.mtl` entry if their `bsdf` rows are identical (or if `bsdf`
-  is omitted); duplicates with differing `bsdf` rows are disambiguated as `name.001`, `name.002`, ...
-- If `csv_names` is given, the EM/acoustic material table is written to a companion `.csv` (named after the `.obj`):
-  columns follow a fixed canonical order, then any extra `csv_prop` columns (alphabetical); the flag `"defaults"`
-  additionally emits canonical columns absent from `csv_prop`, filled with their defaults (`a`, `e`, `fRef` = 1,
-  `side` = 3.29, else 0)
+- The geometry is given either as a mesh or as a vertex list with face indices. The faces are written grouped by
+  object. With materials, the function also writes the MTL file for display and, with `csv_names`, the material table
+  as a CSV file; both are named after the OBJ file.
+- With `mesh`, the corners of one object that are closer than `threshold` become one vertex; objects do not share
+  vertices. With `vert_list` and `face_ind`, each object gets its own copy of the vertices it uses, so
+  [[obj_read]] returns the same faces with other vertex numbers.
 
 ## Declaration:
 ```
-void obj_file_write(
+void quadriga_lib::obj_write(
     const std::string &fn,
-    const arma::Mat<dtype> &mesh = arma::Mat<dtype>(),
-    const arma::uvec &obj_ind = arma::uvec(),
-    const arma::uvec &mtl_ind = arma::uvec(),
-    const std::vector<std::string> &obj_names = std::vector<std::string>(),
-    const std::vector<std::string> &mtl_names = std::vector<std::string>(),
-    arma::Mat<dtype> *vert_list_out = nullptr,
-    arma::umat *face_ind_out = nullptr,
-    const arma::Mat<dtype> &vert_list = arma::Mat<dtype>(),
-    const arma::umat &face_ind = arma::umat(),
-    const arma::Mat<dtype> &bsdf = arma::Mat<dtype>(),
+    const flag_list &flags = {},
+    const arma::Mat<dtype> &mesh = {},
+    const arma::uvec &obj_ind = {},
+    const arma::uvec &mtl_ind = {},
+    const std::vector<std::string> &obj_names = {},
+    const std::vector<std::string> &mtl_names = {},
+    const arma::Mat<dtype> &vert_list = {},
+    const arma::umat &face_ind = {},
+    const arma::Mat<dtype> &bsdf = {},
     double threshold = 0.001,
-    const arma::uvec &csv_ind = arma::uvec(),
-    const std::vector<std::string> &csv_names = std::vector<std::string>(),
-    const std::unordered_map<std::string, std::vector<dtype>> &csv_prop =
-        std::unordered_map<std::string, std::vector<dtype>>(),
-    const flag_list &flags = {});
+    const arma::uvec &csv_ind = {},
+    const std::vector<std::string> &csv_names = {},
+    const std::unordered_map<std::string, std::vector<dtype>> &csv_prop = {},
+    arma::Mat<dtype> *vert_list_out = nullptr,
+    arma::umat *face_ind_out = nullptr);
 ```
 
 ## Inputs:
-- **`fn`** — Output path; must end in `.obj`; if empty, no files are written (outputs are still computed)
-- **`mesh`** *(optional)* — Triangle coordinates `{x1,y1,z1,...,x3,y3,z3}` per row; `[n_mesh, 9]`; mutually exclusive with `vert_list`/`face_ind`
-- **`obj_ind`** *(optional)* — 0-based object index per face; `[n_mesh]`; each object must be a contiguous block
-- **`mtl_ind`** *(optional)* — 1-based material index per face (0 = no material); `[n_mesh]`; empty for no materials or to take the materials from `csv_ind`
-- **`obj_names`** *(optional)* — Object names; length > `max(obj_ind)`; required if `obj_ind` is given; not empty or white space only, no line break
-- **`mtl_names`** *(optional)* — Material names; length ≥ `max(mtl_ind)` (1-based); required if `max(mtl_ind)` > 0; no line break
-- **`vert_list`** *(optional)* — Vertex positions; `[n_vert, 3]`; only with `face_ind`
-- **`face_ind`** *(optional)* — 0-based vertex indices per face; `[n_mesh, 3]`; required with `vert_list`
-- **`bsdf`** *(optional)* — Principled BSDF for the `.mtl`; `[n_mtl, 17]`; see [[obj_file_read]] for columns
-- **`threshold`** *(optional)* — Vertex co-location distance for merging within an object; default 1 mm
-- **`csv_ind`** *(optional)* — 1-based EM/acoustic-material index per face (0 = no material); `[n_mesh]`; stored as the `usemtl` material names:
-  - [[obj_file_read]] looks up the names in the written `.csv`
-  - Without `mtl_ind`: the faces get their `csv_names` as `usemtl` names
-  - With `mtl_ind`: the `usemtl` name of a face is its `mtl_names` entry; that name, or its part before the first
-    dot, must be the `csv_names` entry of the face's `csv_ind` (`csv_ind` 0: no entry may match)
-- **`csv_names`** *(optional)* — EM/acoustic material names (the full table), unique, not empty, without comma, line break or leading `#` or `"`; writing the `.csv` requires this
-- **`csv_prop`** *(optional)* — Material properties keyed by column name; each vector must have one value per `csv_names` entry
+- **`fn`** — Path of the OBJ file, ending in `.obj`; empty: no file is written, only the outputs
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
-  - `"defaults"`: also write the canonical columns absent from `csv_prop`, using their defaults
-  - `"split"`: split each object into connected components (faces sharing a vertex); parts of a split object are
-    named `name.001`, `name.002`, ...
+  - `"split"`: splits each object into its connected parts (faces that share a vertex), named `name.001`, `name.002`,
+    ...
+  - `"defaults"`: the CSV file also gets the columns of the material model that `csv_prop` lacks, with their defaults
+- **`mesh`** *(optional)* — Triangle mesh; not together with `vert_list`; `[n_mesh, 9]`
+- **`obj_ind`** *(optional)* — Object of each face, 0-based; the faces of one object must follow each other; empty: one
+  object named `object`; `[n_mesh]`
+- **`mtl_ind`** *(optional)* — Visual material of each face, 1-based, 0 = none; `[n_mesh]`
+- **`obj_names`** *(optional)* — Object names, at least `max(obj_ind) + 1`; needed with `obj_ind`; not blank, no line
+  break
+- **`mtl_names`** *(optional)* — Names of the visual materials, at least `max(mtl_ind)`; no line break
+- **`vert_list`** *(optional)* — Vertices in [m]; together with `face_ind`; `[n_vert, 3]`
+- **`face_ind`** *(optional)* — Corners of each face as 0-based rows of `vert_list`; `[n_mesh, 3]`
+- **`bsdf`** *(optional)* — Principled BSDF values of the visual materials, columns as the `bsdf` output of
+  [[obj_read]]; empty: gray; `[n_mtl, 17]`
+- **`threshold`** *(optional)* — Distance in [m] below which the corners of one object become one vertex
+- **`csv_ind`** *(optional)* — Table material of each face, 1-based, 0 = none (see Notes); `[n_mesh]`
+- **`csv_names`** *(optional)* — Names of all materials of the table; unique, not empty, without comma, line break or
+  leading `#` or `"`; needed for the CSV file
+- **`csv_prop`** *(optional)* — Material table, one vector per column name with one value per `csv_names` entry
 
 ## Outputs:
-- **`vert_list_out`** *(optional)* — Vertices derived from `mesh`, or a copy of `vert_list`; `[n_vert, 3]`
-- **`face_ind_out`** *(optional)* — 0-based face indices derived from `mesh`, or a copy of `face_ind`; `[n_mesh, 3]`
+- **`vert_list_out`** *(optional)* — With `mesh`: the merged vertices as written in [m]; with `vert_list`: a copy of
+  `vert_list`; `[n_vert, 3]`
+- **`face_ind_out`** *(optional)* — Corners of each face as 0-based rows of `vert_list_out`; with `vert_list`: a copy
+  of `face_ind`; `[n_mesh, 3]`
+
+## Notes:
+- **Material names in the file**: each face gets a `usemtl` name, from which [[obj_read]] finds the table entry
+  again. Without `mtl_ind` it is the `csv_names` entry of the face. With `mtl_ind` it is the `mtl_names` entry, and
+  that name, or its part before the first dot, must equal the `csv_names` entry of the face (`csv_ind` 0: no entry
+  may match). Without `mtl_ind` and `csv_ind`, the file has no materials and no MTL file is written.
+- **Faces without material** that follow faces with one in the same object get `usemtl (null)`, which
+  [[obj_read]] reads as 0; a used material named `(null)` is therefore rejected.
+- **MTL entries**: equal names with equal `bsdf` rows become one entry; equal names with different rows are renamed
+  `name.001`, `name.002`, ...
+- **`"split"`** follows the merged vertices, so a mesh whose corners were not merged gives one part per face.
+- **CSV columns**: the columns of the material model come first, in a fixed order, then the other columns of
+  `csv_prop` in alphabetical order. `"defaults"` fills `a`, `e` and `fRef` with 1, `side` with 3.29 and the others
+  with 0.
 
 ## See also:
-- [[obj_file_read]] (for reading OBJ files and the BSDF column layout)
-- [[mitsuba_xml_file_write]] (for exporting to Mitsuba scene file format)
+- [[obj_read]] (reads the file)
 MD!*/
 
 template <typename dtype>
-void quadriga_lib::obj_file_write(const std::string &fn,
-                                  const arma::Mat<dtype> &mesh,
-                                  const arma::uvec &obj_ind,
-                                  const arma::uvec &mtl_ind,
-                                  const std::vector<std::string> &obj_names,
-                                  const std::vector<std::string> &mtl_names,
-                                  arma::Mat<dtype> *vert_list_out,
-                                  arma::umat *face_ind_out,
-                                  const arma::Mat<dtype> &vert_list,
-                                  const arma::umat &face_ind,
-                                  const arma::Mat<dtype> &bsdf,
-                                  double threshold_in,
-                                  const arma::uvec &csv_ind,
-                                  const std::vector<std::string> &csv_names,
-                                  const std::unordered_map<std::string, std::vector<dtype>> &csv_prop,
-                                  const flag_list &flags)
+void quadriga_lib::obj_write(const std::string &fn,
+                             const flag_list &flags,
+                             const arma::Mat<dtype> &mesh,
+                             const arma::uvec &obj_ind,
+                             const arma::uvec &mtl_ind,
+                             const std::vector<std::string> &obj_names,
+                             const std::vector<std::string> &mtl_names,
+                             const arma::Mat<dtype> &vert_list,
+                             const arma::umat &face_ind,
+                             const arma::Mat<dtype> &bsdf,
+                             double threshold_in,
+                             const arma::uvec &csv_ind,
+                             const std::vector<std::string> &csv_names,
+                             const std::unordered_map<std::string, std::vector<dtype>> &csv_prop,
+                             arma::Mat<dtype> *vert_list_out,
+                             arma::umat *face_ind_out)
 {
     flags.check({"defaults", "split"});
     const bool csv_write_defaults = flags.has("defaults"), split_loose_parts = flags.has("split");
@@ -1321,7 +1368,7 @@ void quadriga_lib::obj_file_write(const std::string &fn,
             throw std::invalid_argument("'obj_names' is missing or too short for the given 'obj_ind'.");
     }
 
-    // An empty name gives an "o" line that obj_file_read ignores, which merges the object with the one before; a line
+    // An empty name gives an "o" line that obj_read ignores, which merges the object with the one before; a line
     // break would split the "o" line
     for (size_t i = 0; i < obj_names.size(); ++i)
         if (qd_trim_ws(obj_names[i]).empty() || obj_names[i].find_first_of("\r\n") != std::string::npos)
@@ -1341,7 +1388,7 @@ void quadriga_lib::obj_file_write(const std::string &fn,
             throw std::invalid_argument("Input 'bsdf' must have 17 columns and one row per material.");
 
         // "(null)" marks faces without material in the written file (see below); a used material cannot carry it, also
-        // not with blanks around it, which obj_file_read does not read
+        // not with blanks around it, which obj_read does not read
         for (arma::uword i = 0; i < n_mtl; ++i)
             if (qd_trim_ws(mtl_names[i]) == "(null)" && arma::any(mtl_ind == i + 1))
                 throw std::invalid_argument("Material name '(null)' is reserved for faces without material; rename it.");
@@ -1376,7 +1423,7 @@ void quadriga_lib::obj_file_write(const std::string &fn,
                 throw std::invalid_argument("Input 'csv_ind' references a material outside 'csv_names'.");
         }
 
-        // The names must read back from the .csv, which is written unquoted: obj_file_read drops the blanks around a
+        // The names must read back from the .csv, which is written unquoted: obj_read drops the blanks around a
         // name, splits cells at commas and lines at line breaks, and takes a leading '#' as a comment, a '"' as a quote
         std::unordered_set<std::string> seen;
         for (size_t i = 0; i < csv_names.size(); ++i)
@@ -1389,7 +1436,7 @@ void quadriga_lib::obj_file_write(const std::string &fn,
         }
     }
 
-    // The file stores csv_ind as the material names of the faces, which obj_file_read looks up in the .csv: without
+    // The file stores csv_ind as the material names of the faces, which obj_read looks up in the .csv: without
     // mtl_ind, the faces get the csv_names as material names; with both, each face's name must read back as its csv_ind
     // (checked below, once the written names are known)
     const bool csv_as_mtl = mtl_ind.empty() && !csv_ind.empty();
@@ -1540,7 +1587,7 @@ void quadriga_lib::obj_file_write(const std::string &fn,
         std::sort(mtl_write_order.begin(), mtl_write_order.end()); // keep .mtl in material-row order
     }
 
-    // With mtl_ind and csv_ind, each face's written material name must give its csv_ind when obj_file_read looks it up
+    // With mtl_ind and csv_ind, each face's written material name must give its csv_ind when obj_read looks it up
     // in the .csv: the name, else its part before the first dot, else 0 (no material)
     if (!mtl_ind.empty() && !csv_ind.empty())
     {
@@ -1847,36 +1894,36 @@ void quadriga_lib::obj_file_write(const std::string &fn,
     }
 }
 
-template void quadriga_lib::obj_file_write(const std::string &fn,
-                                           const arma::Mat<float> &mesh,
-                                           const arma::uvec &obj_ind,
-                                           const arma::uvec &mtl_ind,
-                                           const std::vector<std::string> &obj_names,
-                                           const std::vector<std::string> &mtl_names,
-                                           arma::Mat<float> *vert_list_out,
-                                           arma::umat *face_ind_out,
-                                           const arma::Mat<float> &vert_list,
-                                           const arma::umat &face_ind,
-                                           const arma::Mat<float> &bsdf,
-                                           double threshold,
-                                           const arma::uvec &csv_ind,
-                                           const std::vector<std::string> &csv_names,
-                                           const std::unordered_map<std::string, std::vector<float>> &csv_prop,
-                                           const flag_list &flags);
+template void quadriga_lib::obj_write(const std::string &fn,
+                                      const flag_list &flags,
+                                      const arma::Mat<float> &mesh,
+                                      const arma::uvec &obj_ind,
+                                      const arma::uvec &mtl_ind,
+                                      const std::vector<std::string> &obj_names,
+                                      const std::vector<std::string> &mtl_names,
+                                      const arma::Mat<float> &vert_list,
+                                      const arma::umat &face_ind,
+                                      const arma::Mat<float> &bsdf,
+                                      double threshold,
+                                      const arma::uvec &csv_ind,
+                                      const std::vector<std::string> &csv_names,
+                                      const std::unordered_map<std::string, std::vector<float>> &csv_prop,
+                                      arma::Mat<float> *vert_list_out,
+                                      arma::umat *face_ind_out);
 
-template void quadriga_lib::obj_file_write(const std::string &fn,
-                                           const arma::Mat<double> &mesh,
-                                           const arma::uvec &obj_ind,
-                                           const arma::uvec &mtl_ind,
-                                           const std::vector<std::string> &obj_names,
-                                           const std::vector<std::string> &mtl_names,
-                                           arma::Mat<double> *vert_list_out,
-                                           arma::umat *face_ind_out,
-                                           const arma::Mat<double> &vert_list,
-                                           const arma::umat &face_ind,
-                                           const arma::Mat<double> &bsdf,
-                                           double threshold,
-                                           const arma::uvec &csv_ind,
-                                           const std::vector<std::string> &csv_names,
-                                           const std::unordered_map<std::string, std::vector<double>> &csv_prop,
-                                           const flag_list &flags);
+template void quadriga_lib::obj_write(const std::string &fn,
+                                      const flag_list &flags,
+                                      const arma::Mat<double> &mesh,
+                                      const arma::uvec &obj_ind,
+                                      const arma::uvec &mtl_ind,
+                                      const std::vector<std::string> &obj_names,
+                                      const std::vector<std::string> &mtl_names,
+                                      const arma::Mat<double> &vert_list,
+                                      const arma::umat &face_ind,
+                                      const arma::Mat<double> &bsdf,
+                                      double threshold,
+                                      const arma::uvec &csv_ind,
+                                      const std::vector<std::string> &csv_names,
+                                      const std::unordered_map<std::string, std::vector<double>> &csv_prop,
+                                      arma::Mat<double> *vert_list_out,
+                                      arma::umat *face_ind_out);

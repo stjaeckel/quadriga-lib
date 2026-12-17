@@ -3,7 +3,7 @@
 // Part of quadriga-lib — see LICENSE for terms.
 
 // Triangle meshes: point_inside_mesh, mesh_check, subdivide_triangles, triangle_mesh_segmentation,
-// triangle_mesh_aabb, triangle_mesh_split, and the mesh generators icosphere, cube and plane
+// triangle_mesh_aabb, and the mesh generators icosphere, cube and plane
 
 #include "fuzz_target.hpp"
 #include "../../catch2_tests/qd_test_flags.hpp"
@@ -115,15 +115,13 @@ static void run(fz::input &in)
         fz::clean([&] { quadriga_lib::mesh_check<T>(copies, copy_ind, copy_mtl, {{"thk", {T(0), T(0.01)}}}, tolerance); });
     }
 
-    // Subdivision, also in place
+    // Subdivision, the material output also in place
     arma::uvec mtl_ind = indices(in, near(in, n_mesh)), mtl_ind_out(in.size(3));
     const arma::uword n_div_t = in.ConsumeIntegralInRange<int>(0, 15) == 0 ? n_div(in) : in.size(2);
     const bool in_place = in.ConsumeBool(), use_mtl = in.ConsumeBool();
-    arma::Mat<T> sub = mesh, sub_out(in.size(3), in.size(10));
     arma::uvec mtl_sub = mtl_ind;
     fz::clean([&]
-              { quadriga_lib::subdivide_triangles<T>(n_div_t, sub, in_place ? sub : sub_out, fz::opt(use_mtl, mtl_sub),
-                                                     in_place ? &mtl_sub : &mtl_ind_out); });
+              { quadriga_lib::subdivide_triangles<T>(mesh, n_div_t, fz::opt(use_mtl, mtl_sub), in_place ? &mtl_sub : &mtl_ind_out); });
 
     // Segmentation; vec_size is small or the largest value
     arma::Mat<T> meshR;
@@ -149,35 +147,15 @@ static void run(fz::input &in)
     arma::Mat<T> aabb;
     fz::clean([&] { aabb = quadriga_lib::triangle_mesh_aabb<T>(aabb_mesh, *aabb_smi, vec_size_aabb); });
 
-    // Split along each axis selector, also invalid ones; the outputs may be distinct, the same object, or the input
-    arma::Mat<T> split_mesh = mesh, meshA(in.size(2), 9), meshB;
-    arma::Col<int> split_ind(in.size(2));
-    arma::Mat<T> *outA = &meshA, *outB = &meshB;
-    switch (in.ConsumeIntegralInRange<int>(0, 7))
-    {
-    case 0:
-        outB = &meshA;
-        break;
-    case 1:
-        outA = &split_mesh;
-        break;
-    case 2:
-        outB = &split_mesh;
-        break;
-    }
-    const int axis = in.ConsumeIntegralInRange<int>(-1, 4);
-    const bool use_split_ind = in.ConsumeBool();
-    fz::clean([&] { quadriga_lib::triangle_mesh_split<T>(split_mesh, *outA, *outB, axis, use_split_ind ? &split_ind : nullptr); });
-
     // Icosphere with all output combinations
     arma::Mat<T> center, vert, direction;
     arma::Col<T> length;
     const arma::uword n_div_i = n_div(in);
     const T radius = in.value<T>();
-    const int ico_mask = in.ConsumeIntegralInRange<int>(0, 7);
+    const int ico_mask = in.ConsumeIntegralInRange<int>(0, 15);
     fz::clean([&]
-              { quadriga_lib::icosphere<T>(n_div_i, radius, center, (ico_mask & 1) ? &length : nullptr,
-                                           (ico_mask & 2) ? &vert : nullptr, (ico_mask & 4) ? &direction : nullptr, qdt_flags({{"xyz", in.ConsumeBool()}})); });
+              { quadriga_lib::icosphere<T>(n_div_i, radius, qdt_flags({{"xyz", in.ConsumeBool()}}), (ico_mask & 8) ? &center : nullptr,
+                                           (ico_mask & 1) ? &length : nullptr, (ico_mask & 2) ? &vert : nullptr, (ico_mask & 4) ? &direction : nullptr); });
 }
 
 void fuzz_one(const uint8_t *data, size_t size)
