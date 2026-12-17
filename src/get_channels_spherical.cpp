@@ -72,7 +72,7 @@ given per port pair: `n_tx` and `n_rx` count the ports of the arrays, after thei
 
 The paths come from a ray tracer (e.g. [[qrt_file_read]]), from the geometry-based stochastic model, or from the user.
 For complete channels of a network layout, see [[get_channels_layout]]. The [tutorials](tutorials.html) explain the
-channel models step by step (series "Introduction to wireless channel modeling", in Python).<br><br>
+channel models step by step (series "Introduction to wireless channel modeling").<br><br>
 
 **Terms**:
 
