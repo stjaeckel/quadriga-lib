@@ -1,0 +1,82 @@
+# Builds quadriga-lib on macOS for Apple Silicon (arm64) with Apple Clang and runs the C++, Octave, Python and MATLAB tests.
+#
+# Started by hand only: on GitHub (Actions -> "macOS tests" -> "Run workflow") or with
+#   gh workflow run test-macos.yml --ref <branch>
+#
+# The jobs call the GNUmakefile targets, so a failure here can be reproduced on a Mac with the same command. macos-15 is
+# the oldest macOS version that the Python wheels support (wheels-macos.yml).
+
+name: macOS tests
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  HOMEBREW_NO_AUTO_UPDATE: 1
+
+jobs:
+  # C++ (test_bin), Octave MEX and Python tests: "make test" without MATLAB. With the shared library, test_bin, the
+  # Octave MEX files and the Python module link libquadriga.dylib instead of the static library.
+  test:
+    name: C++, Octave, Python (${{ matrix.library }} library)
+    strategy:
+      fail-fast: false
+      matrix:
+        library: [static, shared]
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Install OpenMP, Octave and Python packages
+        run: |
+          brew install libomp octave
+          python3 -m pip install numpy pytest
+
+      - name: Build and test
+        run: make test matlab=OFF shared_lib=${{ matrix.library == 'shared' && 'ON' || 'OFF' }}
+
+  # MATLAB MEX tests. MathWorks licenses MATLAB for public repositories only inside its own actions, so the tests run
+  # through run-command and not through "make test". R2024a is the oldest supported release. Newer releases bring their
+  # own OpenMP runtime, which the MEX files must use instead of the one from Homebrew, so the latest one is tested too.
+  matlab:
+    name: MATLAB (${{ matrix.release }})
+    strategy:
+      fail-fast: false
+      matrix:
+        release: [R2024a, latest]
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build MATLAB MEX files
+        run: |
+          brew install libomp
+          make all matlab=ON octave=OFF python=OFF
+          make moxunit-lib
+          bash tests/check_exports.sh build_macos
+          otool -L +quadriga_lib/version.mexmaca64
+
+      - uses: matlab-actions/setup-matlab@f9e43010f1ae678f7cfa0542fe2a4f60f7d1ad8d # v3.1.0
+        with:
+          release: ${{ matrix.release }}
+          cache: true
+
+      # Prints the OpenMP runtimes in the MATLAB process: there must be only one
+      - name: Show the loaded OpenMP runtime
+        uses: matlab-actions/run-command@bfa857648f4895aa98a446fe41c85e0788421ed5 # v3.3.0
+        with:
+          command: addpath(pwd); quadriga_lib.version(), system(sprintf('sudo vmmap %d | grep -i omp', feature('getpid')));
+
+      - name: Run MATLAB MEX tests
+        uses: matlab-actions/run-command@bfa857648f4895aa98a446fe41c85e0788421ed5 # v3.3.0
+        with:
+          command: run('tests/quadriga_lib_mex_tests.m')

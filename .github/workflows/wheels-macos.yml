@@ -1,0 +1,70 @@
+# Builds the Python wheels for macOS on Apple Silicon (arm64), runs the Python tests against each of them and keeps them
+# as the workflow artifact "wheels-macos-arm64". Publishing them on PyPI stays a manual step.
+#
+# Started by hand only: on GitHub (Actions -> "macOS wheels" -> "Run workflow") or with
+#   gh workflow run wheels-macos.yml --ref <branch>
+#
+# The Python versions and the oldest supported macOS version are set in pyproject.toml. The latter must not be older than
+# the macOS version of the runner, because the wheels contain Homebrew's libomp for that version.
+
+name: macOS wheels
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  HOMEBREW_NO_AUTO_UPDATE: 1
+
+jobs:
+  wheels:
+    name: Wheels (arm64)
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Build and test the wheels
+        run: |
+          brew install libomp
+          python3 -m pip install cibuildwheel==4.4.0
+          python3 -m cibuildwheel --platform macos
+
+      # scikit-learn brings its own libomp. Two OpenMP runtimes in one process can end Python with "OMP: Error #15", so
+      # both libraries run parallel code in one process, in both orders.
+      - name: Test together with scikit-learn
+        run: |
+          python3 -m venv venv
+          venv/bin/pip install wheelhouse/*-cp314-*.whl scikit-learn pytest
+          cat > both.py <<'EOF'
+          import sys
+
+          def run_sklearn():
+              import numpy as np
+              from sklearn.cluster import KMeans
+              KMeans(8, n_init=1).fit(np.random.default_rng(1).random((20000, 8)))
+
+          def run_quadriga():
+              import pytest
+              assert pytest.main(["tests/python_tests", "-x", "-q"]) == 0
+
+          steps = [run_sklearn, run_quadriga, run_sklearn]
+          for step in steps if sys.argv[1] == "sklearn" else steps[1:]:
+              step()
+          from threadpoolctl import threadpool_info
+          print(*threadpool_info(), sep="\n")
+          EOF
+          venv/bin/python both.py sklearn
+          venv/bin/python both.py quadriga
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wheels-macos-arm64
+          path: wheelhouse/*.whl
+          if-no-files-found: error

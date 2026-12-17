@@ -1,4 +1,4 @@
-# This Makefile is for Linux / GCC environments
+# This Makefile is for Linux (GCC) and macOS on Apple Silicon (Apple Clang, with libomp from Homebrew)
 
 # bash with pipefail, so a recipe that pipes into tee (the deb builds) fails when the command before the pipe fails
 SHELL := /bin/bash
@@ -22,22 +22,31 @@ ifeq ($(origin matlab),file)
   endif
 endif
 
-# Compiler: MATLAB loads only MEX files built with GCC 12 or older (it ships an older libstdc++), so GCC 12 when the
-# MATLAB interface is built; otherwise the compiler of an active conda environment, or the system default.
+# Linux or Darwin (macOS), and the number of CPUs
+OS_NAME := $(shell uname -s)
+N_CPU := $(shell nproc 2>/dev/null || sysctl -n hw.ncpu)
+
+# Compiler: on macOS the system default (Apple Clang). On Linux, MATLAB loads only MEX files built with GCC 12 or older
+# (it ships an older libstdc++), so GCC 12 when the MATLAB interface is built; otherwise the compiler of an active conda
+# environment, or the system default.
 # gcc_version=<n> selects gcc-<n>, gcc_version= the default compiler. Note: NVCC max is 13
-ifeq ($(matlab),ON)
+ifeq ($(matlab)-$(OS_NAME),ON-Linux)
   gcc_version ?= 12
 endif
 
-CMAKE_BUILD_DIR = build_linux
-ASAN_BUILD_DIR = build_linux_asan
+ifeq ($(OS_NAME),Darwin)
+  CMAKE_BUILD_DIR = build_macos
+else
+  CMAKE_BUILD_DIR = build_linux
+endif
+ASAN_BUILD_DIR = $(CMAKE_BUILD_DIR)_asan
 
 # Fuzzing (tests/fuzzing/README.md): build folder; output folder with the corpus kept between runs and the reports
 # (not removed by "make clean"); run time; parallel processes
-FUZZ_BUILD_DIR = build_linux_fuzz
-FUZZ_DIR = build_linux_fuzz_out
+FUZZ_BUILD_DIR = $(CMAKE_BUILD_DIR)_fuzz
+FUZZ_DIR = $(CMAKE_BUILD_DIR)_fuzz_out
 FUZZ_TIME = 10m
-FUZZ_JOBS = $(shell nproc --all)
+FUZZ_JOBS = $(N_CPU)
 FUZZ_CC = clang
 FUZZ_CXX = clang++
 
@@ -57,7 +66,7 @@ PYTHON_SITE_PACKAGES := $(shell python3 -c "import sysconfig, pathlib, json; pri
 OCTAVE_VERSION := $(shell mkoctfile -v 2>/dev/null)
 
 # Get Quadriga-Lib version
-QUADRIGA_VERSION := $(shell grep -oP '(?<=#define QUADRIGA_LIB_VERSION_STR ")[^"]+' include/quadriga_lib.hpp)
+QUADRIGA_VERSION := $(shell sed -n 's/.*define QUADRIGA_LIB_VERSION_STR "\([^"]*\)".*/\1/p' include/quadriga_lib.hpp)
 
 # Matlab
 MATLAB_BIN = matlab
@@ -83,7 +92,7 @@ all:
 		-D ENABLE_CUDA=$(cuda) \
 		-D ENABLE_STATIC_LIB=$(static_lib) \
 		-D ENABLE_SHARED_LIB=$(shared_lib)
-	cmake --build $(CMAKE_BUILD_DIR) --parallel $(shell nproc) $(BUILD_TOOL_ARGS)
+	cmake --build $(CMAKE_BUILD_DIR) --parallel $(N_CPU) $(BUILD_TOOL_ARGS)
 	cmake --install $(CMAKE_BUILD_DIR)
 
 python:
@@ -98,11 +107,11 @@ python:
 		-D ENABLE_CUDA=OFF \
 		-D ENABLE_STATIC_LIB=ON \
 		-D ENABLE_SHARED_LIB=OFF
-	cmake --build $(CMAKE_BUILD_DIR) --parallel $(shell nproc) $(BUILD_TOOL_ARGS)
+	cmake --build $(CMAKE_BUILD_DIR) --parallel $(N_CPU) $(BUILD_TOOL_ARGS)
 	cmake --install $(CMAKE_BUILD_DIR)
 
 python_install: python
-	@so=$$(ls lib/quadriga_lib.cpython*linux-gnu.so 2>/dev/null | head -1); \
+	@so=$$(ls lib/quadriga_lib.cpython*.so 2>/dev/null | head -1); \
 	if [ -z "$$so" ]; then echo "Error: quadriga_lib python package not found in lib/"; exit 1; fi; \
 	echo "Installing $$(basename $$so) into $(PYTHON_SITE_PACKAGES)"; \
 	cp "$$so" "$(PYTHON_SITE_PACKAGES)/"
@@ -127,7 +136,7 @@ ifeq ($(matlab),ON)
 	time $(MATLAB_BIN) -batch "run('tests/quadriga_lib_mex_tests.m');"
 endif
 ifeq ($(python),ON)
-	if ls lib/quadriga_lib.cpython*linux-gnu.so >/dev/null 2>&1; then \
+	if ls lib/quadriga_lib.cpython*.so >/dev/null 2>&1; then \
 		PYTHONPATH=$(CURDIR)/lib python3 -m pytest tests/python_tests -x -s; \
 	fi
 endif
@@ -152,7 +161,7 @@ test-asan:
 		-D ENABLE_CUDA=OFF \
 		-D ENABLE_STATIC_LIB=ON \
 		-D ENABLE_SHARED_LIB=OFF
-	cmake --build $(ASAN_BUILD_DIR) --target test_bin --parallel $(shell nproc) $(BUILD_TOOL_ARGS)
+	cmake --build $(ASAN_BUILD_DIR) --target test_bin --parallel $(N_CPU) $(BUILD_TOOL_ARGS)
 	bash tests/check_avx2_objects.sh $(ASAN_BUILD_DIR)
 	OMP_WAIT_POLICY=$${OMP_WAIT_POLICY:-passive} \
 		ASAN_OPTIONS=$${ASAN_OPTIONS:-detect_leaks=1:halt_on_error=1} \
@@ -177,7 +186,7 @@ test-fuzz:
 		-D ENABLE_CUDA=OFF \
 		-D ENABLE_STATIC_LIB=ON \
 		-D ENABLE_SHARED_LIB=OFF
-	cmake --build $(FUZZ_BUILD_DIR) --target fuzz_targets --parallel $(shell nproc) $(BUILD_TOOL_ARGS)
+	cmake --build $(FUZZ_BUILD_DIR) --target fuzz_targets --parallel $(N_CPU) $(BUILD_TOOL_ARGS)
 	python3 tests/fuzzing/run.py --build-dir $(FUZZ_BUILD_DIR) --out $(FUZZ_DIR) --time $(FUZZ_TIME) --jobs $(FUZZ_JOBS) $(FUZZ_ARGS)
 .PHONY: test-fuzz
 
@@ -296,12 +305,14 @@ clean:
 	- rm -rf $(FUZZ_BUILD_DIR)
 	- rm +quadriga_lib/*.mex
 	- rm +quadriga_lib/*.mexa64
+	- rm +quadriga_lib/*.mexmaca64
 	- rm release/*.deb
 	- rm release/quadriga_lib-$(QUADRIGA_VERSION).zip
 	- rm wheelhouse/*x86_64.whl
 	- rm wheelhouse/*aarch64.whl
 	- rm lib/*.a
 	- rm lib/*.so
+	- rm lib/*.dylib
 	- rm *.obj
 	- rm tests/test_bin
 	- rm tests/test.exe

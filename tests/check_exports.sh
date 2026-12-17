@@ -3,8 +3,9 @@
 # Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 # Part of quadriga-lib — see LICENSE for terms.
 #
-# Checks that the Python module, the Octave MEX files and libquadriga.so of a Linux build export only what their
-# version scripts allow (exports_python.map, exports_octave.map, exports_shared.map in the repository root).
+# Checks that the Python module, the Octave MEX files and libquadriga.so of a build export only what their version
+# scripts allow (exports_python.map, exports_octave.map, exports_shared.map in the repository root). On macOS, linker
+# options in CMakeLists.txt replace the version scripts, and the MATLAB MEX files are checked as well.
 #
 # Exported internal symbols let other code in the same process replace or share them: a library loaded with
 # RTLD_GLOBAL could take over a kernel of the Python module, and Octave MEX files could bind to each other's copies of
@@ -14,11 +15,11 @@
 # - Python module: exactly PyInit_quadriga_lib
 # - Octave MEX files (*.mex): mexFunction and at most __octave_mex_soversion__ and __mx_has_interleaved_complex__
 # - libquadriga.so, if built: the namespace quadriga_lib and names that match a global entry of exports_shared.map
-# The MATLAB MEX files (*.mexa64) have their own version script and are not checked here.
+# The MATLAB MEX files for Linux (*.mexa64) have their own version script and are not checked here.
 #
 # Usage: bash tests/check_exports.sh <cmake build folder>
 # Fails (exit 1) when a file exports other symbols. Exits with 2 when the files cannot be read. Needs nm (GNU binutils
-# or LLVM). Skipped on macOS and Windows, where the build applies no version scripts.
+# or LLVM). On macOS libquadriga.dylib exports everything and is not checked. Skipped on Windows.
 
 set -u
 
@@ -35,7 +36,7 @@ fi
 [ -f "$1/CMakeCache.txt" ] || fail "'$1' is not a CMake build folder (no CMakeCache.txt)"
 
 case "$(uname -s)" in
-    Darwin | MINGW* | MSYS* | CYGWIN*)
+    MINGW* | MSYS* | CYGWIN*)
         echo "check_exports: no version scripts on this platform, nothing to check"
         exit 0
         ;;
@@ -45,8 +46,13 @@ command -v nm >/dev/null 2>&1 || fail "'nm' not found (GNU binutils or LLVM need
 exports() # Defined dynamic symbols of a file, one per line; fails when nm cannot read it
 {
     local out
-    out=$(nm -D --defined-only "$1" 2>/dev/null) || return 1
-    awk 'NF >= 3 { print $NF }' <<< "$out"
+    if [ "$(uname -s)" = Darwin ]; then # C names have an extra "_" in front
+        out=$(nm -gU "$1" 2>/dev/null) || return 1
+        awk 'NF >= 3 { print substr($NF, 2) }' <<< "$out"
+    else
+        out=$(nm -D --defined-only "$1" 2>/dev/null) || return 1
+        awk 'NF >= 3 { print $NF }' <<< "$out"
+    fi
 }
 
 found=""
@@ -61,7 +67,7 @@ for f in "$1"/quadriga_lib.*.so; do
     [ "$syms" = "PyInit_quadriga_lib" ] || found+="  $(basename "$f"): $(echo $syms | cut -c1-200)"$'\n'
 done
 
-for f in "$1"/+quadriga_lib/*.mex; do
+for f in "$1"/+quadriga_lib/*.mex "$1"/+quadriga_lib/*.mexmaca64; do
     [ -e "$f" ] || continue
     n_mex=$((n_mex + 1))
     syms=$(exports "$f") || fail "nm cannot read '$f'"
@@ -91,7 +97,7 @@ if [ -e "$so" ]; then
 fi
 
 if [ $((n_py + n_mex)) -eq 0 ] && [ ! -e "$so" ]; then
-    echo "check_exports: no Python module, Octave MEX files or libquadriga.so in '$1', nothing to check"
+    echo "check_exports: no Python module, MEX files or libquadriga.so in '$1', nothing to check"
     exit 0
 fi
 
@@ -102,5 +108,5 @@ if [ -n "$found" ]; then
     exit 1
 fi
 
-echo "check_exports: $n_py Python module(s), $n_mex Octave MEX files and $([ -e "$so" ] && echo "libquadriga.so ($n_so symbols)" || echo "no libquadriga.so") export only what the version scripts allow"
+echo "check_exports: $n_py Python module(s), $n_mex MEX files and $([ -e "$so" ] && echo "libquadriga.so ($n_so symbols)" || echo "no libquadriga.so") export only what the version scripts allow"
 exit 0

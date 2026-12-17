@@ -24,7 +24,7 @@ option(ENABLE_OCTAVE "Enable Octave MEX API" ON)
 option(ENABLE_MEX_DOC "Enable MEX Documentation" ON)
 option(ENABLE_PYTHON "Enable Python API" ON)
 option(ENABLE_STATIC_LIB "Build the static library" ON)
-option(ENABLE_SHARED_LIB "Build the shared library (Linux only)" OFF)
+option(ENABLE_SHARED_LIB "Build the shared library (Linux and macOS)" OFF)
 option(ENABLE_AVX2 "Enable AVX2 Acceleration" ON)
 option(ENABLE_CUDA "Enable CUDA GPU Acceleration" OFF)
 option(ENABLE_TESTS "Build tests" OFF)
@@ -78,13 +78,16 @@ else()
     # proportion to the code size.
     add_compile_options(${OPT_FLAGS} -fPIC -ffunction-sections -fdata-sections -Wall -Wextra -Wfloat-conversion $<$<COMPILE_LANGUAGE:CXX>:-Wpedantic>)
     set(MEX_CXXFLAGS "-std=c++17 -O3 -fPIC -fopenmp -Wall -Wpedantic -Wextra -Wfloat-conversion")
+    if(APPLE) # Apple Clang does not know -fopenmp, and the MEX files have no OpenMP code of their own
+        string(REPLACE " -fopenmp" "" MEX_CXXFLAGS "${MEX_CXXFLAGS}")
+    endif()
 endif()
 
 include(ExternalProject)
 
 # The mold linker, when installed, links the MEX files, the Python module and test_bin in a fraction of the time
 find_program(MOLD_LINKER mold)
-if(MOLD_LINKER AND NOT MSVC)
+if(MOLD_LINKER AND NOT MSVC AND NOT APPLE)
     add_link_options(-fuse-ld=mold)
     message(STATUS "Using mold linker: ${MOLD_LINKER}")
 endif()
@@ -103,10 +106,19 @@ if(ENABLE_CCACHE AND NOT CMAKE_CXX_COMPILER_LAUNCHER)
 endif()
 include(CheckCXXCompilerFlag)
 
-# Check for OpenMP support
+# Check for OpenMP support. Apple Clang comes without the runtime library; Homebrew's libomp is not in a default search
+# path, so its folder is passed on as OpenMP_ROOT.
+if(APPLE AND NOT OpenMP_ROOT AND NOT DEFINED ENV{OpenMP_ROOT})
+    find_program(BREW_EXECUTABLE brew)
+    if(BREW_EXECUTABLE)
+        execute_process(COMMAND ${BREW_EXECUTABLE} --prefix libomp OUTPUT_VARIABLE OpenMP_ROOT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    endif()
+endif()
 find_package(OpenMP)
 if(OpenMP_CXX_FOUND)
     message(STATUS "OpenMP found, multi-threading enabled")
+elseif(APPLE)
+    message(WARNING "OpenMP not found, the library will use a single thread. Install it with 'brew install libomp' or set OpenMP_ROOT.")
 else()
     message(STATUS "OpenMP not found, falling back to single-threaded")
 endif()
@@ -238,6 +250,9 @@ if(MSVC) # Platform Overwrites for MSVC / Windows
 endif()
 
 if (BUILD_PYTHON OR BUILD_MEX_DOC) # Detect python
+    if(APPLE AND NOT DEFINED Python3_FIND_FRAMEWORK) # The python3 on the PATH before other installed Python versions
+        set(Python3_FIND_FRAMEWORK LAST)
+    endif()
     find_package(Python3 COMPONENTS Interpreter Development.Module)
     if (NOT Python3_FOUND)
         set(BUILD_PYTHON OFF)
@@ -545,6 +560,10 @@ if (BUILD_PYTHON)
     else()
         set_target_properties(quadriga_py PROPERTIES INSTALL_RPATH "$ORIGIN" BUILD_RPATH "$ORIGIN")
     endif()
+    if(APPLE) # Export only the entry point; the Python interpreter provides the Python symbols when it loads the module
+        set_target_properties(quadriga_py PROPERTIES INSTALL_RPATH "@loader_path" BUILD_RPATH "@loader_path")
+        target_link_options(quadriga_py PRIVATE -Wl,-undefined,dynamic_lookup -Wl,-exported_symbol,_PyInit_quadriga_lib)
+    endif()
     if(UNIX AND NOT APPLE) # Export only the entry point
         target_link_options(quadriga_py PRIVATE -Wl,--version-script,${CMAKE_SOURCE_DIR}/exports_python.map)
         set_target_properties(quadriga_py PROPERTIES LINK_DEPENDS ${CMAKE_SOURCE_DIR}/exports_python.map)
@@ -605,6 +624,16 @@ if(BUILD_MATLAB)
     endif()
     qd_add_mex_objects(mexm)
 
+    # MATLAB for macOS brings its own libomp.dylib, and a second OpenMP runtime in the process can crash it. The MEX files
+    # therefore look for "@rpath/libomp.dylib": first next to the MATLAB executable, then at the place found at build time.
+    set(MEX_OMP_CHANGE "")
+    if(APPLE AND OpenMP_CXX_FOUND)
+        execute_process(COMMAND otool -D ${OpenMP_libomp_LIBRARY} OUTPUT_VARIABLE OMP_INSTALL_NAME OUTPUT_STRIP_TRAILING_WHITESPACE)
+        string(REGEX REPLACE ".*\n" "" OMP_INSTALL_NAME "${OMP_INSTALL_NAME}")
+        get_filename_component(OMP_LIB_DIR ${OpenMP_libomp_LIBRARY} DIRECTORY)
+        set(MEX_OMP_CHANGE install_name_tool -change ${OMP_INSTALL_NAME} @rpath/libomp.dylib)
+    endif()
+
     set(MEX_MATLAB_TARGETS "")
     foreach(mex_src ${API_MEX_FILES})
         get_filename_component(mex_basename ${mex_src} NAME_WE)
@@ -619,6 +648,15 @@ if(BUILD_MATLAB)
             target_link_libraries(${tgt} PRIVATE $<TARGET_FILE:quadriga_static> ${CUDA_MEX_LINK_LIBS} shlwapi.lib
                                   "${MATLAB_MEX_LIB_DIR}/libmex.lib" "${MATLAB_MEX_LIB_DIR}/libmx.lib")
             target_link_options(${tgt} PRIVATE /EXPORT:mexFunction)
+        elseif(APPLE)
+            set_target_properties(${tgt} PROPERTIES SUFFIX ".mexmaca64")
+            target_link_libraries(${tgt} PRIVATE $<TARGET_FILE:quadriga_static>)
+            target_link_options(${tgt} PRIVATE -Wl,-dead_strip -Wl,-exported_symbol,_mexFunction -Wl,-undefined,dynamic_lookup)
+            if(MEX_OMP_CHANGE)
+                target_link_libraries(${tgt} PRIVATE ${OpenMP_libomp_LIBRARY})
+                set_target_properties(${tgt} PROPERTIES BUILD_RPATH "@executable_path;${OMP_LIB_DIR}")
+                add_custom_command(TARGET ${tgt} POST_BUILD COMMAND ${MEX_OMP_CHANGE} $<TARGET_FILE:${tgt}> VERBATIM)
+            endif()
         else()
             set_target_properties(${tgt} PROPERTIES SUFFIX ".mexa64")
             target_sources(${tgt} PRIVATE $<TARGET_OBJECTS:mex_compat_shim>)
@@ -639,6 +677,9 @@ if(BUILD_OCTAVE)
     set(MEX_INCLUDE_DIRS ${OCTAVE_INCFLAGS})
     set(MEX_DEFINITIONS MEX_DEBUG MX_HAS_INTERLEAVED_COMPLEX=1)
     set(MEX_COMPILE_OPTIONS ${OPT_FLAGS_API} -fPIC -pthread -fopenmp -U_FORTIFY_SOURCE -Wall -Wpedantic -Wextra -Wfloat-conversion)
+    if(APPLE)
+        list(REMOVE_ITEM MEX_COMPILE_OPTIONS -fopenmp)
+    endif()
     qd_add_mex_objects(mexo)
 
     if(QUADRIGA_LINK_TARGET STREQUAL "quadriga_shared")
@@ -650,6 +691,17 @@ if(BUILD_OCTAVE)
     endif()
     if(UNIX AND NOT APPLE) # Export only the entry point and the markers Octave reads
         list(APPEND QD_MEX_EXTRA_LDFLAGS -Wl,--version-script,${CMAKE_SOURCE_DIR}/exports_octave.map)
+    endif()
+    set(QD_MEX_STRIP -s)
+    if(APPLE) # The same exports; the linker has no -s, and the OpenMP runtime is linked by name
+        string(REPLACE "\\$ORIGIN" "@loader_path" QD_MEX_EXTRA_LDFLAGS "${QD_MEX_EXTRA_LDFLAGS}")
+        list(APPEND QD_MEX_EXTRA_LDFLAGS -Wl,-exported_symbol,_mexFunction "-Wl,-exported_symbol,___octave_mex_soversion__*"
+             "-Wl,-exported_symbol,___mx_has_interleaved_complex__*")
+        if(OpenMP_CXX_FOUND)
+            get_filename_component(OMP_LIB_DIR ${OpenMP_libomp_LIBRARY} DIRECTORY)
+            list(APPEND QD_MEX_EXTRA_LIBS -L${OMP_LIB_DIR} -lomp)
+        endif()
+        set(QD_MEX_STRIP "")
     endif()
 
     set(MEX_OCTAVE_TARGETS "")
@@ -664,7 +716,7 @@ if(BUILD_OCTAVE)
             COMMAND env "CXXFLAGS=${MEX_CXXFLAGS}" "CC=${CMAKE_C_COMPILER}" "CXX=${CMAKE_CXX_COMPILER}"
                     ${MKOCTFILE_EXECUTABLE} --mex -R2018a -o ${octave_output} "${octave_objects}"
                     -L$<TARGET_FILE_DIR:${QUADRIGA_LINK_TARGET}> -lquadriga
-                    ${QD_MEX_EXTRA_LIBS} ${QD_MEX_EXTRA_LDFLAGS} -s
+                    ${QD_MEX_EXTRA_LIBS} ${QD_MEX_EXTRA_LDFLAGS} ${QD_MEX_STRIP}
             DEPENDS mexo ${octave_objects} ${QUADRIGA_LINK_TARGET} ${CMAKE_SOURCE_DIR}/exports_octave.map
             COMMENT "Linking Octave MEX file ${mex_basename}.mex"
             VERBATIM COMMAND_EXPAND_LISTS
