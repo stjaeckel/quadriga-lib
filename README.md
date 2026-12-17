@@ -180,6 +180,7 @@ The shared library has the soname `libquadriga.so.<major>.<minor>`. The API may 
 | `make test`           | Builds and runs the C++ tests, then the Octave, MATLAB and Python tests that are enabled |
 | `make python_test`    | Runs only the Python tests                                          |
 | `make test-asan`      | Builds the C++ tests with AddressSanitizer and UndefinedBehaviorSanitizer in `build_linux_asan` and runs them |
+| `make test-clang`     | Builds the C++ tests with Clang, libc++ and fused multiply-add in `build_linux_clang` and runs them; finds results that depend on the compiler (packages `clang`, `libc++-dev`, `libc++abi-dev`, `libomp-dev`) |
 | `make test-fuzz`      | Builds the fuzz targets with Clang in `build_linux_fuzz` and fuzzes the library for `FUZZ_TIME` (default 10 minutes); see [tests/fuzzing/README.md](tests/fuzzing/README.md) |
 | `make docs`           | Writes the documentation as Markdown files into `docs/` from the source comments (not tracked, about a second) |
 | `make website`        | Builds the website into `website/`                                  |

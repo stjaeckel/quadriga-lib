@@ -2074,11 +2074,12 @@ namespace ub
         }
         return m;
     }
-    // A face through (px, py, 0) whose normal is turned by alpha about z from the x axis
+    // A face through (px, py, 0) whose normal is turned by alpha about z from the x axis. Its center is at z = 20, so
+    // that a ray at z = 0 does not meet the diagonal, where rounding decides whether it hits none, one or both triangles
     static arma::mat tilted(double px, double py, double alpha_deg, bool flip)
     {
         double a = alpha_deg * QPI / 180.0, tx = -std::sin(a), ty = std::cos(a), h = 200.0;
-        arma::rowvec A = {px - h * tx, py - h * ty, -h}, B = {px - h * tx, py - h * ty, h}, C = {px + h * tx, py + h * ty, -h}, D = {px + h * tx, py + h * ty, h};
+        arma::rowvec A = {px - h * tx, py - h * ty, 20.0 - h}, B = {px - h * tx, py - h * ty, 20.0 + h}, C = {px + h * tx, py + h * ty, 20.0 - h}, D = {px + h * tx, py + h * ty, 20.0 + h};
         arma::mat m(2, 9);
         if (!flip)
             m.row(0) = arma::join_rows(arma::join_rows(A, B), C), m.row(1) = arma::join_rows(arma::join_rows(C, B), D);

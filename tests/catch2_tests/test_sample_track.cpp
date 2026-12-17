@@ -227,7 +227,7 @@ TEST_CASE("sample_track - rows without times")
     REQUIRE(b.pos.n_cols == 1);
     CHECK(arma::abs(b.pos.col(0) - arma::vec{-300.0, 50.0, 30.0}).max() == 0.0);
     CHECK(b.row[0] == 2);
-    CHECK(std::abs(b.ori(2, 0) - 270.0 * D) == 0.0);
+    CHECK(std::abs(b.ori(2, 0) - 270.0 * D) < 1e-12);
 }
 
 TEST_CASE("sample_track - track with times")

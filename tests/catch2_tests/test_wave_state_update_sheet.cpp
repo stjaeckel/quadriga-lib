@@ -1366,8 +1366,8 @@ TEST_CASE("Layered stack - the characteristic-matrix reference against the singl
                 QD_DIAG("%s,%s,%.1f,%.3e,%.3e\n", S.name, scalar ? "scalar" : "EM    ", thd, d_re, d_cx);
 
                 INFO(S.name << ", " << (scalar ? "scalar" : "EM") << ", theta_n " << thd);
-                CHECK(d_re < 1.0e-14);
-                CHECK(d_cx < 1.0e-14);
+                CHECK(d_re < 1.0e-12);
+                CHECK(d_cx < 1.0e-12);
             }
 
     QD_DIAG("# worst against the real-cosine builder %.3e, against the complex one %.3e\n",
@@ -1521,8 +1521,8 @@ TEST_CASE("Permeability - the sheet, stack and glued paths", "[wave]")
                 QD_DIAG("%s,%s,%.1f,%.3e,%.3e\n", S.name, scalar ? "scalar" : "EM    ", thd, d_re, d_cx);
 
                 INFO(S.name << ", " << (scalar ? "scalar" : "EM") << ", theta_n " << thd);
-                CHECK(d_re < 1.0e-14);
-                CHECK(d_cx < 1.0e-14);
+                CHECK(d_re < 1.0e-12);
+                CHECK(d_cx < 1.0e-12);
 
                 // And the complex-cosine builder reproduces the real-cosine one at a real cosine with mu live, the
                 // invariant the sheet-in-a-medium case rests on.

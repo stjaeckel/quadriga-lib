@@ -681,8 +681,9 @@ TEST_CASE("get_channels_tdl - Hermitian root of corr")
     const arma::cx_mat B42 = {{cplx(1.0, 0.2), cplx(0.0, 0.5)}, {cplx(0.3, 0.0), cplx(1.0, -0.4)},
                               {cplx(-0.5, 0.5), cplx(0.2, 0.0)}, {cplx(0.0, -1.0), cplx(0.7, 0.1)}};
     check(tdl_bbh(B42), 1e-10); // Complex, rank 2
-    const arma::cx_mat ones4(4, 4, arma::fill::ones); // Singular: L = ones / 2
-    CHECK(arma::approx_equal(check(ones4, 1e-10), ones4 * 0.5, "absdiff", 1e-12));
+    // Singular: L = ones / 2. The root turns rounding errors of 1e-16 in the zero eigenvalues into 1e-8
+    const arma::cx_mat ones4(4, 4, arma::fill::ones);
+    CHECK(arma::approx_equal(check(ones4, 1e-10), ones4 * 0.5, "absdiff", 1e-7));
 
     // ULA High 4 x 4 of TS 38.101-4 (alpha = beta = 0.9, 16 x 16 pairs) rounded to 4 digits: slightly indefinite, the
     // negative eigenvalues are set to 0, so L L^H differs by up to 1e-3 of the largest diagonal value

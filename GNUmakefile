@@ -40,6 +40,7 @@ else
   CMAKE_BUILD_DIR = build_linux
 endif
 ASAN_BUILD_DIR = $(CMAKE_BUILD_DIR)_asan
+CLANG_BUILD_DIR = $(CMAKE_BUILD_DIR)_clang
 
 # Fuzzing (tests/fuzzing/README.md): build folder; output folder with the corpus kept between runs and the reports
 # (not removed by "make clean"); run time; parallel processes
@@ -168,6 +169,30 @@ test-asan:
 		UBSAN_OPTIONS=$${UBSAN_OPTIONS:-print_stacktrace=1:halt_on_error=1} \
 		time $(ASAN_BUILD_DIR)/test_bin $(TEST_ARGS)
 .PHONY: test-asan
+
+# C++ tests with another compiler, standard library and rounding, in their own build folder: Clang, libc++ and fused
+# multiply-add in all files (as compilers for ARM use it), without the AVX2 kernels. Finds tests and code that depend on
+# the last digits. Needs the packages clang, libc++-dev, libc++abi-dev and libomp-dev (Debian and Ubuntu). TEST_ARGS is
+# passed to test_bin.
+test-clang:
+	cmake -B $(CLANG_BUILD_DIR) $(CMAKE_GENERATOR_ARG) \
+		-D CMAKE_C_COMPILER=clang \
+		-D CMAKE_CXX_COMPILER=clang++ \
+		-D CMAKE_CXX_FLAGS="-stdlib=libc++ $(if $(filter x86_64,$(shell uname -m)),-mfma)" \
+		-D CMAKE_INSTALL_PREFIX=$(CURDIR) \
+		-D ENABLE_TESTS=ON \
+		-D ENABLE_MATLAB=OFF \
+		-D ENABLE_OCTAVE=OFF \
+		-D ENABLE_MEX_DOC=OFF \
+		-D ENABLE_PYTHON=OFF \
+		-D ARMA_EXT=$(arma_internal) \
+		-D ENABLE_AVX2=OFF \
+		-D ENABLE_CUDA=OFF \
+		-D ENABLE_STATIC_LIB=ON \
+		-D ENABLE_SHARED_LIB=OFF
+	cmake --build $(CLANG_BUILD_DIR) --target test_bin --parallel $(N_CPU) $(BUILD_TOOL_ARGS)
+	OMP_WAIT_POLICY=$${OMP_WAIT_POLICY:-passive} time $(CLANG_BUILD_DIR)/test_bin $(TEST_ARGS)
+.PHONY: test-clang
 
 # Fuzz targets of tests/fuzzing with libFuzzer, in their own build folder; tests/fuzzing/README.md. FUZZ_ARGS is
 # passed to run.py (e.g. FUZZ_ARGS='--targets fz_qdant fz_obj').
@@ -302,6 +327,7 @@ release:
 clean:
 	- rm -rf $(CMAKE_BUILD_DIR)
 	- rm -rf $(ASAN_BUILD_DIR)
+	- rm -rf $(CLANG_BUILD_DIR)
 	- rm -rf $(FUZZ_BUILD_DIR)
 	- rm +quadriga_lib/*.mex
 	- rm +quadriga_lib/*.mexa64
