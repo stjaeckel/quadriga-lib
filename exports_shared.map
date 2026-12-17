@@ -31,6 +31,8 @@
         _Z17qd_arrayant_check*;                 # qd_arrayant_check<double>(quadriga_lib::arrayant<double> const&): test_arrayant_is_valid_internal
         _Z30qd_arrayant_vec_is_valid_quick*;    # qd_arrayant_vec_is_valid_quick<double>(std::vector<...> const&): test_arrayant_is_valid_internal
         _ZN7lodepng6decode*;                    # lodepng::decode(...): test_write_png
+        _Z14qd_omp_threadsv;                    # qd_omp_threads(): test_thread_count
+        _Z16qd_omp_team_sizeiib;                # qd_omp_team_size(int, int, bool): test_thread_count
         _Z14qd_medium_gain*;                    # qd_medium_gain<dtype>(...): test_acoustic_*, test_wave_*, test_ray_commit, fz_material_csv
         _Z19qd_refractive_index*;               # qd_refractive_index<dtype>(...): test_wave_mesh_interact, fz_material_csv
 
