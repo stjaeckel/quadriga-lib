@@ -50,7 +50,7 @@ POSITIONAL_OPTIONAL = {
     "channel.irs": ("center_freq",),
     "channel.planar": ("center_freq",),
     "channel.spherical": ("center_freq",),
-    "channel.qrt_file_read": ("i_cir", "i_orig"),
+    "channel.qrt_read": ("i_cir", "i_orig"),
     "gbsm.conf_file_write": ("plpar",),
     "gbsm.scenpar_validate": ("scenpar_in",),
     "layout.csv_read": ("fn_screens",),

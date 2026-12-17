@@ -2,7 +2,7 @@
 # Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 # Part of quadriga-lib — see LICENSE for terms.
 
-# Python interface test for quadriga_lib.channel.qrt_file_parse and qrt_file_read.
+# Python interface test for quadriga_lib.channel.qrt_parse and qrt_read.
 
 import sys
 import os
@@ -26,11 +26,11 @@ FN_V5 = os.path.join(current_dir, '../data/test_v5.qrt')
 
 class test_case(unittest.TestCase):
 
-    # ---- qrt_file_parse ----
+    # ---- qrt_parse ----
     def test_parse_v4(self):
         (n_cir, n_orig, n_dest, n_freq, cir_offset, orig_names, dest_names, version,
          center_freq, cir_pos, cir_orientation, orig_pos, orig_orientation) = \
-            channel.qrt_file_parse(FN_V4)
+            channel.qrt_parse(FN_V4)
 
         self.assertEqual(n_orig, 3)
         self.assertEqual(n_dest, 2)
@@ -46,7 +46,7 @@ class test_case(unittest.TestCase):
         self.assertEqual(orig_names, ["TX1", "TX2", "TX3"])
         self.assertEqual(dest_names, ["RX1", "RX2"])
 
-        # qrt_file_parse returns the center frequencies in Hz (the file stores GHz for v4/v5)
+        # qrt_parse returns the center frequencies in Hz (the file stores GHz for v4/v5)
         self.assertEqual(len(center_freq), n_freq)
         npt.assert_allclose(center_freq[0], 3.75e9, rtol=1e-6)
 
@@ -66,7 +66,7 @@ class test_case(unittest.TestCase):
     def test_parse_v5(self):
         (n_cir, n_orig, n_dest, n_freq, cir_offset, orig_names, dest_names, version,
          center_freq, cir_pos, cir_orientation, orig_pos, orig_orientation) = \
-            channel.qrt_file_parse(FN_V5)
+            channel.qrt_parse(FN_V5)
 
         self.assertEqual(n_orig, 1)
         self.assertEqual(n_dest, 2)
@@ -88,13 +88,13 @@ class test_case(unittest.TestCase):
         self.assertEqual(orig_pos.shape, (n_orig, 3))
         self.assertEqual(orig_orientation.shape, (n_orig, 3))
 
-    # ---- qrt_file_read - single snapshot, downlink / uplink ----
+    # ---- qrt_read - single snapshot, downlink / uplink ----
     def test_read_v4(self):
         # --- downlink, first link: i_cir=0, i_orig=0 ---
         (center_freq, tx_pos, tx_orientation, rx_pos, rx_orientation,
          fbs_pos, lbs_pos, path_gain, path_length, M,
          aod, eod, aoa, eoa, path_coord, n_interact, coord, interact_type) = \
-            channel.qrt_file_read(FN_V4, [0], 0)
+            channel.qrt_read(FN_V4, [0], 0)
 
         npt.assert_allclose(center_freq[0], 3.75e9, rtol=1e-7)  # v4 stores GHz, converted to Hz in float
 
@@ -116,7 +116,7 @@ class test_case(unittest.TestCase):
         (center_freq, tx_pos, tx_orientation, rx_pos, rx_orientation,
          fbs_dl, lbs_dl, path_gain, path_length, M,
          aod, eod, aoa_dl, eoa_dl, path_coord, n_interact, coord, interact_type) = \
-            channel.qrt_file_read(FN_V4, [1], 1)
+            channel.qrt_read(FN_V4, [1], 1)
 
         npt.assert_allclose(tx_pos[:, 0], [-2.67888, 60.257, 2.0], atol=1.5e-4, rtol=0)
         npt.assert_allclose(tx_orientation[:, 0], [0.0, 0.0, np.pi], atol=1.5e-4, rtol=0)
@@ -129,7 +129,7 @@ class test_case(unittest.TestCase):
         (center_freq, tx_pos_ul, tx_ori_ul, rx_pos_ul, rx_ori_ul,
          fbs_ul, lbs_ul, path_gain, path_length, M,
          aod_ul, eod_ul, aoa, eoa, path_coord, n_interact, coord, interact_type) = \
-            channel.qrt_file_read(FN_V4, [1], 1, flags="uplink")
+            channel.qrt_read(FN_V4, [1], 1, flags="uplink")
 
         # TX / RX swap between downlink and uplink
         npt.assert_allclose(tx_pos_ul[:, 0], rx_pos[:, 0], atol=1.5e-4, rtol=0)
@@ -150,13 +150,13 @@ class test_case(unittest.TestCase):
         npt.assert_allclose(M[0], M_dl[[0, 1, 4, 5, 2, 3, 6, 7]], atol=1e-12, rtol=0)
         npt.assert_allclose(path_gain[0], path_gain_dl, rtol=1e-12, atol=0)
 
-    # ---- qrt_file_read - v5 file, flag "raw" ----
+    # ---- qrt_read - v5 file, flag "raw" ----
     def test_read_v5(self):
         # With "raw": M and path_gain as stored in the QRT file
         (center_freq, tx_pos, tx_orientation, rx_pos, rx_orientation,
          fbs_pos, lbs_pos, path_gain, path_length, M,
          aod, eod, aoa, eoa, path_coord, n_interact, coord, interact_type) = \
-            channel.qrt_file_read(FN_V5, [1], 0, flags="raw")
+            channel.qrt_read(FN_V5, [1], 0, flags="raw")
 
         self.assertEqual(len(center_freq), 2)
         npt.assert_allclose(center_freq[0], 1.0e9, atol=1e-4, rtol=0)
@@ -171,7 +171,7 @@ class test_case(unittest.TestCase):
         npt.assert_allclose(M0[:, 0, 1], [0.0866, 0, 0, 0, 0, 0, -0.0866, 0], atol=1.5e-4, rtol=0)
 
         # With "normalize": M columns normalized to max power 1
-        res = channel.qrt_file_read(FN_V5, [1], 0)
+        res = channel.qrt_read(FN_V5, [1], 0)
         M0n = res[9][0]   # output index 9 = M (list), [0] = first snapshot
         npt.assert_allclose(M0n[:, 0, 1], [1, 0, 0, 0, 0, 0, -1, 0], atol=1.5e-4, rtol=0)
 
@@ -185,19 +185,19 @@ class test_case(unittest.TestCase):
             fn = os.path.join(d, 'v5_hz.qrt')
             with open(fn, 'wb') as f:
                 f.write(data)
-            parse_freq = channel.qrt_file_parse(fn)[8]
-            res_hz = channel.qrt_file_read(fn, [1], 0, flags="raw")
-        res_ghz = channel.qrt_file_read(FN_V5, [1], 0, flags="raw")
+            parse_freq = channel.qrt_parse(fn)[8]
+            res_hz = channel.qrt_read(fn, [1], 0, flags="raw")
+        res_ghz = channel.qrt_read(FN_V5, [1], 0, flags="raw")
         npt.assert_allclose(parse_freq, [1.0e9, 1.5e9], rtol=1e-6, atol=0)
         npt.assert_allclose(res_hz[0], [1.0e9, 1.5e9], rtol=1e-6, atol=0)
         npt.assert_allclose(res_hz[7][0], res_ghz[7][0], rtol=1e-12, atol=0)
 
-    # ---- qrt_file_read - multiple snapshots in one call (shared read cache) ----
+    # ---- qrt_read - multiple snapshots in one call (shared read cache) ----
     def test_read_multi_cir(self):
         (center_freq, tx_pos, tx_orientation, rx_pos, rx_orientation,
          fbs_pos, lbs_pos, path_gain, path_length, M,
          aod, eod, aoa, eoa, path_coord, n_interact, coord, interact_type) = \
-            channel.qrt_file_read(FN_V4, [0, 1, 2], 0)
+            channel.qrt_read(FN_V4, [0, 1, 2], 0)
 
         # Scalar-per-snapshot outputs: (3, n_out) matrices
         self.assertEqual(tx_pos.shape, (3, 3))
@@ -220,8 +220,8 @@ class test_case(unittest.TestCase):
             self.assertEqual(coord[i].shape[1], int(np.sum(n_interact[i])))
 
         # Cross-check the cached multi-read against individual single-snapshot reads
-        r0 = channel.qrt_file_read(FN_V4, [0], 0)
-        r1 = channel.qrt_file_read(FN_V4, [1], 0)
+        r0 = channel.qrt_read(FN_V4, [0], 0)
+        r1 = channel.qrt_read(FN_V4, [1], 0)
 
         npt.assert_allclose(tx_pos[:, 0], r0[1][:, 0], atol=1e-6, rtol=0)
         npt.assert_allclose(tx_pos[:, 1], r1[1][:, 0], atol=1e-6, rtol=0)
@@ -244,66 +244,66 @@ class test_case(unittest.TestCase):
         for i in range(3):
             self.assertEqual(len(interact_type[i]), 0)
 
-    # ---- qrt_file_read - default arguments ----
+    # ---- qrt_read - default arguments ----
     def test_read_defaults(self):
         # Default i_cir (omitted) reads ALL snapshots in the file (n_cir = 7)
-        res = channel.qrt_file_read(FN_V4)
+        res = channel.qrt_read(FN_V4)
         tx_pos = res[1]
         self.assertEqual(tx_pos.shape, (3, 7))
 
         # Explicit empty list also reads all snapshots
-        res_e = channel.qrt_file_read(FN_V4, [])
+        res_e = channel.qrt_read(FN_V4, [])
         self.assertEqual(res_e[1].shape, (3, 7))
 
         # First column matches an explicit single-snapshot read
-        r0 = channel.qrt_file_read(FN_V4, [0])
+        r0 = channel.qrt_read(FN_V4, [0])
         npt.assert_allclose(tx_pos[:, 0], r0[1][:, 0], atol=1e-6, rtol=0)
 
         # The default direction is the downlink (without the flag "uplink"): the origin is the transmitter
-        r_dl = channel.qrt_file_read(FN_V4, [0], 0, flags=None)
+        r_dl = channel.qrt_read(FN_V4, [0], 0, flags=None)
         npt.assert_array_equal(r0[1], r_dl[1])
         npt.assert_array_equal(r0[3], r_dl[3])
 
     def test_path_fn_and_uplink_flag(self):
-        ref = channel.qrt_file_read(FN_V4, [1])
-        for out in (channel.qrt_file_read(pathlib.Path(FN_V4), [1]), channel.qrt_file_read(FN_V4, [1], flags=None)):
+        ref = channel.qrt_read(FN_V4, [1])
+        for out in (channel.qrt_read(pathlib.Path(FN_V4), [1]), channel.qrt_read(FN_V4, [1], flags=None)):
             for x, y in zip(out[:5], ref[:5]):
                 npt.assert_array_equal(x, y)
         with self.assertRaises(TypeError) as ctx:
-            channel.qrt_file_read(FN_V4, [1], flags=2.5)
+            channel.qrt_read(FN_V4, [1], flags=2.5)
         self.assertIn("'flags'", str(ctx.exception))
 
         # flags: an empty list is the default, an unknown flag raises
-        npt.assert_array_equal(channel.qrt_file_read(FN_V4, [1], flags=[])[7][0], ref[7][0])  # path_gain
+        npt.assert_array_equal(channel.qrt_read(FN_V4, [1], flags=[])[7][0], ref[7][0])  # path_gain
         with self.assertRaisesRegex(ValueError, "unknown flag 'yes'"):
-            channel.qrt_file_read(FN_V4, [1], flags="yes")
+            channel.qrt_read(FN_V4, [1], flags="yes")
 
-        a = channel.qrt_file_parse(pathlib.Path(FN_V4))
-        b = channel.qrt_file_parse(FN_V4)
+        a = channel.qrt_parse(pathlib.Path(FN_V4))
+        b = channel.qrt_parse(FN_V4)
         for x, y in zip(a, b):
             npt.assert_array_equal(x, y)
 
-    # ---- qrt_file_read - error handling ----
+    # ---- qrt_read - error handling ----
     def test_read_errors(self):
         # CIR index out of range, checked before any CIR is read
         with self.assertRaisesRegex(ValueError, "^Snapshot 1: Input 'i_cir' is out of range"):
-            channel.qrt_file_read(FN_V4, [0, 999], 0)
+            channel.qrt_read(FN_V4, [0, 999], 0)
 
 
     def test_chunks(self):
         # 40 snapshots are read in three chunks by the reader thread; each entry equals a single-snapshot read
-        n_cir = channel.qrt_file_parse(FN_V4)[0]
+        n_cir = channel.qrt_parse(FN_V4)[0]
         idx = [k % n_cir for k in range(40)]
-        out = channel.qrt_file_read(FN_V4, idx, 1, flags="uplink")
+        out = channel.qrt_read(FN_V4, idx, 1, flags="uplink")
         self.assertEqual(out[1].shape, (3, 40))
         for n in (16, 32):  # whole chunks only
-            part = channel.qrt_file_read(FN_V4, idx[:n], 1, flags="uplink")
+            part = channel.qrt_read(FN_V4, idx[:n], 1, flags="uplink")
             self.assertEqual(len(part[7]), n)
             npt.assert_array_equal(part[1], out[1][:, :n])
             for k in range(n):
                 npt.assert_array_equal(part[9][k], out[9][k])
         for k in range(40):
-            one = channel.qrt_file_read(FN_V4, [idx[k]], 1, flags="uplink")
+            one = channel.qrt_read(FN_V4, [idx[k]], 1, flags="uplink")
             for i in range(1, 5):
                 npt.assert_array_equal(out[i][:, k], one[i][:, 0])
             for i in range(5, 18):
@@ -323,15 +323,15 @@ class test_case(unittest.TestCase):
             with open(fn, 'wb') as f:
                 f.write(data[:-10])
             with self.assertRaisesRegex(RuntimeError, "truncated or corrupt"):
-                channel.qrt_file_read(fn, [1], 0)
+                channel.qrt_read(fn, [1], 0)
             with self.assertRaisesRegex(RuntimeError, "^Snapshot 40: .*truncated or corrupt"):  # in the third chunk
-                channel.qrt_file_read(fn, [0] * 40 + [1], 0)
+                channel.qrt_read(fn, [0] * 40 + [1], 0)
             with open(fn, 'wb') as f:
                 f.write(data[:40])
             with self.assertRaisesRegex(RuntimeError, "truncated or corrupt"):
-                channel.qrt_file_parse(fn)
+                channel.qrt_parse(fn)
             with self.assertRaisesRegex(RuntimeError, "truncated or corrupt"):
-                channel.qrt_file_read(fn, [0], 0)
+                channel.qrt_read(fn, [0], 0)
 
 
 class test_zero_cir(unittest.TestCase):
@@ -339,7 +339,7 @@ class test_zero_cir(unittest.TestCase):
     # A valid file with 0 CIRs gives empty outputs (no large allocation)
     def test(self):
         fn = os.path.join(current_dir, '../data/test_zero_cir.qrt')
-        out = channel.qrt_file_read(fn)
+        out = channel.qrt_read(fn)
         self.assertEqual(len(out), 18)
         npt.assert_array_equal(out[0], [3e9])
         for k in range(1, 5):
@@ -347,7 +347,7 @@ class test_zero_cir(unittest.TestCase):
         for k in range(5, 18):
             self.assertEqual(len(out[k]), 0)
         with self.assertRaises(ValueError):
-            channel.qrt_file_read(fn, [0])
+            channel.qrt_read(fn, [0])
 
     # A v4 file without origins stores no frequency: one frequency of 0 Hz, empty outputs
     def test_v4_no_orig(self):
@@ -356,7 +356,7 @@ class test_zero_cir(unittest.TestCase):
             fn = os.path.join(d, 'v4_no_orig.qrt')
             with open(fn, 'wb') as f:
                 f.write(b'#QRT-BINv04' + bytes(12))
-            out = channel.qrt_file_read(fn)
+            out = channel.qrt_read(fn)
         self.assertEqual(len(out), 18)
         npt.assert_array_equal(out[0], [0.0])
         for k in range(1, 5):
@@ -366,8 +366,8 @@ class test_zero_cir(unittest.TestCase):
 
     # The documented keyword names are the registered ones
     def test_documented_keywords(self):
-        a = channel.qrt_file_read(fn=FN_V4, i_cir=[1, 0], i_orig=0, flags=["uplink", "raw"])
-        b = channel.qrt_file_read(FN_V4, [1, 0], 0, flags=["uplink", "raw"])
+        a = channel.qrt_read(fn=FN_V4, i_cir=[1, 0], i_orig=0, flags=["uplink", "raw"])
+        b = channel.qrt_read(FN_V4, [1, 0], 0, flags=["uplink", "raw"])
         self.assertEqual(len(a), 18)
         for x, y in zip(a[:5], b[:5]):
             npt.assert_array_equal(x, y)

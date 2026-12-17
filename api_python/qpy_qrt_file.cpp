@@ -9,7 +9,7 @@ Channel data and processing
 SECTION!*/
 
 /*!MD
-# qrt_file_parse
+# qrt_parse
 Read metadata from a QRT file
 
 - Reads the header of a QRT file: counts, names, frequencies, the positions and orientations of the CIRs and the
@@ -21,7 +21,7 @@ Read metadata from a QRT file
 ## Usage:
 ```
 n_cir, n_orig, n_dest, n_freq, cir_offset, orig_names, dest_names, version, center_freq, \
-    cir_pos, cir_orientation, orig_pos, orig_orientation = quadriga_lib.channel.qrt_file_parse( fn )
+    cir_pos, cir_orientation, orig_pos, orig_orientation = quadriga_lib.channel.qrt_parse( fn )
 ```
 
 ## Input:
@@ -44,10 +44,10 @@ n_cir, n_orig, n_dest, n_freq, cir_offset, orig_names, dest_names, version, cent
 - **`orig_orientation`** — Origin orientations (bank, tilt, heading) in rad; float32; `(n_orig, 3)`
 
 ## See also:
-- [[qrt_file_read]] (reads CIRs)
+- [[qrt_read]] (reads CIRs)
 MD!*/
 
-py::tuple qrt_file_parse(const py::handle &fn)
+py::tuple qrt_parse(const py::handle &fn)
 {
     const std::string fn_s = qd_python_path(fn, "fn");
 
@@ -58,9 +58,9 @@ py::tuple qrt_file_parse(const py::handle &fn)
     arma::fvec center_freq;
     arma::fmat cir_pos, cir_orientation, orig_pos, orig_orientation;
 
-    quadriga_lib::qrt_file_parse(fn_s, &n_cir, &n_orig, &n_dest, &n_freq, &cir_offset,
-                                 &orig_names, &dest_names, &version, &center_freq,
-                                 &cir_pos, &cir_orientation, &orig_pos, &orig_orientation);
+    quadriga_lib::qrt_parse(fn_s, &n_cir, &n_orig, &n_dest, &n_freq, &cir_offset,
+                            &orig_names, &dest_names, &version, &center_freq,
+                            &cir_pos, &cir_orientation, &orig_pos, &orig_orientation);
 
     auto cir_offset_py = qd_python_copy2numpy<arma::uword, py::ssize_t>(&cir_offset);
     auto orig_names_py = qd_python_copy2list(orig_names);
@@ -77,7 +77,7 @@ py::tuple qrt_file_parse(const py::handle &fn)
 }
 
 /*!MD
-# qrt_file_read
+# qrt_read
 Read the paths of CIRs from a QRT file
 
 - Reads the paths of a list of CIRs of one origin, with the positions and orientations of both ends: the inputs of
@@ -90,7 +90,7 @@ Read the paths of CIRs from a QRT file
 ```
 center_freq, tx_pos, tx_orientation, rx_pos, rx_orientation, fbs_pos, lbs_pos, path_gain, \
     path_length, polmat, aod, eod, aoa, eoa, path_coord, n_interact, coord, \
-    interact_type = quadriga_lib.channel.qrt_file_read( fn, i_cir, i_orig, *, flags )
+    interact_type = quadriga_lib.channel.qrt_read( fn, i_cir, i_orig, *, flags )
 ```
 
 ## Inputs:
@@ -147,15 +147,15 @@ center_freq, tx_pos, tx_orientation, rx_pos, rx_orientation, fbs_pos, lbs_pos, p
   `Snapshot <k>: `, with `k` its position in `i_cir`
 
 ## See also:
-- [[qrt_file_parse]] (metadata without path data)
+- [[qrt_parse]] (metadata without path data)
 - [[channel.spherical]] (coefficients from the paths)
 - [[channel.planar]] (coefficients from the angles)
 MD!*/
 
-py::tuple qrt_file_read(const py::handle &fn,
-                        py::handle i_cir,
-                        arma::uword i_orig,
-                        py::handle flags)
+py::tuple qrt_read(const py::handle &fn,
+                   py::handle i_cir,
+                   arma::uword i_orig,
+                   py::handle flags)
 {
     const std::string fn_s = qd_python_path(fn, "fn");
     const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");

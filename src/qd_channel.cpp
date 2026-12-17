@@ -26,7 +26,7 @@ and show the paths in 3D. The channels themselves come from the functions of sec
 
 **Typical workflow:**
 
-1. Generate the channels, or read them: [[hdf5_read_channel]] from a channel file, [[qrt_file_read]] from the output
+1. Generate the channels, or read them: [[hdf5_read_channel]] from a channel file, [[qrt_read]] from the output
    of the QRT ray tracer
 2. Optionally, map the delays to a tap grid with [[quantize_delays]], or join the segments of a track with
    [[crossfade_segments]]
@@ -65,7 +65,7 @@ applied.
 | ---- | --------- |
 | Store and read channels | [[hdf5_create_file]], [[hdf5_write_channel]], [[hdf5_read_channel]], [[hdf5_read_layout]], [[hdf5_reshape_layout]] |
 | Store and read metadata | [[hdf5_write_dset]], [[hdf5_read_dset]], [[hdf5_read_dset_names]] |
-| Path files (QRT) | [[qrt_file_init]], [[qrt_file_append]], [[qrt_paths_from_scatterers]], [[qrt_file_parse]], [[qrt_file_read]], [[qrt_file_read_raw]], [[qrt_read_cache_init]] |
+| Path files (QRT) | [[qrt_init]], [[qrt_append]], [[qrt_paths_from_scatterers]], [[qrt_parse]], [[qrt_read]], [[qrt_read_raw]], [[qrt_read_cache_init]] |
 | Frequency response | [[freq_response]], [[freq_response_mf]] |
 | Process | [[quantize_delays]], [[crossfade_segments]] |
 | Correlation matrices for TDL channels | [[spatial_correlation]] |
@@ -82,7 +82,7 @@ SECTION_DESC!*/
 MIMO channel between a transmit and a receive array: coefficients, delays and path data per snapshot, and metadata
 
 - The data of one link (section description, "What a channel holds"); the fields are public and set directly, e.g.
-  from [[get_channels_spherical]], or read with [[hdf5_read_channel]] and [[qrt_file_read]]
+  from [[get_channels_spherical]], or read with [[hdf5_read_channel]] and [[qrt_read]]
 - Returned by [[get_channels_layout]], [[get_channels_tr38901]], [[get_channels_cdl]], [[get_channels_tdl]],
   [[get_channels_ieee_indoor]], [[get_channels_from_rays]] and [[gbsm_channel]], read by
   [[hdf5_read_channel]]; taken by [[hdf5_write_channel]], [[channel_reverse]], [[crossfade_segments]],

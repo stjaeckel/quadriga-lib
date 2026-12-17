@@ -304,7 +304,7 @@ namespace quadriga_lib
         arma::u32_vec *path_type = nullptr,   // Optional output: Path type, 0 = LOS, 1 = GR, 2 = NLOS, [n_path]
         arma::uvec *ray_ind = nullptr);       // Optional output: Index of the ray in 'rays', 0-based, [n_path]
 
-    // Ray data of one link from spherical path data (e.g. read with qrt_file_read)
+    // Ray data of one link from spherical path data (e.g. read with qrt_read)
     // - Delays from the path lengths, angles from the scatterer positions, power = path gain
     gbsm_rays gbsm_paths2rays(
         const double_list &center_freq,         // Frequencies in [Hz], [n_freq]

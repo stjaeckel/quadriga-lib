@@ -31,7 +31,7 @@ given per port pair: `n_tx` and `n_rx` count the ports of the arrays, after thei
   profiles of TS 38.101-4, TS 36.101 and TS 38.101-5 for link-level simulations, with fading per port pair, optionally
   correlated with a matrix from [[spatial_correlation]]
 
-The paths come from a ray tracer (e.g. [[qrt_file_read]]), from the geometry-based stochastic model, or from the user.
+The paths come from a ray tracer (e.g. [[qrt_read]]), from the geometry-based stochastic model, or from the user.
 For complete channels of a network layout, see [[get_channels_layout]]. The [tutorials](tutorials.html) explain the
 channel models step by step (series "Introduction to wireless channel modeling").<br><br>
 
@@ -86,7 +86,7 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation
 - **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation, Euler angles (bank, tilt, heading) in rad,
   finite; sizes as `tx_pos`
 - **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in m; `[3, n_path]`; vector form: cell
-  arrays with `n_snap` entries, as [[qrt_file_read]] returns them
+  arrays with `n_snap` entries, as [[qrt_read]] returns them
 - **`path_gain`** — Path gains, linear power, finite and >= 0; `[n_path, 1]`; vector form: cell array
 - **`path_length`** — Path lengths in m between the Tx and Rx phase centers; a value below the Tx-FBS-LBS-Rx polyline
   (e.g. 0) gives the polyline length (Notes); `[n_path, 1]`; vector form: cell array
@@ -113,7 +113,7 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation
 ## Notes:
 - **NLOS path length**: the length between the phase centers is $\max(\ell, d_\mathrm{poly})$ with `path_length`
   $\ell$ and the length $d_\mathrm{poly}$ of the Tx-FBS-LBS-Rx polyline; the excess, e.g. from more than two
-  interactions as in [[qrt_file_read]], is added to the FBS-LBS segment
+  interactions as in [[qrt_read]], is added to the FBS-LBS segment
 - **LOS path**: the path whose length is closest to the Tx-Rx distance, within 0.1 mm; its element pairs use the
   direct line between the elements instead of the FBS and LBS
 - **Ground reflection**: a path whose FBS and LBS are one point, the specular point on the ground z = 0 between the Tx and
@@ -139,7 +139,7 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation
 - [[get_channels_planar]] (paths given by angles, planar wavefronts)
 - [[get_channels_multifreq]] (several frequencies)
 - [[get_channels_irs]] (paths over an IRS)
-- [[qrt_file_read]] (path data of many snapshots)
+- [[qrt_read]] (path data of many snapshots)
 - [[freq_response]] (frequency response of the coefficients)
 - [[quantize_delays]] (delays on a tap grid)
 MD!*/

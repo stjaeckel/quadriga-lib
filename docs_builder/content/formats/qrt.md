@@ -4,7 +4,7 @@ summary = "Binary file of propagation paths without antennas, from ray tracing o
 order = 5
 +++
 
-A QRT file holds the propagation paths of a scene before antennas are applied: for each origin (a Tx position) and each CIR position, the interaction points of every path and its polarization transfer matrix (EM) or complex coefficient (scalar, e.g. acoustic), with the interaction (material) losses included. The paths come from a ray tracer or from the GBSM: [export_rays_qrt](cpp_api.html#export_rays_qrt) writes the rays of a network layout. Any program can write the file with [qrt_file_init](cpp_api.html#qrt_file_init) and [qrt_file_append](cpp_api.html#qrt_file_append). The readers turn the paths into the inputs of the channel generators, which apply the antennas.
+A QRT file holds the propagation paths of a scene before antennas are applied: for each origin (a Tx position) and each CIR position, the interaction points of every path and its polarization transfer matrix (EM) or complex coefficient (scalar, e.g. acoustic), with the interaction (material) losses included. The paths come from a ray tracer or from the GBSM: [export_rays_qrt](cpp_api.html#export_rays_qrt) writes the rays of a network layout. Any program can write the file with [qrt_init](cpp_api.html#qrt_init) and [qrt_append](cpp_api.html#qrt_append). The readers turn the paths into the inputs of the channel generators, which apply the antennas.
 
 QRT and [HDF5 channel files](formats.html#hdf5_channel) store different stages of a simulation:
 
@@ -17,18 +17,18 @@ QRT and [HDF5 channel files](formats.html#hdf5_channel) store different stages o
 
 Related functions:
 
-- C++ [qrt_file_init](cpp_api.html#qrt_file_init), [qrt_file_append](cpp_api.html#qrt_file_append), [qrt_paths_from_scatterers](cpp_api.html#qrt_paths_from_scatterers), [qrt_file_parse](cpp_api.html#qrt_file_parse), [qrt_file_read](cpp_api.html#qrt_file_read), [qrt_file_read_raw](cpp_api.html#qrt_file_read_raw), [qrt_read_cache_init](cpp_api.html#qrt_read_cache_init), [export_rays_qrt](cpp_api.html#export_rays_qrt)
-- MATLAB / Octave [qrt_file_parse](mex_api.html#qrt_file_parse), [qrt_file_read](mex_api.html#qrt_file_read), [export_rays_qrt](mex_api.html#export_rays_qrt)
-- Python [qrt_file_parse](python_api.html#qrt_file_parse), [qrt_file_read](python_api.html#qrt_file_read), [export_rays_qrt](python_api.html#export_rays_qrt)
+- C++ [qrt_init](cpp_api.html#qrt_init), [qrt_append](cpp_api.html#qrt_append), [qrt_paths_from_scatterers](cpp_api.html#qrt_paths_from_scatterers), [qrt_parse](cpp_api.html#qrt_parse), [qrt_read](cpp_api.html#qrt_read), [qrt_read_raw](cpp_api.html#qrt_read_raw), [qrt_read_cache_init](cpp_api.html#qrt_read_cache_init), [export_rays_qrt](cpp_api.html#export_rays_qrt)
+- MATLAB / Octave [qrt_parse](mex_api.html#qrt_parse), [qrt_read](mex_api.html#qrt_read), [export_rays_qrt](mex_api.html#export_rays_qrt)
+- Python [qrt_parse](python_api.html#qrt_parse), [qrt_read](python_api.html#qrt_read), [export_rays_qrt](python_api.html#export_rays_qrt)
 
 ## Structure {#qrt-structure}
 
-- **Origin**: one end of the paths, usually a Tx. A file has `n_orig` origin slots, filled one after another by [qrt_file_append](cpp_api.html#qrt_file_append); a slot not written yet has zero position and no paths.
+- **Origin**: one end of the paths, usually a Tx. A file has `n_orig` origin slots, filled one after another by [qrt_append](cpp_api.html#qrt_append); a slot not written yet has zero position and no paths.
 - **CIR**: one position (and orientation) of the other end. Every origin has paths to the same `n_cir` CIR positions.
 - **Destination**: a named run of consecutive CIRs, e.g. the snapshots of one Rx track; `cir_offset` is the index of its first CIR. A file without destinations reads as one destination `RX` that owns all CIRs.
 - **Frequencies**: `n_freq` frequencies (1 to 127) in Hz; each path has one coefficient set per frequency.
 
-The file is written in two steps: [qrt_file_init](cpp_api.html#qrt_file_init) writes the header with the frequencies, the CIR positions, the destinations and the empty origin slots; each [qrt_file_append](cpp_api.html#qrt_file_append) appends the data block of one origin at the end of the file and fills the origin's position, orientation and data offset in the header. With `uplink` the readers swap the ends, so the origin becomes the receiver.
+The file is written in two steps: [qrt_init](cpp_api.html#qrt_init) writes the header with the frequencies, the CIR positions, the destinations and the empty origin slots; each [qrt_append](cpp_api.html#qrt_append) appends the data block of one origin at the end of the file and fills the origin's position, orientation and data offset in the header. With `uplink` the readers swap the ends, so the origin becomes the receiver.
 
 ## Versions {#qrt-versions}
 
@@ -70,7 +70,7 @@ Little-endian. `u8`, `u32`, `u64` are unsigned integers of 1, 4 and 8 bytes, `f3
 
 | Type | Content |
 | ---- | ------- |
-| `u8` | Orientation format `fmt` of the origins; must be 7 (all three angles) in a file that [qrt_file_append](cpp_api.html#qrt_file_append) extends |
+| `u8` | Orientation format `fmt` of the origins; must be 7 (all three angles) in a file that [qrt_append](cpp_api.html#qrt_append) extends |
 | `f32[n_orig]` × 3 | Positions x, y, z in m; 0 for a slot not written yet |
 | `f32[n_orig]` × 0 to 3 | Orientations in rad, as in the CIR table |
 | `u64[n_orig]` | Offset of the data block of each origin; 0 = slot not written yet |
@@ -100,7 +100,7 @@ A version 5 coefficient set is the polarization transfer matrix in the order Re 
 
 ## Stored values {#qrt-stored-values}
 
-- Coefficients hold the interaction (material) losses and polarization changes only. The propagation loss and the delay of the path length are not stored: the readers compute the length of the polyline from the origin through the interaction points to the CIR position and add the loss ([qrt_file_read](cpp_api.html#qrt_file_read), Notes).
+- Coefficients hold the interaction (material) losses and polarization changes only. The propagation loss and the delay of the path length are not stored: the readers compute the length of the polyline from the origin through the interaction points to the CIR position and add the loss ([qrt_read](cpp_api.html#qrt_read), Notes).
 - Paths of GBSM scatterers ([qrt_paths_from_scatterers](cpp_api.html#qrt_paths_from_scatterers), [export_rays_qrt](cpp_api.html#export_rays_qrt)) carry the code 193 at their scatterers; their LOS and ground-reflection paths look like ray-traced ones (no interaction, one reflection 129).
 - The path length and the interaction counters of the C++ [path](cpp_api.html#path) object are not stored.
 

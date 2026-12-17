@@ -23,9 +23,9 @@ namespace
     // Byte offsets: n_orig 11, n_cir 15, n_dest 19, n_freq 23, orig_index 76, path_data_index 91, n_path 99.
     static std::vector<char> qrt_small_file(const std::string &fn)
     {
-        quadriga_lib::qrt_file_init(fn, arma::vec{3.0e9}, arma::mat{{1.0, 2.0, 3.0}}, arma::mat());
+        quadriga_lib::qrt_init(fn, arma::vec{3.0e9}, arma::mat{{1.0, 2.0, 3.0}}, arma::mat());
         std::vector<quadriga_lib::path> pd(1);
-        quadriga_lib::qrt_file_append(fn, pd, arma::vec{0.0, 0.0, 10.0});
+        quadriga_lib::qrt_append(fn, pd, arma::vec{0.0, 0.0, 10.0});
         std::ifstream i(fn, std::ios::binary);
         return std::vector<char>((std::istreambuf_iterator<char>(i)), std::istreambuf_iterator<char>());
     }
@@ -54,7 +54,7 @@ namespace
         int v;
         arma::fvec f;
         arma::fmat cp, cr, op, oo;
-        quadriga_lib::qrt_file_parse(fn, &a, &b, &c, &d, &co, &on, &dn, &v, &f, &cp, &cr, &op, &oo);
+        quadriga_lib::qrt_parse(fn, &a, &b, &c, &d, &co, &on, &dn, &v, &f, &cp, &cr, &op, &oo);
     }
 
     static void qrt_read_all(const std::string &fn)
@@ -68,8 +68,8 @@ namespace
         std::vector<arma::u32_vec> ni;
         std::vector<arma::fmat> co;
         std::vector<std::vector<uint8_t>> it;
-        quadriga_lib::qrt_file_read<double>(fn, {0}, 0, {}, &fc, &tp, &to, &rp, &ro, &fbs, &lbs, &pg, &pl, &M,
-                                            &aod, &eod, &aoa, &eoa, &pc, &ni, &co, &it);
+        quadriga_lib::qrt_read<double>(fn, {0}, 0, {}, &fc, &tp, &to, &rp, &ro, &fbs, &lbs, &pg, &pl, &M,
+                                       &aod, &eod, &aoa, &eoa, &pc, &ni, &co, &it);
     }
 }
 
@@ -83,10 +83,10 @@ TEST_CASE("QRT Reader - counts and offsets that do not fit the file")
     // The unpatched file reads back
     {
         std::vector<arma::vec> pl;
-        quadriga_lib::qrt_file_read<double>(fn, {0}, 0, {}, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
-                                            nullptr, &pl);
+        quadriga_lib::qrt_read<double>(fn, {0}, 0, {}, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                       nullptr, &pl);
         CHECK(pl.at(0).n_elem == 1);
-        CHECK(quadriga_lib::qrt_file_read_raw(fn, 0).size() == 1);
+        CHECK(quadriga_lib::qrt_read_raw(fn, 0).size() == 1);
     }
 
     struct patch
@@ -120,7 +120,7 @@ TEST_CASE("QRT Reader - counts and offsets that do not fit the file")
             qrt_require_fast_throw([&]
                                    { qrt_read_all(fn); });
             qrt_require_fast_throw([&]
-                                   { quadriga_lib::qrt_file_read_raw(fn, 0); });
+                                   { quadriga_lib::qrt_read_raw(fn, 0); });
             if (p.header)
             {
                 qrt_require_fast_throw([&]
@@ -134,12 +134,12 @@ TEST_CASE("QRT Reader - counts and offsets that do not fit the file")
                 auto cache = quadriga_lib::qrt_read_cache_init(fn, &f);
                 qrt_require_fast_throw([&]
                                        { std::vector<arma::vec> pl;
-                                         quadriga_lib::qrt_file_read<double>(fn, {0}, 0, {}, nullptr, nullptr, nullptr, nullptr, nullptr,
-                                                                             nullptr, nullptr, nullptr, &pl, nullptr, nullptr, nullptr,
-                                                                             nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &f, &cache); });
+                                         quadriga_lib::qrt_read<double>(fn, {0}, 0, {}, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                                                        nullptr, nullptr, nullptr, &pl, nullptr, nullptr, nullptr,
+                                                                        nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &f, &cache); });
                 f.clear();
                 qrt_require_fast_throw([&]
-                                       { quadriga_lib::qrt_file_read_raw(fn, 0, &f, &cache); });
+                                       { quadriga_lib::qrt_read_raw(fn, 0, &f, &cache); });
             }
         }
     }
@@ -160,7 +160,7 @@ TEST_CASE("QRT Reader - truncated files")
         qrt_require_fast_throw([&]
                                { qrt_read_all(fn); });
         qrt_require_fast_throw([&]
-                               { quadriga_lib::qrt_file_read_raw(fn, 0); });
+                               { quadriga_lib::qrt_read_raw(fn, 0); });
         if (len < 99) // header, TX block start and path_data_index
             qrt_require_fast_throw([&]
                                    { quadriga_lib::qrt_read_cache_init(fn); });
@@ -174,7 +174,7 @@ TEST_CASE("QRT Reader - truncated files")
 TEST_CASE("QRT Reader - v4 file without origins")
 {
     // A v4 file stores its frequency in the first origin block. Without origins, the cache holds one
-    // frequency of 0 Hz, as qrt_file_read does for an unfilled v4 slot, so that freq.n_elem == n_freq.
+    // frequency of 0 Hz, as qrt_read does for an unfilled v4 slot, so that freq.n_elem == n_freq.
     const std::string fn = "tests/data/test_qrt_v4_no_orig.qrt";
     std::vector<char> data(23, 0); // "#QRT-BINv04", then n_orig = n_cir = n_dest = 0
     std::memcpy(data.data(), "#QRT-BINv04", 11);
@@ -196,24 +196,24 @@ TEST_CASE("QRT Reader - CIRs that share one path block")
     // CIR, and the output would grow with the square of the file size
     const std::string fn = "tests/data/test_qrt_shared_block.qrt";
     const arma::uword n_cir = 4;
-    quadriga_lib::qrt_file_init(fn, arma::vec{3.0e9}, arma::mat(n_cir, 3, arma::fill::ones), arma::mat(), {"RX"},
+    quadriga_lib::qrt_init(fn, arma::vec{3.0e9}, arma::mat(n_cir, 3, arma::fill::ones), arma::mat(), {"RX"},
                                         {0}, 2);
     std::vector<quadriga_lib::path> pd(50); // all in CIR 0; the other CIRs have no paths
-    quadriga_lib::qrt_file_append(fn, pd, arma::vec{0.0, 0.0, 10.0});
-    quadriga_lib::qrt_file_append(fn, std::vector<quadriga_lib::path>(1), arma::vec{0.0, 0.0, 10.0}); // origin 1
+    quadriga_lib::qrt_append(fn, pd, arma::vec{0.0, 0.0, 10.0});
+    quadriga_lib::qrt_append(fn, std::vector<quadriga_lib::path>(1), arma::vec{0.0, 0.0, 10.0}); // origin 1
 
     std::vector<arma::vec> pl;
     auto read = [&](const arma::uvec &i_cir, arma::uword i_orig = 0)
     {
-        quadriga_lib::qrt_file_read<double>(fn, i_cir, i_orig, {}, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
-                                            nullptr, nullptr, &pl);
+        quadriga_lib::qrt_read<double>(fn, i_cir, i_orig, {}, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                       nullptr, nullptr, &pl);
     };
 
     // The written file reads back, also with a CIR listed twice
     read({});
     REQUIRE(pl.size() == n_cir);
     CHECK(pl[0].n_elem == 50);
-    CHECK(quadriga_lib::qrt_file_read_raw(fn, 0).size() == 50);
+    CHECK(quadriga_lib::qrt_read_raw(fn, 0).size() == 50);
     read({0, 0, 0});
     CHECK(pl.size() == 3);
 
@@ -238,7 +238,7 @@ TEST_CASE("QRT Reader - CIRs that share one path block")
     qrt_require_fast_throw([&]
                            { read({1}); });
     qrt_require_fast_throw([&]
-                           { quadriga_lib::qrt_file_read_raw(fn, 0); });
+                           { quadriga_lib::qrt_read_raw(fn, 0); });
 
     // CIRs 0 and 2 point to the block of CIR 0, each followed by a valid offset: a list with gaps reads it twice, more
     // than the file holds, also when the wrappers read the list in chunks of one CIR
@@ -273,7 +273,7 @@ TEST_CASE("QRT Reader - CIRs that share one path block")
     qrt_require_fast_throw([&]
                            { read({0}, 1); });
     qrt_require_fast_throw([&]
-                           { quadriga_lib::qrt_file_read_raw(fn, 1); });
+                           { quadriga_lib::qrt_read_raw(fn, 1); });
 
     // Origin 1 uses the data block of origin 0
     {
@@ -296,7 +296,7 @@ TEST_CASE("QRT Reader - destination offsets that decrease or point beyond the en
 {
     // A file with 3 CIRs and 3 destinations at the CIR offsets {0, 1, 2}; patched offsets must throw
     const std::string fn = "tests/data/test_qrt_malformed_dest.qrt";
-    quadriga_lib::qrt_file_init(fn, arma::vec{3.0e9}, arma::mat(3, 3, arma::fill::zeros), arma::mat(),
+    quadriga_lib::qrt_init(fn, arma::vec{3.0e9}, arma::mat(3, 3, arma::fill::zeros), arma::mat(),
                                         {"a", "b", "c"}, arma::u32_vec{0u, 1u, 2u});
     std::vector<char> good;
     {

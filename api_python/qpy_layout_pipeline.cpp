@@ -508,7 +508,7 @@ Write the rays of a layout with their link gain to a QRT file
 
 - Stores the rays of the linked pairs with their link gain as channel impulse responses (CIRs): one origin per site,
   one destination per terminal and one CIR per row of the terminal.
-- This separates the ray generation from the antennas: [[qrt_file_read]], [[gbsm.paths2rays]] and [[gbsm.channel]]
+- This separates the ray generation from the antennas: [[qrt_read]], [[gbsm.paths2rays]] and [[gbsm.channel]]
   turn a CIR into channels for any arrays, orientations and positions.
 
 ## Usage:
@@ -540,7 +540,7 @@ shift = quadriga_lib.layout.export_rays_qrt( fn, layout, *, rays, strict )
   visibility regions or near field cannot be written.
 
 ## See also:
-- [[qrt_file_read]], [[gbsm.paths2rays]], [[gbsm.channel]] (evaluation of the file)
+- [[qrt_read]], [[gbsm.paths2rays]], [[gbsm.channel]] (evaluation of the file)
 MD!*/
 py::array_t<double> export_rays_qrt(const py::handle &fn,
                                     const py::dict &layout,

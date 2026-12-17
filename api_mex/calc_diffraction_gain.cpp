@@ -67,7 +67,7 @@ Calculate the diffraction gain of links in a triangle mesh
   and Rx; `[3, n_seg - 1, n_pos]` with `n_seg` the segments per arc
 
 ## Notes:
-- **Free-space loss** (`'fspl'`) of the direct distance `d` in [m], as [[qrt_file_read]] applies it to a path without
+- **Free-space loss** (`'fspl'`) of the direct distance `d` in [m], as [[qrt_read]] applies it to a path without
   reflections: in EM mode `32.45 + 20·log10(f_GHz) + 20·log10(d)` dB; in scalar mode `20·log10(d) + α(f)·d` dB, with
   the air absorption `α` of ISO 9613-1 at 20 °C, 50 % humidity and 1 atm.
 - **Phase** (`'phase'`): `exp(-j·2π·d/λ)` with the wavelength of `center_freq`, the phase that

@@ -16,7 +16,7 @@ Write the rays of a layout with their link gain to a QRT file
 
 - Stores the rays of the linked pairs with their link gain as channel impulse responses (CIRs): one origin per site,
   one destination per terminal and one CIR per row of the terminal.
-- This separates the ray generation from the antennas: [[qrt_file_read]], [[gbsm_paths2rays]] and [[gbsm_channel]]
+- This separates the ray generation from the antennas: [[qrt_read]], [[gbsm_paths2rays]] and [[gbsm_channel]]
   turn a CIR into channels for any arrays, orientations and positions.
 
 ## Usage:
@@ -46,7 +46,7 @@ shift = quadriga_lib.export_rays_qrt( fn, layout, rays );
   visibility regions or near field cannot be written.
 
 ## See also:
-- [[qrt_file_read]], [[gbsm_paths2rays]], [[gbsm_channel]] (evaluation of the file)
+- [[qrt_read]], [[gbsm_paths2rays]], [[gbsm_channel]] (evaluation of the file)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])

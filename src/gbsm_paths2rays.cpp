@@ -18,7 +18,7 @@ SECTION!*/
 # gbsm_paths2rays
 Ray data of one link from path data, e.g. of a ray tracer
 
-- Turns the paths of one link, e.g. read from a QRT file with [[qrt_file_read]], into a [[gbsm_rays]] object, so that
+- Turns the paths of one link, e.g. read from a QRT file with [[qrt_read]], into a [[gbsm_rays]] object, so that
   the functions of this section can use them: [[ssf_paths]] and [[gbsm_channel]] move the ends and add the antennas,
   [[screen_loss]] adds blockage
 - Each path becomes one ray: `delay` from the path length, `power` = path gain, the angles from the positions of the
@@ -62,17 +62,17 @@ gbsm_rays quadriga_lib::gbsm_paths2rays(
   the path loss, so use it with [[gbsm_channel]] without `link_gain_dB` and `kf_ratio`
 
 ## Notes:
-- **Path data** in the names and order of [[qrt_file_read]], read as `qrt_file_read<double>` without the flag `"raw"`
+- **Path data** in the names and order of [[qrt_read]], read as `qrt_read<double>` without the flag `"raw"`
   (with `"uplink"`, the reverse link; with `"raw"`, `power` holds only the free-space gain)
 - **Delays and angles**: `delay` = (path length - Tx-Rx distance) / c. Angles point from the Tx to the first of
   `fbs_pos`, `lbs_pos`, `rx_pos` that differs from it, and from the Rx to the first of `lbs_pos`, `fbs_pos`, `tx_pos`;
   GR angles to the image of the other end (z mirrored); 0 if `tx_pos` = `rx_pos`
 - **Path types**: without `path_type`, LOS where FBS = LBS on the direct line (within 0.1 mm), else NLOS. For files of
-  [[qrt_paths_from_scatterers]] pass the `n_interact` of [[qrt_file_read]] (interaction count = path type); for
+  [[qrt_paths_from_scatterers]] pass the `n_interact` of [[qrt_read]] (interaction count = path type); for
   ray-traced files set it yourself (values > 2 throw). The GR point (`lbs_pos`) must be within 1 mm of z = 0
 
 ## See also:
-- [[qrt_file_read]] (source of the path data)
+- [[qrt_read]] (source of the path data)
 - [[qrt_paths_from_scatterers]] (write the paths of [[ssf_paths]] to a QRT file)
 - [[ssf_paths]] (paths at moved positions)
 - [[export_rays_qrt]] (QRT files with the rays of a layout)

@@ -2,9 +2,9 @@
 // Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
-// QRT ray-tracing files: qrt_file_parse, qrt_read_cache_init, then qrt_file_read with all outputs (up to two origins;
+// QRT ray-tracing files: qrt_parse, qrt_read_cache_init, then qrt_read with all outputs (up to two origins;
 // CIR lists of one CIR each, one index past the end, two CIRs with a cache, all CIRs; both directions, both
-// normalizations of M) and qrt_file_read_raw
+// normalizations of M) and qrt_read_raw
 
 #include "fuzz_target.hpp"
 #include "../../catch2_tests/qd_test_flags.hpp"
@@ -48,12 +48,12 @@ void fuzz_seeds(const fz::seeds &s)
         arma::fvec freq = {3.5e9f, 28.0e9f};
         arma::fmat cir_pos = {{5.0f, 0.0f, 1.5f}, {6.0f, 1.0f, 1.5f}};
         arma::fmat cir_orientation = {{0.0f, 0.0f, 0.1f}, {0.0f, 0.0f, 0.2f}};
-        quadriga_lib::qrt_file_init(fn, freq, cir_pos, cir_orientation, {"RX0", "RX1"}, {0, 1}, 2, qdt_flags({{"scalar", scalar}}));
+        quadriga_lib::qrt_init(fn, freq, cir_pos, cir_orientation, {"RX0", "RX1"}, {0, 1}, 2, qdt_flags({{"scalar", scalar}}));
         for (unsigned i_orig = 0; i_orig < 2; ++i_orig)
         {
             std::vector<quadriga_lib::path> paths = two_paths(0, 2, scalar), more = two_paths(1, 2, scalar);
             paths.insert(paths.end(), more.begin(), more.end());
-            quadriga_lib::qrt_file_append(fn, paths, {0.0f, (float)i_orig, 10.0f}, {},
+            quadriga_lib::qrt_append(fn, paths, {0.0f, (float)i_orig, 10.0f}, {},
                                                  "TX" + std::to_string(i_orig));
         }
     }
@@ -72,8 +72,8 @@ void fuzz_one(const uint8_t *data, size_t size)
         int version;
         arma::fvec freq;
         arma::fmat cir_pos, cir_orientation, orig_pos, orig_orientation;
-        quadriga_lib::qrt_file_parse(fn, &n_cir, &n_orig, &n_dest, &n_freq, &cir_offset, &orig_names, &dest_names,
-                                     &version, &freq, &cir_pos, &cir_orientation, &orig_pos, &orig_orientation); });
+        quadriga_lib::qrt_parse(fn, &n_cir, &n_orig, &n_dest, &n_freq, &cir_offset, &orig_names, &dest_names,
+                                &version, &freq, &cir_pos, &cir_orientation, &orig_pos, &orig_orientation); });
     fz::clean([&] { quadriga_lib::qrt_read_cache_init(fn); });
 
     arma::uword n_orig_try = std::min(n_orig, (arma::uword)2), n_cir_try = std::min(n_cir, (arma::uword)2);
@@ -84,7 +84,7 @@ void fuzz_one(const uint8_t *data, size_t size)
         for (arma::uword i_cir = 0; i_cir <= n_cir_try; ++i_cir)
             lists.push_back({i_cir});
         lists.push_back(arma::uvec{1, 0});
-        if (n_cir <= 8) // All CIRs; crafted CIRs can all point to the same path block (see qrt_file_read_raw)
+        if (n_cir <= 8) // All CIRs; crafted CIRs can all point to the same path block (see qrt_read_raw)
             lists.push_back(arma::uvec());
         for (size_t il = 0; il < lists.size(); ++il)
             for (bool uplink : {false, true})
@@ -104,17 +104,17 @@ void fuzz_one(const uint8_t *data, size_t size)
                     {
                         std::ifstream f(fn, std::ios::binary);
                         auto cache = quadriga_lib::qrt_read_cache_init(fn, &f);
-                        quadriga_lib::qrt_file_read<double>(fn, i_cir, i_orig, qdt_flags({{"uplink", uplink}, {"raw", uplink}}), &center_freq, &tx_pos,
-                                                            &tx_orientation, &rx_pos, &rx_orientation, &fbs_pos, &lbs_pos,
-                                                            &path_gain, &path_length, &M, &aod, &eod, &aoa, &eoa,
-                                                            &path_coord, &n_interact, &coord, &interact_type,
-                                                            &f, &cache);
+                        quadriga_lib::qrt_read<double>(fn, i_cir, i_orig, qdt_flags({{"uplink", uplink}, {"raw", uplink}}), &center_freq, &tx_pos,
+                                                       &tx_orientation, &rx_pos, &rx_orientation, &fbs_pos, &lbs_pos,
+                                                       &path_gain, &path_length, &M, &aod, &eod, &aoa, &eoa,
+                                                       &path_coord, &n_interact, &coord, &interact_type,
+                                                       &f, &cache);
                     }
                     else
-                        quadriga_lib::qrt_file_read<double>(fn, i_cir, i_orig, qdt_flags({{"uplink", uplink}, {"raw", uplink}}), &center_freq, &tx_pos,
-                                                            &tx_orientation, &rx_pos, &rx_orientation, &fbs_pos, &lbs_pos,
-                                                            &path_gain, &path_length, &M, &aod, &eod, &aoa, &eoa,
-                                                            &path_coord, &n_interact, &coord, &interact_type); });
-        fz::clean([&] { quadriga_lib::qrt_file_read_raw(fn, i_orig); });
+                        quadriga_lib::qrt_read<double>(fn, i_cir, i_orig, qdt_flags({{"uplink", uplink}, {"raw", uplink}}), &center_freq, &tx_pos,
+                                                       &tx_orientation, &rx_pos, &rx_orientation, &fbs_pos, &lbs_pos,
+                                                       &path_gain, &path_length, &M, &aod, &eod, &aoa, &eoa,
+                                                       &path_coord, &n_interact, &coord, &interact_type); });
+        fz::clean([&] { quadriga_lib::qrt_read_raw(fn, i_orig); });
     }
 }

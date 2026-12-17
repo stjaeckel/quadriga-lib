@@ -3,11 +3,11 @@
 // Part of quadriga-lib — see LICENSE for terms.
 
 // Tests of qrt_paths_from_scatterers: path objects with folded path gain and free-space loss, interaction codes,
-// round trip through qrt_file_init, qrt_file_append and qrt_file_read, sizes, validation. The ray-level reading
+// round trip through qrt_init, qrt_append and qrt_read, sizes, validation. The ray-level reading
 // side (gbsm_paths2rays) is tested in test_gbsm_paths2rays.cpp.
 // Oracles: the hand-made ray data of make_rays (qd_test_rays.hpp) with scatterers; polyline lengths and the stored
 // Jones matrix J = M·sqrt(path_gain)·L·10^((32.45 + 20·lg f_GHz) / 20), the inverse of the free-space loss that
-// qrt_file_read applies (FSPL = 32.45 + 20·lg f_GHz + 20·lg d), written out in the test.
+// qrt_read applies (FSPL = 32.45 + 20·lg f_GHz + 20·lg d), written out in the test.
 // Tolerances: the path objects and the file store float32; Jones entries 1e-6 relative to the largest entry of the
 // path, path lengths 1e-7 times the sum of the absolute coordinates of the points.
 // The tests write files with distinct names into the working directory and remove them.
@@ -126,15 +126,15 @@ TEST_CASE("qrt_paths_from_scatterers - path objects carry the geometry, the code
     }
 }
 
-TEST_CASE("qrt_paths_from_scatterers - qrt_file_read returns path gain times M and the polyline")
+TEST_CASE("qrt_paths_from_scatterers - qrt_read returns path gain times M and the polyline")
 {
     const quadriga_lib::gbsm_rays r = make_rays(23, true, true, 6, 3, "quadriga", true);
     const arma::uword n_path = r.n_ray(), n_freq = r.n_freq();
     const std::string fn = "test_qrt_paths_from_scatterers_read.qrt";
 
     const arma::mat cir_pos = r.rx_pos.t(), cir_ori(1, 3, arma::fill::zeros);
-    quadriga_lib::qrt_file_init(fn, r.center_freq, cir_pos, cir_ori);
-    quadriga_lib::qrt_file_append(fn, paths_of(r), r.tx_pos);
+    quadriga_lib::qrt_init(fn, r.center_freq, cir_pos, cir_ori);
+    quadriga_lib::qrt_append(fn, paths_of(r), r.tx_pos);
 
     QD_DIAG("\n# diag: qrt_paths_from_scatterers, file round trip (largest relative difference per path)\n");
     QD_DIAG("normalize_polmat,path,type,d_len_m,tol_len_m,d_jones_rel\n");
@@ -148,8 +148,8 @@ TEST_CASE("qrt_paths_from_scatterers - qrt_file_read returns path gain times M a
         std::vector<arma::cube> v_M;
         std::vector<arma::u32_vec> v_ni;
         std::vector<std::vector<uint8_t>> v_it;
-        quadriga_lib::qrt_file_read<double>(fn, {0}, 0, qdt_flags({{"raw", !(norm != 0)}}), &cf, &tx, nullptr, &rx, nullptr, &v_fbs, &v_lbs, &v_pg,
-                                            &v_pl, &v_M, nullptr, nullptr, nullptr, nullptr, nullptr, &v_ni, nullptr, &v_it);
+        quadriga_lib::qrt_read<double>(fn, {0}, 0, qdt_flags({{"raw", !(norm != 0)}}), &cf, &tx, nullptr, &rx, nullptr, &v_fbs, &v_lbs, &v_pg,
+                                       &v_pl, &v_M, nullptr, nullptr, nullptr, nullptr, nullptr, &v_ni, nullptr, &v_it);
         const arma::mat fbs = v_fbs[0], lbs = v_lbs[0], pg = v_pg[0];
         const arma::vec pl = v_pl[0];
         const arma::cube M = v_M[0];
@@ -296,7 +296,7 @@ TEST_CASE("qrt_paths_from_scatterers - input validation")
         R r = base;
         r.rx_pos = r.tx_pos, r.path_type(0) = 2;
         CHECK_NOTHROW(paths_of(r));
-        // Ends 1 nm apart: length 1e-9 m in double, 0 in the float32 coordinates that qrt_file_read uses
+        // Ends 1 nm apart: length 1e-9 m in double, 0 in the float32 coordinates that qrt_read uses
         fails([](R &r, U &) { r.rx_pos = r.tx_pos + arma::vec{0.0, 0.0, 1e-9}; },
               "Inputs 'tx_pos' and 'rx_pos' must differ for a path of zero length.");
     }

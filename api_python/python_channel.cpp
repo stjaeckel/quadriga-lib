@@ -349,15 +349,15 @@ void quadriga_lib_channel(py::module_ &m)
           py::arg("stack") = false,
           qd_python_doc("channel.quantize_delays"));
 
-    m.def("qrt_file_parse", &qrt_file_parse, py::arg("fn"), qd_python_doc("channel.qrt_file_parse"));
+    m.def("qrt_parse", &qrt_parse, py::arg("fn"), qd_python_doc("channel.qrt_parse"));
 
-    m.def("qrt_file_read", &qrt_file_read,
+    m.def("qrt_read", &qrt_read,
           py::arg("fn"),
           py::arg("i_cir") = py::none(),
           py::arg("i_orig") = 0,
           py::kw_only(),
           py::arg("flags") = py::none(),
-          qd_python_doc("channel.qrt_file_read"));
+          qd_python_doc("channel.qrt_read"));
 
     m.def("calc_angular_spread", &calc_angular_spread,
           py::arg("az"),

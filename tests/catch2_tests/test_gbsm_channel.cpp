@@ -12,7 +12,7 @@
 // sqrt(lambda·b_eff / 8) and 0.2·b_med and the displacement ratios; ray_loss_dB as a factor on the path gains of
 // ssf_paths (after its K rescale). Fixture: make_rays of qd_test_rays.hpp (Tx (3,
 // -4, 25), Rx (120, 45, 1.5)). Supporting tasks: ssf_paths, get_channels_planar, get_channels_spherical,
-// generate_antenna, ssf_scatterers, gbsm_paths2rays, qrt_paths_from_scatterers, qrt_file_*.
+// generate_antenna, ssf_scatterers, gbsm_paths2rays, qrt_paths_from_scatterers, qrt_*.
 // Units: [m], [s], [rad], [Hz].
 // Tolerances: coefficients 1e-12 relative to the largest coefficient of the snapshot (sums over rays can cancel), 1e-5
 // where the library interpolates the antennas in single precision (AVX2, the default kernel); phases 2e-5 rad there;
@@ -794,7 +794,7 @@ TEST_CASE("gbsm_channel - the QRT route equals the direct route in drift")
     REQUIRE(e[0].ind.n_elem == 7);
 
     const std::string fn = "test_gbsm_channel_qrt_route.qrt";
-    quadriga_lib::qrt_file_init(fn, r.center_freq, a.R.t(), arma::mat(3, 3, arma::fill::zeros));
+    quadriga_lib::qrt_init(fn, r.center_freq, a.R.t(), arma::mat(3, 3, arma::fill::zeros));
     std::vector<quadriga_lib::path> all;
     for (arma::uword t = 0; t < 3; ++t)
     {
@@ -807,7 +807,7 @@ TEST_CASE("gbsm_channel - the QRT route equals the direct route in drift")
                                                                pg, M, type, t);
         all.insert(all.end(), p.begin(), p.end());
     }
-    quadriga_lib::qrt_file_append(fn, all, r.tx_pos);
+    quadriga_lib::qrt_append(fn, all, r.tx_pos);
 
     const double k = 2.0 * pi * r.center_freq(0) / c0;
     for (arma::uword t = 0; t < 3; ++t)
@@ -819,8 +819,8 @@ TEST_CASE("gbsm_channel - the QRT route equals the direct route in drift")
         std::vector<arma::vec> v_pl;
         std::vector<arma::cube> v_M;
         std::vector<arma::u32_vec> v_ni;
-        quadriga_lib::qrt_file_read<double>(fn, {t}, 0, {}, &cf, &T, nullptr, &R, nullptr, &v_fbs, &v_lbs, &v_pg,
-                                            &v_pl, &v_M, nullptr, nullptr, nullptr, nullptr, nullptr, &v_ni);
+        quadriga_lib::qrt_read<double>(fn, {t}, 0, {}, &cf, &T, nullptr, &R, nullptr, &v_fbs, &v_lbs, &v_pg,
+                                       &v_pl, &v_M, nullptr, nullptr, nullptr, nullptr, nullptr, &v_ni);
         const arma::mat fbs = v_fbs[0], lbs = v_lbs[0], pg = v_pg[0];
         const arma::vec pl = v_pl[0];
         const arma::cube M = v_M[0];

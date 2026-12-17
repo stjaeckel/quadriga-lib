@@ -413,9 +413,9 @@ namespace quadriga_lib
         double power_exponent = 1.0,                    // Interpolation exponent (0.5=wideband, 1.0=narrowband)
         int fix_taps = 0);                              // 0-3, delay sharing mode
 
-    // Pre-parsed QRT file metadata cache for repeated qrt_file_read calls
+    // Pre-parsed QRT file metadata cache for repeated qrt_read calls
     // - Holds all fixed metadata so that only per-CIR path data is read from disk
-    // - Populate once via qrt_read_cache_init(), then pass to qrt_file_read()
+    // - Populate once via qrt_read_cache_init(), then pass to qrt_read()
     // - Plain data, no file handles, safe to copy and destroy
     struct qrt_read_cache
     {
@@ -439,7 +439,7 @@ namespace quadriga_lib
                                        std::ifstream *file = nullptr); // Optional pre-opened ifstream
 
     // Initialize new QRT file and write metadata
-    void qrt_file_init(
+    void qrt_init(
         const std::string &fn,                               // Path to the QRT file
         const double_list &center_freq,                      // Center frequencies in [Hz], length [ n_freq ]
         const double_mat &cir_pos,                           // CIR positions; [ n_cir, 3 ]
@@ -450,7 +450,7 @@ namespace quadriga_lib
         const flag_list &flags = {});                        // Options "scalar" (scalar file, version 6)
 
     // Append new TX path data to exisiting QRT file, throws when storage capacity is reached
-    size_t qrt_file_append(
+    size_t qrt_append(
         const std::string &fn,                                         // Path to the QRT file
         const std::vector<quadriga_lib::path> &path_data,              // Path data
         const double_mat &orig_pos,                                    // Transmitter position in [m], [3, 1] or [1, 3]
@@ -458,7 +458,7 @@ namespace quadriga_lib
         const std::string &orig_name = "TX");                          // Transmitter name
 
     // Read metadata from a QRT file
-    void qrt_file_parse(
+    void qrt_parse(
         const std::string &fn,                          // Path to the QRT file
         arma::uword *n_cir = nullptr,                   // Number of channel snapshots per origin point
         arma::uword *n_orig = nullptr,                  // Number of origin points (TX)
@@ -481,7 +481,7 @@ namespace quadriga_lib
     //  set     : polmat as in QRT file, path_gain is -FSPL
     //  not set : polmat has a maximum column power of 1 (uplink: row power), path_gain is -FSPL - material losses
     template <typename dtype = double>
-    void qrt_file_read(
+    void qrt_read(
         const std::string &fn,                                            // Path to the QRT file
         const uint_list &i_cir = {},                                     // CIR indices, 0-based, [n_out]; empty = all CIRs
         arma::uword i_orig = 0,                                           // Origin index (for downlink Origin = TX)
@@ -508,13 +508,13 @@ namespace quadriga_lib
         const qrt_read_cache *cache = nullptr);                           // Optional pre-parsed metadata cache; without one, the whole header is read
 
     // Read raw ray-tracing data from QRT file
-    std::vector<quadriga_lib::path> qrt_file_read_raw(
+    std::vector<quadriga_lib::path> qrt_read_raw(
         const std::string &fn,                  // Path to the QRT file
         arma::uword i_orig = 0,                 // Origin index (for downlink Origin = TX)
         std::ifstream *file = nullptr,          // Optional pre-opened ifstream; if nullptr the file is opened from fn and closed on return
         const qrt_read_cache *cache = nullptr); // Optional pre-parsed metadata cache for maximum performance in tight loops
 
-    // Path objects of one CIR from spherical path data, for qrt_file_append
+    // Path objects of one CIR from spherical path data, for qrt_append
     // - The path gain and the inverse free-space loss of the polyline length are folded into the stored Jones matrices
     // - LOS: 0 interactions; GR: 1 (reflection); NLOS: 2 (scattering)
     // - Use local coordinates (QRT stores float32): shift x and y only, the ground stays at z = 0

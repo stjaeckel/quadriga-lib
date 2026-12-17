@@ -184,7 +184,7 @@ static quadriga_lib::channel<double> one_path_channel(double x)
     c.n_interact.push_back(arma::u32_vec({1}));
     c.interact_coord.push_back(arma::mat({x + 50.0, 60.0, 30.0}).t());
     arma::mat pm(8, 1, arma::fill::zeros);
-    pm(0, 0) = 1.0, pm(6, 0) = 1.0; // column power 1, as qrt_file_read with normalize_polmat
+    pm(0, 0) = 1.0, pm(6, 0) = 1.0; // column power 1, as qrt_read with normalize_polmat
     c.polmat.push_back(pm);
     c.path_gain.push_back(arma::vec({1.0e-14}));
     c.path_length.push_back(arma::vec({2.0 * std::sqrt(50.0 * 50.0 + 40.0 * 40.0)}));

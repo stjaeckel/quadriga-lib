@@ -1702,7 +1702,7 @@ TEST_CASE("Get Channels Spherical - Fake LOS swaps true LOS to first slice")
 
 TEST_CASE("Get Channels Spherical - NLOS delay and phase follow path_length")
 {
-    // TX (0,0,0), RX (100,0,0); 3-bounce path via (30,40,0), (50,60,0), (70,40,0) as coord2path / qrt_file_read
+    // TX (0,0,0), RX (100,0,0); 3-bounce path via (30,40,0), (50,60,0), (70,40,0) as coord2path / qrt_read
     // return it: FBS = first, LBS = last interaction, path_length = full length 50 + 2 * 28.284 + 50 = 156.5685 m.
     // The geometric TX-FBS-LBS-RX polyline is only 140 m.
     const double C = 299792458.0, fc = 3.0e9, k = 2.0 * arma::datum::pi * fc / C;

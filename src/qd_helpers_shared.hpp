@@ -755,7 +755,7 @@ static constexpr double qd_acoustic_freq_scale = qd_speed_of_light / qd_speed_of
 // Input frequency is given in Hertz.
 // Used by:
 // - calc_diffraction_gain.cpp (calc_diffraction_gain)
-// - qd_channel_qrt.cpp (qd_qrt_file_read_impl)
+// - qd_channel_qrt.cpp (qd_qrt_read_impl)
 static inline double qd_iso9613_alpha(double f_Hz,
                                       double T_celsius = 20.0,
                                       double RH_percent = 50.0,
@@ -792,7 +792,7 @@ static inline double qd_iso9613_alpha(double f_Hz,
 // Input frequency is given in Hertz.
 // Used by:
 // - calc_diffraction_gain.cpp (calc_diffraction_gain)
-// - qd_channel_qrt.cpp (qd_qrt_file_read_impl, qrt_paths_from_scatterers)
+// - qd_channel_qrt.cpp (qd_qrt_read_impl, qrt_paths_from_scatterers)
 static inline double qd_gain_at_1m(double f_Hz, bool scalar_mode)
 {
     return scalar_mode ? 0.0 : (-32.45 - 20.0 * std::log10(f_Hz * 1.0e-9));

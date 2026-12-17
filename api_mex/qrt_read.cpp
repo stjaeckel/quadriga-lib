@@ -12,7 +12,7 @@ Channel data and processing
 SECTION!*/
 
 /*!MD
-# QRT_FILE_READ
+# QRT_READ
 Read the paths of CIRs from a QRT file
 
 - Reads the paths of a list of CIRs of one origin, with the positions and orientations of both ends: the inputs of
@@ -26,7 +26,7 @@ Read the paths of CIRs from a QRT file
 ```
 [ center_freq, tx_pos, tx_orientation, rx_pos, rx_orientation, fbs_pos, lbs_pos, path_gain, ...
     path_length, polmat, aod, eod, aoa, eoa, path_coord, n_interact, coord, interact_type ] = ...
-    quadriga_lib.qrt_file_read( fn, i_cir, i_orig, flags );
+    quadriga_lib.qrt_read( fn, i_cir, i_orig, flags );
 ```
 
 ## Inputs:
@@ -83,7 +83,7 @@ Read the paths of CIRs from a QRT file
   one requested CIR starts with `Snapshot <k>: `, with `k` its position in `i_cir`
 
 ## See also:
-- [[qrt_file_parse]] (metadata without path data)
+- [[qrt_parse]] (metadata without path data)
 - [[get_channels_spherical]] (coefficients from the paths)
 - [[get_channels_planar]] (coefficients from the angles)
 MD!*/

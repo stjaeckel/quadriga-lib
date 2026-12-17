@@ -24,30 +24,30 @@ assertEqual( size( shift ), [ 2, 1 ] );
 assertElementsAlmostEqual( shift, [ 500; 0 ], 'absolute', 1e-9 );
 assertEqual( exist( fn_q1, 'file' ), 2 );
 assertEqual( exist( [ fn_q1, '.part' ], 'file' ), 0 );
-[ center_freq, tx_pos, ~, rx_pos ] = quadriga_lib.qrt_file_read( fn_q1, [], 1 );   % origin 1: site A
+[ center_freq, tx_pos, ~, rx_pos ] = quadriga_lib.qrt_read( fn_q1, [], 1 );   % origin 1: site A
 assertEqual( center_freq, 3.5e9 );
 assertElementsAlmostEqual( tx_pos, [ -500, -500; 0, 0; 25, 25 ], 'absolute', 1e-4 );
 assertElementsAlmostEqual( rx_pos, [ -400, 400; 0, 0; 1.5, 1.5 ], 'absolute', 1e-4 );   % one CIR per terminal; add the shift back
-[ ~, tx_pos2 ] = quadriga_lib.qrt_file_read( fn_q1, [], 2 );                    % origin 2: site B
+[ ~, tx_pos2 ] = quadriga_lib.qrt_read( fn_q1, [], 2 );                    % origin 2: site B
 assertElementsAlmostEqual( tx_pos2, [ 500, 500; 0, 0; 25, 25 ], 'absolute', 1e-4 );
 
 %% Optional inputs: the rays of all links from generate_rays give the same file
 rays = quadriga_lib.generate_rays( L2 );
 shift2 = quadriga_lib.export_rays_qrt( fn_q2, L2, rays );
 assertEqual( shift2, shift );
-[ ~, ~, ~, ~, ~, ~, ~, pg1, pl1 ] = quadriga_lib.qrt_file_read( fn_q1 );
-[ ~, ~, ~, ~, ~, ~, ~, pg2, pl2 ] = quadriga_lib.qrt_file_read( fn_q2 );
+[ ~, ~, ~, ~, ~, ~, ~, pg1, pl1 ] = quadriga_lib.qrt_read( fn_q1 );
+[ ~, ~, ~, ~, ~, ~, ~, pg2, pl2 ] = quadriga_lib.qrt_read( fn_q2 );
 assertEqual( pg2, pg1 );
 assertEqual( pl2, pl1 );
 quadriga_lib.export_rays_qrt( fn_q2, L2, [] );                                  % [] = generated
-[ ~, ~, ~, ~, ~, ~, ~, pg3 ] = quadriga_lib.qrt_file_read( fn_q2 );
+[ ~, ~, ~, ~, ~, ~, ~, pg3 ] = quadriga_lib.qrt_read( fn_q2 );
 assertEqual( pg3, pg1 );
 re = rays;
 for l = 1 : 4
     re{l}.power(2:end) = 0;                                                     % an edited ray set: only the LOS ray (no power) and the first NLOS ray stay
 end
 quadriga_lib.export_rays_qrt( fn_q2, L2, re );
-[ ~, ~, ~, ~, ~, ~, ~, pg4 ] = quadriga_lib.qrt_file_read( fn_q2 );
+[ ~, ~, ~, ~, ~, ~, ~, pg4 ] = quadriga_lib.qrt_read( fn_q2 );
 assertFalse( isequal( pg4, pg1 ) );
 
 %% Outputs: none gives the shift as ans

@@ -61,7 +61,7 @@ class test_case(unittest.TestCase):
         self.tmp.cleanup()
 
     def gains(self, fn):
-        return quadriga_lib.channel.qrt_file_read(fn, [0, 1], 0)[7]
+        return quadriga_lib.channel.qrt_read(fn, [0, 1], 0)[7]
 
     def test_basic_call(self):
         shift = quadriga_lib.layout.export_rays_qrt(self.q1, self.L2)  # centroid of the sites and the CIR positions in x and y
@@ -69,14 +69,14 @@ class test_case(unittest.TestCase):
         npt.assert_allclose(shift, [500, 0], atol=1e-9, rtol=0)
         self.assertTrue(os.path.exists(self.q1))
         self.assertFalse(os.path.exists(self.q1 + ".part"))
-        info = quadriga_lib.channel.qrt_file_parse(self.q1)
+        info = quadriga_lib.channel.qrt_parse(self.q1)
         self.assertEqual(info[5], ["A", "B"])  # one origin per site
         self.assertEqual(info[6], ["U1", "U2"])  # one destination per terminal
         npt.assert_array_equal(info[8], [3.5e9])
-        out = quadriga_lib.channel.qrt_file_read(self.q1, [0, 1], 0)  # origin A, both CIRs
+        out = quadriga_lib.channel.qrt_read(self.q1, [0, 1], 0)  # origin A, both CIRs
         npt.assert_allclose(out[1], [[-500, -500], [0, 0], [25, 25]], atol=1e-4, rtol=0)  # local positions: add the shift back
         npt.assert_allclose(out[3], [[-400, 400], [0, 0], [1.5, 1.5]], atol=1e-4, rtol=0)
-        npt.assert_allclose(quadriga_lib.channel.qrt_file_read(self.q1, [0, 1], 1)[1], [[500, 500], [0, 0], [25, 25]], atol=1e-4, rtol=0)
+        npt.assert_allclose(quadriga_lib.channel.qrt_read(self.q1, [0, 1], 1)[1], [[500, 500], [0, 0], [25, 25]], atol=1e-4, rtol=0)
 
     def test_optional_inputs(self):
         L2 = self.L2

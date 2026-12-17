@@ -3,7 +3,7 @@
 // Part of quadriga-lib — see LICENSE for terms.
 
 // Tests of channel_reverse: every member of a hand-built channel against its permutation (exact), the round trip,
-// the name rule, the per-end par_data entries, float, the reader's own uplink of qrt_file_read, the uplink of
+// the name rule, the per-end par_data entries, float, the reader's own uplink of qrt_read, the uplink of
 // get_channels_spherical with the arrays swapped (reciprocity), the IEEE uplink name, input validation.
 
 #include <catch2/catch_test_macros.hpp>
@@ -184,11 +184,11 @@ TEST_CASE("channel_reverse - delays per path, names, float, minimal channels")
     CHECK(e.name == "empty");
 }
 
-TEST_CASE("channel_reverse - equals the uplink of qrt_file_read")
+TEST_CASE("channel_reverse - equals the uplink of qrt_read")
 {
     const std::string fn = "tests/data/test.qrt";
     arma::uword n_cir = 0;
-    quadriga_lib::qrt_file_parse(fn, &n_cir);
+    quadriga_lib::qrt_parse(fn, &n_cir);
     REQUIRE(n_cir > 0);
 
     struct read_t
@@ -202,9 +202,9 @@ TEST_CASE("channel_reverse - equals the uplink of qrt_file_read")
         std::vector<arma::fmat> coord;
     } d, u;
     for (read_t *x : {&d, &u})
-        quadriga_lib::qrt_file_read<double>(fn, {}, 0, qdt_flags({{"uplink", x == &u}}), nullptr, &x->tx_pos, &x->tx_ori, &x->rx_pos, &x->rx_ori,
-                                            &x->fbs, &x->lbs, &x->pg, &x->pl, &x->M, &x->aod, &x->eod, &x->aoa, &x->eoa, &x->pc,
-                                            &x->n_int, &x->coord);
+        quadriga_lib::qrt_read<double>(fn, {}, 0, qdt_flags({{"uplink", x == &u}}), nullptr, &x->tx_pos, &x->tx_ori, &x->rx_pos, &x->rx_ori,
+                                       &x->fbs, &x->lbs, &x->pg, &x->pl, &x->M, &x->aod, &x->eod, &x->aoa, &x->eoa, &x->pc,
+                                       &x->n_int, &x->coord);
 
     for (arma::uword k = 0; k < n_cir; ++k)
     {

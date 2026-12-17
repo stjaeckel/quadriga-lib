@@ -5,7 +5,7 @@
 // Cross-validation of the flags "fspl" and "phase" of calc_diffraction_gain
 // against the two places in the library that own those models:
 //
-//   - Free-space / spreading loss: qrt_file_read, which folds the path loss into 'path_gain'
+//   - Free-space / spreading loss: qrt_read, which folds the path loss into 'path_gain'
 //     when reading a QRT file. A non-normalized file (normalize_polmat = 0) carries a unit
 //     polarization matrix, so the returned path_gain IS the path loss and nothing else.
 //   - Propagation phase: get_channels_spherical (EM) and get_channels_multifreq (acoustic),
@@ -59,7 +59,7 @@ static inline void write_los_qrt(const std::string &fn, const arma::vec &freq,
 
     arma::mat cir_orientation; // empty: no orientation
     arma::u32_vec cir_offset(1, arma::fill::zeros);
-    quadriga_lib::qrt_file_init(fn, freq, rx_pos, cir_orientation,
+    quadriga_lib::qrt_init(fn, freq, rx_pos, cir_orientation,
                                         {"RX"}, cir_offset, 1, qdt_flags({{"scalar", scalar_mode}}));
 
     // One path per CIR, nSEG = 0. init() leaves the transfer coefficients at unity for every
@@ -74,15 +74,15 @@ static inline void write_los_qrt(const std::string &fn, const arma::vec &freq,
     }
 
     arma::vec tx_orientation(3, arma::fill::zeros);
-    size_t written = quadriga_lib::qrt_file_append(fn, paths, tx_pos, tx_orientation, "TX");
+    size_t written = quadriga_lib::qrt_append(fn, paths, tx_pos, tx_orientation, "TX");
     REQUIRE(written == (size_t)n_cir);
 }
 
 // The spreading-loss model must be the same whether it arrives through
-// qrt_file_read or through calc_diffraction_gain(apply_fspl = true). EM mode: the loss is
+// qrt_read or through calc_diffraction_gain(apply_fspl = true). EM mode: the loss is
 // 32.45 + 20*log10(f_GHz) + 20*log10(d), so both the distance and the frequency dependence
 // are exercised by sweeping three distances against three widely separated bands.
-TEST_CASE("Gains - FSPL matches qrt_file_read, EM mode")
+TEST_CASE("Gains - FSPL matches qrt_read, EM mode")
 {
     const std::string fn = "test_gains_em.qrt";
 
@@ -106,9 +106,9 @@ TEST_CASE("Gains - FSPL matches qrt_file_read, EM mode")
         arma::mat txp, rxp;
         std::vector<arma::mat> v_pg;
         std::vector<arma::vec> v_pl;
-        quadriga_lib::qrt_file_read<double>(fn, {ic}, 0, "raw", &cf, &txp, nullptr, &rxp, nullptr,
-                                            nullptr, nullptr, &v_pg, &v_pl, nullptr,
-                                            nullptr, nullptr, nullptr, nullptr, nullptr);
+        quadriga_lib::qrt_read<double>(fn, {ic}, 0, "raw", &cf, &txp, nullptr, &rxp, nullptr,
+                                       nullptr, nullptr, &v_pg, &v_pl, nullptr,
+                                       nullptr, nullptr, nullptr, nullptr, nullptr);
         const arma::mat pg = v_pg[0];
         const arma::vec pl = v_pl[0];
 
@@ -153,7 +153,7 @@ TEST_CASE("Gains - FSPL matches qrt_file_read, EM mode")
 // alpha from ISO 9613-1, so this is the test that pins the shared air-absorption code: the QRT
 // reader and calc_diffraction_gain must evaluate alpha identically. The bands are chosen to
 // span the range where alpha grows by three orders of magnitude.
-TEST_CASE("Gains - FSPL matches qrt_file_read, scalar mode")
+TEST_CASE("Gains - FSPL matches qrt_read, scalar mode")
 {
     const std::string fn = "test_gains_scalar.qrt";
 
@@ -177,9 +177,9 @@ TEST_CASE("Gains - FSPL matches qrt_file_read, scalar mode")
         arma::mat txp, rxp;
         std::vector<arma::mat> v_pg;
         std::vector<arma::vec> v_pl;
-        quadriga_lib::qrt_file_read<double>(fn, {ic}, 0, "raw", &cf, &txp, nullptr, &rxp, nullptr,
-                                            nullptr, nullptr, &v_pg, &v_pl, nullptr,
-                                            nullptr, nullptr, nullptr, nullptr, nullptr);
+        quadriga_lib::qrt_read<double>(fn, {ic}, 0, "raw", &cf, &txp, nullptr, &rxp, nullptr,
+                                       nullptr, nullptr, &v_pg, &v_pl, nullptr,
+                                       nullptr, nullptr, nullptr, nullptr, nullptr);
         const arma::mat pg = v_pg[0];
         const arma::vec pl = v_pl[0];
 
@@ -217,9 +217,9 @@ TEST_CASE("Gains - FSPL matches qrt_file_read, scalar mode")
     auto excess_dB = [&](arma::uword ic) -> double
     {
         std::vector<arma::mat> pg;
-        quadriga_lib::qrt_file_read<double>(fn, {ic}, 0, "raw", nullptr, nullptr, nullptr, nullptr, nullptr,
-                                            nullptr, nullptr, &pg, nullptr, nullptr,
-                                            nullptr, nullptr, nullptr, nullptr, nullptr);
+        quadriga_lib::qrt_read<double>(fn, {ic}, 0, "raw", nullptr, nullptr, nullptr, nullptr, nullptr,
+                                       nullptr, nullptr, &pg, nullptr, nullptr,
+                                       nullptr, nullptr, nullptr, nullptr, nullptr);
         return -10.0 * std::log10(pg[0](0, 2) / pg[0](0, 0));
     };
     CHECK(std::abs(excess_dB(0) / excess_dB(2) - 8.0) < 1e-6);

@@ -96,7 +96,7 @@ FRAME_RE = re.compile(r"^\s*#(\d+) 0x[0-9a-f]+ in (.+?) (/\S+?):(\d+)(?::\d+)?\s
 
 
 def short_function(name):
-    """quadriga_lib::qrt_file_read from "void quadriga_lib::qrt_file_read<double>(std::string const&, ...)"."""
+    """quadriga_lib::qrt_read from "void quadriga_lib::qrt_read<double>(std::string const&, ...)"."""
     out, depth = "", 0
     for ch in name:  # drop template arguments
         if ch == "<":

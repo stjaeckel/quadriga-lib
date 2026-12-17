@@ -11,7 +11,7 @@ Channel data and processing
 SECTION!*/
 
 /*!MD
-# QRT_FILE_PARSE
+# QRT_PARSE
 Read metadata from a QRT file
 
 - Reads the header of a QRT file: counts, names, frequencies, the positions and orientations of the CIRs and the
@@ -23,7 +23,7 @@ Read metadata from a QRT file
 ## Usage:
 ```
 [ n_cir, n_orig, n_dest, n_freq, cir_offset, orig_names, dest_names, version, center_freq, ...
-    cir_pos, cir_orientation, orig_pos, orig_orientation ] = quadriga_lib.qrt_file_parse( fn );
+    cir_pos, cir_orientation, orig_pos, orig_orientation ] = quadriga_lib.qrt_parse( fn );
 ```
 
 ## Input:
@@ -46,7 +46,7 @@ Read metadata from a QRT file
 - **`orig_orientation`** — Origin orientations (bank, tilt, heading) in rad; single; `[n_orig, 3]`
 
 ## See also:
-- [[qrt_file_read]] (reads CIRs)
+- [[qrt_read]] (reads CIRs)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
@@ -78,10 +78,10 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     arma::fmat *p_orig_pos = (nlhs > 11) ? &orig_pos : nullptr;
     arma::fmat *p_orig_orientation = (nlhs > 12) ? &orig_orientation : nullptr;
 
-    CALL_QD(quadriga_lib::qrt_file_parse(fn, &n_cir, p_no_orig, p_no_dest, p_no_freq,
-                                         p_cir_offset, p_orig_names, p_dest_names, p_version,
-                                         p_center_freq, p_cir_pos, p_cir_orientation, p_orig_pos,
-                                         p_orig_orientation));
+    CALL_QD(quadriga_lib::qrt_parse(fn, &n_cir, p_no_orig, p_no_dest, p_no_freq,
+                                    p_cir_offset, p_orig_names, p_dest_names, p_version,
+                                    p_center_freq, p_cir_pos, p_cir_orientation, p_orig_pos,
+                                    p_orig_orientation));
 
     plhs[0] = qd_mex_copy2matlab(&n_cir);
     if (nlhs > 1)

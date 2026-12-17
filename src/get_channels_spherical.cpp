@@ -70,7 +70,7 @@ given per port pair: `n_tx` and `n_rx` count the ports of the arrays, after thei
   profiles of TS 38.101-4, TS 36.101 and TS 38.101-5 for link-level simulations, with fading per port pair, optionally
   correlated with a matrix from [[spatial_correlation]]
 
-The paths come from a ray tracer (e.g. [[qrt_file_read]]), from the geometry-based stochastic model, or from the user.
+The paths come from a ray tracer (e.g. [[qrt_read]]), from the geometry-based stochastic model, or from the user.
 For complete channels of a network layout, see [[get_channels_layout]]. The [tutorials](tutorials.html) explain the
 channel models step by step (series "Introduction to wireless channel modeling").<br><br>
 
@@ -192,7 +192,7 @@ void quadriga_lib::get_channels_spherical(
 ## Notes:
 - **NLOS path length**: the length between the phase centers is $\max(\ell, d_\mathrm{poly})$ with `path_length`
   $\ell$ and the length $d_\mathrm{poly}$ of the Tx-FBS-LBS-Rx polyline; the excess, e.g. from more than two
-  interactions as in [[qrt_file_read]] or [[coord2path]], is added to the FBS-LBS segment
+  interactions as in [[qrt_read]] or [[coord2path]], is added to the FBS-LBS segment
 - **LOS path**: the path whose length is closest to the Tx-Rx distance, within 0.1 mm (`float`: about $10^{-6}$ of
   the distance beyond about 100 m); its element pairs use the direct line between the elements instead of the FBS and
   LBS
@@ -220,7 +220,7 @@ void quadriga_lib::get_channels_spherical(
 - [[get_channels_planar]] (paths given by angles, planar wavefronts)
 - [[get_channels_multifreq]] (several frequencies)
 - [[get_channels_irs]] (paths over an IRS)
-- [[qrt_file_read]] (path data of many snapshots)
+- [[qrt_read]] (path data of many snapshots)
 - [[freq_response]] (frequency response of the coefficients)
 - [[quantize_delays]] (delays on a tap grid)
 MD!*/

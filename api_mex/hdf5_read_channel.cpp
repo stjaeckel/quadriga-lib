@@ -26,7 +26,7 @@ and show the paths in 3D. The channels themselves come from the functions of sec
 
 **Typical workflow:**
 
-1. Generate the channels, or read them: [[hdf5_read_channel]] from a channel file, [[qrt_file_read]] from the output
+1. Generate the channels, or read them: [[hdf5_read_channel]] from a channel file, [[qrt_read]] from the output
    of the QRT ray tracer
 2. Optionally, map the delays to a tap grid with [[quantize_delays]], or join the segments of a track with
    [[crossfade_segments]]
@@ -65,7 +65,7 @@ applied.
 | ---- | --------- |
 | Store and read channels | [[hdf5_create_file]], [[hdf5_write_channel]], [[hdf5_read_channel]], [[hdf5_read_layout]], [[hdf5_reshape_layout]] |
 | Store and read metadata | [[hdf5_write_dset]], [[hdf5_read_dset]], [[hdf5_read_dset_names]] |
-| Path files (QRT) | [[qrt_file_parse]], [[qrt_file_read]] |
+| Path files (QRT) | [[qrt_parse]], [[qrt_read]] |
 | Frequency response | [[freq_response]], [[freq_response_mf]] |
 | Process | [[quantize_delays]], [[crossfade_segments]] |
 | Correlation matrices for TDL channels | [[spatial_correlation]] |

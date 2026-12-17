@@ -62,7 +62,7 @@ void quadriga_lib::export_channel_obj(
 ## See also:
 - [[path_to_tube]] (tube geometry of one path)
 - [[colormap]] (the colors)
-- [[qrt_file_read]] (ray-traced channels with interaction points)
+- [[qrt_read]] (ray-traced channels with interaction points)
 MD!*/
 
 template <typename dtype>

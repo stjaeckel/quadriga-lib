@@ -75,8 +75,8 @@ Class for one propagation path: interaction points, transfer coefficients and in
 - Compact for large path sets: the 56-byte object holds the counters, the first 2 type codes and the coefficients of
   frequency 0 (scalar mode: frequencies 0 to 3); a buffer on the heap holds the points and the other coefficients and
   codes
-- The ray tracer ([[ray_progress]]) builds paths, [[qrt_file_append]] stores them in QRT files and
-  [[qrt_file_read_raw]] reads them back
+- The ray tracer ([[ray_progress]]) builds paths, [[qrt_append]] stores them in QRT files and
+  [[qrt_read_raw]] reads them back
 - Copyable and movable; a moved-from object has 0 points, 1 frequency and EM mode
 
 ## Attributes:<br>

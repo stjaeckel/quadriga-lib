@@ -47,7 +47,7 @@ chan_out = quadriga_lib.channel.reverse( chan, *, stack, strict )
 ## See also:
 - [[channel.tr38901]], [[channel.ieee_indoor]], [[channel.cdl]] and [[channel.tdl]] (`uplink` or the flag `"uplink"`
   reverses the generated channels)
-- [[qrt_file_read]] (the flag `"uplink"` reverses the paths while reading)
+- [[qrt_read]] (the flag `"uplink"` reverses the paths while reading)
 MD!*/
 py::object channel_reverse(const py::handle &chan, py::handle stack, const py::handle &strict)
 {

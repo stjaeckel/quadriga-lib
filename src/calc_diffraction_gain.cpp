@@ -317,7 +317,7 @@ void quadriga_lib::calc_diffraction_gain(
   gains, without Tx and Rx; `[3, n_seg - 1, n_pos]` with `n_seg` the segments per arc
 
 ## Notes:
-- **Free-space loss** (`"fspl"`) of the direct distance `d` in [m], as [[qrt_file_read]] applies it to a path without
+- **Free-space loss** (`"fspl"`) of the direct distance `d` in [m], as [[qrt_read]] applies it to a path without
   reflections: in EM mode `32.45 + 20·log10(f_GHz) + 20·log10(d)` dB; in scalar mode `20·log10(d) + α(f)·d` dB, with
   the air absorption `α` of ISO 9613-1 at 20 °C, 50 % humidity and 1 atm.
 - **Phase** (`"phase"`): `exp(-j·2π·d/λ)` with the wavelength of `center_freq`, the phase that
@@ -809,7 +809,7 @@ void quadriga_lib::calc_diffraction_gain(const arma::Mat<dtype> &tx_pos,
         qd_polmat_normalize(*polmat);
 
     // Optionally fold the geometric spreading loss into 'gain' and the propagation phase into 'polmat'.
-    // Both use the direct TX-RX distance, which is the 'path_length' that qrt_file_read and
+    // Both use the direct TX-RX distance, which is the 'path_length' that qrt_read and
     // get_channels_spherical see for a transmission-only path (the spine ray is a straight line).
     if ((apply_fspl && p_gain) || (apply_phase && polmat))
     {

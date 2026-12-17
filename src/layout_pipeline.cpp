@@ -2188,7 +2188,7 @@ namespace
         return E;
     }
 
-    // The paths of the CIRs of one link for qrt_file_append: per row of its segment the link gain and K-factor ratio of
+    // The paths of the CIRs of one link for qrt_append: per row of its segment the link gain and K-factor ratio of
     // stage 3, ssf_paths ("drift") in the coordinates of the layout, qrt_paths_from_scatterers in local coordinates
     std::vector<quadriga_lib::path> qd_export_link(qd_pipe &P, const qd_export &E, arma::uword l, const quadriga_lib::gbsm_rays &rays)
     {
@@ -2907,7 +2907,7 @@ Write the rays of a layout with their link gain to a QRT file
 
 - Stores the rays of the linked pairs with their link gain as channel impulse responses (CIRs): one origin per site,
   one destination per terminal and one CIR per row of the terminal.
-- This separates the ray generation from the antennas: [[qrt_file_read]], [[gbsm_paths2rays]] and [[gbsm_channel]]
+- This separates the ray generation from the antennas: [[qrt_read]], [[gbsm_paths2rays]] and [[gbsm_channel]]
   turn a CIR into channels for any arrays, orientations and positions.
 
 ## Declaration:
@@ -2940,7 +2940,7 @@ arma::vec quadriga_lib::export_rays_qrt(
   visibility regions or near field cannot be written.
 
 ## See also:
-- [[qrt_file_read]], [[gbsm_paths2rays]], [[gbsm_channel]] (evaluation of the file)
+- [[qrt_read]], [[gbsm_paths2rays]], [[gbsm_channel]] (evaluation of the file)
 MD!*/
 
 arma::vec quadriga_lib::export_rays_qrt(const std::string &fn, const layout &layout, const std::vector<std::vector<gbsm_rays>> &rays)
@@ -2980,7 +2980,7 @@ arma::vec quadriga_lib::export_rays_qrt(const std::string &fn, const layout &lay
     const size_t n_site = P.S.n_site;
     try
     {
-        qrt_file_init(tmp, layout.center_freq, cp, co, E.dest_names, E.cir_offset, (unsigned)n_site);
+        qrt_init(tmp, layout.center_freq, cp, co, E.dest_names, E.cir_offset, (unsigned)n_site);
         for (size_t s0 = 0, s1 = 0; s0 < n_site; s0 = s1)
         {
             std::vector<arma::uword> batch;
@@ -3002,7 +3002,7 @@ arma::vec quadriga_lib::export_rays_qrt(const std::string &fn, const layout &lay
                 std::vector<path> all;
                 for (auto &v : paths)
                     all.insert(all.end(), std::make_move_iterator(v.begin()), std::make_move_iterator(v.end()));
-                qrt_file_append(tmp, all, qd_local(E.site_pos.col(s), E.shift), E.site_ori.col(s), layout.tx.name[P.S.site_nodes[s][0]]);
+                qrt_append(tmp, all, qd_local(E.site_pos.col(s), E.shift), E.site_ori.col(s), layout.tx.name[P.S.site_nodes[s][0]]);
             }
         }
         std::filesystem::rename(tmp, fn);

@@ -230,8 +230,8 @@ TEST_CASE("gbsm_paths2rays - a QRT round trip restores the rays")
     const std::string fn = "test_gbsm_paths2rays_round_trip.qrt";
 
     const arma::mat cir_pos = r.rx_pos.t(), cir_ori(1, 3, arma::fill::zeros);
-    quadriga_lib::qrt_file_init(fn, r.center_freq, cir_pos, cir_ori);
-    quadriga_lib::qrt_file_append(
+    quadriga_lib::qrt_init(fn, r.center_freq, cir_pos, cir_ori);
+    quadriga_lib::qrt_append(
         fn, quadriga_lib::qrt_paths_from_scatterers(r.center_freq, r.tx_pos, r.rx_pos, r.fbs_pos, r.lbs_pos,
                                                     r.power, r.polmat, r.path_type),
         r.tx_pos);
@@ -242,8 +242,8 @@ TEST_CASE("gbsm_paths2rays - a QRT round trip restores the rays")
     std::vector<arma::vec> pl;
     std::vector<arma::cube> M;
     std::vector<arma::u32_vec> ni;
-    quadriga_lib::qrt_file_read<double>(fn, {0}, 0, {}, &in.cf, &T, nullptr, &R, nullptr, &fbs, &lbs,
-                                        &pg, &pl, &M, nullptr, nullptr, nullptr, nullptr, nullptr, &ni);
+    quadriga_lib::qrt_read<double>(fn, {0}, 0, {}, &in.cf, &T, nullptr, &R, nullptr, &fbs, &lbs,
+                                   &pg, &pl, &M, nullptr, nullptr, nullptr, nullptr, nullptr, &ni);
     in.T = T, in.R = R, in.fbs = fbs[0], in.lbs = lbs[0], in.pg = pg[0], in.pl = pl[0], in.M = M[0];
     const arma::u32_vec n_interact = ni[0];
     std::remove(fn.c_str());
@@ -302,15 +302,15 @@ TEST_CASE("gbsm_paths2rays - a QRT round trip restores the rays")
     CHECK(arma::accu(o.path_type == 0) == 1);
 }
 
-TEST_CASE("gbsm_paths2rays - n_interact of qrt_file_read passes as path_type")
+TEST_CASE("gbsm_paths2rays - n_interact of qrt_read passes as path_type")
 {
     // Files of qrt_paths_from_scatterers: the interaction count (LOS 0, GR 1, NLOS 2) is the path type, and the
-    // u32 vector of qrt_file_read goes into gbsm_paths2rays without conversion
+    // u32 vector of qrt_read goes into gbsm_paths2rays without conversion
     const quadriga_lib::gbsm_rays r = make_rays(41, true, true, 5, 1, "quadriga", true);
     const std::string fn = "test_gbsm_paths2rays_no_int.qrt";
     const arma::mat cir_pos = r.rx_pos.t(), cir_ori(1, 3, arma::fill::zeros);
-    quadriga_lib::qrt_file_init(fn, r.center_freq, cir_pos, cir_ori);
-    quadriga_lib::qrt_file_append(
+    quadriga_lib::qrt_init(fn, r.center_freq, cir_pos, cir_ori);
+    quadriga_lib::qrt_append(
         fn, quadriga_lib::qrt_paths_from_scatterers(r.center_freq, r.tx_pos, r.rx_pos, r.fbs_pos, r.lbs_pos,
                                                     r.power, r.polmat, r.path_type),
         r.tx_pos);
@@ -320,8 +320,8 @@ TEST_CASE("gbsm_paths2rays - n_interact of qrt_file_read passes as path_type")
     std::vector<arma::vec> v_pl;
     std::vector<arma::cube> v_M;
     std::vector<arma::u32_vec> v_ni;
-    quadriga_lib::qrt_file_read<double>(fn, {0}, 0, {}, &cf, &T, nullptr, &R, nullptr, &v_fbs, &v_lbs, &v_pg, &v_pl,
-                                        &v_M, nullptr, nullptr, nullptr, nullptr, nullptr, &v_ni);
+    quadriga_lib::qrt_read<double>(fn, {0}, 0, {}, &cf, &T, nullptr, &R, nullptr, &v_fbs, &v_lbs, &v_pg, &v_pl,
+                                   &v_M, nullptr, nullptr, nullptr, nullptr, nullptr, &v_ni);
     const arma::mat fbs = v_fbs[0], lbs = v_lbs[0], pg = v_pg[0];
     const arma::vec pl = v_pl[0];
     const arma::cube M = v_M[0];

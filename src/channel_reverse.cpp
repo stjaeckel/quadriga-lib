@@ -47,7 +47,7 @@ void quadriga_lib::channel_reverse(channel<dtype> &chan);
 ## See also:
 - [[get_channels_tr38901]], [[get_channels_ieee_indoor]], [[get_channels_cdl]] and [[get_channels_tdl]] (`uplink` or
   the flag `"uplink"` reverses the generated channels)
-- [[qrt_file_read]] (the flag `"uplink"` reverses the paths while reading)
+- [[qrt_read]] (the flag `"uplink"` reverses the paths while reading)
 MD!*/
 
 template <typename dtype>
