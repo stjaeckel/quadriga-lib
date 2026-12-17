@@ -41,7 +41,7 @@ FORMATS_DIR = "docs_builder/content/formats"  # one file per data format, a sect
 
 # Ids the website templates write themselves (main content, landing sections, quick-start tabs, API intro);
 # heading ids avoid them, because an id may appear only once on a page
-RESERVED_IDS = ("apis", "content", "covers", "open", "paths", "qs-cpp", "qs-matlab", "qs-python", "quickstart",
+RESERVED_IDS = ("apis", "content", "covers", "learn", "open", "qs-cpp", "qs-matlab", "qs-python", "quickstart",
                 "sec-general-usage-notes", "why")
 
 LANGS = ("cpp", "mex", "python")

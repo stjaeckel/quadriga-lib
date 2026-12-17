@@ -9,7 +9,7 @@ llms_summary = "Open-source C++ library with MATLAB, Octave and Python interface
 
 ### How is Quadriga-Lib related to QuaDRiGa?
 
-[QuaDRiGa](https://quadriga-channel-model.de) is a geometry-based stochastic channel model written in MATLAB. Quadriga-Lib is its C++ successor by the same lead developer: the model components are being rewritten in C++ for speed, with thin interfaces to MATLAB, Octave and Python. It is not a drop-in replacement for the MATLAB toolbox; functions, names and file formats follow their own API.
+[QuaDRiGa](https://quadriga-channel-model.de) is a geometry-based stochastic channel model written in MATLAB. Quadriga-Lib builds on its concepts and implements them in C++, with interfaces to MATLAB, Octave and Python. It is not a drop-in replacement for the MATLAB toolbox; functions, names and file formats follow their own API.
 
 ### How do I cite Quadriga-Lib? {#cite}
 
@@ -114,7 +114,7 @@ By email to [support@quadriga-lib.org](mailto:support@quadriga-lib.org). For bug
 
 Quadriga-Lib is licensed under the [Apache License 2.0](https://opensource.org/license/apache-2.0), a permissive license. See also a [quick summary](https://www.tldrlegal.com/license/apache-license-2-0-apache-2-0) of the license.
 
-### Can I use Quadriga-Lib in commercial products without releasing the source code?
+### Can I use Quadriga-Lib in commercial products without releasing the source code? {#commercial-use}
 
 Yes. Quadriga-Lib can be used in open-source and proprietary software. If you distribute it, in source or binary form, keep its copyright and license notice (the `LICENSE` file) with your software or its documentation.
 

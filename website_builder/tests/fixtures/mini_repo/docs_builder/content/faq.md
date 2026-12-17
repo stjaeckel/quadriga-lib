@@ -23,6 +23,12 @@ C++, MATLAB / Octave and Python; see the [tutorials](tutorials.html).
 | [llms.txt](llms.txt) | Entry point |
 | [quadriga_lib_api_cpp.md](quadriga_lib_api_cpp.md) | Full C++ API |
 
+## Distribution License {#distribution-license}
+
+### Can I use the library in commercial products? {#commercial-use}
+
+Yes, under the Apache 2.0 license.
+
 ## Bug Reports and Contact {#bug-reports-and-contact}
 
 Open an issue on GitHub.

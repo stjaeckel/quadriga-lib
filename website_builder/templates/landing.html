@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block full_title %}Quadriga-Lib{% endblock %}
 {% block title %}Quadriga-Lib{% endblock %}
-{% block description %}%%GAP: Open-source radio channel modeling: 3GPP TR 38.901 and IEEE 802.11 channel models, array antennas and site-specific simulation, with C++, MATLAB, Octave and Python interfaces.%%{% endblock %}
+{% block description %}Open-source radio channel library: 3GPP TR 38.901 and IEEE 802.11 channel models, array antennas and MIMO capacity, with C++, MATLAB, Octave and Python interfaces.{% endblock %}
 {% macro figure(name, alt, caption) %}
 {% set base = figure_base(name) %}
 <figure><div class="frame{% if not figures[name] %} frame-empty{% endif %}">{% if figures[name] %}<picture><source media="(prefers-color-scheme: dark)" srcset="{{ base }}-dark.webp"><img src="{{ base }}-light.webp" width="1600" height="1200" alt="{{ alt }}" decoding="async"{% if name != figure_names[0] %} loading="lazy"{% endif %}></picture>{% else %}<span>{{ alt }}</span>{% endif %}</div><figcaption>{{ caption|safe }}</figcaption></figure>
@@ -10,103 +10,114 @@
 <section class="pitch">
   <div class="wrap">
     <div>
-      <h1>%%GAP: Realistic radio channels for mobile and Wi-Fi network simulation%%</h1>
-      <p class="lead">%%GAP: Open-source library built on the 3GPP TR 38.901 and IEEE 802.11 channel models. A fast C++ core with MATLAB, Octave and Python interfaces, from the developer of QuaDRiGa.%%</p>
-      <div class="actions"><a class="btn btn-primary" href="{{ url("download") }}">Get started</a><a class="btn btn-secondary" href="#apis">API reference</a></div>
+      <h1>Realistic radio channels for mobile and Wi-Fi network simulation</h1>
+      <p class="lead">Open-source library built on the 3GPP TR 38.901 and IEEE 802.11 channel models. A fast C++ core with MATLAB, Octave and Python interfaces.</p>
+      <div class="actions"><a class="btn btn-primary" href="{{ url("download") }}">Get started</a><a class="btn btn-secondary" href="{{ url("tutorials") }}">Tutorials</a><a class="btn btn-secondary wide-only" href="#apis">API reference</a></div>
       <ul class="proof-inline">
         <li>3GPP TR 38.901 and IEEE 802.11 TGn, TGac, TGax, TGah channel models</li>
-        <li>C++ successor of QuaDRiGa, by the same lead developer</li>
-        <li>%%GAP: N%%&nbsp;channels per second on %%GAP: hardware%%</li>
+        <li><a href="{{ github_url }}/blob/main/tools/calibration_study/report.md#11-where-does-the-calibration-land" target="_blank" rel="noopener">Calibrated against 3GPP results, scripts included</a></li>
+        <li>Python, MATLAB and C++ for Linux, Windows and macOS</li>
       </ul>
     </div>
-    {{ figure("coverage", "Placeholder for a coverage map", "Received power over a city block, computed with <code>calc_diffraction_gain</code>. %%GAP: figure to come%%") }}
+    {{ figure("coverage", "Cut-open office floor with three Wi-Fi access points; the floor color shows the received power, bright near the access points and dark behind walls, columns and cabinets", "Received power of the strongest access point at 5&nbsp;GHz, 20&nbsp;dBm each: direct and diffracted paths, no reflections. Computed with <code>RTtools.calc_diffraction_gain</code>.") }}
   </div>
 </section>
 
 <div class="wrap">
 <section class="section" aria-labelledby="why">
   <h2 id="why">Why Quadriga-Lib</h2>
-  <p class="sub">%%GAP: intro sentence: content session%%</p>
+  <p class="sub">Spend your time on the system you study, not on building its channel model.</p>
   <div class="grid-3">
-    <div class="card"><h3>Standards models</h3><p>Implements the 3GPP TR 38.901 stochastic channel model and the IEEE 802.11 indoor channel models TGn, TGac, TGax and TGah. %%GAP: standards contribution: maintainer's wording%%</p></div>
-    <div class="card"><h3>QuaDRiGa lineage</h3><p>The C++ successor of the QuaDRiGa channel model, by the same lead developer. %%GAP: track record: maintainer's wording%%</p></div>
-    <div class="card"><h3>Measured performance</h3><p>%%GAP: N%% channels per second on %%GAP: CPU / GPU%%, %%GAP: factor%% faster than %%GAP: reference%%. %%GAP: how it was measured%%</p></div>
+    <div class="card"><h3>Standard models, one call</h3><p>Name a TR&nbsp;38.901 scenario, add two antennas and get the channels of the whole network: sites, users, path loss, clusters and rays.</p></div>
+    <div class="card"><h3>Wi-Fi and cellular together</h3><p>IEEE 802.11 indoor models and 3GPP indoor office or factory models return the same kind of data. Compare both with one script, starting with the <a href="{{ url("python_api") }}#channel.ieee_indoor">IEEE 802.11 function</a>.</p></div>
+    <div class="card"><h3>Builds on QuaDRiGa</h3><p>Uses the concepts of the QuaDRiGa channel model, published since 2014. See the <a href="{{ url("publications") }}#quadriga-background">publications</a>.</p></div>
   </div>
 </section>
 
-<section class="section" aria-labelledby="paths">
-  <h2 id="paths" class="visually-hidden">Where to start</h2>
-  <div class="grid-2">
-    <a class="card" href="{{ url("download") }}"><span class="go">For engineers →</span><p>%%GAP: Install with pip, MATLAB or from source, run a first example, then find any function in the C++, MATLAB and Python references.%%</p></a>
-    <a class="card" href="#covers"><span class="go">For team leads →</span><p>%%GAP: What the models cover, the publications behind them, the Apache-2.0 license and how to cite the library.%%</p></a>
-  </div>
-</section>
-
+<div class="duo">
+<div class="duo-text">
 <section class="section" aria-labelledby="quickstart">
-  <div class="split">
-    <div>
-      <h2 id="quickstart">Quick start</h2>
-      <p class="sub">Create a 2&nbsp;×&nbsp;2 3GPP antenna array at 3.7&nbsp;GHz and print the directivity of its first element, about 9.8&nbsp;dBi.</p>
-      <div class="code"><pre><code class="language-bash">{% filter highlight("bash") %}pip install quadriga-lib{% endfilter %}</code></pre></div>
-      <div class="qs-tabs"><div class="ltabs" data-lang-tabs><input type="radio" name="qs" id="qs-python" value="python" checked><input type="radio" name="qs" id="qs-matlab" value="matlab"><input type="radio" name="qs" id="qs-cpp" value="cpp"><div class="tablist" role="presentation"><label for="qs-python">Python</label><label for="qs-matlab">MATLAB / Octave</label><label for="qs-cpp">C++</label></div><div class="panel code"><pre><code class="language-python">{% filter highlight("python") %}
-import quadriga_lib
+  <h2 id="quickstart">Quick start</h2>
+  <p class="sub">Create a 4&nbsp;×&nbsp;4 3GPP antenna panel, generate the channels of an urban micro (UMi) network with 570 users, and compute the downlink capacity with dirty-paper coding and interference from all other cells: 1.96&nbsp;bit/s/Hz per user on average.</p>
+  <div class="ltabs" data-lang-tabs><input type="radio" name="qs" id="qs-python" value="python" checked><input type="radio" name="qs" id="qs-matlab" value="matlab"><input type="radio" name="qs" id="qs-cpp" value="cpp"><div class="tablist" role="presentation"><label for="qs-python">Python</label><label for="qs-matlab">MATLAB / Octave</label><label for="qs-cpp">C++</label></div><div class="panel"><div class="code"><pre><code class="language-bash">{% filter highlight("bash") %}pip install quadriga-lib{% endfilter %}</code></pre></div><div class="code"><pre><code class="language-python">{% filter highlight("python") %}
+import quadriga_lib as qd
 
-ant = quadriga_lib.arrayant.generate('3gpp', panel=[2, 2], center_freq=3.7e9)
-print(quadriga_lib.version())
-print(quadriga_lib.arrayant.calc_directivity(ant, 0))
-{% endfilter %}</code></pre></div><div class="panel code"><pre><code class="language-matlab">{% filter highlight("matlab") %}
-ant = quadriga_lib.arrayant_generate('3GPP', 1, 3.7e9, [], [2, 2]);
-disp(quadriga_lib.version())
-disp(quadriga_lib.arrayant_calc_directivity(ant, 1))
-{% endfilter %}</code></pre></div><div class="panel code"><pre><code class="language-cpp">{% filter highlight("cpp") %}
+ant = qd.arrayant.generate_antenna('3gpp', panel=[4, 4], center_freq=3.7e9)
+chan, _, _, ind = qd.channel.tr38901(
+    ant, qd.arrayant.generate_antenna('iso'), 'UMi', 3.7e9, n_ut=10, seed=1,
+    flags='all')
+rate = qd.channel.calc_capacity(
+    chan, [0], 20e6, flags='dpc', chan_ind=ind, tx_power_dBm=44)
+print(rate.mean())
+{% endfilter %}</code></pre></div></div><div class="panel"><p class="setup">Download the package and add it to the path: <a href="{{ url("download") }}">Get started</a></p><div class="code"><pre><code class="language-matlab">{% filter highlight("matlab") %}
+ant = quadriga_lib.generate_antenna('3gpp', [], 3.7e9, [], [4, 4]);
+[chan, ~, ~, ind] = quadriga_lib.get_channels_tr38901(ant, ...
+    quadriga_lib.generate_antenna('iso'), 'UMi', 3.7e9, 10, 1, 'all');
+rate = quadriga_lib.calc_capacity(chan, 0, 20e6, 'dpc', ind, [], 44);
+disp(mean(rate(:)))
+{% endfilter %}</code></pre></div></div><div class="panel"><p class="setup">Download the headers and the library: <a href="{{ url("download") }}">Get started</a></p><div class="code"><pre><code class="language-cpp">{% filter highlight("cpp") %}
 #include <quadriga_lib.hpp>
 #include <iostream>
 
 int main()
 {
-    auto ant = quadriga_lib::arrayant_generate<double>("3GPP", 1.0, 3.7e9, {}, {2, 2});
-    std::cout << quadriga_lib::quadriga_lib_version() << "\n";
-    arma::vec directivity_dBi = quadriga_lib::arrayant_calc_directivity(ant);
-    std::cout << directivity_dBi(0) << " dBi\n";
+    using namespace quadriga_lib;
+    arma::umat ind;
+    auto ant = generate_antenna<double>("3gpp", NAN, 3.7e9, {}, {4, 4});
+    auto chan = get_channels_tr38901(
+        {ant}, {generate_antenna<double>("iso")}, "UMi", 3.7e9, 10, 1,
+        "all", {}, {}, {}, {}, {}, {}, {}, {}, "", NAN, {}, {}, {}, {},
+        nullptr, nullptr, &ind);
+    auto rate = calc_capacity(chan, 0.0, 20e6, "dpc", ind, {}, 44.0);
+    std::cout << arma::mean(arma::vectorise(rate)) << "\n";
 }
-{% endfilter %}</code></pre></div><p class="note">Same example in all three languages. MATLAB and C++ setup: <a href="{{ url("download") }}">Get started</a>.</p></div></div>
-    </div>
-    {{ figure("antenna", "Placeholder for an antenna pattern", "Pattern of the array from this example, made with <code>arrayant.generate</code>. %%GAP: figure to come%%") }}
-  </div>
+{% endfilter %}</code></pre></div></div><p class="note">Same example in all languages, with the same result.</p></div>
+</section>
+
+<section class="section" aria-labelledby="learn">
+  <h2 id="learn">Learn channel modeling step by step</h2>
+  <p class="sub">Tutorials with code and figures: channel modeling from received power to multi-user MIMO, antenna arrays, and random fields. For Python, most also for MATLAB and Octave.</p>
+  <a class="btn btn-secondary" href="{{ url("tutorials") }}">Browse the tutorials</a>
 </section>
 
 <section class="section" aria-labelledby="apis">
   <h2 id="apis">API reference</h2>
-  <p class="sub">One page per language, every function with its inputs, outputs, shapes and units.</p>
+  <p class="sub">Look up any function in your language, with shapes, units and defaults.</p>
   <div class="grid-3">
-    <a class="card" href="{{ url("cpp_api") }}"><span class="go">C++ API →</span><p>%%GAP: Header-level reference for the C++17 library.%%</p></a>
-    <a class="card" href="{{ url("mex_api") }}"><span class="go">MATLAB / Octave API →</span><p>%%GAP: MEX functions in the <code>quadriga_lib</code> package.%%</p></a>
-    <a class="card" href="{{ url("python_api") }}"><span class="go">Python API →</span><p>%%GAP: The <code>quadriga_lib</code> module from PyPI.%%</p></a>
+    <a class="card" href="{{ url("cpp_api") }}"><span class="go">C++ API →</span><p>All functions and classes of the C++17 library, for use in your own simulator.</p></a>
+    <a class="card" href="{{ url("mex_api") }}"><span class="go">MATLAB / Octave API →</span><p>Use the library from your existing MATLAB or Octave scripts.</p></a>
+    <a class="card" href="{{ url("python_api") }}"><span class="go">Python API →</span><p>Install with pip, work with NumPy arrays and plain dicts.</p></a>
   </div>
 </section>
+</div>
+<div class="duo-figures">
+{{ figure("antenna", "Antenna panel with 16 by 16 elements and a fan of 15 beams in two rows, colored by gain, above a ground area with four handsets", "Another example: fifteen selectable beams of a 16&nbsp;×&nbsp;16 panel at 28&nbsp;GHz, one at a time, made with <code>arrayant.generate_antenna</code>.") }}
+{{ figure("fading", "Surface of the received power over time and frequency, with hills where the signal is strong and narrow pits where it fades", "The channel of a walking user over 0.6&nbsp;s and 30&nbsp;MHz: 3GPP CDL-C at 3.5&nbsp;GHz, made with <code>channel.cdl</code> and <code>channel.freq_response</code>.") }}
+</div>
+</div>
 
 <section class="section" aria-labelledby="covers">
   <h2 id="covers">What it covers</h2>
-  <p class="sub">From standard channel models to site-specific simulation and data storage.</p>
+  <p class="sub">Use the parts together, or only the one you need.</p>
   <div class="grid-4">
-    <div class="feature"><b>Stochastic channel model</b><span>%%GAP: 3GPP TR 38.901 large- and small-scale parameters, path loss, LOS probability, O2I loss%%</span></div>
-    <div class="feature"><b>IEEE 802.11 channels</b><span>%%GAP: TGn types A to F with the TGac, TGax and TGah extensions%%</span></div>
-    <div class="feature"><b>Array antennas</b><span>%%GAP: 3GPP panels, ULA, IRS; interpolation, rotation, directivity, QDANT files%%</span></div>
-    <div class="feature"><b>Channel coefficients</b><span>%%GAP: Spherical and planar wave, multi-frequency, IRS, frequency response%%</span></div>
-    <div class="feature"><b>Site-specific simulation</b><span>%%GAP: Ray–triangle intersection, mesh tools, OBJ and Mitsuba export%%</span></div>
-    <div class="feature"><b>Channel data storage</b><span>%%GAP: HDF5 channel files for large datasets%%</span></div>
-    <div class="feature"><b>Fast core</b><span>%%GAP: C++17 with OpenMP, optional AVX2 and CUDA%%</span></div>
-    <div class="feature"><b>Acoustics<span class="badge">experimental</span></b><span>%%GAP: Room acoustics with the ray tracer; under development%%</span></div>
+    <div class="feature"><b>Stochastic channel model</b><span>TR 38.901 Release 19 scenarios with blockage and near field at the base station, CDL and TDL profiles, satellite link models of TR 38.811</span></div>
+    <div class="feature"><b>IEEE 802.11 channels</b><span>TGn A to F with TGac, TGax, TGah: several access points and stations, uplink and downlink</span></div>
+    <div class="feature"><b>Array antennas</b><span>3GPP panels, handheld devices, steered beams, reflecting surfaces and your own patterns</span></div>
+    <div class="feature"><b>Channel coefficients</b><span>Planar and spherical waves, frequency response, delay and angular spreads, capacity</span></div>
+    <div class="feature"><b>Site-specific simulation</b><span>OBJ scenes with materials, ray-mesh intersection, diffraction gain, export to Sionna RT</span></div>
+    <div class="feature"><b>Channel data storage</b><span>HDF5 channel files, readable with h5py or MATLAB, no HDF5 installation needed</span></div>
+    <div class="feature"><b>Fast core</b><span>C++17 and OpenMP on all cores, AVX2 where the CPU has it, no GPU needed</span></div>
+    <div class="feature"><b>Acoustics<span class="badge">experimental</span></b><span>Scalar mode for sound waves, loudspeaker models, first material table</span></div>
   </div>
 </section>
 
 <section class="section" aria-labelledby="open">
   <h2 id="open">Open source</h2>
-  <p class="sub">Apache-2.0 license. Source and issues on GitHub.</p>
+  <p class="sub">Apache 2.0 license: free to use, also in <a href="{{ url("faq") }}#commercial-use">closed-source products</a>. Questions? See <a href="{{ url("faq") }}#bug-reports-and-contact">contact and bug reports</a>.</p>
   <div class="grid-3">
-    <a class="card" href="{{ github_url }}" target="_blank" rel="noopener"><span class="go">GitHub →</span><p>%%GAP: Source code and issue tracker.%%</p></a>
-    <a class="card" href="{{ url("publications") }}"><span class="go">Publications →</span><p>%%GAP: Papers and IEEE 802.11 contributions behind the models.%%</p></a>
-    <a class="card" href="{{ url("faq") }}#ai-agents"><span class="go">Use with AI agents →</span><p>%%GAP: Markdown versions of every page and <code>llms.txt</code>.%%</p></a>
+    <a class="card" href="{{ github_url }}" target="_blank" rel="noopener"><span class="go">GitHub →</span><p>Read the code, report a bug or propose a change.</p></a>
+    <a class="card" href="{{ url("publications") }}"><span class="go">Publications →</span><p>Papers and IEEE 802.11 contributions on the models and methods.</p></a>
+    <a class="card" href="{{ url("faq") }}#ai-agents"><span class="go">Use with AI agents →</span><p>Docs your AI assistant can read: Markdown pages and <code>llms.txt</code>.</p></a>
   </div>
 </section>
 </div>

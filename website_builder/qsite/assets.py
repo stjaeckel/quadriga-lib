@@ -12,7 +12,7 @@ CODE_DIR = Path(__file__).resolve().parents[1]
 STATIC_DIR = CODE_DIR / "static"
 TEMPLATES_DIR = CODE_DIR / "templates"
 PANDOC_DEFAULTS = CODE_DIR / "pandoc_math.yaml"
-LANDING_FIGURES = ("coverage", "antenna")
+LANDING_FIGURES = ("coverage", "antenna", "fading")
 OG_IMAGE = "img/og-card.png"
 # The postal address of the Impressum, kept out of git (see .gitignore): one line of the address per line
 ADDRESS_FILE = "website_builder/private/address.txt"

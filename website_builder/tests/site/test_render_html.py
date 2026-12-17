@@ -31,10 +31,12 @@ def test_head_tags(site):
     faq, index = site("faq.html"), site("index.html")
     assert '<link rel="alternate" type="text/markdown" href="faq.md">' in faq
     assert 'type="text/markdown"' not in index
-    assert "og:image" not in faq
 
 
 def test_og_image_only_with_the_image(mini_repo, run_site, static_copy):
+    (static_copy / "img/og-card.png").unlink(missing_ok=True)
+    run_site(mini_repo)
+    assert "og:image" not in (mini_repo / "website/faq.html").read_text(encoding="utf-8")
     (static_copy / "img/og-card.png").write_bytes(b"\x89PNG")
     code, out = run_site(mini_repo)
     assert code == 0 and "og-card.png" not in out
