@@ -685,7 +685,7 @@ namespace qd
                 if (im.size() < 12 || std::memcmp(im.data(), "OHDR", 4) != 0 || im[4] != 2)
                     malformed("no object header at address " + std::to_string(c.addr));
                 if ((im[5] & 0xfc) != 0 || (im[5] & 0x03) > 1)
-                    bad("unsupported object header flags");
+                    unsupported();
                 prefix = 7 + (im[5] & 0x03);
                 body = (size_t)get_le(&im[6], 1 + (im[5] & 0x03));
                 if (body == 0 || prefix + body + 4 != im.size())
@@ -759,7 +759,7 @@ namespace qd
                 if (std::memcmp(prefix, "OHDR", 4) != 0 || prefix[4] != 2)
                     malformed("no object header at address " + std::to_string(addr));
                 if ((prefix[5] & 0xfc) != 0 || (prefix[5] & 0x03) > 1)
-                    malformed("unsupported object header flags at address " + std::to_string(addr));
+                    unsupported();
                 length = 7 + (prefix[5] & 0x03) + get_le(&prefix[6], 1 + (prefix[5] & 0x03)) + 4;
             }
             else if (length < 8 || length > max_chunk_body + 8)
