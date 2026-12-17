@@ -18,3 +18,10 @@ namespace std {
     }
 }
 #endif
+
+// macOS: Apple Clang (LLVM 19 and newer) calls __kmpc_dispatch_deinit at the end of every loop with schedule(dynamic).
+// The OpenMP runtime of MATLAB R2024a does not have this function, so the MEX files would not load. It is empty in the
+// LLVM runtime, so the MATLAB MEX files bring their own. QD_MEX_OMP_SHIM is defined for these files only.
+#if defined(QD_MEX_OMP_SHIM)
+extern "C" void __kmpc_dispatch_deinit(void *, int) {}
+#endif
