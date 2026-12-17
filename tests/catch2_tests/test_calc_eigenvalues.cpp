@@ -45,7 +45,7 @@ namespace
             for (arma::uword q = p + 1; q < n; ++q)
             {
                 const double a = seed + 0.37 * double((p + 1) * (q + 2)), b = 1.1 * seed + 0.53 * double((p + 2) * (q + 1));
-                const cx w = std::polar(std::sin(a), b);
+                const cx w = std::sin(a) * std::polar(1.0, b); // sin(a) can be negative, which std::polar does not allow
                 for (arma::uword r = 0; r < n; ++r)
                 {
                     const cx x = U(r, p), y = U(r, q);
