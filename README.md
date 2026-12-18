@@ -30,12 +30,13 @@ Quadriga-Lib generates channel impulse responses for system-level studies of mob
 
 ## Platforms
 
-| Platform        | C++ | MATLAB | Octave | Python |
-| :-------------- | :-: | :----: | :----: | :----: |
-| Linux (x86_64)  | yes | yes    | yes    | yes    |
-| Windows (x64)   | yes | yes    | –      | yes    |
+| Platform              | C++ | MATLAB | Octave | Python |
+| :-------------------- | :-: | :----: | :----: | :----: |
+| Linux (x86_64)        | yes | yes    | yes    | yes    |
+| Windows (x64)         | yes | yes    | –      | yes    |
+| macOS (Apple Silicon) | yes | yes    | yes    | yes    |
 
-Prebuilt Python wheels also exist for Linux aarch64.
+Prebuilt Python wheels also exist for Linux aarch64. On macOS (15 or later), only the Python module comes as a package; C++, MATLAB and Octave are built from source.
 
 ## Installation
 
@@ -43,7 +44,7 @@ Binary packages are built for each release. The [download page](http://quadriga-
 
 | Package                     | How to install                                                                 |
 | :-------------------------- | :----------------------------------------------------------------------------- |
-| Python (Linux, Windows)     | `pip install quadriga-lib`                                                     |
+| Python (Linux, Windows, macOS) | `pip install quadriga-lib`                                                  |
 | Ubuntu (`.deb`)             | download from the [download page](http://quadriga-lib.org/download.html), then `sudo dpkg -i quadriga-lib_<version>+<distro>_amd64.deb`; MATLAB path: `/usr/share/quadriga-lib` |
 | Windows (`.zip`)            | download and extract; contains the MEX files, static library, headers and Python wheels |
 | Source                      | see [Building from source](#building-from-source)                              |
@@ -97,7 +98,7 @@ More examples are in the usage sections of the [API documentation](http://quadri
 
 ### Requirements
 
-- C++17 compiler (GCC 11 or newer, or MSVC 2022) and CMake 3.18 or newer
+- C++17 compiler (GCC 11 or newer, MSVC 2022, or Apple Clang on macOS) and CMake 3.18 or newer
 - Optional: MATLAB (with a supported compiler, see [MATLAB and GCC](#matlab-and-gcc)), Octave 8.4 or later with `octave-dev`, Python 3 with `numpy` and `pytest`
 - Bundled in `external/` (no install needed): Armadillo, pybind11, Catch2, MOxUnit, pugixml
 - Optional, tests only: HDF5 C library 1.12 or newer, for an interoperability test of the HDF5 channel files
@@ -130,6 +131,20 @@ Then use it from:
 - **MATLAB / Octave**: `addpath('/path/to/quadriga-lib')`
 - **Python**: `export PYTHONPATH=/path/to/quadriga-lib/lib`, or `make python_install` to copy the module into the active environment's `site-packages`
 - **C++**: headers in `include/`, link `lib/libquadriga.a` with `-fopenmp` (see the [C++ example](#quick-start))
+
+### macOS
+
+On a Mac with Apple Silicon, with the Xcode Command Line Tools and [Homebrew](https://brew.sh):
+
+```bash
+xcode-select --install                    # compiler
+brew install cmake ninja libomp octave    # octave is optional
+git clone https://github.com/stjaeckel/quadriga-lib
+cd quadriga-lib
+make
+```
+
+`make` works as on Linux, with Apple Clang and the build folder `build_macos/`. The Python module is built for the `python3` on the `PATH` (with `numpy`, e.g. in an activated virtual environment). The MATLAB interface (R2024a or later) needs `make matlab=ON` when `matlab` is not on the `PATH`; its MEX files use the OpenMP runtime that MATLAB brings. OpenMP comes from Homebrew's `libomp`; without it, the library runs on one thread. C++ programs link `lib/libquadriga.a` with `-Xclang -fopenmp -lomp` and the folders of `brew --prefix libomp`. Intel Macs are not supported.
 
 ### Build options
 

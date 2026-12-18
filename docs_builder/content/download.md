@@ -1,11 +1,11 @@
 +++
 title = "Get started"
-description = "Download and install Quadriga-Lib on Windows, Ubuntu and other Linux systems, from the packages or from the source code, with a first example in Python, MATLAB/Octave and C++."
+description = "Download and install Quadriga-Lib on Windows, Ubuntu and other Linux systems and macOS, from the packages or from the source code, with a first example in Python, MATLAB/Octave and C++."
 +++
 
 How to get Quadriga-Lib running: the downloads, then the installation for each platform, from the packages or built from the source code, and a first example in each language. Pick your platform in the menu; each section is complete on its own.
 
-%%GAP: before the 1.0 release: update the downloads (current version, Windows package), build and upload the wheels to PyPI, including Python 3.15 (and 3.16 if released), then drop the python=3.14 pin here, in the Setup section of the tutorials page and in the README, and check every install route on this page with the released packages.%%
+%%GAP: before the 1.0 release: update the downloads (current version, Windows package), build and upload the wheels to PyPI (macOS: the artifact of the workflow "macOS wheels"), including Python 3.15 (and 3.16 if released), then drop the python=3.14 pin here, in the Setup section of the tutorials page and in the README, and check every install route on this page with the released packages.%%
 
 ## Download {#download}
 
@@ -130,9 +130,34 @@ make python_install
 
 - In an active environment, `make` uses its compiler and Octave; `make python_install` copies the module into the environment. If MATLAB is on the `PATH`, `make` also builds the MATLAB interface and uses GCC 12 of the system instead (on Ubuntu `sudo apt install g++-12`); `make matlab=OFF` leaves it out. If the environment `quadriga` already exists, activate it and install the packages with `conda install` (without `-n quadriga`) instead. MATLAB / Octave: `addpath('/path/to/quadriga-lib')`.
 
+## macOS {#macos}
+
+### Python
+
+- On a Mac with Apple Silicon and macOS 15 or later, install from PyPI; wheels exist for Python 3.10 to 3.14:
+
+```bash
+pip install quadriga-lib
+```
+
+### From source
+
+- C++, MATLAB and Octave are built from source. Install the Xcode Command Line Tools, and with [Homebrew](https://brew.sh) CMake, Ninja, OpenMP and, optionally, Octave. For the Python module, the `python3` on the `PATH` needs `numpy`, e.g. in an activated virtual environment:
+
+```bash
+xcode-select --install
+brew install cmake ninja libomp octave
+git clone https://github.com/stjaeckel/quadriga-lib.git
+cd quadriga-lib
+make
+make python_install
+```
+
+- `make` builds the library, the Octave interface and the Python module; `make matlab=ON` also builds the MATLAB interface (R2024a or later). `make python_install` copies the module into the active environment. MATLAB / Octave: `addpath('/path/to/quadriga-lib')`.
+
 ## C++ and more options {#cpp}
 
-- The binary packages contain the public headers and the static library (`libquadriga.a` on Linux, `quadriga.lib` on Windows), together with the [Armadillo](https://arma.sourceforge.net) headers; a build from source puts them into `include` and `lib`. Link the static library and enable OpenMP (`-fopenmp` with GCC).
+- The binary packages contain the public headers and the static library (`libquadriga.a` on Linux, `quadriga.lib` on Windows), together with the [Armadillo](https://arma.sourceforge.net) headers; a build from source puts them into `include` and `lib`. Link the static library and enable OpenMP (`-fopenmp` with GCC, `-Xclang -fopenmp -lomp` with Apple Clang).
 - Build options (AVX2, CUDA, shared library), make targets, the test suites and the MATLAB compiler versions are described in the [README on GitHub](https://github.com/stjaeckel/quadriga-lib#building-from-source).
 
 ## Quick Start {#quick-start}

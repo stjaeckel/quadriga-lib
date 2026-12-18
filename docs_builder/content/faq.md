@@ -31,11 +31,11 @@ Quadriga-Lib is under active development. Breaking changes are avoided where pos
 
 ### Which platforms and versions are supported?
 
-Quadriga-Lib runs on Linux (x86_64) and Windows (x64). There are no packages for macOS, and it is not tested there.
+Quadriga-Lib runs on Linux (x86_64), Windows (x64) and macOS 15 or later on Apple Silicon. On macOS, only the Python module comes as a package; C++, MATLAB and Octave are built from source.
 
-- Python 3.10 to 3.14, with wheels on PyPI for Linux (x86_64 and aarch64) and Windows.
-- MATLAB on Linux and Windows. The MEX files must be built with a GCC version that your MATLAB release supports (see the GLIBCXX question below).
-- Octave 8.4 or later, on Linux only.
+- Python 3.10 to 3.14, with wheels on PyPI for Linux (x86_64 and aarch64), Windows and macOS.
+- MATLAB on Linux, Windows and macOS. On Linux, the MEX files must be built with a GCC version that your MATLAB release supports (see the GLIBCXX question below).
+- Octave 8.4 or later, on Linux and macOS.
 - C++17, see the next question.
 
 [Get started](download.html) lists the packages for each platform.
@@ -46,7 +46,7 @@ No. Everything runs on the CPU, in parallel with OpenMP, and some functions use 
 
 ### Which compilers are supported?
 
-Quadriga-Lib needs C++17. It is built and tested with GCC 11 or newer on Linux and with MSVC 2022 on Windows.
+Quadriga-Lib needs C++17. It is built and tested with GCC 11 or newer on Linux, with MSVC 2022 on Windows and with Apple Clang (Xcode 16) on macOS.
 
 ### MATLAB reports a "GLIBCXX ... not found" error when loading the MEX files. What can I do?
 

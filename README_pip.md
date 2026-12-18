@@ -8,8 +8,7 @@ C++/Python library for radio channel modelling and simulations.
 pip install quadriga-lib
 ```
 
-Prebuilt wheels are available for Linux (x86_64 and aarch64, Python 3.9–3.13).
-On other platforms, pip will build from source (requires CMake and a C++17 compiler).
+Prebuilt wheels are available for Python 3.10 to 3.14 on Linux (x86_64 and aarch64), Windows (x64) and macOS 15 or later on Apple Silicon. On other platforms, pip builds from source (requires CMake and a C++17 compiler).
 
 ## Channel files of quadriga-lib 0.12.4 and earlier
 
@@ -42,6 +41,8 @@ If no prebuilt wheel is available for your platform:
 sudo apt install cmake g++
 pip install quadriga-lib
 ```
+
+On macOS: `xcode-select --install` and `brew install cmake libomp` first.
 
 ## Running Tests
 
