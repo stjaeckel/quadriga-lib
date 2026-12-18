@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <pybind11/pybind11.h>
 #include <pybind11/numpy.h>
+#include <cstring>
 #include <unordered_map>
 
 namespace py = pybind11;
@@ -39,7 +40,10 @@ namespace pybind11::detail
         {
             if (!src || PyBool_Check(src.ptr()) || PyFloat_Check(src.ptr()) || !PyIndex_Check(src.ptr()))
                 return false;
-            const object i = reinterpret_steal<object>(PyNumber_Index(src.ptr())); // np.bool_ raises
+            const char *type = Py_TYPE(src.ptr())->tp_name; // NumPy before 2.3 reads np.True_ as 1, with a warning only
+            if (std::strcmp(type, "numpy.bool") == 0 || std::strcmp(type, "numpy.bool_") == 0)
+                return false;
+            const object i = reinterpret_steal<object>(PyNumber_Index(src.ptr()));
             bool ok = (bool)i;
             if constexpr (std::is_signed_v<T>)
             {
