@@ -166,9 +166,9 @@ TEST_CASE("Arrayant functions - Empty element_pos and coupling equal zeros and i
     SECTION("export_pattern_obj")
     {
         const std::string fn = "test_empty_defaults.obj";
-        quadriga_lib::export_pattern_obj(fn, F, 30.0, "jet", 1.0, 1);
+        quadriga_lib::export_pattern_obj(fn, F, {}, 30.0, "jet", 1.0, 1);
         const std::string text_f = file_text(fn);
-        quadriga_lib::export_pattern_obj(fn, E, 30.0, "jet", 1.0, 1);
+        quadriga_lib::export_pattern_obj(fn, E, {}, 30.0, "jet", 1.0, 1);
         CHECK(text_f == file_text(fn));
         std::remove(fn.c_str()), std::remove("test_empty_defaults.mtl");
     }

@@ -47,50 +47,44 @@ Generate a parametric frequency-dependent loudspeaker directivity model
   is a 180° phase inversion (piston side lobes, dipole rear)
 - Multi-driver systems (e.g. two-way) are built by calling this function per driver and combining the results with
   [[join_arrays]] and [[set_element_pos]]; the crossover follows from the overlapping bandpass responses
+- Entries of `driver`, `response` and `baffle` left off or set to NaN take their default; an entry that the driver or
+  radiation type does not use throws
 
 ## Declaration:
 ```
 std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::generate_speaker(
-        const std::string &driver_type = "piston",
-        double radius = 0.05,
-        double lower_cutoff = 80.0,
-        double upper_cutoff = 12000.0,
-        double lower_rolloff_slope_dB = 12.0,
-        double upper_rolloff_slope_dB = 12.0,
-        double sensitivity_dB = 85.0,
-        const std::string &radiation_type = "hemisphere",
-        double hor_coverage_deg = NAN,
-        double ver_coverage_deg = NAN,
-        double horn_control_freq = NAN,
-        double baffle_width = 0.15,
-        double baffle_height = 0.25,
-        const double_list &center_freq = {},
-        double angular_resolution_deg = 5.0);
+    const std::string &driver_type = "piston",
+    const std::string &radiation_type = "hemisphere",
+    double res = NAN,
+    const double_list &center_freq = {},
+    const double_list &driver = {},
+    const double_list &response = {},
+    const double_list &baffle = {});
 ```
 
 ## Inputs:
 - **`driver_type`** *(optional)* — Driver directivity model: `"piston"` (circular piston in a baffle, narrows with
   increasing frequency), `"horn"` (set coverage, toward omni at low frequencies) or `"omni"` (independent of frequency)
-- **`radius`** *(optional)* — Effective radiating radius in m, > 0; cone or dome radius for `"piston"`, mouth radius for
-  `"horn"`
-- **`lower_cutoff`** *(optional)* — Lower -3 dB frequency of the bandpass in Hz, > 0
-- **`upper_cutoff`** *(optional)* — Upper -3 dB frequency of the bandpass in Hz, larger than `lower_cutoff`
-- **`lower_rolloff_slope_dB`** *(optional)* — Low-frequency rolloff in dB per octave, > 0; 12 is a second-order
-  Butterworth filter
-- **`upper_rolloff_slope_dB`** *(optional)* — High-frequency rolloff in dB per octave, > 0
-- **`sensitivity_dB`** *(optional)* — On-axis sensitivity in dB SPL at 1 W and 1 m; 85 dB gives unity amplitude
 - **`radiation_type`** *(optional)* — Enclosure radiation model: `"monopole"` (no change), `"hemisphere"` (sealed box
   with baffle-step transition), `"dipole"` (figure-8, rear hemisphere inverted) or `"cardioid"`
-- **`hor_coverage_deg`** *(optional)* — `"horn"`: horizontal coverage in degrees, below 180, between the -6 dB points at
-  full pattern control; NaN or <= 0: 90°
-- **`ver_coverage_deg`** *(optional)* — `"horn"`: vertical coverage in degrees, below 180, as above; NaN or <= 0: 60°
-- **`horn_control_freq`** *(optional)* — `"horn"`: frequency in Hz above which the horn controls its pattern; NaN or <=
-  0: $c / (2\pi a)$ with the speed of sound $c$ and $a$ = `radius`
-- **`baffle_width`, `baffle_height`** *(optional)* — Baffle size in m, > 0; used by `"hemisphere"`
+- **`res`** *(optional)* — Grid resolution in degrees, 0.1 to 90, with `floor(360 / res)` azimuth and `floor(180 / res)`
+  elevation steps; NaN or <= 0: 5
 - **`center_freq`** *(optional)* — Center frequencies in Hz of the patterns, positive; `[n_freq]`; empty: third-octave
   bands `1000 · 2^(n/3)` Hz, those enclosing the cutoffs plus one more on each side, limited to 20 to 20000 Hz
-- **`angular_resolution_deg`** *(optional)* — Resolution of the azimuth and elevation grid in degrees; 0.1 to 90; a
-  value r gives `floor(360 / r)` azimuth and `floor(180 / r)` elevation steps
+- **`driver`** *(optional)* — Driver parameters `{radius, hor_coverage_deg, ver_coverage_deg, control_freq}`:
+  - `radius`: effective radiating radius in m, > 0; cone or dome radius for `"piston"`, mouth radius for `"horn"`;
+    default 0.05
+  - `hor_coverage_deg`, `ver_coverage_deg`: `"horn"`: coverage in degrees between the -6 dB points at full
+    pattern control, in (0, 180); default 90 and 60
+  - `control_freq`: `"horn"`: frequency in Hz above which the horn controls its pattern, > 0; default
+    $c / (2\pi a)$ with the speed of sound $c$ and $a$ = `radius`
+- **`response`** *(optional)* — Frequency response
+  `{lower_cutoff, upper_cutoff, lower_slope_dB, upper_slope_dB, sensitivity_dB}`:
+  - `lower_cutoff`, `upper_cutoff`: -3 dB frequencies of the bandpass in Hz, 0 < lower < upper; default 80 and 12000
+  - `lower_slope_dB`, `upper_slope_dB`: rolloff below and above the passband in dB per octave, > 0; 12 is a
+    second-order Butterworth filter; default 12 and 12
+  - `sensitivity_dB`: on-axis sensitivity in dB SPL at 1 W and 1 m; 85 dB gives unity amplitude; default 85
+- **`baffle`** *(optional)* — Baffle size `{width, height}` in m, > 0, used by `"hemisphere"`; default `{0.15, 0.25}`
 
 ## Returns:
 - `std::vector<quadriga_lib::arrayant<dtype>>` — One arrayant per frequency, with `center_freq` set to that frequency
@@ -98,12 +92,11 @@ std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::generate_speaker(
 ## Example:
 ```
 arma::vec freqs = {100.0, 500.0, 1000.0, 5000.0, 10000.0};
-auto spk = quadriga_lib::generate_speaker<double>("piston", 0.05, 80.0, 12000.0,
-               12.0, 12.0, 85.0, "hemisphere", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 5.0);
-auto horn = quadriga_lib::generate_speaker<double>("horn");
+auto spk = quadriga_lib::generate_speaker<double>("piston", "hemisphere", 5.0, freqs);
+auto horn = quadriga_lib::generate_speaker<double>("horn", "hemisphere", NAN, {}, {0.025, 90.0, 40.0});
 arma::vec sub_freqs = {30.0, 50.0, 80.0, 120.0, 200.0};
-auto sub = quadriga_lib::generate_speaker<double>("omni", 0.13, 30.0, 200.0,
-               12.0, 24.0, 92.0, "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, sub_freqs, 10.0);
+auto sub = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, sub_freqs, {},
+                                                  {30.0, 200.0, 12.0, 24.0, 92.0});
 ```
 
 ## Notes:
@@ -112,18 +105,18 @@ auto sub = quadriga_lib::generate_speaker<double>("omni", 0.13, 30.0, 200.0,
 
   $$H(f) = \frac{10^{(S - 85) / 20}}{\sqrt{1 + (f_l / f)^{2 n_l}} \, \sqrt{1 + (f / f_u)^{2 n_u}}}$$
 
-  with $f_l$ = `lower_cutoff`, $f_u$ = `upper_cutoff` and $n_l$, $n_u$ the rolloff slopes in dB per octave divided by 6
+  with $f_l$ = `lower_cutoff`, $f_u$ = `upper_cutoff` and $n_l$, $n_u$ = `lower_slope_dB`, `upper_slope_dB` divided by 6
 - **Driver directivity** $D$, with the angle $\alpha$ from the forward axis +x ($\cos\alpha = \cos\theta \cos\phi$), the
   wavenumber $k = 2\pi f / c$, the speed of sound $c$ = 343 m/s and $a$ = `radius`:
   - `piston`: $D = 2 J_1(x) / x$ with $x = k a \sin\alpha$, rotationally symmetric about +x
   - `horn`: $D = 1 - b + b \cos^{m_h}\phi \, \cos^{m_v}\theta$ in the front half ($\lvert\phi\rvert < 90°$) and
-    $D = 1 - b$ behind it, with $b = f^2 / (f^2 + f_\mathrm{h}^2)$ and $f_\mathrm{h}$ = `horn_control_freq`. The exponents follow from the
-    coverage angle $\Theta$ by $\cos^m(\Theta / 2) = 1/2$
+    $D = 1 - b$ behind it, with $b = f^2 / (f^2 + f_\mathrm{h}^2)$ and $f_\mathrm{h}$ = `control_freq`. The exponents
+    follow from the coverage angle $\Theta$ by $\cos^m(\Theta / 2) = 1/2$
   - `omni`: $D = 1$
 - **Enclosure radiation** $R$:
   - `monopole`: $R = 1$
   - `hemisphere`: $R = 1 - b + b (1 + \cos\alpha) / 2$ with $b = f^2 / (f^2 + f_b^2)$ and the baffle-step frequency
-    $f_b = c / (\pi \sqrt{W H})$, $W$ = `baffle_width`, $H$ = `baffle_height`; omnidirectional at low and cardioid-like
+    $f_b = c / (\pi \sqrt{W H})$, $W$, $H$ the `baffle` width and height; omnidirectional at low and cardioid-like
     at high frequencies
   - `dipole`: $R = \cos\alpha$, negative in the rear hemisphere
   - `cardioid`: $R = (1 + \cos\alpha) / 2$
@@ -136,32 +129,11 @@ auto sub = quadriga_lib::generate_speaker<double>("omni", 0.13, 30.0, 200.0,
 MD!*/
 
 template <typename dtype>
-std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::generate_speaker(const std::string &driver_type, double radius_in,
-                                                                          double lower_cutoff_in, double upper_cutoff_in,
-                                                                          double lower_rolloff_slope_dB_in, double upper_rolloff_slope_dB_in,
-                                                                          double sensitivity_dB_in, const std::string &radiation_type,
-                                                                          double hor_coverage_deg_in, double ver_coverage_deg_in, double horn_control_freq_in,
-                                                                          double baffle_width_in, double baffle_height_in,
-                                                                          const double_list &center_freq_in, double angular_resolution_deg_in)
+std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::generate_speaker(const std::string &driver_type, const std::string &radiation_type,
+                                                                          double res_in, const double_list &center_freq_in,
+                                                                          const double_list &driver_in, const double_list &response_in,
+                                                                          const double_list &baffle_in)
 {
-    const dtype radius = dtype(radius_in);
-    const dtype lower_cutoff = dtype(lower_cutoff_in);
-    const dtype upper_cutoff = dtype(upper_cutoff_in);
-    const dtype lower_rolloff_slope_dB = dtype(lower_rolloff_slope_dB_in);
-    const dtype upper_rolloff_slope_dB = dtype(upper_rolloff_slope_dB_in);
-    const dtype sensitivity_dB = dtype(sensitivity_dB_in);
-    dtype hor_coverage_deg = dtype(hor_coverage_deg_in);
-    dtype ver_coverage_deg = dtype(ver_coverage_deg_in);
-    dtype horn_control_freq = dtype(horn_control_freq_in);
-    const dtype baffle_width = dtype(baffle_width_in);
-    const dtype baffle_height = dtype(baffle_height_in);
-    dtype angular_resolution_deg = dtype(angular_resolution_deg_in);
-    arma::Col<dtype> center_freq = center_freq_in.as<dtype>(); // Local copy; filled with third-octave bands if not given
-
-    const double c_sound = qd_speed_of_sound; // Speed of sound in [m/s]
-    const double pi = arma::datum::pi;
-    const double two_pi = 2.0 * pi;
-
     // --- Input validation ---
     if (driver_type != "piston" && driver_type != "horn" && driver_type != "omni")
         throw std::invalid_argument("Input 'driver_type' must be 'piston', 'horn', or 'omni'.");
@@ -169,39 +141,71 @@ std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::generate_speaker(const 
     if (radiation_type != "monopole" && radiation_type != "hemisphere" && radiation_type != "dipole" && radiation_type != "cardioid")
         throw std::invalid_argument("Input 'radiation_type' must be 'monopole', 'hemisphere', 'dipole', or 'cardioid'.");
 
-    // The horn parameters default to NaN, which selects the value derived below; all other scalars must be valid
-    for (dtype v : {radius, lower_rolloff_slope_dB, upper_rolloff_slope_dB, baffle_width, baffle_height, lower_cutoff})
-        if (!std::isfinite(v) || v <= dtype(0.0))
-            throw std::invalid_argument("Inputs 'radius', 'lower_rolloff_slope_dB', 'upper_rolloff_slope_dB', 'baffle_width', 'baffle_height' and 'lower_cutoff' must be finite and > 0.");
-    if (!std::isfinite(upper_cutoff) || upper_cutoff <= lower_cutoff)
-        throw std::invalid_argument("Input 'upper_cutoff' must be finite and larger than 'lower_cutoff'.");
-    if (!std::isfinite(sensitivity_dB))
-        throw std::invalid_argument("Input 'sensitivity_dB' must be finite.");
-    if (!(angular_resolution_deg > dtype(0.0))) // NaN too
-        throw std::invalid_argument("Input 'angular_resolution_deg' must be in the range from 0.1 to 90 deg.");
-    for (dtype v : {hor_coverage_deg, ver_coverage_deg, horn_control_freq})
-        if (std::isinf(v))
-            throw std::invalid_argument("Inputs 'hor_coverage_deg', 'ver_coverage_deg' and 'horn_control_freq' must be finite or NaN.");
+    // Tuples: entries left off or NaN take their default; Inf throws
+    const arma::vec drv = driver_in.vec(), rsp = response_in.vec(), bfl = baffle_in.vec();
+    if (drv.n_elem > 4)
+        throw std::invalid_argument("Input 'driver' must have at most 4 entries {radius, hor_coverage_deg, ver_coverage_deg, control_freq}.");
+    if (rsp.n_elem > 5)
+        throw std::invalid_argument("Input 'response' must have at most 5 entries {lower_cutoff, upper_cutoff, lower_slope_dB, upper_slope_dB, sensitivity_dB}.");
+    if (bfl.n_elem > 2)
+        throw std::invalid_argument("Input 'baffle' must have at most 2 entries {width, height}.");
+    for (const arma::vec *t : {&drv, &rsp, &bfl})
+        if (t->has_inf())
+            throw std::invalid_argument("Inputs 'driver', 'response' and 'baffle' must be finite or NaN.");
+    auto given = [](const arma::vec &t, arma::uword i)
+    { return i < t.n_elem && !std::isnan(t[i]); };
+    auto value = [&](const arma::vec &t, arma::uword i, double dflt)
+    { return given(t, i) ? t[i] : dflt; };
+
+    // Inputs that the selected types do not use
+    if (driver_type == "omni")
+        for (arma::uword i = 0; i < drv.n_elem; ++i)
+            if (given(drv, i))
+                throw std::invalid_argument("Input 'driver' is not used by driver type 'omni'.");
+    if (driver_type == "piston" && (given(drv, 1) || given(drv, 2) || given(drv, 3)))
+        throw std::invalid_argument("Input 'driver': 'hor_coverage_deg', 'ver_coverage_deg' and 'control_freq' are used by driver type 'horn' only.");
+    if (radiation_type != "hemisphere" && (given(bfl, 0) || given(bfl, 1)))
+        throw std::invalid_argument("Input 'baffle' is used by radiation type 'hemisphere' only.");
+
+    const dtype radius = dtype(value(drv, 0, 0.05));
+    dtype hor_coverage_deg = dtype(value(drv, 1, 90.0));
+    dtype ver_coverage_deg = dtype(value(drv, 2, 60.0));
+    dtype horn_control_freq = dtype(value(drv, 3, NAN));
+    const dtype lower_cutoff = dtype(value(rsp, 0, 80.0));
+    const dtype upper_cutoff = dtype(value(rsp, 1, 12000.0));
+    const dtype lower_rolloff_slope_dB = dtype(value(rsp, 2, 12.0));
+    const dtype upper_rolloff_slope_dB = dtype(value(rsp, 3, 12.0));
+    const dtype sensitivity_dB = dtype(value(rsp, 4, 85.0));
+    const dtype baffle_width = dtype(value(bfl, 0, 0.15));
+    const dtype baffle_height = dtype(value(bfl, 1, 0.25));
+    dtype angular_resolution_deg = dtype(res_in);
+    arma::Col<dtype> center_freq = center_freq_in.as<dtype>(); // Local copy; filled with third-octave bands if not given
+
+    const double c_sound = qd_speed_of_sound; // Speed of sound in [m/s]
+    const double pi = arma::datum::pi;
+    const double two_pi = 2.0 * pi;
+
+    if (!(radius > dtype(0.0)))
+        throw std::invalid_argument("Input 'driver': 'radius' must be > 0.");
+    if (!(lower_cutoff > dtype(0.0)) || !(upper_cutoff > lower_cutoff))
+        throw std::invalid_argument("Input 'response': the cutoffs must satisfy 0 < 'lower_cutoff' < 'upper_cutoff'.");
+    if (!(lower_rolloff_slope_dB > dtype(0.0)) || !(upper_rolloff_slope_dB > dtype(0.0)))
+        throw std::invalid_argument("Input 'response': 'lower_slope_dB' and 'upper_slope_dB' must be > 0.");
+    if (!(baffle_width > dtype(0.0)) || !(baffle_height > dtype(0.0)))
+        throw std::invalid_argument("Input 'baffle': 'width' and 'height' must be > 0.");
+    if (!(hor_coverage_deg > dtype(0.0) && hor_coverage_deg < dtype(180.0)) || !(ver_coverage_deg > dtype(0.0) && ver_coverage_deg < dtype(180.0)))
+        throw std::invalid_argument("Input 'driver': 'hor_coverage_deg' and 'ver_coverage_deg' must be between 0 and 180 degrees, both excluded.");
+    if (given(drv, 3) && !(horn_control_freq > dtype(0.0)))
+        throw std::invalid_argument("Input 'driver': 'control_freq' must be > 0.");
     for (dtype f : center_freq)
         if (!std::isfinite(f) || f <= dtype(0.0))
             throw std::invalid_argument("Entries of 'center_freq' must be finite and positive.");
 
-    angular_resolution_deg = qd_arrayant_grid_resolution(angular_resolution_deg, dtype(5.0), "angular_resolution_deg");
+    angular_resolution_deg = qd_arrayant_grid_resolution(angular_resolution_deg, dtype(5.0), "res");
 
-    // --- Horn parameters: NaN or <= 0 selects the default ---
-    if (driver_type == "horn")
-    {
-        if (!(horn_control_freq > dtype(0.0)))
-            horn_control_freq = dtype(c_sound / (two_pi * (double)radius));
-        if (!(hor_coverage_deg > dtype(0.0)))
-            hor_coverage_deg = dtype(90.0);
-        if (!(ver_coverage_deg > dtype(0.0)))
-            ver_coverage_deg = dtype(60.0);
-        if (hor_coverage_deg >= dtype(180.0))
-            throw std::invalid_argument("Input 'hor_coverage_deg' must be below 180 degrees.");
-        if (ver_coverage_deg >= dtype(180.0))
-            throw std::invalid_argument("Input 'ver_coverage_deg' must be below 180 degrees.");
-    }
+    // --- Horn control frequency: derived from the radius unless given ---
+    if (driver_type == "horn" && !given(drv, 3))
+        horn_control_freq = dtype(c_sound / (two_pi * (double)radius));
 
     // --- Generate third-octave frequency samples if not provided ---
     if (center_freq.is_empty())
@@ -421,7 +425,7 @@ std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::generate_speaker(const 
 }
 
 template std::vector<quadriga_lib::arrayant<float>> quadriga_lib::generate_speaker(
-    const std::string &, double, double, double, double, double, double, const std::string &, double, double, double, double, double, const double_list &, double);
+    const std::string &, const std::string &, double, const double_list &, const double_list &, const double_list &, const double_list &);
     
 template std::vector<quadriga_lib::arrayant<double>> quadriga_lib::generate_speaker(
-    const std::string &, double, double, double, double, double, double, const std::string &, double, double, double, double, double, const double_list &, double);
+    const std::string &, const std::string &, double, const double_list &, const double_list &, const double_list &, const double_list &);

@@ -340,7 +340,7 @@ static void qd_apply_polarization(quadriga_lib::arrayant<dtype> &ant, unsigned p
         const double zeta[2] = {pol == 3 ? arma::datum::pi / 4.0 : 0.0, pol == 3 ? -arma::datum::pi / 4.0 : arma::datum::pi / 2.0};
         for (arma::uword i = 0; i < n_el; ++i)
             if (zeta[i] != 0.0)
-                quadriga_lib::rotate_pattern(ant, arma::Col<dtype>{dtype(zeta[i]), dtype(0.0), dtype(0.0)}, 3, arma::uvec{i});
+                quadriga_lib::rotate_pattern(ant, arma::Col<dtype>{dtype(zeta[i]), dtype(0.0), dtype(0.0)}, "nogrid", arma::uvec{i});
         return;
     }
 
@@ -385,7 +385,7 @@ static quadriga_lib::arrayant<dtype> qd_polarized_element(bool tr_element, const
         if (elem.n_elements() > 1 && (pol != 1 || model != 1))
             throw std::invalid_argument("Input 'pol' must be [1, 1] for a 'pattern' with more than one element.");
         if (regular_grid) // Turning an element on its own grid needs samples in all directions
-            quadriga_lib::rotate_pattern(elem, arma::Col<dtype>(3, arma::fill::zeros), 0);
+            quadriga_lib::rotate_pattern(elem, arma::Col<dtype>(3, arma::fill::zeros));
     }
     if (elem.n_elements() == 1) // Only the field patterns are used
     {
@@ -598,7 +598,7 @@ static quadriga_lib::arrayant<dtype> qd_generate_device_array(bool handheld, con
         if (handheld)
         {
             const arma::Col<dtype> orientation = {dtype(roll), dtype(0.0), dtype(std::atan2(y, x))};
-            quadriga_lib::rotate_pattern(ant, orientation, 3, arma::regspace<arma::uvec>(P * l, P * l + P - 1));
+            quadriga_lib::rotate_pattern(ant, orientation, "nogrid", arma::regspace<arma::uvec>(P * l, P * l + P - 1));
         }
         ant.element_pos.cols(P * l, P * l + P - 1).each_col() = arma::Col<dtype>{dtype(x), dtype(y), dtype(z)};
         if (grip != 0)

@@ -35,11 +35,11 @@ Export antenna pattern geometry to a Wavefront OBJ file for 3D visualization
 void quadriga_lib::export_pattern_obj(
     const std::string &fn,
     const arrayant<dtype> &ant,
+    const uint_list &i_element = {},
     double directivity_range_dB = 30.0,
     const std::string &colormap = "jet",
     double object_radius = 1.0,
-    arma::uword icosphere_n_div = 4,
-    const uint_list &i_element = {});
+    arma::uword icosphere_n_div = 4);
 ```
 
 ## Inputs:
@@ -47,13 +47,13 @@ void quadriga_lib::export_pattern_obj(
   existing files are overwritten
 - **`ant`** — Antenna array ([[arrayant]]); the exported elements must have finite field values and must not be zero in
   all directions
+- **`i_element`** *(optional)* — Element indices to export, 0-based; empty: all elements
 - **`directivity_range_dB`** *(optional)* — Range of the plot below the peak in dB, not 0; the sign is
   ignored
 - **`colormap`** *(optional)* — Colormap name; see [[colormap]] for the supported maps
 - **`object_radius`** *(optional)* — Radius of the surface at the peak in m, positive
 - **`icosphere_n_div`** *(optional)* — Subdivisions of the [[icosphere]] that carries the surface; higher = finer mesh
   with $20 n^2$ faces
-- **`i_element`** *(optional)* — Element indices to export, 0-based; empty: all elements
 
 ## See also:
 - [[calc_directivity]], [[calc_beamwidth]] (the same pattern as numbers)
@@ -62,9 +62,9 @@ void quadriga_lib::export_pattern_obj(
 MD!*/
 
 template <typename dtype>
-void quadriga_lib::export_pattern_obj(const std::string &fn, const arrayant<dtype> &ant, double directivity_range_dB_in,
+void quadriga_lib::export_pattern_obj(const std::string &fn, const arrayant<dtype> &ant, const uint_list &i_element_arg, double directivity_range_dB_in,
                                             const std::string &colormap, double object_radius_in,
-                                            arma::uword icosphere_n_div, const uint_list &i_element_arg)
+                                            arma::uword icosphere_n_div)
 {
     const arma::uvec &i_element_in = i_element_arg.vec();
     const dtype directivity_range_dB = dtype(directivity_range_dB_in);
@@ -435,5 +435,5 @@ void quadriga_lib::export_pattern_obj(const std::string &fn, const arrayant<dtyp
     }
 }
 
-template void quadriga_lib::export_pattern_obj(const std::string &, const arrayant<float> &, double, const std::string &, double, arma::uword, const uint_list &);
-template void quadriga_lib::export_pattern_obj(const std::string &, const arrayant<double> &, double, const std::string &, double, arma::uword, const uint_list &);
+template void quadriga_lib::export_pattern_obj(const std::string &, const arrayant<float> &, const uint_list &, double, const std::string &, double, arma::uword);
+template void quadriga_lib::export_pattern_obj(const std::string &, const arrayant<double> &, const uint_list &, double, const std::string &, double, arma::uword);

@@ -8,27 +8,30 @@ function test_calc_beamwidth
 
 %% Short dipole: known elevation 3dB beamwidth = 90° (cos^2(el) shape)
 ant = quadriga_lib.generate_antenna('dipole');
-[bw_az, bw_el, ~, el_pt] = quadriga_lib.calc_beamwidth(ant);
-assertElementsAlmostEqual( bw_az, 360.0, 'absolute', 0.05 );  % omni in azimuth
-assertElementsAlmostEqual( bw_el,  90.0, 'absolute', 0.02 );  % default: exactly half power, cos^2(45°) = 1/2
-assertElementsAlmostEqual( el_pt,   0.0, 'absolute', 0.5  );  % broadside
+bw = quadriga_lib.calc_beamwidth(ant);
+assertEqual( size(bw), [1, 4] );
+assertElementsAlmostEqual( bw(1), 360.0, 'absolute', 0.05 );  % omni in azimuth
+assertElementsAlmostEqual( bw(2),  90.0, 'absolute', 0.02 );  % default: exactly half power, cos^2(45°) = 1/2
+assertElementsAlmostEqual( bw(4),   0.0, 'absolute', 0.5  );  % broadside
 
 % An explicit 3 dB is slightly less than half power: 2 acos(10^-0.15) = 89.86°
-[~, bw_el] = quadriga_lib.calc_beamwidth(ant, [], 3);
-assertElementsAlmostEqual( bw_el, 89.86, 'absolute', 0.02 );
+bw = quadriga_lib.calc_beamwidth(ant, [], 3);
+assertElementsAlmostEqual( bw(2), 89.86, 'absolute', 0.02 );
 
 %% Custom antenna recovers its input 3dB beamwidth
-ant_c = quadriga_lib.generate_antenna('custom', [], [], [30, 20]);
-[bw_az, bw_el, az_pt, el_pt] = quadriga_lib.calc_beamwidth(ant_c);
-assertElementsAlmostEqual( bw_az, 30.0, 'absolute', 0.5 );
-assertElementsAlmostEqual( bw_el, 20.0, 'absolute', 0.5 );
-assertElementsAlmostEqual( az_pt,  0.0, 'absolute', 0.1 );
-assertElementsAlmostEqual( el_pt,  0.0, 'absolute', 0.1 );
+% Columns: azimuth beamwidth, elevation beamwidth, azimuth pointing, elevation pointing
+ant_c = quadriga_lib.generate_antenna('custom', 1.0, NaN, [30, 20]);
+bw = quadriga_lib.calc_beamwidth(ant_c);
+assertEqual( size(bw), [1, 4] );
+assertElementsAlmostEqual( bw(1), 30.0, 'absolute', 0.5 );
+assertElementsAlmostEqual( bw(2), 20.0, 'absolute', 0.5 );
+assertElementsAlmostEqual( bw(3),  0.0, 'absolute', 0.1 );
+assertElementsAlmostEqual( bw(4),  0.0, 'absolute', 0.1 );
 
 %% Threshold parameter: 6 dB clearly wider than 3 dB
 bw3 = quadriga_lib.calc_beamwidth(ant_c, [], 3);
 bw6 = quadriga_lib.calc_beamwidth(ant_c, [], 6);
-assert( bw6 > bw3 + 5 );
+assert( bw6(1) > bw3(1) + 5 );
 
 % Empty threshold falls back to the default (half power, 10 log10(2) dB)
 bw_half = quadriga_lib.calc_beamwidth(ant_c, [], 10*log10(2));
@@ -42,42 +45,54 @@ ant2.e_theta = repmat(ant_c.e_theta, [1 1 2]);
 ant2.e_phi   = repmat(ant_c.e_phi,   [1 1 2]);
 ant2.element_pos = zeros(3, 2);
 ant2.port_weights = eye(2);
-ant2 = quadriga_lib.rotate_pattern(ant2, [0; 0; pi/4], 0, 1);
-ant2 = quadriga_lib.rotate_pattern(ant2, [0; 0; -pi/4], 0, 2);
+ant2 = quadriga_lib.rotate_pattern(ant2, [0; 0; pi/4], 'nogrid', 1);
+ant2 = quadriga_lib.rotate_pattern(ant2, [0; 0; -pi/4], 'nogrid', 2);
 
-[~, ~, az_pt] = quadriga_lib.calc_beamwidth(ant2);
-assertElementsAlmostEqual( az_pt, [45; -45], 'absolute', 0.5 );
+bw = quadriga_lib.calc_beamwidth(ant2);
+assertEqual( size(bw), [2, 4] );
+assertElementsAlmostEqual( bw(:,3), [45; -45], 'absolute', 0.5 );
 
 % Subset selection picks only the requested element
-[~, ~, az_pt] = quadriga_lib.calc_beamwidth(ant2, 2);
-assertElementsAlmostEqual( az_pt, -45, 'absolute', 0.5 );
+bw = quadriga_lib.calc_beamwidth(ant2, 2);
+assertEqual( size(bw), [1, 4] );
+assertElementsAlmostEqual( bw(3), -45, 'absolute', 0.5 );
 
 %% xpol: 2 cross-polarized isotropic elements -> full grid for both
 ant_xp = quadriga_lib.generate_antenna('xpol');
-[bw_az, bw_el] = quadriga_lib.calc_beamwidth(ant_xp);
-assertElementsAlmostEqual( bw_az, [360; 360], 'absolute', 0.05 );
-assertElementsAlmostEqual( bw_el, [180; 180], 'absolute', 0.05 );
+bw = quadriga_lib.calc_beamwidth(ant_xp);
+assertEqual( size(bw), [2, 4] );
+assertElementsAlmostEqual( bw(:,1), [360; 360], 'absolute', 0.05 );
+assertElementsAlmostEqual( bw(:,2), [180; 180], 'absolute', 0.05 );
 
 % Empty i_element -> all elements
-bw_az = quadriga_lib.calc_beamwidth(ant_xp, []);
-assertElementsAlmostEqual( bw_az, [360; 360], 'absolute', 0.05 );
+bw = quadriga_lib.calc_beamwidth(ant_xp, []);
+assertElementsAlmostEqual( bw(:,1), [360; 360], 'absolute', 0.05 );
 
-%% Multi-frequency struct array (n_freq = 2)
+%% Multi-frequency struct array (n_freq = 2): [n_out, n_freq, 4]
 ant_mf = [ant_c, ant_c];
-[bw_az, bw_el] = quadriga_lib.calc_beamwidth(ant_mf);
-assertElementsAlmostEqual( bw_az, [30, 30], 'absolute', 0.5 );
-assertElementsAlmostEqual( bw_el, [20, 20], 'absolute', 0.5 );
+bw = quadriga_lib.calc_beamwidth(ant_mf);
+assertEqual( size(bw), [1, 2, 4] );
+assertElementsAlmostEqual( bw(:,:,1), [30, 30], 'absolute', 0.5 );
+assertElementsAlmostEqual( bw(:,:,2), [20, 20], 'absolute', 0.5 );
+assertElementsAlmostEqual( bw(:,:,3), [0, 0], 'absolute', 0.1 );
+assertElementsAlmostEqual( bw(:,:,4), [0, 0], 'absolute', 0.1 );
 
 % Multi-frequency with i_element selection
-bw_az = quadriga_lib.calc_beamwidth(ant_mf, [1, 1]);
-assertElementsAlmostEqual( bw_az, [30, 30; 30, 30], 'absolute', 0.5 );
+bw = quadriga_lib.calc_beamwidth(ant_mf, [1, 1]);
+assertEqual( size(bw), [2, 2, 4] );
+assertElementsAlmostEqual( bw(:,:,1), [30, 30; 30, 30], 'absolute', 0.5 );
 
-%% Selective output requests (nlhs variants)
-bw_az_only = quadriga_lib.calc_beamwidth(ant_c);
-assertElementsAlmostEqual( bw_az_only, 30.0, 'absolute', 0.5 );
+% The threshold also applies to a struct array: 6 dB is wider than half power
+bw6 = quadriga_lib.calc_beamwidth(ant_mf, [], 6);
+assert( all(bw6(1,:,1) > 35) );
 
-[~, ~, ~, el_pt_only] = quadriga_lib.calc_beamwidth(ant_c);
-assertElementsAlmostEqual( el_pt_only, 0.0, 'absolute', 0.5 );
+% A struct array with one entry gives [n_out, 4]
+assertEqual( size(quadriga_lib.calc_beamwidth(ant_c)), [1, 4] );
+
+%% Without output argument, the result goes to ans
+quadriga_lib.calc_beamwidth( ant_c );
+assertTrue( exist('ans', 'var') == 1 );
+assertElementsAlmostEqual( ans(1), 30.0, 'absolute', 0.5 );
 
 %% Errors
 
@@ -116,9 +131,9 @@ catch ME
     end
 end
 
-% Too many output arguments (nlhs > 4)
+% Too many output arguments (only one output)
 try
-    [~,~,~,~,~] = quadriga_lib.calc_beamwidth( ant_c );
+    [~,~] = quadriga_lib.calc_beamwidth( ant_c );
     error('moxunit:exceptionNotRaised', 'Expected an error!');
 catch ME
     expectedErrorMessage = 'Wrong number of output arguments.';
@@ -150,10 +165,5 @@ for t = [NaN, Inf, 0, -3]
         end
     end
 end
-
-% Without output argument, the first output goes to ans
-quadriga_lib.calc_beamwidth( ant_c );
-assertTrue( exist('ans', 'var') == 1 );
-assertElementsAlmostEqual( ans, 30.0, 'absolute', 0.5 );
 
 end

@@ -67,25 +67,17 @@ namespace quadriga_lib
 
     // Calculate the beamwidth and the pointing angles of the main beam of the elements in degree
     template <typename dtype>
-    void calc_beamwidth(
-        const arrayant<dtype> &ant,                    // Valid arrayant
-        const uint_list &i_element = {},               // Optional: 0-based element indices, duplicates allowed; empty = all; [n_out]
-        double threshold_dB = 3.010299956639812,       // Threshold in dB, positive and finite; default: half power, 10 log10(2)
-        arma::Col<dtype> *beamwidth_az_deg = nullptr,  // Optional output: azimuth beamwidth in degree; [n_out]
-        arma::Col<dtype> *beamwidth_el_deg = nullptr,  // Optional output: elevation beamwidth in degree; [n_out]
-        arma::Col<dtype> *az_point_ang_deg = nullptr,  // Optional output: azimuth pointing angle of the main beam in degree; [n_out]
-        arma::Col<dtype> *el_point_ang_deg = nullptr); // Optional output: elevation pointing angle of the main beam in degree; [n_out]
+    arma::Mat<dtype> calc_beamwidth(                 // Returns [n_out, 4]: az width, el width, az pointing, el pointing in deg
+        const arrayant<dtype> &ant,                   // Valid arrayant
+        const uint_list &i_element = {},              // Optional: 0-based element indices, duplicates allowed; empty = all; [n_out]
+        double threshold_dB = 3.010299956639812);     // Threshold in dB, positive and finite; default: half power, 10 log10(2)
 
-    // Vector form: the same for each entry of a multi-frequency vector
+    // Vector form: the same for each entry of a multi-frequency vector; returns [n_out, n_freq, 4]
     template <typename dtype>
-    void calc_beamwidth(
+    arma::Cube<dtype> calc_beamwidth(
         const std::vector<arrayant<dtype>> &arrayant_vec, // Non-empty vector that passes is_valid
         const uint_list &i_element = {},                  // Optional: 0-based element indices, duplicates allowed; empty = all; [n_out]
-        double threshold_dB = 3.010299956639812,          // Threshold in dB, positive and finite; default: half power, 10 log10(2)
-        arma::Mat<dtype> *beamwidth_az_deg = nullptr,     // Optional output: azimuth beamwidth in degree; [n_out, n_freq]
-        arma::Mat<dtype> *beamwidth_el_deg = nullptr,     // Optional output: elevation beamwidth in degree; [n_out, n_freq]
-        arma::Mat<dtype> *az_point_ang_deg = nullptr,     // Optional output: azimuth pointing angle in degree; [n_out, n_freq]
-        arma::Mat<dtype> *el_point_ang_deg = nullptr);    // Optional output: elevation pointing angle in degree; [n_out, n_freq]
+        double threshold_dB = 3.010299956639812);         // Threshold in dB, positive and finite; default: half power, 10 log10(2)
 
     // Calculate the directivity of the elements in dBi
     // - Returns the directivity in dBi; [n_out]
@@ -118,20 +110,20 @@ namespace quadriga_lib
     template <typename dtype>
     arrayant<dtype> apply_port_weights(
         const arrayant<dtype> &ant,                                      // Valid arrayant
+        const flag_list &flags = {},                                     // Options "center" (each port at the power-weighted center of its elements instead of the origin); default: none
         const double_list &azimuth_grid_new = {},                        // Output azimuth grid in rad, in [-pi, pi], strictly increasing; defaults to input grid
         const double_list &elevation_grid_new = {},                      // Output elevation grid in rad, in [-pi/2, pi/2], strictly increasing; defaults to input grid
-        double propagation_speed = 299792458.0,                          // Wave propagation speed in m/s (~343 for acoustics); positive, finite
-        const flag_list &flags = {});                                    // Options "center" (each port at the power-weighted center of its elements instead of the origin); default: none
+        double propagation_speed = 299792458.0);                         // Wave propagation speed in m/s (~343 for acoustics); positive, finite
 
     // Vector form: one output entry per output frequency; port weights are interpolated between the bracketing entries
     template <typename dtype>
     std::vector<arrayant<dtype>> apply_port_weights(
         const std::vector<arrayant<dtype>> &arrayant_vec,                // Non-empty vector that passes is_valid
+        const flag_list &flags = {},                                     // Options "center" (each port at the power-weighted center of its elements instead of the origin); default: none
         const double_list &azimuth_grid_new = {},                        // Output azimuth grid in rad, in [-pi, pi], strictly increasing; defaults to input grid
         const double_list &elevation_grid_new = {},                      // Output elevation grid in rad, in [-pi/2, pi/2], strictly increasing; defaults to input grid
         const double_list &freq_new = {},                                // Output frequency grid in Hz; defaults to input grid
-        double propagation_speed = 299792458.0,                          // Wave propagation speed in m/s (~343 for acoustics); positive, finite
-        const flag_list &flags = {});                                    // Options "center" (each port at the power-weighted center of its elements instead of the origin); default: none
+        double propagation_speed = 299792458.0);                         // Wave propagation speed in m/s (~343 for acoustics); positive, finite
 
     // Join the elements of two arrays into a new array (block-diagonal port weights)
     template <typename dtype>
@@ -177,11 +169,11 @@ namespace quadriga_lib
     void export_pattern_obj(
         const std::string &fn,               // Output OBJ filename; must end in .obj
         const arrayant<dtype> &ant,          // Valid arrayant
+        const uint_list &i_element = {},     // Optional: 0-based element indices to export; default: all
         double directivity_range_dB = 30.0,  // Dynamic range of the visualized directivity pattern in dB
         const std::string &colormap = "jet", // Colormap for the visualization
         double object_radius = 1.0,          // Radius of the exported object
-        arma::uword icosphere_n_div = 4,     // Icosphere subdivision count; higher = finer mesh
-        const uint_list &i_element = {});    // Optional: 0-based element indices to export; default: all
+        arma::uword icosphere_n_div = 4);    // Icosphere subdivision count; higher = finer mesh
 
     // Remove zero-valued entries from the pattern data, in place, reducing its size
     template <typename dtype>
@@ -194,16 +186,16 @@ namespace quadriga_lib
     void rotate_pattern(
         arrayant<dtype> &ant,                // Valid arrayant; updated in-place
         const double_mat &orientation,       // Euler angles (bank, tilt, heading) in rad, finite; [3, 1] or [1, 3]
-        unsigned usage = 0,                  // 0 = pattern+polarization, 1 = pattern, 2 = polarization; 3, 4 = 0, 1 without grid adjustment
+        const flag_list &flags = {},         // "pattern" (no polarization), "pol" (polarization only), "nogrid" (keep the grid); default: none
         const uint_list &i_element = {});    // Element indices, 0-based, no duplicates; empty = all
 
     // Vector form: rotates every entry, with grid adjustment always disabled (uniform grids across frequencies)
-    // - For scalar acoustic fields (pressure stored in the real part of e_theta only), use usage = 1 to avoid spurious polarization effects.
+    // - For scalar acoustic fields (pressure stored in the real part of e_theta only), use the flag "pattern" to avoid spurious polarization effects
     template <typename dtype>
     void rotate_pattern(
         std::vector<arrayant<dtype>> &arrayant_vec, // Non-empty vector of arrayant objects; modified in-place
         const double_mat &orientation,              // Euler angles (bank, tilt, heading) in rad, finite; [3, 1] or [1, 3]
-        unsigned usage = 0,                         // Usage: 0 = pattern+polarization, 1 = pattern only, 2 = polarization only
+        const flag_list &flags = {},                // As in the single form; the grid is never adjusted
         const uint_list &i_element = {});           // Element indices, 0-based, no duplicates; empty = all
 
     // Interpolate the polarimetric field pattern of the elements at given azimuth and elevation angles
@@ -329,26 +321,17 @@ namespace quadriga_lib
     //   and joining the results via join_arrays and element_pos
     // - Supported driver types: "piston" (cone/dome), "horn" (constant directivity), "omni" (subwoofer)
     // - Supported radiation types: "monopole" (4pi), "hemisphere" (2pi, sealed box), "dipole" (figure-8), "cardioid"
-    // - Horn parameters that are NaN (the default) or <= 0: hor_coverage_deg and ver_coverage_deg default to 90 and 60 deg, horn_control_freq is derived from radius
+    // - Tuples: entries left off or NaN take their default; an entry that the driver or radiation type does not use throws
     // - Frequency samples are in Hz; if empty, third-octave bands from lower_cutoff to upper_cutoff are used
-    // - Angular resolution is in degrees; used to generate azimuth_grid and elevation_grid
     template <typename dtype = double>
     std::vector<arrayant<dtype>> generate_speaker(
-        const std::string &driver_type = "piston",                // Driver type: "piston", "horn", "omni"
-        double radius = 0.05,                                     // Effective radiating radius in [m] (piston: cone, horn: mouth)
-        double lower_cutoff = 80.0,                               // Lower -3 dB frequency in [Hz]
-        double upper_cutoff = 12000.0,                            // Upper -3 dB frequency in [Hz]
-        double lower_rolloff_slope_dB = 12.0,                     // Low-frequency rolloff in [dB/octave]
-        double upper_rolloff_slope_dB = 12.0,                     // High-frequency rolloff in [dB/octave]
-        double sensitivity_dB = 85.0,                             // On-axis sensitivity in [dB SPL] at 1W/1m
-        const std::string &radiation_type = "hemisphere",         // Radiation type: "monopole", "hemisphere", "dipole", "cardioid"
-        double hor_coverage_deg = NAN,                            // Horizontal coverage angle in [deg], horn only, NaN or <= 0 = 90
-        double ver_coverage_deg = NAN,                            // Vertical coverage angle in [deg], horn only, NaN or <= 0 = 60
-        double horn_control_freq = NAN,                           // Horn pattern control frequency in [Hz], NaN or <= 0 = c / (2 pi radius)
-        double baffle_width = 0.15,                               // Enclosure baffle width in [m], piston only
-        double baffle_height = 0.25,                              // Enclosure baffle height in [m], piston only
-        const double_list &center_freq = {},                      // Frequency sample points in [Hz]; empty = auto third-octave
-        double angular_resolution_deg = 5.0);                     // Angular grid resolution in [deg]
+        const std::string &driver_type = "piston",         // Driver type: "piston", "horn", "omni"
+        const std::string &radiation_type = "hemisphere",  // Radiation type: "monopole", "hemisphere", "dipole", "cardioid"
+        double res = NAN,                                  // Grid resolution in deg, 0.1 to 90; NaN or <= 0 = 5
+        const double_list &center_freq = {},               // Frequency samples in Hz; empty = third-octave bands of the passband
+        const double_list &driver = {},                    // {radius, hor_coverage_deg, ver_coverage_deg, control_freq}; default {0.05, 90, 60, c / (2 pi radius)}
+        const double_list &response = {},                  // {lower_cutoff, upper_cutoff, lower_slope_dB, upper_slope_dB, sensitivity_dB}; default {80, 12000, 12, 12, 85}
+        const double_list &baffle = {});                   // {width, height} in m, "hemisphere" only; default {0.15, 0.25}
 
 }
 

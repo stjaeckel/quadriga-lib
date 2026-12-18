@@ -182,7 +182,10 @@ TEST_CASE("Arrayant calc_beamwidth and calc_directivity - Element lists and mult
 
     // nullptr and empty select all elements; duplicates and any order are allowed
     arma::vec bw_az, bw_el, p_az, p_el, d, d_all, d_empty;
-    quadriga_lib::calc_beamwidth(a, {}, 3.0, &bw_az, &bw_el, &p_az, &p_el);
+    const arma::mat bw_all = quadriga_lib::calc_beamwidth(a, {}, 3.0);
+    REQUIRE(bw_all.n_rows == 3);
+    REQUIRE(bw_all.n_cols == 4);
+    bw_az = bw_all.col(0), bw_el = bw_all.col(1), p_az = bw_all.col(2), p_el = bw_all.col(3);
     REQUIRE(bw_az.n_elem == 3);
     REQUIRE(p_el.n_elem == 3);
     for (arma::uword i = 0; i < 3; ++i)
@@ -209,7 +212,7 @@ TEST_CASE("Arrayant calc_beamwidth and calc_directivity - Element lists and mult
     CHECK(std::abs(d[2] - d_all[2]) < tol);
 
     arma::vec bw_sel;
-    quadriga_lib::calc_beamwidth(a, sel, 3.0, &bw_sel);
+    bw_sel = quadriga_lib::calc_beamwidth(a, sel, 3.0).col(0);
     REQUIRE(bw_sel.n_elem == 3);
     CHECK(std::abs(bw_sel[0] - bw_az[2]) < tol);
 
@@ -218,7 +221,9 @@ TEST_CASE("Arrayant calc_beamwidth and calc_directivity - Element lists and mult
     qd_rotate(b, 0.0, 0.0, -arma::datum::pi / 4.0);
     const std::vector<quadriga_lib::arrayant<double>> v = {a, b};
     arma::mat m_az, m_el, m_paz, m_pel, m_d;
-    quadriga_lib::calc_beamwidth(v, sel, 6.0, &m_az, &m_el, &m_paz, &m_pel);
+    const arma::cube m_bw = quadriga_lib::calc_beamwidth(v, sel, 6.0);
+    REQUIRE(m_bw.n_slices == 4);
+    m_az = m_bw.slice(0), m_el = m_bw.slice(1), m_paz = m_bw.slice(2), m_pel = m_bw.slice(3);
     m_d = quadriga_lib::calc_directivity(v, sel);
     REQUIRE(m_az.n_rows == 3);
     REQUIRE(m_az.n_cols == 2);
@@ -227,7 +232,8 @@ TEST_CASE("Arrayant calc_beamwidth and calc_directivity - Element lists and mult
     for (arma::uword f = 0; f < 2; ++f)
     {
         arma::vec s_az, s_el, s_paz, s_pel, s_d;
-        quadriga_lib::calc_beamwidth(v[f], sel, 6.0, &s_az, &s_el, &s_paz, &s_pel);
+        const arma::mat s_bw = quadriga_lib::calc_beamwidth(v[f], sel, 6.0);
+        s_az = s_bw.col(0), s_el = s_bw.col(1), s_paz = s_bw.col(2), s_pel = s_bw.col(3);
         s_d = quadriga_lib::calc_directivity(v[f], sel);
         CHECK(arma::approx_equal(m_az.col(f), s_az, "absdiff", tol));
         CHECK(arma::approx_equal(m_el.col(f), s_el, "absdiff", tol));
@@ -240,7 +246,7 @@ TEST_CASE("Arrayant calc_beamwidth and calc_directivity - Element lists and mult
 
     // A one-entry vector equals the single-frequency function
     arma::mat o_az;
-    quadriga_lib::calc_beamwidth(std::vector<quadriga_lib::arrayant<double>>{a}, {}, 3.0, &o_az);
+    o_az = quadriga_lib::calc_beamwidth(std::vector<quadriga_lib::arrayant<double>>{a}, {}, 3.0).slice(0);
     REQUIRE(o_az.n_cols == 1);
     CHECK(arma::approx_equal(o_az.col(0), bw_az, "absdiff", tol));
 
@@ -248,9 +254,9 @@ TEST_CASE("Arrayant calc_beamwidth and calc_directivity - Element lists and mult
     auto af = quadriga_lib::generate_antenna<float>("custom", 10.0f, NAN, {40.0f, 30.0f});
     arma::fvec f_az, f_d;
     arma::fmat fm_az, fm_d;
-    quadriga_lib::calc_beamwidth(af, {}, 3.0f, &f_az);
+    f_az = quadriga_lib::calc_beamwidth(af, {}, 3.0f).col(0);
     f_d = quadriga_lib::calc_directivity(af);
-    quadriga_lib::calc_beamwidth(std::vector<quadriga_lib::arrayant<float>>{af, af}, {}, 3.0f, &fm_az);
+    fm_az = quadriga_lib::calc_beamwidth(std::vector<quadriga_lib::arrayant<float>>{af, af}, {}, 3.0f).slice(0);
     fm_d = quadriga_lib::calc_directivity(std::vector<quadriga_lib::arrayant<float>>{af, af});
     REQUIRE(fm_az.n_cols == 2);
     CHECK(arma::approx_equal(fm_az.col(1), f_az, "absdiff", 1.0e-4f));
@@ -270,22 +276,22 @@ TEST_CASE("Arrayant calc_beamwidth and calc_directivity - Input validation")
     {
         auto broken = a;
         broken.azimuth_grid.resize(2);
-        CHECK_THROWS_AS(quadriga_lib::calc_beamwidth(broken, {}, 3.0, &bw), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::calc_beamwidth(broken, {}, 3.0), std::invalid_argument);
         CHECK_THROWS_AS(d = quadriga_lib::calc_directivity(broken), std::invalid_argument);
 
         const std::vector<quadriga_lib::arrayant<double>> v_empty, v_bad = {a, quadriga_lib::generate_antenna<double>("omni", 1.0)};
-        CHECK_THROWS_AS(quadriga_lib::calc_beamwidth(v_empty, {}, 3.0, &m), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::calc_beamwidth(v_empty, {}, 3.0), std::invalid_argument);
         CHECK_THROWS_AS(m = quadriga_lib::calc_directivity(v_empty), std::invalid_argument);
-        CHECK_THROWS_AS(quadriga_lib::calc_beamwidth(v_bad, {}, 3.0, &m), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::calc_beamwidth(v_bad, {}, 3.0), std::invalid_argument);
         CHECK_THROWS_AS(m = quadriga_lib::calc_directivity(v_bad), std::invalid_argument);
     }
 
     SECTION("i_element")
     {
         const arma::uvec bad = {0, 3};
-        CHECK_THROWS_AS(quadriga_lib::calc_beamwidth(a, bad, 3.0, &bw), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::calc_beamwidth(a, bad, 3.0), std::invalid_argument);
         CHECK_THROWS_AS(d = quadriga_lib::calc_directivity(a, bad), std::invalid_argument);
-        CHECK_THROWS_AS(quadriga_lib::calc_beamwidth(v, bad, 3.0, &m), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::calc_beamwidth(v, bad, 3.0), std::invalid_argument);
         CHECK_THROWS_AS(m = quadriga_lib::calc_directivity(v, bad), std::invalid_argument);
     }
 
@@ -293,8 +299,8 @@ TEST_CASE("Arrayant calc_beamwidth and calc_directivity - Input validation")
     {
         for (double t : {arma::datum::nan, arma::datum::inf, -arma::datum::inf, 0.0, -3.0})
         {
-            CHECK_THROWS_AS(quadriga_lib::calc_beamwidth(a, {}, t, &bw), std::invalid_argument);
-            CHECK_THROWS_AS(quadriga_lib::calc_beamwidth(v, {}, t, &m), std::invalid_argument);
+            CHECK_THROWS_AS(quadriga_lib::calc_beamwidth(a, {}, t), std::invalid_argument);
+            CHECK_THROWS_AS(quadriga_lib::calc_beamwidth(v, {}, t), std::invalid_argument);
         }
     }
 }
@@ -362,4 +368,34 @@ TEST_CASE("Arrayant calc_aperture - Span of the element positions")
     quadriga_lib::arrayant<double> bad;
     CHECK_THROWS_AS(quadriga_lib::calc_aperture(bad), std::invalid_argument);
     CHECK_THROWS_AS(quadriga_lib::calc_aperture(std::vector<quadriga_lib::arrayant<double>>{}), std::invalid_argument);
+}
+
+TEST_CASE("Arrayant calc_beamwidth - Output shape and column order")
+{
+    // Columns: azimuth width, elevation width, azimuth pointing angle, elevation pointing angle
+    auto a = quadriga_lib::generate_antenna<double>("custom", 1.0, NAN, {30.0, 20.0});
+    quadriga_lib::copy_element(a, 0, arma::uvec{1});
+    const arma::mat bw = quadriga_lib::calc_beamwidth(a);
+    REQUIRE(bw.n_rows == 2);
+    REQUIRE(bw.n_cols == 4);
+    for (arma::uword i = 0; i < 2; ++i)
+    {
+        CHECK(std::abs(bw(i, 0) - 30.0) < 0.5);
+        CHECK(std::abs(bw(i, 1) - 20.0) < 0.5);
+        CHECK(std::abs(bw(i, 2)) < 0.5);
+        CHECK(std::abs(bw(i, 3)) < 0.5);
+    }
+
+    const std::vector<quadriga_lib::arrayant<double>> v = {a, a, a};
+    const arma::cube bc = quadriga_lib::calc_beamwidth(v, {1});
+    REQUIRE(bc.n_rows == 1);
+    REQUIRE(bc.n_cols == 3);
+    REQUIRE(bc.n_slices == 4);
+    for (arma::uword f = 0; f < 3; ++f)
+    {
+        CHECK(std::abs(bc(0, f, 0) - 30.0) < 0.5);
+        CHECK(std::abs(bc(0, f, 1) - 20.0) < 0.5);
+        CHECK(std::abs(bc(0, f, 2)) < 0.5);
+        CHECK(std::abs(bc(0, f, 3)) < 0.5);
+    }
 }

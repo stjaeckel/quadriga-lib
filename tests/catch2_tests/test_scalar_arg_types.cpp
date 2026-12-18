@@ -41,16 +41,16 @@ static void calls_with_literals()
 
     // quadriga_arrayant.hpp
     quadriga_lib::calc_beamwidth(a, ui, 3);
-    quadriga_lib::apply_port_weights(a, col, col, 343);
-    quadriga_lib::export_pattern_obj("a.obj", a, 30.0, "jet", 1.0);
+    quadriga_lib::apply_port_weights(a, {}, col, col, 343);
+    quadriga_lib::export_pattern_obj("a.obj", a, {}, 30.0, "jet", 1.0);
     quadriga_lib::calc_beamwidth(av, ui, 3);
-    quadriga_lib::apply_port_weights(av, col, col, col, 343);
+    quadriga_lib::apply_port_weights(av, {}, col, col, col, 343);
     a = quadriga_lib::generate_antenna<T>("omni", 10);
     a = quadriga_lib::generate_antenna<T>("custom", 10, NAN, {90, 90.0});
     a = quadriga_lib::generate_antenna("ula", 10, 3.5e9, {}, {1, 4}, {0.5}, {}, {}, {}, {}, {}, 0, a);
     a = quadriga_lib::generate_irs<T>(10, 3.5e9, {120, 120}, {2, 2}, {0.5}, {1}, {}, {}, {}, {}, -1, {0, 10}, {0, 20});
     a = quadriga_lib::generate_antenna<T>("3GPP", 10, 3.5e9, {}, {2, 2}, {0.5}, {3, 2}, {1}, {6, 0});
-    av = quadriga_lib::generate_speaker<T>("piston", 0.05, 80, 12000, 12, 12, 85, "hemisphere", 90, 60, 1000, 0.15, 0.25, col, 5);
+    av = quadriga_lib::generate_speaker<T>("piston", "hemisphere", 5, col, {0.05}, {80, 12000, 12, 12, 85}, {0.15, 0.25});
     quadriga_lib::arrayant<double> ad = quadriga_lib::generate_antenna("omni", 10); // dtype defaults to double
 
     // quadriga_channel.hpp
@@ -101,19 +101,17 @@ static void calls_of_overloads()
 
     bw = quadriga_lib::calc_directivity(a);
     bw_m = quadriga_lib::calc_directivity(av, {0, 1});
-    quadriga_lib::calc_beamwidth(a, {}, 3.0, &bw);
-    quadriga_lib::calc_beamwidth(av, {}, 3.0, &bw_m);
-    quadriga_lib::calc_beamwidth<double>(a, {}, 3.0, nullptr, &bw);
-    quadriga_lib::calc_beamwidth<double>(av, {}, 3.0, nullptr, &bw_m);
+    quadriga_lib::calc_beamwidth(a, {}, 3.0);
+    quadriga_lib::calc_beamwidth(av, {}, 3.0);
     a = quadriga_lib::apply_port_weights(a);
-    av = quadriga_lib::apply_port_weights(av, {}, {}, {1.0e9}, 343.0);
+    av = quadriga_lib::apply_port_weights(av, {}, {}, {}, {1.0e9}, 343.0);
     a = quadriga_lib::join_arrays(a, a);
     av = quadriga_lib::join_arrays(av, av);
     quadriga_lib::copy_element(a, 0, {1, 2});
     quadriga_lib::copy_element(av, 0, {1});
     quadriga_lib::set_element_pos(av, arma::mat(3, 2), {0, 1});
     quadriga_lib::rotate_pattern(a, {0.0, 0.1, 0.0});
-    quadriga_lib::rotate_pattern(av, {0.0, 0.1, 0.0}, 1, {0});
+    quadriga_lib::rotate_pattern(av, {0.0, 0.1, 0.0}, {"pattern"}, {0});
     quadriga_lib::interpolate_pattern(a, az, el, V, H, {0});
     quadriga_lib::interpolate_pattern(av, az, el, Vf, Hf, {1.0e9}, {0});
     quadriga_lib::interpolate_pattern<double>(a, az, el, V, H, {}, {}, {}, nullptr, nullptr, nullptr,
@@ -142,13 +140,13 @@ TEST_CASE("Scalar argument types - literals of any type with float data")
     CHECK(arma::approx_equal(a.e_theta, b.e_theta, "absdiff", 0.0));
 
     arma::Col<T> bw_int, bw_float, bw_3dB;
-    quadriga_lib::calc_beamwidth(a, arma::uvec(), 10, &bw_int);
-    quadriga_lib::calc_beamwidth(a, arma::uvec(), 10.0f, &bw_float);
+    bw_int = quadriga_lib::calc_beamwidth(a, arma::uvec(), 10).col(0);
+    bw_float = quadriga_lib::calc_beamwidth(a, arma::uvec(), 10.0f).col(0);
     CHECK(arma::approx_equal(bw_int, bw_float, "absdiff", 0.0));
 
     // The values are used: the 3 dB width is the requested 60 degree (within the interpolation error of the
     // 10 degree grid), and the 10 dB threshold gives a wider beam than the default of 3 dB
-    quadriga_lib::calc_beamwidth(a, arma::uvec(), 3, &bw_3dB);
+    bw_3dB = quadriga_lib::calc_beamwidth(a, arma::uvec(), 3).col(0);
     CHECK(std::abs(bw_3dB(0) - T(60)) < T(1));
     CHECK(bw_int(0) > T(1.5) * bw_3dB(0));
 

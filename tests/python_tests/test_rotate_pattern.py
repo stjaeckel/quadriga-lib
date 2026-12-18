@@ -96,20 +96,20 @@ class TestRotatePatternSingleFreq(unittest.TestCase):
     def test_zero_rotation_is_identity(self):
         """Zero rotation should return an identical pattern."""
         ant = make_dipole_single()
-        out = arrayant.rotate_pattern(ant, [0.0, 0.0, 0.0], usage=3)
+        out = arrayant.rotate_pattern(ant, [0.0, 0.0, 0.0], flags="nogrid")
         npt.assert_array_almost_equal(out['e_theta'].real, ant['e_theta'].real, decimal=10)
         npt.assert_array_almost_equal(out['e_phi'].real, ant['e_phi'].real, decimal=10)
 
     def test_360_rotation_is_identity(self):
         """360 degree rotation around any axis should return the original pattern."""
         ant = make_dipole_single()
-        out = arrayant.rotate_pattern(ant, [0.0, 0.0, 2 * np.pi], usage=3)
+        out = arrayant.rotate_pattern(ant, [0.0, 0.0, 2 * np.pi], flags="nogrid")
         npt.assert_array_almost_equal(out['e_theta'].real, ant['e_theta'].real, decimal=5)
 
     def test_y_rotation_shifts_pattern(self):
         """Rotation around y-axis (tilt) should shift the dipole pattern."""
         ant = make_dipole_single(res=10.0)
-        out = arrayant.rotate_pattern(ant, [0.0, np.pi / 2, 0.0], usage=3)
+        out = arrayant.rotate_pattern(ant, [0.0, np.pi / 2, 0.0], flags="nogrid")
         # Pattern should differ from original (dipole is symmetric around z, not y)
         self.assertFalse(np.allclose(out['e_theta'].real, ant['e_theta'].real, atol=0.01),
                          "90 deg y-rotation on dipole should change pattern")
@@ -117,13 +117,13 @@ class TestRotatePatternSingleFreq(unittest.TestCase):
     def test_x_rotation_bank(self):
         """Bank rotation (x-axis) should modify the pattern."""
         ant = make_dipole_single(res=10.0)
-        out = arrayant.rotate_pattern(ant, [np.pi / 4, 0.0, 0.0], usage=3)
+        out = arrayant.rotate_pattern(ant, [np.pi / 4, 0.0, 0.0], flags="nogrid")
         self.assertFalse(np.allclose(out['e_theta'].real, ant['e_theta'].real, atol=0.01))
 
     def test_y_rotation_tilt(self):
         """Tilt rotation (y-axis) should modify the pattern."""
         ant = make_dipole_single(res=10.0)
-        out = arrayant.rotate_pattern(ant, [0.0, np.pi / 6, 0.0], usage=3)
+        out = arrayant.rotate_pattern(ant, [0.0, np.pi / 6, 0.0], flags="nogrid")
         self.assertFalse(np.allclose(out['e_theta'].real, ant['e_theta'].real, atol=0.01))
 
     # ---- Usage modes ----
@@ -131,7 +131,7 @@ class TestRotatePatternSingleFreq(unittest.TestCase):
     def test_usage_2_polarization_only_on_omni(self):
         """Usage 2 (polarization only) on omni should change e_phi but keep e_theta power."""
         ant = make_single_freq_ant(res=10.0)
-        out = arrayant.rotate_pattern(ant, [np.pi / 4, 0.0, 0.0], usage=2)
+        out = arrayant.rotate_pattern(ant, [np.pi / 4, 0.0, 0.0], flags="pol")
         # Omni has all power in e_theta. After polarization rotation, some power goes to e_phi.
         self.assertGreater(np.max(np.abs(out['e_phi'].real)), 0.1,
                            "Polarization rotation should move power to e_phi")
@@ -139,7 +139,7 @@ class TestRotatePatternSingleFreq(unittest.TestCase):
     def test_usage_3_no_grid_adjust(self):
         """Usage 3 should not change the azimuth/elevation grids."""
         ant = make_dipole_single(res=10.0)
-        out = arrayant.rotate_pattern(ant, [0.0, 0.0, np.pi / 4], usage=3)
+        out = arrayant.rotate_pattern(ant, [0.0, 0.0, np.pi / 4], flags="nogrid")
         npt.assert_array_almost_equal(out['azimuth_grid'], ant['azimuth_grid'])
         npt.assert_array_almost_equal(out['elevation_grid'], ant['elevation_grid'])
 
@@ -148,7 +148,7 @@ class TestRotatePatternSingleFreq(unittest.TestCase):
     def test_rotate_specific_element_only(self):
         """Rotating only element 0 should leave element 1 unchanged."""
         ant = arrayant.generate_antenna('xpol', 10.0)  # 2 elements
-        out = arrayant.rotate_pattern(ant, [np.pi / 4, 0.0, 0.0], usage=2, i_element=np.array([0], dtype=np.uint32))
+        out = arrayant.rotate_pattern(ant, [np.pi / 4, 0.0, 0.0], flags="pol", i_element=np.array([0], dtype=np.uint32))
         # Element 0 was rotated, element 1 should be unchanged
         npt.assert_array_almost_equal(out['e_theta'].real[:, :, 1], ant['e_theta'].real[:, :, 1], decimal=10)
         # Element 0 should have changed
@@ -157,7 +157,7 @@ class TestRotatePatternSingleFreq(unittest.TestCase):
     def test_rotate_all_elements_default(self):
         """Empty element array should rotate all elements."""
         ant = arrayant.generate_antenna('xpol', 10.0)
-        out = arrayant.rotate_pattern(ant, [np.pi / 4, 0.0, 0.0], usage=2)
+        out = arrayant.rotate_pattern(ant, [np.pi / 4, 0.0, 0.0], flags="pol")
         # Both elements should have changed
         self.assertFalse(np.allclose(out['e_theta'].real[:, :, 0], ant['e_theta'].real[:, :, 0], atol=0.01))
         self.assertFalse(np.allclose(out['e_phi'].real[:, :, 1], ant['e_phi'].real[:, :, 1], atol=0.01))
@@ -167,13 +167,13 @@ class TestRotatePatternSingleFreq(unittest.TestCase):
     def test_output_is_3d(self):
         """Single-freq input should produce 3D output."""
         ant = make_single_freq_ant(res=10.0)
-        out = arrayant.rotate_pattern(ant, [0.0, 0.0, np.pi / 18], usage=3)
+        out = arrayant.rotate_pattern(ant, [0.0, 0.0, np.pi / 18], flags="nogrid")
         self.assertEqual(out['e_theta'].ndim, 3)
 
     def test_output_has_all_keys(self):
         """Output should contain all expected keys."""
         ant = make_single_freq_ant(res=10.0)
-        out = arrayant.rotate_pattern(ant, [0.0, 0.0, np.pi / 18], usage=3)
+        out = arrayant.rotate_pattern(ant, [0.0, 0.0, np.pi / 18], flags="nogrid")
         for key in ['e_theta', 'e_phi',
                      'azimuth_grid', 'elevation_grid', 'element_pos',
                      'port_weights', 'center_freq', 'name']:
@@ -183,7 +183,7 @@ class TestRotatePatternSingleFreq(unittest.TestCase):
         """Input dict should not be modified."""
         ant = make_dipole_single(res=10.0)
         original = ant['e_theta'].real.copy()
-        _ = arrayant.rotate_pattern(ant, [0.0, 0.0, np.pi / 2], usage=3)
+        _ = arrayant.rotate_pattern(ant, [0.0, 0.0, np.pi / 2], flags="nogrid")
         npt.assert_array_equal(ant['e_theta'].real, original)
 
     # ---- Energy conservation ----
@@ -191,7 +191,7 @@ class TestRotatePatternSingleFreq(unittest.TestCase):
     def test_total_power_conserved(self):
         """Total power (sum of squared magnitudes) should be conserved under polarization rotation."""
         ant = make_dipole_single(res=5.0)
-        out = arrayant.rotate_pattern(ant, [np.pi / 6, np.pi / 9, np.pi / 4], usage=2)
+        out = arrayant.rotate_pattern(ant, [np.pi / 6, np.pi / 9, np.pi / 4], flags="pol")
         power_in = (np.sum(ant['e_theta'].real ** 2 + ant['e_theta'].imag ** 2 +
                            ant['e_phi'].real ** 2 + ant['e_phi'].imag ** 2))
         power_out = (np.sum(out['e_theta'].real ** 2 + out['e_theta'].imag ** 2 +
@@ -203,8 +203,8 @@ class TestRotatePatternSingleFreq(unittest.TestCase):
     def test_inverse_rotation_restores_pattern(self):
         """Rotating by +angle then -angle (usage 3, no grid adjust) should restore pattern."""
         ant = make_dipole_single(res=1.0)
-        fwd = arrayant.rotate_pattern(ant, [0.0, np.pi / 2, 0.0], usage=3)
-        back = arrayant.rotate_pattern(fwd, [0.0, -np.pi / 2, 0.0], usage=3)
+        fwd = arrayant.rotate_pattern(ant, [0.0, np.pi / 2, 0.0], flags="nogrid")
+        back = arrayant.rotate_pattern(fwd, [0.0, -np.pi / 2, 0.0], flags="nogrid")
         npt.assert_array_almost_equal(back['e_theta'].real, ant['e_theta'].real, decimal=3)
 
 
@@ -216,13 +216,13 @@ class TestRotatePatternMultiFreq(unittest.TestCase):
     def test_zero_rotation_is_identity(self):
         """Zero rotation should return an identical pattern at all frequencies."""
         ant = make_dipole_multi(n_freq=3, res=10.0)
-        out = arrayant.rotate_pattern(ant, [0.0, 0.0, 0.0], usage=3)
+        out = arrayant.rotate_pattern(ant, [0.0, 0.0, 0.0], flags="nogrid")
         npt.assert_array_almost_equal(out['e_theta'].real, ant['e_theta'].real, decimal=10)
 
     def test_y_rotation_modifies_pattern(self):
         """Y-axis rotation should change the directional pattern at all frequencies."""
         ant = make_dipole_multi(n_freq=3, res=10.0)
-        out = arrayant.rotate_pattern(ant, [0.0, np.pi / 2, 0.0], usage=3)
+        out = arrayant.rotate_pattern(ant, [0.0, np.pi / 2, 0.0], flags="nogrid")
         for f in range(3):
             self.assertFalse(np.allclose(out['e_theta'].real[:, :, 0, f],
                                          ant['e_theta'].real[:, :, 0, f], atol=0.01),
@@ -231,7 +231,7 @@ class TestRotatePatternMultiFreq(unittest.TestCase):
     def test_rotation_consistent_across_frequencies(self):
         """For identical patterns, rotation result should be the same at all frequencies."""
         ant = make_dipole_multi(n_freq=3, res=10.0)
-        out = arrayant.rotate_pattern(ant, [0.0, np.pi / 4, 0.0], usage=3)
+        out = arrayant.rotate_pattern(ant, [0.0, np.pi / 4, 0.0], flags="nogrid")
         for f in range(1, 3):
             npt.assert_array_almost_equal(out['e_theta'].real[:, :, 0, f],
                                           out['e_theta'].real[:, :, 0, 0], decimal=10)
@@ -239,7 +239,7 @@ class TestRotatePatternMultiFreq(unittest.TestCase):
     def test_360_rotation_is_identity(self):
         """360 deg rotation should return the original pattern."""
         ant = make_dipole_multi(n_freq=2, res=10.0)
-        out = arrayant.rotate_pattern(ant, [0.0, 0.0, 2 * np.pi], usage=3)
+        out = arrayant.rotate_pattern(ant, [0.0, 0.0, 2 * np.pi], flags="nogrid")
         npt.assert_array_almost_equal(out['e_theta'].real, ant['e_theta'].real, decimal=5)
 
 
@@ -248,14 +248,14 @@ class TestRotatePatternMultiFreq(unittest.TestCase):
     def test_usage_0_no_grid_adjust_multi(self):
         """Usage 0 on multi-freq should not adjust grids (mapped to usage 3 internally)."""
         ant = make_dipole_multi(n_freq=2, res=10.0)
-        out = arrayant.rotate_pattern(ant, [0.0, 0.0, np.pi / 4], usage=0)
+        out = arrayant.rotate_pattern(ant, [0.0, 0.0, np.pi / 4], flags=[])
         npt.assert_array_almost_equal(out['azimuth_grid'], ant['azimuth_grid'])
         npt.assert_array_almost_equal(out['elevation_grid'], ant['elevation_grid'])
 
     def test_usage_2_polarization_only(self):
         """Usage 2 on multi-freq omni should move power to e_phi."""
         ant = make_multi_freq_ant(n_elem=1, n_freq=2, res=10.0)
-        out = arrayant.rotate_pattern(ant, [np.pi / 4, 0.0, 0.0], usage=2)
+        out = arrayant.rotate_pattern(ant, [np.pi / 4, 0.0, 0.0], flags="pol")
         self.assertGreater(np.max(np.abs(out['e_phi'].real)), 0.1)
 
     # ---- Element selection ----
@@ -265,7 +265,7 @@ class TestRotatePatternMultiFreq(unittest.TestCase):
         ant = make_multi_freq_ant(n_elem=2, n_freq=3, res=10.0)
         # Set element 1 to a different value for identification
         ant['e_theta'].real[:, :, 1, :] = 2.0
-        out = arrayant.rotate_pattern(ant, [np.pi / 4, 0.0, 0.0], usage=2, i_element=np.array([0], dtype=np.uint32))
+        out = arrayant.rotate_pattern(ant, [np.pi / 4, 0.0, 0.0], flags="pol", i_element=np.array([0], dtype=np.uint32))
         # Element 1 (0-based) should be unchanged
         for f in range(3):
             npt.assert_array_almost_equal(out['e_theta'].real[:, :, 1, f],
@@ -274,7 +274,7 @@ class TestRotatePatternMultiFreq(unittest.TestCase):
     def test_rotate_all_elements_multi(self):
         """Empty element array should rotate all elements at all frequencies."""
         ant = make_dipole_multi(n_freq=2, res=10.0)
-        out = arrayant.rotate_pattern(ant, [0.0, np.pi / 2, 0.0], usage=3)
+        out = arrayant.rotate_pattern(ant, [0.0, np.pi / 2, 0.0], flags="nogrid")
         for f in range(2):
             self.assertFalse(np.allclose(out['e_theta'].real[:, :, 0, f],
                                          ant['e_theta'].real[:, :, 0, f], atol=0.01))
@@ -284,20 +284,20 @@ class TestRotatePatternMultiFreq(unittest.TestCase):
     def test_output_is_4d(self):
         """Multi-freq input should produce 4D output."""
         ant = make_multi_freq_ant(n_elem=1, n_freq=3, res=10.0)
-        out = arrayant.rotate_pattern(ant, [0.0, 0.0, np.pi / 18], usage=3)
+        out = arrayant.rotate_pattern(ant, [0.0, 0.0, np.pi / 18], flags="nogrid")
         self.assertEqual(out['e_theta'].ndim, 4)
         self.assertEqual(out['e_theta'].shape[3], 3)
 
     def test_center_freq_preserved(self):
         """center_freq should be preserved."""
         ant = make_multi_freq_ant(n_elem=1, n_freq=3, res=10.0)
-        out = arrayant.rotate_pattern(ant, [0.0, 0.0, np.pi / 18], usage=3)
+        out = arrayant.rotate_pattern(ant, [0.0, 0.0, np.pi / 18], flags="nogrid")
         npt.assert_array_almost_equal(out['center_freq'], ant['center_freq'])
 
     def test_grids_unchanged(self):
         """Grids should be unchanged for multi-freq (no grid adjust)."""
         ant = make_dipole_multi(n_freq=2, res=10.0)
-        out = arrayant.rotate_pattern(ant, [0.0, 0.0, np.pi / 4], usage=3)
+        out = arrayant.rotate_pattern(ant, [0.0, 0.0, np.pi / 4], flags="nogrid")
         npt.assert_array_almost_equal(out['azimuth_grid'], ant['azimuth_grid'])
         npt.assert_array_almost_equal(out['elevation_grid'], ant['elevation_grid'])
 
@@ -311,7 +311,7 @@ class TestRotatePatternMultiFreq(unittest.TestCase):
         """Input should not be modified."""
         ant = make_dipole_multi(n_freq=2, res=10.0)
         original = ant['e_theta'].real.copy()
-        _ = arrayant.rotate_pattern(ant, [0.0, 0.0, np.pi / 2], usage=3)
+        _ = arrayant.rotate_pattern(ant, [0.0, 0.0, np.pi / 2], flags="nogrid")
         npt.assert_array_equal(ant['e_theta'].real, original)
 
     # ---- Energy conservation ----
@@ -319,7 +319,7 @@ class TestRotatePatternMultiFreq(unittest.TestCase):
     def test_total_power_conserved_multi(self):
         """Total power should be conserved under polarization rotation at each frequency."""
         ant = make_dipole_multi(n_freq=3, res=5.0)
-        out = arrayant.rotate_pattern(ant, [np.pi / 6, np.pi / 9, np.pi / 4], usage=2)
+        out = arrayant.rotate_pattern(ant, [np.pi / 6, np.pi / 9, np.pi / 4], flags="pol")
         for f in range(3):
             power_in = (np.sum(ant['e_theta'].real[:, :, :, f] ** 2 +
                                ant['e_theta'].imag[:, :, :, f] ** 2 +
@@ -336,17 +336,16 @@ class TestRotatePatternMultiFreq(unittest.TestCase):
     def test_inverse_rotation_restores_pattern_multi(self):
         """Rotate +angle then -angle should restore pattern at all frequencies."""
         ant = make_dipole_multi(n_freq=2, res=3.0)
-        fwd = arrayant.rotate_pattern(ant, [0.0, np.pi / 2, 0.0], usage=3)
-        back = arrayant.rotate_pattern(fwd, [0.0, -np.pi / 2, 0.0], usage=3)
+        fwd = arrayant.rotate_pattern(ant, [0.0, np.pi / 2, 0.0], flags="nogrid")
+        back = arrayant.rotate_pattern(fwd, [0.0, -np.pi / 2, 0.0], flags="nogrid")
         npt.assert_array_almost_equal(back['e_theta'].real, ant['e_theta'].real, decimal=3)
 
     # ---- Integration with generate_speaker ----
 
     def test_rotate_generated_speaker(self):
         """Rotate a generated speaker and verify output structure."""
-        speaker = arrayant.generate_speaker(center_freq=np.array([500.0, 2000.0]),
-                                            angular_resolution_deg=10.0)
-        out = arrayant.rotate_pattern(speaker, [0.0, np.pi / 12, 0.0], usage=3)
+        speaker = arrayant.generate_speaker(center_freq=np.array([500.0, 2000.0]), res=10.0)
+        out = arrayant.rotate_pattern(speaker, [0.0, np.pi / 12, 0.0], flags="nogrid")
         self.assertEqual(out['e_theta'].ndim, 4)
         self.assertEqual(out['e_theta'].shape, speaker['e_theta'].shape)
         npt.assert_array_almost_equal(out['center_freq'], speaker['center_freq'])
@@ -356,8 +355,8 @@ class TestRotatePatternMultiFreq(unittest.TestCase):
     def test_combined_rotation_multi(self):
         """Combined x+y+z rotation should produce a different pattern than single-axis y rotation."""
         ant = make_dipole_multi(n_freq=2, res=10.0)
-        out_y = arrayant.rotate_pattern(ant, [0.0, np.pi / 4, 0.0], usage=3)
-        out_xyz = arrayant.rotate_pattern(ant, [np.pi / 9, np.pi / 4, np.pi / 6], usage=3)
+        out_y = arrayant.rotate_pattern(ant, [0.0, np.pi / 4, 0.0], flags="nogrid")
+        out_xyz = arrayant.rotate_pattern(ant, [np.pi / 9, np.pi / 4, np.pi / 6], flags="nogrid")
         self.assertFalse(np.allclose(out_y['e_theta'].real, out_xyz['e_theta'].real, atol=0.01),
                          "Combined rotation should differ from single-axis rotation")
 
@@ -367,7 +366,7 @@ class TestRotatePatternConvention(unittest.TestCase):
 
     def test_positive_tilt_points_down(self):
         ant = arrayant.generate_antenna('custom', 5.0, element=[30.0, 30.0])
-        out = arrayant.rotate_pattern(ant, [0.0, np.pi / 18, 0.0], usage=3)
+        out = arrayant.rotate_pattern(ant, [0.0, np.pi / 18, 0.0], flags="nogrid")
         ie, ia = np.unravel_index(np.argmax(out['e_theta'].real[:, :, 0]), out['e_theta'].shape[:2])
         self.assertAlmostEqual(np.rad2deg(out['elevation_grid'][ie]), -10.0, places=9)
         self.assertAlmostEqual(out['azimuth_grid'][ia], 0.0, places=9)
@@ -375,12 +374,29 @@ class TestRotatePatternConvention(unittest.TestCase):
     def test_equals_interpolate_with_same_orientation(self):
         ant = arrayant.generate_antenna('custom', 10.0, element=[60.0, 60.0, 10.0])
         o = np.array([0.2, 0.3, -0.4])
-        out = arrayant.rotate_pattern(ant, o, usage=3)
+        out = arrayant.rotate_pattern(ant, o, flags="nogrid")
         el, az = np.meshgrid(ant['elevation_grid'], ant['azimuth_grid'], indexing='ij')
         V_re, V_im, H_re, H_im = re_im(arrayant.interpolate_pattern(ant, az.reshape(1, -1, order='F'), el.reshape(1, -1, order='F'),
                                                        orientation=o.reshape(3, 1), use_kernel=1))  # GENERIC, as rotate_pattern
         npt.assert_allclose(out['e_theta'].real[:, :, 0].reshape(-1, order='F'), V_re[0], atol=1e-12)
         npt.assert_allclose(out['e_phi'].real[:, :, 0].reshape(-1, order='F'), H_re[0], atol=1e-12)
+
+    def test_flags_sets(self):
+        ant = make_dipole_single(res=10.0)
+        o = [0.0, 0.0, np.pi / 4]
+        default = arrayant.rotate_pattern(ant, o)
+        npt.assert_allclose(arrayant.rotate_pattern(ant, o, flags="pattern")['e_theta'], default['e_theta'], atol=1e-12, rtol=0)
+        npt.assert_allclose(arrayant.rotate_pattern(ant, o, flags=["pattern", "pol"])['e_theta'], default['e_theta'], atol=1e-12, rtol=0)
+        pol = arrayant.rotate_pattern(ant, o, flags="pol")
+        npt.assert_array_almost_equal(pol['azimuth_grid'], ant['azimuth_grid'])
+        both = arrayant.rotate_pattern(ant, o, flags=["pattern", "nogrid"])
+        npt.assert_allclose(both['e_theta'], arrayant.rotate_pattern(ant, o, flags="nogrid")['e_theta'], atol=1e-12, rtol=0)
+
+    def test_unknown_or_repeated_flag_throws(self):
+        ant = make_dipole_single(res=10.0)
+        for bad in ("bogus", ["pol", "pol"]):
+            with self.assertRaises(ValueError):
+                arrayant.rotate_pattern(ant, [0.0, 0.0, 0.1], flags=bad)
 
     def test_orientation_needs_three_elements(self):
         with self.assertRaises(ValueError):

@@ -8,7 +8,7 @@ function test_apply_port_weights
 
 %% Port centers
 two = quadriga_lib.generate_antenna('3GPP', 30, 299792458, [], [1, 4], [], [], [1, 2]);
-out = quadriga_lib.apply_port_weights( two, [], [], [], [], 'center' );
+out = quadriga_lib.apply_port_weights( two, 'center' );
 assertElementsAlmostEqual( out.element_pos(2,:), [-0.5, 0.5], 'absolute', 1e-6 );
 out = quadriga_lib.apply_port_weights( two );
 assertElementsAlmostEqual( out.element_pos(2,:), [0, 0], 'absolute', 1e-12 );
@@ -17,7 +17,7 @@ assertElementsAlmostEqual( out.element_pos(2,:), [0, 0], 'absolute', 1e-12 );
 a = quadriga_lib.generate_antenna('3GPP', 10, 3e9, [], [2,1,1,1], [0.5,0.5,1,1], 1);
 m = a; m(2) = a;
 m(1).port_weights = [1; 0.1]; m(2).port_weights = [0.5; 1]; m(2).center_freq = 3.1e9;
-out = quadriga_lib.apply_port_weights( m, [], [], [], [], 'center' );
+out = quadriga_lib.apply_port_weights( m, 'center' );
 w = (abs(m(1).port_weights).^2 + abs(m(2).port_weights).^2) / 2;
 expected = a.element_pos * w / sum(w);
 assertEqual( numel(out), 2 );
@@ -30,9 +30,9 @@ assertEqual( numel(d), 2 );
 % One struct: a single freq_new is stored as center_freq (0 or NaN: no phase); negative and infinite values throw.
 % Struct array: freq_new picks the entries to interpolate and must be positive and finite.
 a = quadriga_lib.generate_antenna('xpol', 10, 3e9);
-out = quadriga_lib.apply_port_weights( a, 0 );
+out = quadriga_lib.apply_port_weights( a, [], [], [], 0 );
 assertEqual( out.center_freq, 0 );
-out = quadriga_lib.apply_port_weights( a, NaN );
+out = quadriga_lib.apply_port_weights( a, [], [], [], NaN );
 assertTrue( isnan(out.center_freq) );
 m = a; m(2) = a; m(2).center_freq = 3.1e9;
 cases = { {a, -1}, {a, Inf}, {m, 0}, {m, -1}, {m, NaN} };
@@ -47,7 +47,7 @@ catch ME
 end
 for k = 1:numel(cases)
     try
-        out = quadriga_lib.apply_port_weights( cases{k}{1}, cases{k}{2} );
+        out = quadriga_lib.apply_port_weights( cases{k}{1}, [], [], [], cases{k}{2} );
         error('moxunit:exceptionNotRaised', 'Expected an error!');
     catch ME
         expectedErrorMessage = 'freq_new';
@@ -86,7 +86,7 @@ assertEqual( ant.center_freq, center_freq );
 assertEqual( ant.name, 'bla' );
 
 % Combined inputs, combined output
-ant = quadriga_lib.apply_port_weights( ant_in, 3e9 );
+ant = quadriga_lib.apply_port_weights( ant_in, [], [], [], 3e9 );
 assertElementsAlmostEqual( real(ant.e_theta), ones(3,4)*2, 'absolute', 1e-14 );
 assertElementsAlmostEqual( imag(ant.e_theta), ones(3,4)*4, 'absolute', 1e-14 );
 assertElementsAlmostEqual( real(ant.e_phi), ones(3,4)*6, 'absolute', 1e-14 );
@@ -129,11 +129,11 @@ assertTrue( exist('ans', 'var') == 1 && isequal(ans, out) );
 assertElementsAlmostEqual( real(out.e_theta), 3*real(ant.e_theta(:,:,1)), 'absolute', 1e-14 );
 
 az_grid = linspace(-pi, pi, 73);
-out = quadriga_lib.apply_port_weights(ant, 3.0e9, az_grid);
+out = quadriga_lib.apply_port_weights(ant, [], az_grid, [], 3.0e9);
 assertElementsAlmostEqual( real(out.e_theta(:,1:2:end)), 3*real(ant.e_theta(:,:,1)), 'absolute', 1e-14 );
 
 el_grid = linspace(-pi/2, pi/2, 37);
-out = quadriga_lib.apply_port_weights(ant, 3.0e9, [], el_grid);
+out = quadriga_lib.apply_port_weights(ant, [], [], el_grid, 3.0e9);
 assertElementsAlmostEqual( real(out.e_theta(1:2:end,:)), 3*real(ant.e_theta(:,:,1)), 'absolute', 1e-14 );
 
 directivity_ant = quadriga_lib.calc_directivity(ant,1);
@@ -232,21 +232,21 @@ end
 out = quadriga_lib.apply_port_weights(ant_mf);
 assertEqual( length(out), 3 );
 assertEqual( size( quadriga_lib.apply_port_weights(ant_mf(:)) ), [3, 1] );              % a column stays a column
-assertEqual( size( quadriga_lib.apply_port_weights(ant_mf(:), [1e9, 2e9]) ), [1, 2] );  % other count: 1xN
+assertEqual( size( quadriga_lib.apply_port_weights(ant_mf(:), [], [], [], [1e9, 2e9]) ), [1, 2] );  % other count: 1xN
 for i = 1:3
     assertElementsAlmostEqual( real(out(i).e_theta), ones(3,4) * i, 'absolute', 1e-12 );
     assertEqual( out(i).center_freq, freqs_mf(i) );
 end
 
 % Multi-freq input + scalar freq → single struct output (exact match)
-out = quadriga_lib.apply_port_weights(ant_mf, 2e9);
+out = quadriga_lib.apply_port_weights(ant_mf, [], [], [], 2e9);
 assertEqual( length(out), 1 );
 assertTrue( isstruct(out) );
 assertElementsAlmostEqual( real(out.e_theta), ones(3,4) * 2, 'absolute', 1e-12 );
 assertEqual( out.center_freq, 2e9 );
 
 % Multi-freq input + vector freq → struct array output (interpolated)
-out = quadriga_lib.apply_port_weights(ant_mf, [1.5e9, 2.5e9]);
+out = quadriga_lib.apply_port_weights(ant_mf, [], [], [], [1.5e9, 2.5e9]);
 assertEqual( length(out), 2 );
 % SLERP of in-phase reals collapses to linear blend → midpoints = 1.5 and 2.5
 assertElementsAlmostEqual( real(out(1).e_theta), ones(3,4) * 1.5, 'absolute', 1e-10 );
@@ -255,7 +255,7 @@ assertEqual( out(1).center_freq, 1.5e9 );
 assertEqual( out(2).center_freq, 2.5e9 );
 
 % Single struct input + vector freq → struct array output (all clamped to that entry)
-out = quadriga_lib.apply_port_weights(ant_mf(2), [1e9, 2e9, 3e9]);
+out = quadriga_lib.apply_port_weights(ant_mf(2), [], [], [], [1e9, 2e9, 3e9]);
 assertEqual( length(out), 3 );
 for i = 1:3
     assertElementsAlmostEqual( real(out(i).e_theta), ones(3,4) * 2, 'absolute', 1e-12 );
@@ -265,7 +265,7 @@ assertEqual( out(2).center_freq, 2e9 );
 assertEqual( out(3).center_freq, 3e9 );
 
 % Clamping at boundaries
-out = quadriga_lib.apply_port_weights(ant_mf, [0.5e9, 10e9]);
+out = quadriga_lib.apply_port_weights(ant_mf, [], [], [], [0.5e9, 10e9]);
 assertEqual( length(out), 2 );
 assertElementsAlmostEqual( real(out(1).e_theta), ones(3,4) * 1, 'absolute', 1e-12 );
 assertElementsAlmostEqual( real(out(2).e_theta), ones(3,4) * 3, 'absolute', 1e-12 );
@@ -290,7 +290,7 @@ assertEqual( out(2).center_freq, 1e9 );
 assertEqual( out(3).center_freq, 3e9 );
 
 % Unsorted freq_new is allowed; outputs match positionally
-out = quadriga_lib.apply_port_weights(ant_mf, [3e9, 1e9, 2e9]);
+out = quadriga_lib.apply_port_weights(ant_mf, [], [], [], [3e9, 1e9, 2e9]);
 assertEqual( length(out), 3 );
 assertElementsAlmostEqual( real(out(1).e_theta), ones(3,4) * 3, 'absolute', 1e-12 );
 assertElementsAlmostEqual( real(out(2).e_theta), ones(3,4) * 1, 'absolute', 1e-12 );
@@ -320,7 +320,7 @@ end
 ant_cpl(1).port_weights = 1; ant_cpl(1).center_freq = 1e9;
 ant_cpl(2).port_weights = 3; ant_cpl(2).center_freq = 2e9;
 % Midpoint: coupling SLERP of in-phase reals = 2; pattern = 1 → result = 2
-out = quadriga_lib.apply_port_weights(ant_cpl, 1.5e9);
+out = quadriga_lib.apply_port_weights(ant_cpl, [], [], [], 1.5e9);
 assertElementsAlmostEqual( real(out.e_theta), ones(3,4) * 2, 'absolute', 1e-10 );
 
 % Polarimetric V and H both propagated through multi-freq combine
@@ -396,7 +396,7 @@ end
 
 % Split mode (the arrayant fields as separate inputs) is not supported
 try
-    out = quadriga_lib.apply_port_weights( [], [1e9, 2e9], [], [], ones(3,4), zeros(3,4), 1 );
+    out = quadriga_lib.apply_port_weights( [], [], [], [], [1e9, 2e9], ones(3,4), zeros(3,4), 1 );
     error('moxunit:exceptionNotRaised', 'Expected an error!');
 catch ME
     expectedErrorMessage = 'Wrong number of input arguments.';
@@ -405,7 +405,7 @@ catch ME
     end
 end
 try
-    out = quadriga_lib.apply_port_weights( [], [1e9, 2e9] );
+    out = quadriga_lib.apply_port_weights( [], [], [], [], [1e9, 2e9] );
     error('moxunit:exceptionNotRaised', 'Expected an error!');
 catch ME
     expectedErrorMessage = 'Input ''arrayant_in'' must be an arrayant struct or struct array.';
@@ -452,18 +452,18 @@ expected = 2 * abs(cos(pi * 1000 * 0.2 / 344));
 % Default (omitted or []): speed of light
 out = quadriga_lib.apply_port_weights( ant_ac );
 assertElementsAlmostEqual( abs(complex(real(out.e_theta(ie,ia90)), imag(out.e_theta(ie,ia90)))), 2, 'absolute', 1e-6 );
-out2 = quadriga_lib.apply_port_weights( ant_ac, [], [], [], [] );
+out2 = quadriga_lib.apply_port_weights( ant_ac, [], [], [], [], [] );
 assertEqual( real(out2.e_theta), real(out.e_theta) );
 assertEqual( imag(out2.e_theta), imag(out.e_theta) );
 
-% Struct mode, 5th input
-out = quadriga_lib.apply_port_weights( ant_ac, [], [], [], 344 );
+% Struct mode, 6th input
+out = quadriga_lib.apply_port_weights( ant_ac, [], [], [], [], 344 );
 assertElementsAlmostEqual( abs(complex(real(out.e_theta(ie,ia0)), imag(out.e_theta(ie,ia0)))), 2, 'absolute', 1e-6 );
 assertElementsAlmostEqual( abs(complex(real(out.e_theta(ie,ia90)), imag(out.e_theta(ie,ia90)))), expected, 'absolute', 1e-6 );
 assertElementsAlmostEqual( expected, 0.506, 'absolute', 1e-3 );
 
 % Multi-frequency branch (vector frequency)
-out = quadriga_lib.apply_port_weights( ant_ac, [500, 1000], [], [], 344 );
+out = quadriga_lib.apply_port_weights( ant_ac, [], [], [], [500, 1000], 344 );
 assertEqual( numel(out), 2 );
 assertElementsAlmostEqual( abs(complex(real(out(1).e_theta(ie,ia90)), imag(out(1).e_theta(ie,ia90)))), ...
     2 * abs(cos(pi * 500 * 0.2 / 344)), 'absolute', 1e-6 );
@@ -473,7 +473,7 @@ assertElementsAlmostEqual( abs(complex(real(out(2).e_theta(ie,ia90)), imag(out(2
 % Invalid speeds
 for v = [0, -344, NaN, Inf]
     try
-        out = quadriga_lib.apply_port_weights( ant_ac, [], [], [], v );
+        out = quadriga_lib.apply_port_weights( ant_ac, [], [], [], [], v );
         error('moxunit:exceptionNotRaised', 'Expected an error!');
     catch ME
         expectedErrorMessage = 'propagation_speed';

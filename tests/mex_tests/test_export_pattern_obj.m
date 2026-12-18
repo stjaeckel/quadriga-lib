@@ -34,11 +34,11 @@ delete('test_mex.obj'); delete('test_mex.mtl');
 %% icosphere_n_div: an icosphere has 20 * n_div^2 faces
 ant_c = quadriga_lib.generate_antenna('custom', [], [], [30, 20, 10]);  % 1 element
 
-quadriga_lib.export_pattern_obj('test_mex.obj', ant_c, 30, 'jet', 1.0, 1);
+quadriga_lib.export_pattern_obj('test_mex.obj', ant_c, [], [], 30, 'jet', 1.0, 1);
 mesh_low = quadriga_lib.obj_read('test_mex.obj');
 delete('test_mex.obj'); delete('test_mex.mtl');
 
-quadriga_lib.export_pattern_obj('test_mex.obj', ant_c, 30, 'jet', 1.0, 3);
+quadriga_lib.export_pattern_obj('test_mex.obj', ant_c, [], [], 30, 'jet', 1.0, 3);
 mesh_high = quadriga_lib.obj_read('test_mex.obj');
 delete('test_mex.obj'); delete('test_mex.mtl');
 
@@ -47,11 +47,11 @@ assertEqual( size(mesh_high, 1), 180 );
 assertEqual( size(mesh_low, 1), 20 );
 
 %% object_radius scales the mesh linearly
-quadriga_lib.export_pattern_obj('test_mex.obj', ant_c, 30, 'jet', 1.0, 2);
+quadriga_lib.export_pattern_obj('test_mex.obj', ant_c, [], [], 30, 'jet', 1.0, 2);
 [~, vert_r1] = quadriga_lib.obj_read('test_mex.obj');
 delete('test_mex.obj'); delete('test_mex.mtl');
 
-quadriga_lib.export_pattern_obj('test_mex.obj', ant_c, 30, 'jet', 3.0, 2);
+quadriga_lib.export_pattern_obj('test_mex.obj', ant_c, [], [], 30, 'jet', 3.0, 2);
 [~, vert_r3] = quadriga_lib.obj_read('test_mex.obj');
 delete('test_mex.obj'); delete('test_mex.mtl');
 
@@ -62,11 +62,11 @@ assertElementsAlmostEqual( max_r3 / max_r1, 3.0, 'relative', 0.05 );
 %% i_element: all elements vs single element
 ant_xp = quadriga_lib.generate_antenna('xpol');  % 2 elements
 
-quadriga_lib.export_pattern_obj('test_mex.obj', ant_xp, 30, 'jet', 1.0, 2, []);
+quadriga_lib.export_pattern_obj('test_mex.obj', ant_xp, [], [], 30, 'jet', 1.0, 2);
 [~, ~, ~, obj_ind_all] = quadriga_lib.obj_read('test_mex.obj');
 delete('test_mex.obj'); delete('test_mex.mtl');
 
-quadriga_lib.export_pattern_obj('test_mex.obj', ant_xp, 30, 'jet', 1.0, 2, 1);
+quadriga_lib.export_pattern_obj('test_mex.obj', ant_xp, 1, [], 30, 'jet', 1.0, 2);
 [~, ~, ~, obj_ind_one] = quadriga_lib.obj_read('test_mex.obj');
 delete('test_mex.obj'); delete('test_mex.mtl');
 
@@ -76,14 +76,14 @@ assert( numel(obj_ind_one) < numel(obj_ind_all) );
 
 %% Colormap parameter: every supported colormap loads without error
 for cmap = {'jet', 'parula', 'winter', 'hot', 'turbo', 'copper', 'spring', 'cool', 'gray', 'autumn', 'summer'}
-    quadriga_lib.export_pattern_obj('test_mex.obj', ant_c, 30, cmap{1}, 1.0, 2);
+    quadriga_lib.export_pattern_obj('test_mex.obj', ant_c, [], [], 30, cmap{1}, 1.0, 2);
     assertTrue(exist('test_mex.obj', 'file') == 2);
     delete('test_mex.obj'); delete('test_mex.mtl');
 end
 
 %% directivity_range_dB: different range values, file still valid
 for drange = [10, 30, 50]
-    quadriga_lib.export_pattern_obj('test_mex.obj', ant_c, drange, 'jet', 1.0, 2);
+    quadriga_lib.export_pattern_obj('test_mex.obj', ant_c, [], [], drange, 'jet', 1.0, 2);
     assertTrue(exist('test_mex.obj', 'file') == 2);
     delete('test_mex.obj'); delete('test_mex.mtl');
 end
@@ -106,12 +106,12 @@ ant_b = quadriga_lib.generate_antenna('custom', [], [], [90, 60]);
 ant_mf = [ant_a, ant_b];
 
 % freq=1 -> uses ant_a entry
-quadriga_lib.export_pattern_obj('test_mex.obj', ant_mf, 30, 'jet', 1.0, 2, [], 1);
+quadriga_lib.export_pattern_obj('test_mex.obj', ant_mf, [], 1, 30, 'jet', 1.0, 2);
 [~, vert_freq1] = quadriga_lib.obj_read('test_mex.obj');
 delete('test_mex.obj'); delete('test_mex.mtl');
 
 % freq=2 -> uses ant_b entry
-quadriga_lib.export_pattern_obj('test_mex.obj', ant_mf, 30, 'jet', 1.0, 2, [], 2);
+quadriga_lib.export_pattern_obj('test_mex.obj', ant_mf, [], 2, 30, 'jet', 1.0, 2);
 [~, vert_freq2] = quadriga_lib.obj_read('test_mex.obj');
 delete('test_mex.obj'); delete('test_mex.mtl');
 
@@ -119,11 +119,11 @@ delete('test_mex.obj'); delete('test_mex.mtl');
 assert( ~isequal(vert_freq1, vert_freq2) );
 
 % Each multi-freq export matches its direct single-freq counterpart
-quadriga_lib.export_pattern_obj('test_mex.obj', ant_a, 30, 'jet', 1.0, 2);
+quadriga_lib.export_pattern_obj('test_mex.obj', ant_a, [], [], 30, 'jet', 1.0, 2);
 [~, vert_a] = quadriga_lib.obj_read('test_mex.obj');
 delete('test_mex.obj'); delete('test_mex.mtl');
 
-quadriga_lib.export_pattern_obj('test_mex.obj', ant_b, 30, 'jet', 1.0, 2);
+quadriga_lib.export_pattern_obj('test_mex.obj', ant_b, [], [], 30, 'jet', 1.0, 2);
 [~, vert_b] = quadriga_lib.obj_read('test_mex.obj');
 delete('test_mex.obj'); delete('test_mex.mtl');
 
@@ -131,13 +131,13 @@ assertElementsAlmostEqual( vert_freq1, vert_a, 'absolute', 1e-10 );
 assertElementsAlmostEqual( vert_freq2, vert_b, 'absolute', 1e-10 );
 
 % Omitted freq defaults to 1 (matches explicit freq=1)
-quadriga_lib.export_pattern_obj('test_mex.obj', ant_mf, 30, 'jet', 1.0, 2);
+quadriga_lib.export_pattern_obj('test_mex.obj', ant_mf, [], [], 30, 'jet', 1.0, 2);
 [~, vert_default] = quadriga_lib.obj_read('test_mex.obj');
 delete('test_mex.obj'); delete('test_mex.mtl');
 assertElementsAlmostEqual( vert_default, vert_freq1, 'absolute', 1e-12 );
 
 % Empty freq input also defaults to 1
-quadriga_lib.export_pattern_obj('test_mex.obj', ant_mf, 30, 'jet', 1.0, 2, [], []);
+quadriga_lib.export_pattern_obj('test_mex.obj', ant_mf, [], [], 30, 'jet', 1.0, 2);
 [~, vert_empty] = quadriga_lib.obj_read('test_mex.obj');
 delete('test_mex.obj'); delete('test_mex.mtl');
 assertElementsAlmostEqual( vert_empty, vert_freq1, 'absolute', 1e-12 );
@@ -157,7 +157,7 @@ end
 
 % Too many input arguments
 try
-    quadriga_lib.export_pattern_obj('test_mex.obj', ant_c, 30, 'jet', 1.0, 2, [], 1, 'extra');
+    quadriga_lib.export_pattern_obj('test_mex.obj', ant_c, [], 1, 30, 'jet', 1.0, 2, 'extra');
     error('moxunit:exceptionNotRaised', 'Expected an error!');
 catch ME
     expectedErrorMessage = 'Wrong number of input arguments.';
@@ -190,7 +190,7 @@ end
 
 % i_element = 0 (1-based violation)
 try
-    quadriga_lib.export_pattern_obj('test_mex.obj', ant_c, 30, 'jet', 1.0, 2, 0);
+    quadriga_lib.export_pattern_obj('test_mex.obj', ant_c, 0, [], 30, 'jet', 1.0, 2);
     error('moxunit:exceptionNotRaised', 'Expected an error!');
 catch ME
     expectedErrorMessage = 'cannot be 0';
@@ -201,7 +201,7 @@ end
 
 % freq = 0 (1-based index)
 try
-    quadriga_lib.export_pattern_obj('test_mex.obj', ant_mf, 30, 'jet', 1.0, 2, [], 0);
+    quadriga_lib.export_pattern_obj('test_mex.obj', ant_mf, [], 0, 30, 'jet', 1.0, 2);
     error('moxunit:exceptionNotRaised', 'Expected an error!');
 catch ME
     expectedErrorMessage = 'Input ''i_freq'' cannot be 0 (1-based index).';
@@ -212,7 +212,7 @@ end
 
 % freq > n_freq (out of bound for 2-entry struct array)
 try
-    quadriga_lib.export_pattern_obj('test_mex.obj', ant_mf, 30, 'jet', 1.0, 2, [], 5);
+    quadriga_lib.export_pattern_obj('test_mex.obj', ant_mf, [], 5, 30, 'jet', 1.0, 2);
     error('moxunit:exceptionNotRaised', 'Expected an error!');
 catch ME
     expectedErrorMessage = 'Input ''i_freq'' is out of range.';
@@ -223,7 +223,7 @@ end
 
 % freq = 2 for single-frequency input (n_freq = 1)
 try
-    quadriga_lib.export_pattern_obj('test_mex.obj', ant_c, 30, 'jet', 1.0, 2, [], 2);
+    quadriga_lib.export_pattern_obj('test_mex.obj', ant_c, [], 2, 30, 'jet', 1.0, 2);
     error('moxunit:exceptionNotRaised', 'Expected an error!');
 catch ME
     expectedErrorMessage = 'Input ''i_freq'' is out of range.';

@@ -2,8 +2,8 @@
 // Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
-// Tests of generate_speaker (driver and radiation types, frequency response, sensitivity, horn and baffle
-// parameters, auto-generated bands, validation) and of the *_multi arrayant functions on speaker models
+// Tests of generate_speaker (driver and radiation types, driver, response and baffle tuples, sensitivity, horn and baffle
+// parameters, auto-generated bands, validation}) and of the *_multi arrayant functions on speaker models
 // (is_valid_multi, set_element_pos_multi, concat_multi, copy_element_multi, rotate_pattern_multi).
 // Oracles: the closed-form directivities and Butterworth responses written out in each case, evaluated at the
 // grid points listed below.
@@ -33,7 +33,7 @@ TEST_CASE("Speaker - Input validation")
     REQUIRE_THROWS_AS(quadriga_lib::generate_speaker<float>("banana"), std::invalid_argument);
 
     // Bad radiation type
-    REQUIRE_THROWS_AS(quadriga_lib::generate_speaker<float>("omni", 0.05f, 80.0f, 12000.0f, 12.0f, 12.0f, 85.0f, "banana"),
+    REQUIRE_THROWS_AS(quadriga_lib::generate_speaker<float>("omni", "banana", NAN, {}, {}, {80.0f, 12000.0f, 12.0f, 12.0f, 85.0f}),
                       std::invalid_argument);
 }
 
@@ -62,8 +62,7 @@ TEST_CASE("Speaker - Default call, basic structure")
 TEST_CASE("Speaker - Custom frequencies and angular resolution")
 {
     arma::vec freqs = {100.0, 500.0, 1000.0, 5000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                      "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
 
     REQUIRE(spk.size() == 4);
     CHECK(spk[0].n_azimuth() == 37);
@@ -79,8 +78,7 @@ TEST_CASE("Speaker - Custom frequencies and angular resolution")
 TEST_CASE("Speaker - Float template works")
 {
     arma::fvec freqs = {1000.0f};
-    auto spk = quadriga_lib::generate_speaker<float>("omni", 0.05f, 80.0f, 12000.0f, 12.0f, 12.0f, 85.0f,
-                                                     "monopole", 0.0f, 0.0f, 0.0f, 0.15f, 0.25f, freqs, 10.0f);
+    auto spk = quadriga_lib::generate_speaker<float>("omni", "monopole", 10.0f, freqs, {}, {80.0f, 12000.0f, 12.0f, 12.0f, 85.0f});
 
     REQUIRE(spk.size() == 1);
     CHECK(spk[0].n_azimuth() == 37);
@@ -96,8 +94,7 @@ TEST_CASE("Speaker - Omni + Monopole: flat pattern")
 {
     // Omni driver + monopole radiation = uniform pattern at all angles
     arma::vec freqs = {1000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                      "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
     REQUIRE(spk.size() == 1);
 
     // At 1000 Hz with default params, freq_response ≈ 1.0, sens_lin = 1.0
@@ -126,8 +123,7 @@ TEST_CASE("Speaker - Omni + Monopole: flat pattern")
 TEST_CASE("Speaker - Omni + Dipole: figure-8 pattern")
 {
     arma::vec freqs = {1000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                      "dipole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("omni", "dipole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
     REQUIRE(spk.size() == 1);
 
     // Dipole: R = cos(theta_off), negative in the rear
@@ -155,8 +151,7 @@ TEST_CASE("Speaker - Omni + Dipole: figure-8 pattern")
 TEST_CASE("Speaker - Omni + Cardioid: null at rear")
 {
     arma::vec freqs = {1000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                      "cardioid", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("omni", "cardioid", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
     REQUIRE(spk.size() == 1);
 
     // Cardioid: R = 0.5*(1 + cos(theta_off))
@@ -184,8 +179,7 @@ TEST_CASE("Speaker - Omni + Hemisphere: frequency-dependent front/back ratio")
     double f_baffle = 343.0 / (arma::datum::pi * std::sqrt(0.15 * 0.25));
 
     arma::vec freqs = {50.0, 1000.0, 10000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, 20.0, 20000.0, 12.0, 12.0, 85.0,
-                                                      "hemisphere", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("omni", "hemisphere", 10.0, freqs, {}, {20.0, 20000.0, 12.0, 12.0, 85.0}, {0.15, 0.25});
     REQUIRE(spk.size() == 3);
 
     // --- 50 Hz: well below f_baffle, nearly omnidirectional ---
@@ -223,8 +217,7 @@ TEST_CASE("Speaker - Piston + Monopole: low freq near-omni")
     // At 200 Hz, radius=0.05: ka = 2*pi*200/343 * 0.05 = 0.183
     // Very small ka → pattern is nearly omnidirectional
     arma::vec freqs = {200.0};
-    auto spk = quadriga_lib::generate_speaker<double>("piston", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                      "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("piston", "monopole", 10.0, freqs, {0.05}, {80.0, 12000.0, 12.0, 12.0, 85.0});
     REQUIRE(spk.size() == 1);
 
     double on_axis = spk[0].e_theta(9, 18, 0).real();
@@ -241,8 +234,7 @@ TEST_CASE("Speaker - Piston + Monopole: high freq directional")
     // At 10000 Hz, radius=0.05: ka = 2*pi*10000/343 * 0.05 = 9.16
     // Large ka → strongly directional
     arma::vec freqs = {10000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("piston", 0.05, 80.0, 20000.0, 12.0, 12.0, 85.0,
-                                                      "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("piston", "monopole", 10.0, freqs, {0.05}, {80.0, 20000.0, 12.0, 12.0, 85.0});
     REQUIRE(spk.size() == 1);
 
     double on_axis = spk[0].e_theta(9, 18, 0).real();
@@ -268,8 +260,7 @@ TEST_CASE("Speaker - Piston directivity increases with frequency")
 {
     // Compare on-axis to side ratio at two frequencies
     arma::vec freqs = {500.0, 5000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("piston", 0.05, 80.0, 20000.0, 12.0, 12.0, 85.0,
-                                                      "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("piston", "monopole", 10.0, freqs, {0.05}, {80.0, 20000.0, 12.0, 12.0, 85.0});
     REQUIRE(spk.size() == 2);
 
     // At 500 Hz (ka=0.457): nearly omni
@@ -291,8 +282,7 @@ TEST_CASE("Speaker - Piston directivity follows 2 J1(x) / x")
     // first side lobe (negative, 180 deg out of phase), near the second null (x = 7.016), second side lobe, and
     // 90 deg off axis.
     arma::vec freqs = {15000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("piston", 0.05, 80.0, 20000.0, 12.0, 12.0, 85.0,
-                                                      "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 5.0);
+    auto spk = quadriga_lib::generate_speaker<double>("piston", "monopole", 5.0, freqs, {0.05}, {80.0, 20000.0, 12.0, 12.0, 85.0});
     REQUIRE(spk.size() == 1);
     REQUIRE(std::abs(spk[0].azimuth_grid(36)) < 1e-12);
     REQUIRE(std::abs(spk[0].elevation_grid(18)) < 1e-12);
@@ -317,8 +307,7 @@ TEST_CASE("Speaker - Horn + Monopole: controlled directivity")
     double f_ctrl = 343.0 / (2.0 * arma::datum::pi * 0.05);
 
     arma::vec freqs = {100.0, 5000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("horn", 0.05, 80.0, 20000.0, 12.0, 12.0, 85.0,
-                                                      "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("horn", "monopole", 10.0, freqs, {0.05}, {80.0, 20000.0, 12.0, 12.0, 85.0});
     REQUIRE(spk.size() == 2);
 
     // --- 100 Hz: well below horn_control_freq → nearly omnidirectional ---
@@ -354,8 +343,7 @@ TEST_CASE("Speaker - Horn coverage angles check")
     // We test at very high frequency where blend → 1
 
     arma::vec freqs = {10000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("horn", 0.05, 80.0, 20000.0, 12.0, 12.0, 85.0,
-                                                      "monopole", 90.0, 60.0, 500.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("horn", "monopole", 10.0, freqs, {0.05, 90.0, 60.0, 500.0}, {80.0, 20000.0, 12.0, 12.0, 85.0});
     REQUIRE(spk.size() == 1);
 
     double on_axis = spk[0].e_theta(9, 18, 0).real();
@@ -373,7 +361,7 @@ TEST_CASE("Speaker - Horn coverage angles check")
 
 TEST_CASE("Speaker - Horn auto-derivation of parameters")
 {
-    // NaN (the default) or a value <= 0 selects the default of each horn parameter:
+    // NaN (the default) selects the default of each horn parameter; a value <= 0 throws:
     // horn_control_freq = c / (2*pi*radius) = 343 / (2*pi*0.1) = 545.9 Hz
     // hor_coverage_deg = 90°, ver_coverage_deg = 60°
 
@@ -381,15 +369,13 @@ TEST_CASE("Speaker - Horn auto-derivation of parameters")
 
     // Call with explicit values that match the auto-derived ones
     double expected_ctrl = 343.0 / (2.0 * arma::datum::pi * 0.1);
-    auto spk_explicit = quadriga_lib::generate_speaker<double>("horn", 0.1, 80.0, 20000.0, 12.0, 12.0, 85.0,
-                                                               "monopole", 90.0, 60.0, expected_ctrl, 0.15, 0.25, freqs, 10.0);
+    auto spk_explicit = quadriga_lib::generate_speaker<double>("horn", "monopole", 10.0, freqs, {0.1, 90.0, 60.0, expected_ctrl}, {80.0, 20000.0, 12.0, 12.0, 85.0});
     REQUIRE(spk_explicit.size() == 2);
 
     const double nan = std::numeric_limits<double>::quiet_NaN();
-    for (double v : {nan, 0.0, -1.0})
+    for (double v : {nan})
     {
-        auto spk_auto = quadriga_lib::generate_speaker<double>("horn", 0.1, 80.0, 20000.0, 12.0, 12.0, 85.0,
-                                                               "monopole", v, v, v, 0.15, 0.25, freqs, 10.0);
+        auto spk_auto = quadriga_lib::generate_speaker<double>("horn", "monopole", 10.0, freqs, {0.1, v, v, v}, {80.0, 20000.0, 12.0, 12.0, 85.0});
         REQUIRE(spk_auto.size() == 2);
         for (arma::uword i = 0; i < 2; ++i)
             CHECK(arma::approx_equal(arma::real(spk_auto[i].e_theta), arma::real(spk_explicit[i].e_theta), "absdiff", 1e-10));
@@ -401,8 +387,7 @@ TEST_CASE("Speaker - Frequency response: -3 dB at cutoff frequencies")
     // At cutoff frequency, Butterworth response gives -3 dB (amplitude = 1/sqrt(2))
     // Use omni + monopole to isolate the frequency response from directivity
     arma::vec freqs = {80.0, 1000.0, 12000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                      "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
     REQUIRE(spk.size() == 3);
 
     // On-axis values (all grid points are equal for omni+monopole)
@@ -425,8 +410,7 @@ TEST_CASE("Speaker - Frequency response: rolloff slope")
     // At one octave below lower_cutoff (40 Hz), 12 dB/oct rolloff:
     // ratio_low = 80/40 = 2, pow(2, 4) = 16, H = 1/sqrt(1+16) = 1/sqrt(17) = 0.2425
     arma::vec freqs = {40.0, 1000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                      "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
     REQUIRE(spk.size() == 2);
 
     double val_at_40 = spk[0].e_theta(9, 18, 0).real();
@@ -442,8 +426,7 @@ TEST_CASE("Speaker - Frequency response: different rolloff slopes")
     // At lower_cutoff: H = 1/sqrt(1 + 1^8) = 1/sqrt(2) = 0.7071 (same -3dB point)
     // At one octave below (40 Hz): ratio=2, pow(2, 8) = 256, H = 1/sqrt(257) = 0.0624
     arma::vec freqs = {40.0, 80.0, 1000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 24.0, 12.0, 85.0,
-                                                      "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 24.0, 12.0, 85.0});
     REQUIRE(spk.size() == 3);
 
     double val_40 = spk[0].e_theta(9, 18, 0).real();
@@ -463,12 +446,10 @@ TEST_CASE("Speaker - Sensitivity scaling")
     arma::vec freqs = {1000.0};
 
     // Default sensitivity: 85 dB → sens_lin = 1.0
-    auto spk_85 = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                         "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk_85 = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
 
     // Higher sensitivity: 95 dB → sens_lin = 10^(10/20) = sqrt(10) ≈ 3.1623
-    auto spk_95 = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 95.0,
-                                                         "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk_95 = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 95.0});
 
     REQUIRE(spk_85.size() == 1);
     REQUIRE(spk_95.size() == 1);
@@ -485,8 +466,7 @@ TEST_CASE("Speaker - Piston + Dipole combined")
 {
     // Combines piston beaming with figure-8 radiation
     arma::vec freqs = {5000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("piston", 0.05, 80.0, 20000.0, 12.0, 12.0, 85.0,
-                                                      "dipole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("piston", "dipole", 10.0, freqs, {0.05}, {80.0, 20000.0, 12.0, 12.0, 85.0});
     REQUIRE(spk.size() == 1);
 
     double on_axis = spk[0].e_theta(9, 18, 0).real();
@@ -507,8 +487,7 @@ TEST_CASE("Speaker - Piston + Dipole combined")
 TEST_CASE("Speaker - Piston + Cardioid combined")
 {
     arma::vec freqs = {5000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("piston", 0.05, 80.0, 20000.0, 12.0, 12.0, 85.0,
-                                                      "cardioid", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("piston", "cardioid", 10.0, freqs, {0.05}, {80.0, 20000.0, 12.0, 12.0, 85.0});
     REQUIRE(spk.size() == 1);
 
     double on_axis = spk[0].e_theta(9, 18, 0).real();
@@ -529,8 +508,7 @@ TEST_CASE("Speaker - Piston + Cardioid combined")
 TEST_CASE("Speaker - Horn + Cardioid combined")
 {
     arma::vec freqs = {5000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("horn", 0.05, 80.0, 20000.0, 12.0, 12.0, 85.0,
-                                                      "cardioid", 90.0, 60.0, 500.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("horn", "cardioid", 10.0, freqs, {0.05, 90.0, 60.0, 500.0}, {80.0, 20000.0, 12.0, 12.0, 85.0});
     REQUIRE(spk.size() == 1);
 
     double on_axis = spk[0].e_theta(9, 18, 0).real();
@@ -549,8 +527,7 @@ TEST_CASE("Speaker - Horn + Cardioid combined")
 TEST_CASE("Speaker - Horn + Hemisphere combined")
 {
     arma::vec freqs = {5000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("horn", 0.05, 80.0, 20000.0, 12.0, 12.0, 85.0,
-                                                      "hemisphere", 90.0, 60.0, 500.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("horn", "hemisphere", 10.0, freqs, {0.05, 90.0, 60.0, 500.0}, {80.0, 20000.0, 12.0, 12.0, 85.0}, {0.15, 0.25});
     REQUIRE(spk.size() == 1);
 
     double on_axis = spk[0].e_theta(9, 18, 0).real();
@@ -580,8 +557,7 @@ TEST_CASE("Speaker - All 12 driver x radiation combinations produce valid output
     {
         for (const auto &rad : radiations)
         {
-            auto spk = quadriga_lib::generate_speaker<double>(drv, 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                              rad, 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+            auto spk = quadriga_lib::generate_speaker<double>(drv, rad, 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0}, rad == "hemisphere" ? arma::vec{0.15, 0.25} : arma::vec{});
 
             REQUIRE(spk.size() == 2);
 
@@ -610,8 +586,7 @@ TEST_CASE("Speaker - Piston rotational symmetry")
 {
     // Piston pattern should be rotationally symmetric around the forward axis
     arma::vec freqs = {3000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("piston", 0.05, 80.0, 20000.0, 12.0, 12.0, 85.0,
-                                                      "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("piston", "monopole", 10.0, freqs, {0.05}, {80.0, 20000.0, 12.0, 12.0, 85.0});
     REQUIRE(spk.size() == 1);
 
     // Points at the same off-axis angle should have the same value
@@ -639,8 +614,7 @@ TEST_CASE("Speaker - Piston rotational symmetry")
 TEST_CASE("Speaker - Third-octave auto-generation covers passband")
 {
     // Auto-generated frequencies should cover the range [lower_cutoff, upper_cutoff] and a bit beyond
-    auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, 200.0, 8000.0, 12.0, 12.0, 85.0,
-                                                      "monopole");
+    auto spk = quadriga_lib::generate_speaker<double>("omni", "monopole", NAN, {}, {}, {200.0, 8000.0, 12.0, 12.0, 85.0});
 
     CHECK(spk.size() >= 10);
     CHECK(spk.size() <= 40);
@@ -662,8 +636,7 @@ TEST_CASE("Speaker - is_valid_multi: generated speaker passes")
 {
     // A freshly generated speaker model should always pass validation
     arma::vec freqs = {100.0, 500.0, 1000.0, 5000.0, 10000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("piston", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                      "hemisphere", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("piston", "hemisphere", 10.0, freqs, {0.05}, {80.0, 12000.0, 12.0, 12.0, 85.0}, {0.15, 0.25});
 
     std::string err = quadriga_lib::is_valid(spk);
     CHECK(err.empty());
@@ -679,8 +652,7 @@ TEST_CASE("Speaker - is_valid_multi: all driver/radiation combos pass")
     {
         for (const auto &rad : radiations)
         {
-            auto spk = quadriga_lib::generate_speaker<double>(drv, 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                              rad, 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+            auto spk = quadriga_lib::generate_speaker<double>(drv, rad, 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0}, rad == "hemisphere" ? arma::vec{0.15, 0.25} : arma::vec{});
             std::string err = quadriga_lib::is_valid(spk);
             INFO("driver=" << drv << " radiation=" << rad << " error=" << err);
             CHECK(err.empty());
@@ -691,8 +663,7 @@ TEST_CASE("Speaker - is_valid_multi: all driver/radiation combos pass")
 TEST_CASE("Speaker - is_valid_multi: float template passes")
 {
     arma::fvec freqs = {500.0f, 2000.0f};
-    auto spk = quadriga_lib::generate_speaker<float>("piston", 0.05f, 80.0f, 12000.0f, 12.0f, 12.0f, 85.0f,
-                                                     "hemisphere", 0.0f, 0.0f, 0.0f, 0.15f, 0.25f, freqs, 10.0f);
+    auto spk = quadriga_lib::generate_speaker<float>("piston", "hemisphere", 10.0f, freqs, {0.05f}, {80.0f, 12000.0f, 12.0f, 12.0f, 85.0f}, {0.15f, 0.25f});
 
     std::string err = quadriga_lib::is_valid(spk);
     CHECK(err.empty());
@@ -701,8 +672,7 @@ TEST_CASE("Speaker - is_valid_multi: float template passes")
 TEST_CASE("Speaker - is_valid_multi: single entry passes")
 {
     arma::vec freqs = {1000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                      "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
 
     std::string err = quadriga_lib::is_valid(spk);
     CHECK(err.empty());
@@ -720,10 +690,8 @@ TEST_CASE("Speaker - is_valid_multi: mismatched azimuth grid size fails")
 {
     // Generate two speakers with different angular resolutions
     arma::vec freqs = {1000.0};
-    auto spk5 = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                       "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 5.0);
-    auto spk10 = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                        "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk5 = quadriga_lib::generate_speaker<double>("omni", "monopole", 5.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
+    auto spk10 = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
 
     // Combine them into one vector: entry 0 at 5°, entry 1 at 10°
     std::vector<quadriga_lib::arrayant<double>> mixed;
@@ -739,8 +707,7 @@ TEST_CASE("Speaker - is_valid_multi: mismatched azimuth grid size fails")
 TEST_CASE("Speaker - is_valid_multi: mismatched elevation grid size fails")
 {
     arma::vec freqs = {1000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                      "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
 
     // Create a copy with a different elevation grid
     std::vector<quadriga_lib::arrayant<double>> vec;
@@ -764,8 +731,7 @@ TEST_CASE("Speaker - is_valid_multi: mismatched elevation grid size fails")
 TEST_CASE("Speaker - is_valid_multi: shifted azimuth grid values fails")
 {
     arma::vec freqs = {500.0, 2000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                      "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
 
     // Shift the azimuth grid of entry 1 by a tiny amount
     spk[1].azimuth_grid[0] += 0.001;
@@ -781,8 +747,7 @@ TEST_CASE("Speaker - is_valid_multi: shifted azimuth grid values fails")
 TEST_CASE("Speaker - is_valid_multi: shifted elevation grid values fails")
 {
     arma::vec freqs = {500.0, 2000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                      "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
 
     // Shift the elevation grid of entry 1
     spk[1].elevation_grid[5] += 0.001;
@@ -796,8 +761,7 @@ TEST_CASE("Speaker - is_valid_multi: shifted elevation grid values fails")
 TEST_CASE("Speaker - is_valid_multi: mismatched element count fails")
 {
     arma::vec freqs = {1000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                      "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
 
     // Create a second entry with 2 elements by duplicating the pattern slice
     quadriga_lib::arrayant<double> two_elem = spk[0];
@@ -821,8 +785,7 @@ TEST_CASE("Speaker - is_valid_multi: mismatched element count fails")
 TEST_CASE("Speaker - is_valid_multi: modified element position fails")
 {
     arma::vec freqs = {500.0, 2000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                      "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
 
     // Move the element position in entry 1
     spk[1].element_pos(0, 0) = 1.5;
@@ -836,8 +799,7 @@ TEST_CASE("Speaker - is_valid_multi: modified element position fails")
 TEST_CASE("Speaker - is_valid_multi: mismatched coupling shape fails")
 {
     arma::vec freqs = {500.0, 2000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                      "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
 
     // Change coupling to have 2 columns (2 ports) in entry 1
     spk[1].port_weights.ones(1, 2);
@@ -851,8 +813,7 @@ TEST_CASE("Speaker - is_valid_multi: mismatched coupling shape fails")
 TEST_CASE("Speaker - is_valid_multi: invalid individual entry caught")
 {
     arma::vec freqs = {500.0, 2000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                      "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
 
     // Corrupt entry 1: clear the pattern data
     spk[1].e_theta.reset();
@@ -865,8 +826,7 @@ TEST_CASE("Speaker - is_valid_multi: invalid individual entry caught")
 TEST_CASE("Speaker - is_valid_multi: invalid first entry caught")
 {
     arma::vec freqs = {500.0, 2000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                      "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
 
     // Corrupt entry 0
     spk[0].e_theta.reset();
@@ -880,8 +840,7 @@ TEST_CASE("Speaker - is_valid_multi: error at middle entry")
 {
     // Three entries, corrupt the middle one's grid
     arma::vec freqs = {200.0, 1000.0, 5000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("piston", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                      "hemisphere", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("piston", "hemisphere", 10.0, freqs, {0.05}, {80.0, 12000.0, 12.0, 12.0, 85.0}, {0.15, 0.25});
     REQUIRE(spk.size() == 3);
 
     // Shift elevation grid of the middle entry
@@ -897,8 +856,7 @@ TEST_CASE("Speaker - is_valid_multi: different pattern values are allowed")
 {
     // Pattern data SHOULD differ between frequencies; only structural properties must match
     arma::vec freqs = {500.0, 5000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("piston", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                      "hemisphere", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("piston", "hemisphere", 10.0, freqs, {0.05}, {80.0, 12000.0, 12.0, 12.0, 85.0}, {0.15, 0.25});
 
     // Patterns should actually differ (piston beams more at higher freq)
     CHECK(!arma::approx_equal(arma::real(spk[0].e_theta), arma::real(spk[1].e_theta), "absdiff", 1e-3));
@@ -911,8 +869,7 @@ TEST_CASE("Speaker - is_valid_multi: different pattern values are allowed")
 TEST_CASE("Speaker - is_valid_multi: different center frequencies are allowed")
 {
     arma::vec freqs = {100.0, 10000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                      "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
 
     CHECK(std::abs(spk[0].center_freq - spk[1].center_freq) > 1000.0);
 
@@ -925,8 +882,7 @@ TEST_CASE("Speaker - is_valid_multi: different center frequencies are allowed")
 TEST_CASE("Speaker - set_element_pos_multi: update all elements")
 {
     arma::vec freqs = {500.0, 2000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                      "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
     REQUIRE(spk.size() == 2);
 
     arma::mat pos = arma::mat({1.5, -0.3, 0.7}).t();
@@ -946,10 +902,8 @@ TEST_CASE("Speaker - set_element_pos_multi: update selected elements")
 {
     // Build a 2-element model by concatenating two single-element speakers
     arma::vec freqs = {1000.0};
-    auto drv1 = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                       "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
-    auto drv2 = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                       "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto drv1 = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
+    auto drv2 = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
     auto spk = quadriga_lib::join_arrays(drv1, drv2);
 
     REQUIRE(spk[0].n_elements() == 2);
@@ -977,8 +931,7 @@ TEST_CASE("Speaker - set_element_pos_multi: empty vector throws")
 TEST_CASE("Speaker - set_element_pos_multi: wrong row count throws")
 {
     arma::vec freqs = {1000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                      "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
     arma::mat bad_pos(2, 1, arma::fill::zeros); // 2 rows instead of 3
     REQUIRE_THROWS_AS(quadriga_lib::set_element_pos(spk, bad_pos), std::invalid_argument);
 }
@@ -986,8 +939,7 @@ TEST_CASE("Speaker - set_element_pos_multi: wrong row count throws")
 TEST_CASE("Speaker - set_element_pos_multi: wrong column count throws")
 {
     arma::vec freqs = {1000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                      "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
     arma::mat bad_pos(3, 5, arma::fill::zeros); // 5 columns but only 1 element
     REQUIRE_THROWS_AS(quadriga_lib::set_element_pos(spk, bad_pos), std::invalid_argument);
 }
@@ -995,8 +947,7 @@ TEST_CASE("Speaker - set_element_pos_multi: wrong column count throws")
 TEST_CASE("Speaker - set_element_pos_multi: out-of-range index throws")
 {
     arma::vec freqs = {1000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                      "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
     arma::mat pos = arma::mat({0.0, 0.0, 0.0}).t();
     arma::uvec idx = {5}; // Only 1 element, index 5 is out of range
     REQUIRE_THROWS_AS(quadriga_lib::set_element_pos(spk, pos, idx), std::invalid_argument);
@@ -1015,8 +966,7 @@ TEST_CASE("Speaker - set_element_pos_multi: an entry with another element count 
 TEST_CASE("Speaker - set_element_pos_multi: float template")
 {
     arma::fvec freqs = {1000.0f};
-    auto spk = quadriga_lib::generate_speaker<float>("omni", 0.05f, 80.0f, 12000.0f, 12.0f, 12.0f, 85.0f,
-                                                     "monopole", 0.0f, 0.0f, 0.0f, 0.15f, 0.25f, freqs, 10.0f);
+    auto spk = quadriga_lib::generate_speaker<float>("omni", "monopole", 10.0f, freqs, {}, {80.0f, 12000.0f, 12.0f, 12.0f, 85.0f});
     arma::fmat pos = arma::fmat({0.5f, -0.5f, 1.0f}).t();
     REQUIRE_NOTHROW(quadriga_lib::set_element_pos(spk, pos));
     CHECK(std::abs(spk[0].element_pos(0, 0) - 0.5f) < 1e-6f);
@@ -1027,10 +977,8 @@ TEST_CASE("Speaker - set_element_pos_multi: float template")
 TEST_CASE("Speaker - join_arrays vector: basic two-driver concatenation")
 {
     arma::vec freqs = {500.0, 2000.0};
-    auto drv1 = quadriga_lib::generate_speaker<double>("piston", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                       "hemisphere", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
-    auto drv2 = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                       "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto drv1 = quadriga_lib::generate_speaker<double>("piston", "hemisphere", 10.0, freqs, {0.05}, {80.0, 12000.0, 12.0, 12.0, 85.0}, {0.15, 0.25});
+    auto drv2 = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
 
     auto combined = quadriga_lib::join_arrays(drv1, drv2);
 
@@ -1048,10 +996,8 @@ TEST_CASE("Speaker - join_arrays vector: basic two-driver concatenation")
 TEST_CASE("Speaker - join_arrays vector: pattern data preserved")
 {
     arma::vec freqs = {1000.0};
-    auto drv1 = quadriga_lib::generate_speaker<double>("piston", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                       "hemisphere", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
-    auto drv2 = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                       "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto drv1 = quadriga_lib::generate_speaker<double>("piston", "hemisphere", 10.0, freqs, {0.05}, {80.0, 12000.0, 12.0, 12.0, 85.0}, {0.15, 0.25});
+    auto drv2 = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
 
     auto combined = quadriga_lib::join_arrays(drv1, drv2);
 
@@ -1067,10 +1013,8 @@ TEST_CASE("Speaker - join_arrays vector: pattern data preserved")
 TEST_CASE("Speaker - join_arrays vector: element positions preserved")
 {
     arma::vec freqs = {1000.0};
-    auto drv1 = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                       "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
-    auto drv2 = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                       "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto drv1 = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
+    auto drv2 = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
 
     // Set positions before concatenation
     arma::mat pos1 = arma::mat({0.0, 0.0, -0.10}).t();
@@ -1088,10 +1032,8 @@ TEST_CASE("Speaker - join_arrays vector: element positions preserved")
 TEST_CASE("Speaker - join_arrays vector: block-diagonal coupling matrix")
 {
     arma::vec freqs = {1000.0};
-    auto drv1 = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                       "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
-    auto drv2 = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                       "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto drv1 = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
+    auto drv2 = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
 
     auto combined = quadriga_lib::join_arrays(drv1, drv2);
 
@@ -1107,10 +1049,8 @@ TEST_CASE("Speaker - join_arrays vector: block-diagonal coupling matrix")
 TEST_CASE("Speaker - join_arrays vector: output passes is_valid (vector)")
 {
     arma::vec freqs = {100.0, 500.0, 1000.0, 5000.0};
-    auto drv1 = quadriga_lib::generate_speaker<double>("piston", 0.08, 50.0, 3000.0, 12.0, 24.0, 87.0,
-                                                       "hemisphere", 0.0, 0.0, 0.0, 0.20, 0.30, freqs, 10.0);
-    auto drv2 = quadriga_lib::generate_speaker<double>("piston", 0.013, 1500.0, 20000.0, 24.0, 12.0, 90.0,
-                                                       "hemisphere", 0.0, 0.0, 0.0, 0.20, 0.30, freqs, 10.0);
+    auto drv1 = quadriga_lib::generate_speaker<double>("piston", "hemisphere", 10.0, freqs, {0.08}, {50.0, 3000.0, 12.0, 24.0, 87.0}, {0.20, 0.30});
+    auto drv2 = quadriga_lib::generate_speaker<double>("piston", "hemisphere", 10.0, freqs, {0.013}, {1500.0, 20000.0, 24.0, 12.0, 90.0}, {0.20, 0.30});
 
     auto combined = quadriga_lib::join_arrays(drv1, drv2);
 
@@ -1121,12 +1061,9 @@ TEST_CASE("Speaker - join_arrays vector: output passes is_valid (vector)")
 TEST_CASE("Speaker - join_arrays vector: three-driver chained concatenation")
 {
     arma::vec freqs = {500.0, 2000.0};
-    auto drv1 = quadriga_lib::generate_speaker<double>("omni", 0.10, 30.0, 200.0, 12.0, 24.0, 92.0,
-                                                       "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
-    auto drv2 = quadriga_lib::generate_speaker<double>("piston", 0.05, 80.0, 3000.0, 12.0, 24.0, 87.0,
-                                                       "hemisphere", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
-    auto drv3 = quadriga_lib::generate_speaker<double>("horn", 0.025, 1500.0, 20000.0, 24.0, 12.0, 95.0,
-                                                       "hemisphere", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto drv1 = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {30.0, 200.0, 12.0, 24.0, 92.0});
+    auto drv2 = quadriga_lib::generate_speaker<double>("piston", "hemisphere", 10.0, freqs, {0.05}, {80.0, 3000.0, 12.0, 24.0, 87.0}, {0.15, 0.25});
+    auto drv3 = quadriga_lib::generate_speaker<double>("horn", "hemisphere", 10.0, freqs, {0.025}, {1500.0, 20000.0, 24.0, 12.0, 95.0}, {0.15, 0.25});
 
     auto two_way = quadriga_lib::join_arrays(drv1, drv2);
     auto three_way = quadriga_lib::join_arrays(two_way, drv3);
@@ -1153,10 +1090,8 @@ TEST_CASE("Speaker - join_arrays vector: mismatched frequency count throws")
 {
     arma::vec freqs2 = {500.0, 2000.0};
     arma::vec freqs3 = {500.0, 2000.0, 8000.0};
-    auto drv1 = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                       "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs2, 10.0);
-    auto drv2 = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                       "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs3, 10.0);
+    auto drv1 = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs2, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
+    auto drv2 = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs3, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
 
     REQUIRE_THROWS_AS(quadriga_lib::join_arrays(drv1, drv2), std::invalid_argument);
 }
@@ -1164,10 +1099,8 @@ TEST_CASE("Speaker - join_arrays vector: mismatched frequency count throws")
 TEST_CASE("Speaker - join_arrays vector: mismatched angular resolution throws")
 {
     arma::vec freqs = {1000.0};
-    auto drv1 = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                       "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 5.0);
-    auto drv2 = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                       "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto drv1 = quadriga_lib::generate_speaker<double>("omni", "monopole", 5.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
+    auto drv2 = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
 
     REQUIRE_THROWS_AS(quadriga_lib::join_arrays(drv1, drv2), std::invalid_argument);
 }
@@ -1176,10 +1109,8 @@ TEST_CASE("Speaker - join_arrays vector: mismatched center frequency throws")
 {
     arma::vec freqs1 = {1000.0};
     arma::vec freqs2 = {1001.0};
-    auto drv1 = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                       "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs1, 10.0);
-    auto drv2 = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                       "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs2, 10.0);
+    auto drv1 = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs1, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
+    auto drv2 = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs2, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
 
     REQUIRE_THROWS_AS(quadriga_lib::join_arrays(drv1, drv2), std::invalid_argument);
 }
@@ -1187,10 +1118,8 @@ TEST_CASE("Speaker - join_arrays vector: mismatched center frequency throws")
 TEST_CASE("Speaker - join_arrays vector: float template")
 {
     arma::fvec freqs = {1000.0f};
-    auto drv1 = quadriga_lib::generate_speaker<float>("omni", 0.05f, 80.0f, 12000.0f, 12.0f, 12.0f, 85.0f,
-                                                      "monopole", 0.0f, 0.0f, 0.0f, 0.15f, 0.25f, freqs, 10.0f);
-    auto drv2 = quadriga_lib::generate_speaker<float>("omni", 0.05f, 80.0f, 12000.0f, 12.0f, 12.0f, 85.0f,
-                                                      "monopole", 0.0f, 0.0f, 0.0f, 0.15f, 0.25f, freqs, 10.0f);
+    auto drv1 = quadriga_lib::generate_speaker<float>("omni", "monopole", 10.0f, freqs, {}, {80.0f, 12000.0f, 12.0f, 12.0f, 85.0f});
+    auto drv2 = quadriga_lib::generate_speaker<float>("omni", "monopole", 10.0f, freqs, {}, {80.0f, 12000.0f, 12.0f, 12.0f, 85.0f});
 
     auto combined = quadriga_lib::join_arrays(drv1, drv2);
     REQUIRE(combined.size() == 1);
@@ -1204,14 +1133,10 @@ TEST_CASE("Speaker - join_arrays vector: documentation example 2-way speaker")
     arma::vec freqs = {100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 10000.0};
 
     // Generate woofer: 6.5" piston, sealed box, 50-3000 Hz passband
-    auto woofer = quadriga_lib::generate_speaker<double>(
-        "piston", 0.083, 50.0, 3000.0, 12.0, 24.0, 87.0, "hemisphere",
-        0.0, 0.0, 0.0, 0.20, 0.30, freqs, 10.0);
+    auto woofer = quadriga_lib::generate_speaker<double>("piston", "hemisphere", 10.0, freqs, {0.083}, {50.0, 3000.0, 12.0, 24.0, 87.0}, {0.20, 0.30});
 
     // Generate tweeter: 1" dome, sealed box, 1500-20000 Hz passband
-    auto tweeter = quadriga_lib::generate_speaker<double>(
-        "piston", 0.013, 1500.0, 20000.0, 24.0, 12.0, 90.0, "hemisphere",
-        0.0, 0.0, 0.0, 0.20, 0.30, freqs, 10.0);
+    auto tweeter = quadriga_lib::generate_speaker<double>("piston", "hemisphere", 10.0, freqs, {0.013}, {1500.0, 20000.0, 24.0, 12.0, 90.0}, {0.20, 0.30});
 
     // Position the drivers: woofer centered, tweeter 12 cm above
     arma::mat woofer_pos = arma::mat({0.0, 0.0, 0.0}).t();
@@ -1253,8 +1178,7 @@ TEST_CASE("Speaker - join_arrays vector: documentation example 2-way speaker")
 TEST_CASE("Speaker - copy_element_multi: single destination")
 {
     arma::vec freqs = {500.0, 2000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("piston", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                      "hemisphere", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("piston", "hemisphere", 10.0, freqs, {0.05}, {80.0, 12000.0, 12.0, 12.0, 85.0}, {0.15, 0.25});
     REQUIRE(spk[0].n_elements() == 1);
 
     // Copy element 0 to element 1 (enlarges)
@@ -1279,8 +1203,7 @@ TEST_CASE("Speaker - copy_element_multi: single destination")
 TEST_CASE("Speaker - copy_element_multi: multiple destinations")
 {
     arma::vec freqs = {1000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                      "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
     REQUIRE(spk[0].n_elements() == 1);
 
     arma::uvec dest = {1, 2, 3};
@@ -1297,8 +1220,7 @@ TEST_CASE("Speaker - copy_element_multi: multiple destinations")
 TEST_CASE("Speaker - copy_element_multi: coupling matrix structure after enlargement")
 {
     arma::vec freqs = {1000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                      "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
 
     // Original: 1 element, 1 port, coupling = [1]
     REQUIRE(spk[0].port_weights.n_rows == 1);
@@ -1324,8 +1246,7 @@ TEST_CASE("Speaker - copy_element_multi: coupling matrix structure after enlarge
 TEST_CASE("Speaker - copy_element_multi: consistent across frequencies")
 {
     arma::vec freqs = {200.0, 1000.0, 5000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("piston", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                      "hemisphere", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("piston", "hemisphere", 10.0, freqs, {0.05}, {80.0, 12000.0, 12.0, 12.0, 85.0}, {0.15, 0.25});
 
     quadriga_lib::copy_element(spk, 0, {1});
 
@@ -1345,10 +1266,8 @@ TEST_CASE("Speaker - copy_element_multi: consistent across frequencies")
 TEST_CASE("Speaker - copy_element_multi: overwrite existing element")
 {
     arma::vec freqs = {1000.0};
-    auto drv1 = quadriga_lib::generate_speaker<double>("piston", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                       "hemisphere", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
-    auto drv2 = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                       "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto drv1 = quadriga_lib::generate_speaker<double>("piston", "hemisphere", 10.0, freqs, {0.05}, {80.0, 12000.0, 12.0, 12.0, 85.0}, {0.15, 0.25});
+    auto drv2 = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
     auto spk = quadriga_lib::join_arrays(drv1, drv2);
 
     REQUIRE(spk[0].n_elements() == 2);
@@ -1366,8 +1285,7 @@ TEST_CASE("Speaker - copy_element_multi: overwrite existing element")
 TEST_CASE("Speaker - copy_element_multi: valid after operation")
 {
     arma::vec freqs = {500.0, 2000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("horn", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                      "hemisphere", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("horn", "hemisphere", 10.0, freqs, {0.05}, {80.0, 12000.0, 12.0, 12.0, 85.0}, {0.15, 0.25});
 
     arma::uvec dest = {1, 2, 3};
     quadriga_lib::copy_element(spk, 0, dest);
@@ -1392,8 +1310,7 @@ TEST_CASE("Speaker - copy_element_multi: empty vector throws")
 TEST_CASE("Speaker - copy_element_multi: empty destination throws")
 {
     arma::vec freqs = {1000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                      "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
     arma::uvec empty_dest;
     REQUIRE_THROWS_AS(quadriga_lib::copy_element(spk, 0, empty_dest), std::invalid_argument);
 }
@@ -1401,8 +1318,7 @@ TEST_CASE("Speaker - copy_element_multi: empty destination throws")
 TEST_CASE("Speaker - copy_element_multi: source out of range throws")
 {
     arma::vec freqs = {1000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                      "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
     // Only 1 element, source index 5 is out of range
     REQUIRE_THROWS_AS(quadriga_lib::copy_element(spk, 5, {1}), std::invalid_argument);
 }
@@ -1410,8 +1326,7 @@ TEST_CASE("Speaker - copy_element_multi: source out of range throws")
 TEST_CASE("Speaker - copy_element_multi: float template")
 {
     arma::fvec freqs = {1000.0f};
-    auto spk = quadriga_lib::generate_speaker<float>("omni", 0.05f, 80.0f, 12000.0f, 12.0f, 12.0f, 85.0f,
-                                                     "monopole", 0.0f, 0.0f, 0.0f, 0.15f, 0.25f, freqs, 10.0f);
+    auto spk = quadriga_lib::generate_speaker<float>("omni", "monopole", 10.0f, freqs, {}, {80.0f, 12000.0f, 12.0f, 12.0f, 85.0f});
 
     quadriga_lib::copy_element(spk, 0, {1});
 
@@ -1423,8 +1338,7 @@ TEST_CASE("Speaker - copy_element_multi: set positions after copy")
 {
     // Common workflow: copy elements then reposition them
     arma::vec freqs = {500.0, 2000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                      "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
 
     arma::uvec dest = {1, 2};
     quadriga_lib::copy_element(spk, 0, dest);
@@ -1452,9 +1366,7 @@ TEST_CASE("Speaker - copy_element_multi: documentation example line array")
 {
     // Reproduce the documentation example
     arma::vec freqs = {500.0, 1000.0, 2000.0, 5000.0};
-    auto driver = quadriga_lib::generate_speaker<double>(
-        "piston", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0, "hemisphere",
-        0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto driver = quadriga_lib::generate_speaker<double>("piston", "hemisphere", 10.0, freqs, {0.05}, {80.0, 12000.0, 12.0, 12.0, 85.0}, {0.15, 0.25});
 
     // Replicate element 0 to create elements 1, 2, 3
     arma::uvec dest = {1, 2, 3};
@@ -1509,8 +1421,7 @@ TEST_CASE("Speaker - rotate_pattern_multi: z-rotation shifts on-axis direction")
 {
     // A piston facing +x rotated 90° around z should now face +y
     arma::vec freqs = {1000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("piston", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                       "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("piston", "monopole", 10.0, freqs, {0.05}, {80.0, 12000.0, 12.0, 12.0, 85.0});
 
     double on_axis_before = spk[0].e_theta(9, 18, 0).real(); // az=0, el=0 → +x
     double side_before = spk[0].e_theta(9, 27, 0).real();     // az=90, el=0 → +y
@@ -1530,8 +1441,7 @@ TEST_CASE("Speaker - rotate_pattern_multi: z-rotation shifts on-axis direction")
 TEST_CASE("Speaker - rotate_pattern_multi: 360° rotation is identity")
 {
     arma::vec freqs = {500.0, 2000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("horn", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                       "hemisphere", 90.0, 60.0, 500.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("horn", "hemisphere", 10.0, freqs, {0.05, 90.0, 60.0, 500.0}, {80.0, 12000.0, 12.0, 12.0, 85.0}, {0.15, 0.25});
 
     std::vector<arma::cube> orig_theta_re, orig_theta_im;
     for (size_t i = 0; i < spk.size(); ++i)
@@ -1552,8 +1462,7 @@ TEST_CASE("Speaker - rotate_pattern_multi: 360° rotation is identity")
 TEST_CASE("Speaker - rotate_pattern_multi: consistent across frequencies")
 {
     arma::vec freqs = {200.0, 1000.0, 5000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("piston", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                       "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("piston", "monopole", 10.0, freqs, {0.05}, {80.0, 12000.0, 12.0, 12.0, 85.0});
 
     qd_rotate_multi(spk, 0.0, 0.0, arma::datum::pi / 4.0, 1);
 
@@ -1571,8 +1480,7 @@ TEST_CASE("Speaker - rotate_pattern_multi: consistent across frequencies")
 TEST_CASE("Speaker - rotate_pattern_multi: grid preserved (no adjustment)")
 {
     arma::vec freqs = {1000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("piston", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                       "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("piston", "monopole", 10.0, freqs, {0.05}, {80.0, 12000.0, 12.0, 12.0, 85.0});
 
     arma::vec az_orig = spk[0].azimuth_grid;
     arma::vec el_orig = spk[0].elevation_grid;
@@ -1591,10 +1499,8 @@ TEST_CASE("Speaker - rotate_pattern_multi: grid preserved (no adjustment)")
 TEST_CASE("Speaker - rotate_pattern_multi: usage 0 pattern+polarization")
 {
     arma::vec freqs = {1000.0};
-    auto spk0 = quadriga_lib::generate_speaker<double>("piston", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                        "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
-    auto spk1 = quadriga_lib::generate_speaker<double>("piston", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                        "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk0 = quadriga_lib::generate_speaker<double>("piston", "monopole", 10.0, freqs, {0.05}, {80.0, 12000.0, 12.0, 12.0, 85.0});
+    auto spk1 = quadriga_lib::generate_speaker<double>("piston", "monopole", 10.0, freqs, {0.05}, {80.0, 12000.0, 12.0, 12.0, 85.0});
 
     // Usage 0 rotates both pattern and polarization
     qd_rotate_multi(spk0, 0.0, 0.0, arma::datum::pi / 4.0, 0);
@@ -1610,8 +1516,7 @@ TEST_CASE("Speaker - rotate_pattern_multi: usage 0 pattern+polarization")
 TEST_CASE("Speaker - rotate_pattern_multi: usage 2 polarization only")
 {
     arma::vec freqs = {1000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("piston", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                       "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("piston", "monopole", 10.0, freqs, {0.05}, {80.0, 12000.0, 12.0, 12.0, 85.0});
 
     arma::cube theta_orig = arma::real(spk[0].e_theta);
 
@@ -1631,10 +1536,8 @@ TEST_CASE("Speaker - rotate_pattern_multi: usage 2 polarization only")
 TEST_CASE("Speaker - rotate_pattern_multi: selected elements only")
 {
     arma::vec freqs = {1000.0};
-    auto drv1 = quadriga_lib::generate_speaker<double>("piston", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                        "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
-    auto drv2 = quadriga_lib::generate_speaker<double>("piston", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                        "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto drv1 = quadriga_lib::generate_speaker<double>("piston", "monopole", 10.0, freqs, {0.05}, {80.0, 12000.0, 12.0, 12.0, 85.0});
+    auto drv2 = quadriga_lib::generate_speaker<double>("piston", "monopole", 10.0, freqs, {0.05}, {80.0, 12000.0, 12.0, 12.0, 85.0});
     auto spk = quadriga_lib::join_arrays(drv1, drv2);
 
     arma::mat elem0_before = arma::real(spk[0].e_theta.slice(0));
@@ -1654,8 +1557,7 @@ TEST_CASE("Speaker - rotate_pattern_multi: selected elements only")
 TEST_CASE("Speaker - rotate_pattern_multi: multiple selected elements")
 {
     arma::vec freqs = {1000.0};
-    auto drv = quadriga_lib::generate_speaker<double>("piston", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                       "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto drv = quadriga_lib::generate_speaker<double>("piston", "monopole", 10.0, freqs, {0.05}, {80.0, 12000.0, 12.0, 12.0, 85.0});
     quadriga_lib::copy_element(drv, 0, arma::uvec({1, 2}));
     REQUIRE(drv[0].n_elements() == 3);
 
@@ -1675,8 +1577,7 @@ TEST_CASE("Speaker - rotate_pattern_multi: multiple selected elements")
 TEST_CASE("Speaker - rotate_pattern_multi: omni pattern stays omni after rotation")
 {
     arma::vec freqs = {1000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                       "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
 
     double val_before = spk[0].e_theta(9, 18, 0).real();
 
@@ -1693,8 +1594,7 @@ TEST_CASE("Speaker - rotate_pattern_multi: y-rotation tilts beam")
 {
     // Piston facing +x, tilt 90° around y → should now face -z (el=-90°)
     arma::vec freqs = {5000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("piston", 0.05, 80.0, 20000.0, 12.0, 12.0, 85.0,
-                                                       "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("piston", "monopole", 10.0, freqs, {0.05}, {80.0, 20000.0, 12.0, 12.0, 85.0});
 
     double on_axis_before = spk[0].e_theta(9, 18, 0).real(); // az=0, el=0
 
@@ -1714,20 +1614,19 @@ TEST_CASE("Speaker - rotate_pattern_multi: empty vector throws")
     REQUIRE_THROWS_AS(qd_rotate_multi(empty_vec, 0.0, 0.0, arma::datum::pi / 4.0, 1), std::invalid_argument);
 }
 
-TEST_CASE("Speaker - rotate_pattern_multi: invalid usage throws")
+TEST_CASE("Speaker - rotate_pattern_multi: redundant nogrid flag is accepted")
 {
     arma::vec freqs = {1000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                       "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
-    REQUIRE_THROWS_AS(qd_rotate_multi(spk, 0.0, 0.0, arma::datum::pi / 4.0, 3), std::invalid_argument);
-    REQUIRE_THROWS_AS(qd_rotate_multi(spk, 0.0, 0.0, arma::datum::pi / 4.0, 4), std::invalid_argument);
+    auto spk = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
+    REQUIRE_NOTHROW(qd_rotate_multi(spk, 0.0, 0.0, arma::datum::pi / 4.0, 3));
+    REQUIRE_NOTHROW(qd_rotate_multi(spk, 0.0, 0.0, arma::datum::pi / 4.0, 4));
+    REQUIRE_THROWS_AS(quadriga_lib::rotate_pattern(spk, arma::vec{0.0, 0.0, 0.0}, {"banana"}), std::invalid_argument);
 }
 
 TEST_CASE("Speaker - rotate_pattern_multi: out-of-range element throws")
 {
     arma::vec freqs = {1000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                       "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
     arma::uvec idx = {5};
     REQUIRE_THROWS_AS(qd_rotate_multi(spk, 0.0, 0.0, arma::datum::pi / 4.0, 1, idx), std::invalid_argument);
 }
@@ -1735,8 +1634,7 @@ TEST_CASE("Speaker - rotate_pattern_multi: out-of-range element throws")
 TEST_CASE("Speaker - rotate_pattern_multi: float template")
 {
     arma::fvec freqs = {1000.0f};
-    auto spk = quadriga_lib::generate_speaker<float>("piston", 0.05f, 80.0f, 12000.0f, 12.0f, 12.0f, 85.0f,
-                                                      "monopole", 0.0f, 0.0f, 0.0f, 0.15f, 0.25f, freqs, 10.0f);
+    auto spk = quadriga_lib::generate_speaker<float>("piston", "monopole", 10.0f, freqs, {0.05f}, {80.0f, 12000.0f, 12.0f, 12.0f, 85.0f});
 
     float on_axis_before = spk[0].e_theta(9, 18, 0).real();
     qd_rotate_multi(spk, 0.0, 0.0, arma::datum::pi / 2.0, 1);
@@ -1748,8 +1646,7 @@ TEST_CASE("Speaker - rotate_pattern_multi: float template")
 TEST_CASE("Speaker - rotate_pattern_multi: valid after rotation")
 {
     arma::vec freqs = {200.0, 1000.0, 5000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("horn", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                       "hemisphere", 90.0, 60.0, 500.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("horn", "hemisphere", 10.0, freqs, {0.05, 90.0, 60.0, 500.0}, {80.0, 12000.0, 12.0, 12.0, 85.0}, {0.15, 0.25});
 
     qd_rotate_multi(spk, arma::datum::pi / 12.0, arma::datum::pi / 6.0, arma::datum::pi / 4.0, 1);
 
@@ -1767,8 +1664,7 @@ TEST_CASE("Speaker - rotate_pattern_multi: valid after rotation")
 TEST_CASE("Speaker - rotate_pattern_multi: two opposite rotations cancel")
 {
     arma::vec freqs = {500.0, 2000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("piston", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                       "hemisphere", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("piston", "hemisphere", 10.0, freqs, {0.05}, {80.0, 12000.0, 12.0, 12.0, 85.0}, {0.15, 0.25});
 
     std::vector<arma::cube> orig;
     for (size_t i = 0; i < spk.size(); ++i)
@@ -1787,12 +1683,8 @@ TEST_CASE("Speaker - rotate_pattern_multi: documentation example 2-way speaker")
 {
     // Reproduce the documentation example
     arma::vec freqs = {100.0, 500.0, 1000.0, 5000.0, 10000.0};
-    auto woofer = quadriga_lib::generate_speaker<double>(
-        "piston", 0.083, 50.0, 3000.0, 12.0, 24.0, 87.0, "hemisphere",
-        0.0, 0.0, 0.0, 0.20, 0.30, freqs, 10.0);
-    auto tweeter = quadriga_lib::generate_speaker<double>(
-        "piston", 0.013, 1500.0, 20000.0, 24.0, 12.0, 90.0, "hemisphere",
-        0.0, 0.0, 0.0, 0.20, 0.30, freqs, 10.0);
+    auto woofer = quadriga_lib::generate_speaker<double>("piston", "hemisphere", 10.0, freqs, {0.083}, {50.0, 3000.0, 12.0, 24.0, 87.0}, {0.20, 0.30});
+    auto tweeter = quadriga_lib::generate_speaker<double>("piston", "hemisphere", 10.0, freqs, {0.013}, {1500.0, 20000.0, 24.0, 12.0, 90.0}, {0.20, 0.30});
     auto speaker = quadriga_lib::join_arrays(woofer, tweeter);
 
     REQUIRE(speaker.size() == 5);
@@ -1828,8 +1720,7 @@ TEST_CASE("Speaker - rotate_pattern_multi: documentation example 2-way speaker")
 TEST_CASE("Speaker - set_element_pos_multi: positions that are an entry's own element_pos throw")
 {
     arma::vec freqs = {1000.0, 2000.0};
-    auto drv = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
-                                                      "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto drv = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
     auto spk = quadriga_lib::join_arrays(drv, drv); // 2 entries with 2 elements
     quadriga_lib::set_element_pos(spk, arma::mat({{0.0, 1.0}, {0.0, 0.0}, {0.0, 0.0}}));
     arma::uvec swap = {1, 0};
@@ -1847,51 +1738,48 @@ TEST_CASE("Speaker - Non-finite and too fine inputs")
     const double nan = std::numeric_limits<double>::quiet_NaN(), inf = std::numeric_limits<double>::infinity();
     const arma::vec f = {1000.0};
 
-    // Resolution: NaN, infinite or below 0.1 deg throws
-    for (double res : {nan, inf, 0.09})
-        REQUIRE_THROWS_AS(quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0, "monopole",
-                                                                 0.0, 0.0, 0.0, 0.15, 0.25, f, res),
+    // Resolution: infinite or below 0.1 deg throws; NaN and values <= 0 select 5 deg
+    for (double res : {inf, 0.09})
+        REQUIRE_THROWS_AS(quadriga_lib::generate_speaker<double>("omni", "monopole", res, f, {}, {80.0, 12000.0, 12.0, 12.0, 85.0}),
                           std::invalid_argument);
+
+    CHECK(quadriga_lib::generate_speaker<double>("omni", "monopole", nan, f, {}, {80.0, 12000.0, 12.0, 12.0, 85.0})[0].n_azimuth() == 73);
+    CHECK(quadriga_lib::generate_speaker<double>("omni", "monopole", 0.0, f, {}, {80.0, 12000.0, 12.0, 12.0, 85.0})[0].n_azimuth() == 73);
 
     // Cutoffs: the lower one must be finite and > 0, the upper one finite and above the lower one
     const arma::vec no_freq; // Given but empty: third-octave bands
     auto freqs = [&](double lo, double hi)
     {
-        auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, lo, hi, 12.0, 12.0, 85.0, "monopole",
-                                                          nan, nan, nan, 0.15, 0.25, no_freq, 90.0);
+        auto spk = quadriga_lib::generate_speaker<double>("omni", "monopole", 90.0, no_freq, {}, {lo, hi, 12.0, 12.0, 85.0});
         arma::vec out(spk.size());
         for (size_t i = 0; i < spk.size(); ++i)
             out[i] = spk[i].center_freq;
         return out;
     };
-    for (double lo : {nan, inf, -inf, 0.0, -1.0})
+    for (double lo : {inf, -inf, 0.0, -1.0}) // NaN takes the default
         CHECK_THROWS_AS(freqs(lo, 12000.0), std::invalid_argument);
-    for (double hi : {nan, inf, 80.0, 50.0})
+    for (double hi : {inf, 80.0, 50.0})
         CHECK_THROWS_AS(freqs(80.0, hi), std::invalid_argument);
 
     // A subnormal lower cutoff gives the bands of a 10 Hz cutoff (bands below 20 Hz are dropped)
     CHECK(arma::approx_equal(freqs(std::numeric_limits<double>::denorm_min(), 12000.0), freqs(10.0, 12000.0), "absdiff", 0.0));
 
     // Scalars: radius, slopes and baffle size (entries 0, 1, 2, 7, 8) must be finite and > 0, the sensitivity in
-    // dB SPL (entry 3) finite; the horn parameters (entries 4 to 6) take NaN or <= 0 for their default, Inf throws
+    // dB SPL (entry 3) finite; the horn parameters (entries 4 to 6) too, > 0 for control_freq and in (0, 180) for the
+    // coverages; NaN takes the default of each entry, Inf throws
     auto call = [&](int i, double v)
     {
         double a[9] = {0.05, 12.0, 12.0, 85.0, nan, nan, nan, 0.15, 0.25};
         a[i] = v;
-        return quadriga_lib::generate_speaker<double>("horn", a[0], 80.0, 12000.0, a[1], a[2], a[3], "hemisphere",
-                                                      a[4], a[5], a[6], a[7], a[8], f, 90.0);
+        return quadriga_lib::generate_speaker<double>("horn", "hemisphere", 90.0, f, {a[0], a[4], a[5], a[6]}, {80.0, 12000.0, a[1], a[2], a[3]}, {a[7], a[8]});
     };
     for (int i = 0; i < 9; ++i)
     {
         INFO("entry " << i);
         CHECK_THROWS_AS(call(i, inf), std::invalid_argument);
         CHECK_THROWS_AS(call(i, -inf), std::invalid_argument);
-        const bool horn = i >= 4 && i <= 6;
-        if (horn)
-            CHECK_NOTHROW(call(i, nan));
-        else
-            CHECK_THROWS_AS(call(i, nan), std::invalid_argument);
-        if (i != 3 && !horn)
+        CHECK_NOTHROW(call(i, nan));
+        if (i != 3)
             for (double v : {0.0, -1.0})
                 CHECK_THROWS_AS(call(i, v), std::invalid_argument);
     }
@@ -1901,8 +1789,7 @@ TEST_CASE("Speaker - Non-finite and too fine inputs")
     for (double v : {nan, inf, 0.0, -1.0})
     {
         const arma::vec f_bad = {1000.0, v};
-        CHECK_THROWS_AS(quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0, "monopole",
-                                                               0.0, 0.0, 0.0, 0.15, 0.25, f_bad, 90.0),
+        CHECK_THROWS_AS(quadriga_lib::generate_speaker<double>("omni", "monopole", 90.0, f_bad, {}, {80.0, 12000.0, 12.0, 12.0, 85.0}),
                         std::invalid_argument);
     }
 }
@@ -1913,8 +1800,7 @@ TEST_CASE("Speaker - Horn coverage must be below 180 degrees")
     const arma::vec f = {1000.0};
     const auto call = [&](const char *driver, double hor, double ver)
     {
-        return quadriga_lib::generate_speaker<double>(driver, 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0, "monopole", hor, ver,
-                                                      0.0, 0.15, 0.25, f, 30.0);
+        return quadriga_lib::generate_speaker<double>(driver, "monopole", 30.0, f, {0.05, hor, ver}, {80.0, 12000.0, 12.0, 12.0, 85.0});
     };
     const auto message = [&](double hor, double ver) -> std::string
     {
@@ -1929,19 +1815,65 @@ TEST_CASE("Speaker - Horn coverage must be below 180 degrees")
         return "";
     };
 
-    for (double v : {180.0, 200.0, 720.0})
+    const std::string range_msg = "Input 'driver': 'hor_coverage_deg' and 'ver_coverage_deg' must be between 0 and 180 degrees, both excluded.";
+    for (double v : {180.0, 200.0, 720.0, 0.0, -200.0})
     {
-        CHECK(message(v, 60.0) == "Input 'hor_coverage_deg' must be below 180 degrees.");
-        CHECK(message(90.0, v) == "Input 'ver_coverage_deg' must be below 180 degrees.");
+        CHECK(message(v, 60.0) == range_msg);
+        CHECK(message(90.0, v) == range_msg);
     }
     CHECK_NOTHROW(call("horn", 179.0, 179.0));
 
-    // NaN and values <= 0 select the defaults of 90 and 60 degrees
+    // NaN selects the defaults of 90 and 60 degrees
     const arma::cube reference = arma::real(call("horn", 90.0, 60.0)[0].e_theta);
-    for (double v : {nan, 0.0, -200.0})
+    for (double v : {nan})
         CHECK(arma::approx_equal(arma::real(call("horn", v, v)[0].e_theta), reference, "absdiff", 1e-14));
 
-    // Other drivers ignore the coverage
+    // Other drivers do not use the coverage
     for (const char *driver : {"piston", "omni"})
-        CHECK_NOTHROW(call(driver, 200.0, 200.0));
+        CHECK_THROWS_AS(call(driver, 90.0, 60.0), std::invalid_argument);
+}
+
+TEST_CASE("Speaker - Tuples: partial, NaN, unused and too many entries")
+{
+    const arma::vec f = {500.0, 2000.0};
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    auto call = [&](const char *driver, const char *type, const arma::vec &drv, const arma::vec &resp, const arma::vec &baffle)
+    { return quadriga_lib::generate_speaker<double>(driver, type, 10.0, f, drv, resp, baffle); };
+
+    // A partial tuple equals the full tuple with the defaults filled in
+    const auto full = call("piston", "hemisphere", {0.03}, {80.0, 12000.0, 12.0, 12.0, 85.0}, {0.15, 0.25});
+    const auto part = call("piston", "hemisphere", {0.03}, {}, {});
+    REQUIRE(part.size() == full.size());
+    for (size_t i = 0; i < full.size(); ++i)
+        CHECK(arma::approx_equal(part[i].e_theta, full[i].e_theta, "absdiff", 1e-14));
+
+    // NaN entries take the defaults
+    const auto with_nan = call("piston", "hemisphere", {0.03}, {nan, nan, nan, nan, nan}, {nan, nan});
+    for (size_t i = 0; i < full.size(); ++i)
+        CHECK(arma::approx_equal(with_nan[i].e_theta, full[i].e_theta, "absdiff", 1e-14));
+    const auto resp2 = call("omni", "monopole", {}, {100.0}, {});
+    const auto resp2_full = call("omni", "monopole", {}, {100.0, 12000.0, 12.0, 12.0, 85.0}, {});
+    CHECK(arma::approx_equal(resp2[0].e_theta, resp2_full[0].e_theta, "absdiff", 1e-14));
+
+    // Entries that the type does not use throw
+    CHECK_THROWS_AS(call("omni", "monopole", {0.05}, {}, {}), std::invalid_argument);
+    CHECK_THROWS_AS(call("omni", "monopole", {nan, nan, nan, 500.0}, {}, {}), std::invalid_argument);
+    CHECK_THROWS_AS(call("piston", "monopole", {}, {}, {nan, 0.25}), std::invalid_argument);
+    CHECK_THROWS_AS(call("piston", "monopole", {0.05, 90.0}, {}, {}), std::invalid_argument);
+    CHECK_THROWS_AS(call("piston", "monopole", {0.05, nan, 60.0}, {}, {}), std::invalid_argument);
+    CHECK_THROWS_AS(call("piston", "monopole", {0.05, nan, nan, 500.0}, {}, {}), std::invalid_argument);
+    CHECK_THROWS_AS(call("piston", "dipole", {}, {}, {0.15}), std::invalid_argument);
+    CHECK_THROWS_AS(call("horn", "cardioid", {}, {}, {0.15, 0.25}), std::invalid_argument);
+    CHECK_NOTHROW(call("horn", "hemisphere", {0.05, 90.0, 60.0, 500.0}, {}, {0.2, 0.3}));
+
+    // Too many entries and Inf throw
+    CHECK_THROWS_AS(call("horn", "hemisphere", {0.05, 90.0, 60.0, 500.0, 1.0}, {}, {}), std::invalid_argument);
+    CHECK_THROWS_AS(call("piston", "hemisphere", {}, {80.0, 12000.0, 12.0, 12.0, 85.0, 1.0}, {}), std::invalid_argument);
+    CHECK_THROWS_AS(call("piston", "hemisphere", {}, {}, {0.15, 0.25, 1.0}), std::invalid_argument);
+    CHECK_THROWS_AS(call("piston", "hemisphere", {std::numeric_limits<double>::infinity()}, {}, {}), std::invalid_argument);
+
+    // res NaN gives the 5 degree grid
+    const auto g5 = quadriga_lib::generate_speaker<double>("omni", "monopole", nan, f);
+    CHECK(g5[0].n_azimuth() == 73);
+    CHECK(g5[0].n_elevation() == 37);
 }

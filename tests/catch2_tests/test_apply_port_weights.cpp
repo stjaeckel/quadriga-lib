@@ -172,13 +172,13 @@ TEST_CASE("Apply port weights - Propagation speed")
 
     // Speed of sound
     const double c = 344.0, expected = 2.0 * std::abs(std::cos(arma::datum::pi * 1000.0 * 0.2 / c));
-    auto ac = quadriga_lib::apply_port_weights<double>(ant, {}, {}, c);
+    auto ac = quadriga_lib::apply_port_weights<double>(ant, {}, {}, {}, c);
     CHECK(std::abs(amp(ac, ie, ia0) - 2.0) < 1e-6);
     CHECK(std::abs(amp(ac, ie, ia90) - expected) < 1e-6);
     CHECK(std::abs(expected - 0.506) < 1e-3);
 
     // Explicit speed of light equals the default
-    auto em2 = quadriga_lib::apply_port_weights<double>(ant, {}, {}, 299792458.0);
+    auto em2 = quadriga_lib::apply_port_weights<double>(ant, {}, {}, {}, 299792458.0);
     CHECK(arma::approx_equal(arma::real(em.e_theta), arma::real(em2.e_theta), "absdiff", 0.0));
     CHECK(arma::approx_equal(arma::imag(em.e_theta), arma::imag(em2.e_theta), "absdiff", 0.0));
 
@@ -188,12 +188,12 @@ TEST_CASE("Apply port weights - Propagation speed")
     antf.element_pos = {{0.0f, 0.0f}, {-0.1f, 0.1f}, {0.0f, 0.0f}};
     antf.port_weights = arma::cx_fmat(arma::fmat(2, 1, arma::fill::ones), arma::fmat(2, 1, arma::fill::zeros));
     antf.center_freq = 1000.0f;
-    auto acf = quadriga_lib::apply_port_weights<float>(antf, {}, {}, 344.0f);
+    auto acf = quadriga_lib::apply_port_weights<float>(antf, {}, {}, {}, 344.0f);
     CHECK(std::abs(std::hypot(acf.e_theta(ie, ia90, 0).real(), acf.e_theta(ie, ia90, 0).imag()) - expected) < 1e-4);
 
     // Invalid speeds
     for (double v : {0.0, -344.0, arma::datum::nan, arma::datum::inf})
-        CHECK_THROWS_AS(quadriga_lib::apply_port_weights<double>(ant, {}, {}, v), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::apply_port_weights<double>(ant, {}, {}, {}, v), std::invalid_argument);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -286,7 +286,7 @@ TEST_CASE("Apply port weights, vector - Out-of-range azimuth_grid_new throws")
     arma::vec freqs = {1000.0};
     auto vec = build_simple_multi(freqs);
     arma::vec bad_az = {-4.0, 0.0, 4.0}; // Outside [-pi, pi]
-    REQUIRE_THROWS_AS(quadriga_lib::apply_port_weights(vec, bad_az),
+    REQUIRE_THROWS_AS(quadriga_lib::apply_port_weights(vec, {}, bad_az),
                       std::invalid_argument);
 }
 
@@ -296,7 +296,7 @@ TEST_CASE("Apply port weights, vector - Out-of-range elevation_grid_new throws")
     auto vec = build_simple_multi(freqs);
     arma::vec bad_el = {-2.0, 0.0, 2.0}; // Outside [-pi/2, pi/2]
     REQUIRE_THROWS_AS(
-        quadriga_lib::apply_port_weights<double>(vec, {}, bad_el),
+        quadriga_lib::apply_port_weights<double>(vec, {}, {}, bad_el),
         std::invalid_argument);
 }
 
@@ -306,17 +306,17 @@ TEST_CASE("Apply port weights, vector - Non-positive freq_new throws")
     auto vec = build_simple_multi(freqs);
     arma::vec bad_freq = {0.0, 1000.0};
     REQUIRE_THROWS_AS(
-        quadriga_lib::apply_port_weights<double>(vec, {}, {}, bad_freq),
+        quadriga_lib::apply_port_weights<double>(vec, {}, {}, {}, bad_freq),
         std::invalid_argument);
 
     arma::vec neg_freq = {-100.0, 1000.0};
     REQUIRE_THROWS_AS(
-        quadriga_lib::apply_port_weights<double>(vec, {}, {}, neg_freq),
+        quadriga_lib::apply_port_weights<double>(vec, {}, {}, {}, neg_freq),
         std::invalid_argument);
 
     // Infinite values are rejected with a message that names this function's argument
     arma::vec inf_freq = {1000.0, arma::datum::inf};
-    CHECK_THROWS_WITH(quadriga_lib::apply_port_weights<double>(vec, {}, {}, inf_freq),
+    CHECK_THROWS_WITH(quadriga_lib::apply_port_weights<double>(vec, {}, {}, {}, inf_freq),
                       Catch::Matchers::ContainsSubstring("freq_new"));
 }
 
@@ -327,11 +327,11 @@ TEST_CASE("Apply port weights, vector - Unsorted freq_new produces correct resul
 
     // Sorted query
     arma::vec freq_sorted = {1200.0, 1800.0, 2500.0};
-    auto out_sorted = quadriga_lib::apply_port_weights<double>(vec, {}, {}, freq_sorted);
+    auto out_sorted = quadriga_lib::apply_port_weights<double>(vec, {}, {}, {}, freq_sorted);
 
     // Same frequencies in scrambled order
     arma::vec freq_unsorted = {2500.0, 1200.0, 1800.0};
-    auto out_unsorted = quadriga_lib::apply_port_weights<double>(vec, {}, {}, freq_unsorted);
+    auto out_unsorted = quadriga_lib::apply_port_weights<double>(vec, {}, {}, {}, freq_unsorted);
 
     REQUIRE(out_sorted.size() == 3);
     REQUIRE(out_unsorted.size() == 3);
@@ -352,7 +352,7 @@ TEST_CASE("Apply port weights, vector - Reversed freq_new (descending)")
     auto vec = build_simple_multi(entry_freqs);
 
     arma::vec freq_desc = {2000.0, 1000.0, 500.0};
-    auto out = quadriga_lib::apply_port_weights<double>(vec, {}, {}, freq_desc);
+    auto out = quadriga_lib::apply_port_weights<double>(vec, {}, {}, {}, freq_desc);
 
     REQUIRE(out.size() == 3);
     // At exact match each output should equal that entry's single-freq combine_pattern
@@ -370,7 +370,7 @@ TEST_CASE("Apply port weights, vector - Duplicate freq_new entries produce ident
     auto vec = build_simple_multi(entry_freqs);
 
     arma::vec freq_dup = {1500.0, 1500.0, 1500.0};
-    auto out = quadriga_lib::apply_port_weights<double>(vec, {}, {}, freq_dup);
+    auto out = quadriga_lib::apply_port_weights<double>(vec, {}, {}, {}, freq_dup);
 
     REQUIRE(out.size() == 3);
     CHECK(arma::approx_equal(arma::real(out[0].e_theta), arma::real(out[1].e_theta), "absdiff", 1e-12));
@@ -394,7 +394,7 @@ TEST_CASE("Apply port weights, vector - Output count matches freq_new")
     arma::vec freqs = {1000.0, 2000.0};
     auto vec = build_simple_multi(freqs);
     arma::vec freq_new = {500.0, 1500.0, 2500.0, 3500.0};
-    auto out = quadriga_lib::apply_port_weights<double>(vec, {}, {}, freq_new);
+    auto out = quadriga_lib::apply_port_weights<double>(vec, {}, {}, {}, freq_new);
     CHECK(out.size() == 4);
 }
 
@@ -458,7 +458,7 @@ TEST_CASE("Apply port weights, vector - Output center_freq matches requested fre
 
     // Custom: requested values
     arma::vec freq_new = {750.0, 1500.0, 2500.0};
-    auto out_custom = quadriga_lib::apply_port_weights<double>(vec, {}, {}, freq_new);
+    auto out_custom = quadriga_lib::apply_port_weights<double>(vec, {}, {}, {}, freq_new);
     REQUIRE(out_custom.size() == 3);
     CHECK(std::abs(out_custom[0].center_freq - 750.0) < 1e-9);
     CHECK(std::abs(out_custom[1].center_freq - 1500.0) < 1e-9);
@@ -499,7 +499,7 @@ TEST_CASE("Apply port weights, vector - Single entry, clamped query frequency us
 
     // Query at lots of different frequencies — all should clamp to entry 0
     arma::vec freq_new = {1.0e6, 1.0e9, 1.0e12};
-    auto out = quadriga_lib::apply_port_weights<double>(vec, {}, {}, freq_new);
+    auto out = quadriga_lib::apply_port_weights<double>(vec, {}, {}, {}, freq_new);
     REQUIRE(out.size() == 3);
 
     // Field amplitudes should be identical (clamped), only the center_freq changes
@@ -553,7 +553,7 @@ TEST_CASE("Apply port weights, vector - Custom azimuth_grid_new used in output")
     std::vector<quadriga_lib::arrayant<double>> vec = {base};
 
     arma::vec az_new = {-pi / 2.0, 0.0, pi / 2.0};
-    auto out = quadriga_lib::apply_port_weights(vec, az_new);
+    auto out = quadriga_lib::apply_port_weights(vec, {}, az_new);
 
     REQUIRE(out.size() == 1);
     CHECK(out[0].azimuth_grid.n_elem == 3);
@@ -569,7 +569,7 @@ TEST_CASE("Apply port weights, vector - Custom elevation_grid_new used in output
     std::vector<quadriga_lib::arrayant<double>> vec = {base};
 
     arma::vec el_new = {-pi / 4.0, 0.0, pi / 4.0};
-    auto out = quadriga_lib::apply_port_weights<double>(vec, {}, el_new);
+    auto out = quadriga_lib::apply_port_weights<double>(vec, {}, {}, el_new);
 
     REQUIRE(out.size() == 1);
     CHECK(out[0].elevation_grid.n_elem == 3);
@@ -587,7 +587,7 @@ TEST_CASE("Apply port weights, vector - All three grids custom")
     arma::vec az_new = {-pi / 2.0, 0.0, pi / 2.0};
     arma::vec el_new = {-pi / 6.0, 0.0, pi / 6.0};
     arma::vec freq_new = {0.5e9, 1.0e9, 1.5e9};
-    auto out = quadriga_lib::apply_port_weights(vec, az_new, el_new, freq_new);
+    auto out = quadriga_lib::apply_port_weights(vec, {}, az_new, el_new, freq_new);
 
     REQUIRE(out.size() == 3);
     for (auto &o : out)
@@ -622,7 +622,7 @@ TEST_CASE("Apply port weights, vector - Midpoint frequency interpolation (in-pha
     }
 
     arma::vec freq_new = {1500.0};
-    auto out = quadriga_lib::apply_port_weights<double>(vec, {}, {}, freq_new);
+    auto out = quadriga_lib::apply_port_weights<double>(vec, {}, {}, {}, freq_new);
     REQUIRE(out.size() == 1);
 
     // SLERP with in-phase → linear blend: 0.5*1 + 0.5*3 = 2.0
@@ -655,7 +655,7 @@ TEST_CASE("Apply port weights, vector - Coupling SLERPed between bracketing entr
     }
 
     arma::vec freq_new = {1500.0};
-    auto out = quadriga_lib::apply_port_weights<double>(vec, {}, {}, freq_new);
+    auto out = quadriga_lib::apply_port_weights<double>(vec, {}, {}, {}, freq_new);
 
     // result = coupling(1500) * pattern(1500) = 2.0 * 1.0 = 2.0
     CHECK(std::abs(out[0].e_theta(0, 0, 0).real() - 2.0) < 1e-9);
@@ -684,7 +684,7 @@ TEST_CASE("Apply port weights, vector - Coupling magnitude SLERP equals nearest 
     }
 
     arma::vec freq_new = {1250.0, 1750.0};
-    auto out = quadriga_lib::apply_port_weights<double>(vec, {}, {}, freq_new);
+    auto out = quadriga_lib::apply_port_weights<double>(vec, {}, {}, {}, freq_new);
     REQUIRE(out.size() == 2);
     CHECK(std::abs(out[0].e_theta(0, 0, 0).real() - 3.0) < 1e-9);
     CHECK(std::abs(out[1].e_theta(0, 0, 0).real() - 5.0) < 1e-9);
@@ -698,7 +698,7 @@ TEST_CASE("Apply port weights, vector - Query below lowest center_freq clamps to
     auto vec = build_simple_multi(freqs);
 
     arma::vec freq_new = {10.0}; // Way below lowest
-    auto out = quadriga_lib::apply_port_weights<double>(vec, {}, {}, freq_new);
+    auto out = quadriga_lib::apply_port_weights<double>(vec, {}, {}, {}, freq_new);
 
     auto ref = quadriga_lib::apply_port_weights(vec[0]);
     REQUIRE(out.size() == 1);
@@ -712,7 +712,7 @@ TEST_CASE("Apply port weights, vector - Query above highest center_freq clamps t
     auto vec = build_simple_multi(freqs);
 
     arma::vec freq_new = {1.0e9}; // Way above highest
-    auto out = quadriga_lib::apply_port_weights<double>(vec, {}, {}, freq_new);
+    auto out = quadriga_lib::apply_port_weights<double>(vec, {}, {}, {}, freq_new);
 
     auto ref = quadriga_lib::apply_port_weights(vec[2]);
     REQUIRE(out.size() == 1);
@@ -871,7 +871,7 @@ TEST_CASE("Apply port weights, vector - Doubling frequency doubles the phase shi
 
     std::vector<quadriga_lib::arrayant<double>> vec = {ant};
     arma::vec freq_new = {f0, 2.0 * f0};
-    auto out = quadriga_lib::apply_port_weights<double>(vec, {}, {}, freq_new);
+    auto out = quadriga_lib::apply_port_weights<double>(vec, {}, {}, {}, freq_new);
 
     REQUIRE(out.size() == 2);
 
@@ -933,7 +933,7 @@ TEST_CASE("Apply port weights, vector - GHz antenna with varying pattern and cou
 
     // Query at WiFi channel frequencies — most are between input entries
     arma::vec freq_new = {2.412e9, 2.437e9, 2.462e9, 2.484e9};
-    auto out = quadriga_lib::apply_port_weights<double>(vec, {}, {}, freq_new);
+    auto out = quadriga_lib::apply_port_weights<double>(vec, {}, {}, {}, freq_new);
 
     REQUIRE(out.size() == 4);
     for (auto &o : out)
@@ -956,9 +956,7 @@ TEST_CASE("Apply port weights, vector - GHz antenna with varying pattern and cou
 TEST_CASE("Apply port weights, vector - Single speaker generate_speaker workflow")
 {
     arma::vec freqs = {100.0, 500.0, 1000.0, 5000.0, 10000.0};
-    auto spk = quadriga_lib::generate_speaker<double>(
-        "piston", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0, "hemisphere",
-        0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("piston", "hemisphere", 10.0, freqs, {0.05}, {80.0, 12000.0, 12.0, 12.0, 85.0}, {0.15, 0.25});
 
     // Combine without changing the frequency grid — output should be 1:1 with input
     auto out = quadriga_lib::apply_port_weights(spk);
@@ -977,12 +975,8 @@ TEST_CASE("Apply port weights, vector - Single speaker generate_speaker workflow
 TEST_CASE("Apply port weights, vector - 2-way speaker workflow with join_arrays (vector)")
 {
     arma::vec entry_freqs = {100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 10000.0, 16000.0};
-    auto woofer = quadriga_lib::generate_speaker<double>(
-        "piston", 0.083, 50.0, 3000.0, 12.0, 24.0, 87.0, "hemisphere",
-        0.0, 0.0, 0.0, 0.20, 0.30, entry_freqs, 10.0);
-    auto tweeter = quadriga_lib::generate_speaker<double>(
-        "piston", 0.013, 1500.0, 20000.0, 24.0, 12.0, 90.0, "hemisphere",
-        0.0, 0.0, 0.0, 0.20, 0.30, entry_freqs, 10.0);
+    auto woofer = quadriga_lib::generate_speaker<double>("piston", "hemisphere", 10.0, entry_freqs, {0.083}, {50.0, 3000.0, 12.0, 24.0, 87.0}, {0.20, 0.30});
+    auto tweeter = quadriga_lib::generate_speaker<double>("piston", "hemisphere", 10.0, entry_freqs, {0.013}, {1500.0, 20000.0, 24.0, 12.0, 90.0}, {0.20, 0.30});
     auto speaker = quadriga_lib::join_arrays(woofer, tweeter);
     // speaker has 2 elements; default coupling is [[1,0],[0,1]] (2 ports)
     REQUIRE(speaker[0].n_elements() == 2);
@@ -990,7 +984,7 @@ TEST_CASE("Apply port weights, vector - 2-way speaker workflow with join_arrays 
 
     // Combine at output frequencies that fall inside the input range
     arma::vec freq_new = {150.0, 750.0, 3000.0, 8000.0};
-    auto out = quadriga_lib::apply_port_weights<double>(speaker, {}, {}, freq_new);
+    auto out = quadriga_lib::apply_port_weights<double>(speaker, {}, {}, {}, freq_new);
 
     REQUIRE(out.size() == 4);
     for (auto &o : out)
@@ -1026,7 +1020,7 @@ TEST_CASE("Apply port weights, vector - Dense sweep produces smooth finite outpu
     auto vec = build_simple_multi(entry_freqs);
 
     arma::vec freq_new = arma::linspace(100.0, 10000.0, 50);
-    auto out = quadriga_lib::apply_port_weights<double>(vec, {}, {}, freq_new);
+    auto out = quadriga_lib::apply_port_weights<double>(vec, {}, {}, {}, freq_new);
 
     REQUIRE(out.size() == 50);
     for (auto &o : out)
@@ -1048,7 +1042,7 @@ TEST_CASE("Apply port weights, vector - Input arrayant_vec in unsorted frequency
 
     // Query at sorted output frequencies — should still produce sensible results
     arma::vec freq_new = {500.0, 1000.0, 2000.0};
-    auto out = quadriga_lib::apply_port_weights<double>(vec, {}, {}, freq_new);
+    auto out = quadriga_lib::apply_port_weights<double>(vec, {}, {}, {}, freq_new);
 
     REQUIRE(out.size() == 3);
     // Output at f=500 should match vec[1] (which has center_freq=500, scale=2)
@@ -1065,7 +1059,7 @@ TEST_CASE("Apply port weights, vector - Single output frequency entry produces s
     auto vec = build_simple_multi(entry_freqs);
 
     arma::vec freq_new = {1500.0};
-    auto out = quadriga_lib::apply_port_weights<double>(vec, {}, {}, freq_new);
+    auto out = quadriga_lib::apply_port_weights<double>(vec, {}, {}, {}, freq_new);
 
     REQUIRE(out.size() == 1);
     CHECK(std::abs(out[0].center_freq - 1500.0) < 1e-6);
@@ -1109,7 +1103,7 @@ TEST_CASE("Apply port weights, vector - Custom angular grid resamples pattern co
 
     arma::vec az_new = {-pi / 2.0, 0.0, pi / 2.0};
     arma::vec el_new = {0.0};
-    auto out = quadriga_lib::apply_port_weights(vec, az_new, el_new);
+    auto out = quadriga_lib::apply_port_weights(vec, {}, az_new, el_new);
 
     REQUIRE(out.size() == 1);
     // Omni has constant V-pol on-axis → real(e_theta) ≈ 1 everywhere on equator (within numerical noise)
@@ -1137,8 +1131,7 @@ TEST_CASE("Apply port weights, vector - Propagation speed")
 {
     // Two omni "speakers" 0.2 m apart at 1 kHz (lambda = 0.344 m in air), summed into one port
     const arma::vec f_1k = {1000.0};
-    auto s = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0, "monopole",
-                                                    0, 0, 0, 0.15, 0.25, f_1k, 10.0);
+    auto s = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, f_1k, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
     auto two = quadriga_lib::join_arrays(s, s);
     quadriga_lib::set_element_pos(two, arma::mat({{0.0, 0.0}, {-0.1, 0.1}, {0.0, 0.0}}));
     two[0].port_weights = arma::cx_mat(arma::mat(2, 1, arma::fill::ones), arma::mat(2, 1, arma::fill::zeros));
@@ -1155,25 +1148,25 @@ TEST_CASE("Apply port weights, vector - Propagation speed")
 
     // Speed of sound: |1 + exp(j k d)| = 2 |cos(pi f d / c)| relative to broadside
     const double c = 344.0, ratio = std::abs(std::cos(arma::datum::pi * 1000.0 * 0.2 / c));
-    auto ac = quadriga_lib::apply_port_weights<double>(two, {}, {}, {}, c);
+    auto ac = quadriga_lib::apply_port_weights<double>(two, {}, {}, {}, {}, c);
     REQUIRE(ac.size() == 1);
     CHECK(std::abs(amp(ac[0], ie, ia0) / p0 - 1.0) < 1e-6);
     CHECK(std::abs(amp(ac[0], ie, ia90) / p0 - ratio) < 1e-6);
 
     // Same as the single-frequency combine_pattern with the same speed
-    auto single = quadriga_lib::apply_port_weights<double>(two[0], {}, {}, c);
+    auto single = quadriga_lib::apply_port_weights<double>(two[0], {}, {}, {}, c);
     CHECK(arma::approx_equal(arma::real(ac[0].e_theta), arma::real(single.e_theta), "absdiff", 1e-9));
     CHECK(arma::approx_equal(arma::imag(ac[0].e_theta), arma::imag(single.e_theta), "absdiff", 1e-9));
 
     // With an output frequency grid: the phase follows freq / propagation_speed
     arma::vec f_out = {500.0};
-    auto ac500 = quadriga_lib::apply_port_weights<double>(two, {}, {}, f_out, c);
+    auto ac500 = quadriga_lib::apply_port_weights<double>(two, {}, {}, {}, f_out, c);
     REQUIRE(ac500.size() == 1);
     CHECK(std::abs(amp(ac500[0], ie, ia90) / amp(ac500[0], ie, ia0) - std::abs(std::cos(arma::datum::pi * 500.0 * 0.2 / c))) < 1e-6);
 
     // Invalid speeds
     for (double v : {0.0, -344.0, arma::datum::nan, arma::datum::inf})
-        CHECK_THROWS_AS(quadriga_lib::apply_port_weights<double>(two, {}, {}, {}, v), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::apply_port_weights<double>(two, {}, {}, {}, {}, v), std::invalid_argument);
 }
 
 TEST_CASE("Apply port weights - Port centers")
@@ -1204,11 +1197,11 @@ TEST_CASE("Apply port weights - Port centers")
 
     SECTION("Single form")
     {
-        auto c = quadriga_lib::apply_port_weights<double>(ant, {}, {}, 299792458.0, "center");
+        auto c = quadriga_lib::apply_port_weights<double>(ant, {"center"}, {}, {}, 299792458.0);
         CHECK(arma::approx_equal(c.element_pos.row(1), arma::rowvec({-1.0, 1.0}), "absdiff", 1e-12));
         CHECK(c.is_valid().empty());
         check_same_field(c, quadriga_lib::apply_port_weights(ant));
-        CHECK_THROWS_WITH(quadriga_lib::apply_port_weights<double>(ant, {}, {}, 299792458.0, "nosuchflag"),
+        CHECK_THROWS_WITH(quadriga_lib::apply_port_weights<double>(ant, {"nosuchflag"}, {}, {}, 299792458.0),
                           "Input 'flags' has the unknown flag 'nosuchflag'; allowed: 'center'.");
     }
 
@@ -1216,7 +1209,7 @@ TEST_CASE("Apply port weights - Port centers")
     {
         std::vector<quadriga_lib::arrayant<double>> vec = {ant, ant};
         vec[1].center_freq = 2.0 * ant.center_freq;
-        auto c = quadriga_lib::apply_port_weights<double>(vec, {}, {}, {}, 299792458.0, "center");
+        auto c = quadriga_lib::apply_port_weights<double>(vec, {"center"}, {}, {}, {}, 299792458.0);
         auto o = quadriga_lib::apply_port_weights(vec);
         REQUIRE(c.size() == 2);
         CHECK(arma::approx_equal(c[1].element_pos.row(1), arma::rowvec({-1.0, 1.0}), "absdiff", 1e-12));
@@ -1240,12 +1233,12 @@ TEST_CASE("Apply port weights - Port centers")
 
         for (const arma::vec &freq_new : {arma::vec(), arma::vec({1.5 * ant.center_freq}), arma::vec({0.5e9, 3.0e9})})
         {
-            auto c = quadriga_lib::apply_port_weights<double>(vec, {}, {}, freq_new, 299792458.0, "center");
+            auto c = quadriga_lib::apply_port_weights<double>(vec, {"center"}, {}, {}, freq_new, 299792458.0);
             for (const auto &e : c)
                 CHECK(arma::approx_equal(e.element_pos, expected, "absdiff", 1e-12));
             CHECK(quadriga_lib::is_valid(c).empty());
             CHECK_NOTHROW(quadriga_lib::calc_directivity(c));
-            auto o = quadriga_lib::apply_port_weights<double>(vec, {}, {}, freq_new);
+            auto o = quadriga_lib::apply_port_weights<double>(vec, {}, {}, {}, freq_new);
             for (size_t f = 0; f < c.size(); ++f)
                 check_same_field(c[f], o[f]);
         }
@@ -1256,14 +1249,14 @@ TEST_CASE("Apply port weights - Port centers")
         auto a = ant;
         a.port_weights.zeros();
         a.port_weights(0, 0) = 1.0, a.port_weights(1, 0) = 2.0; // Powers 1 and 4, port 1 has no weights
-        auto c = quadriga_lib::apply_port_weights<double>(a, {}, {}, 299792458.0, "center");
+        auto c = quadriga_lib::apply_port_weights<double>(a, {"center"}, {}, {}, 299792458.0);
         const double expected = (a.element_pos(1, 0) + 4.0 * a.element_pos(1, 1)) / 5.0;
         CHECK(std::abs(c.element_pos(1, 0) - expected) < 1e-12);
         CHECK(arma::approx_equal(c.element_pos.col(1), arma::vec(3, arma::fill::zeros), "absdiff", 1e-15));
 
         auto b = ant;
         b.port_weights.reset();
-        auto d = quadriga_lib::apply_port_weights<double>(b, {}, {}, 299792458.0, "center");
+        auto d = quadriga_lib::apply_port_weights<double>(b, {"center"}, {}, {}, 299792458.0);
         CHECK(arma::approx_equal(d.element_pos, ant.element_pos, "absdiff", 1e-12));
         CHECK(arma::approx_equal(arma::real(d.e_theta), arma::real(ant.e_theta), "absdiff", 1e-9));
     }

@@ -13,13 +13,23 @@
 
 #include "quadriga_lib.hpp"
 
+// Flags equal to the former usage codes of rotate_pattern: 0 = {}, 1 = pattern, 2 = pol, 3 = nogrid, 4 = pattern + nogrid
+static inline std::vector<std::string> qd_rot_flags(unsigned usage)
+{
+    if (usage == 1) return {"pattern"};
+    if (usage == 2) return {"pol"};
+    if (usage == 3) return {"nogrid"};
+    if (usage == 4) return {"pattern", "nogrid"};
+    return {};
+}
+
 template <typename dtype>
 static inline void qd_rotate(quadriga_lib::arrayant<dtype> &ant, double bank, double tilt = 0.0, double heading = 0.0,
                              unsigned usage = 0, unsigned element = unsigned(-1))
 {
     const arma::Col<dtype> orientation = {dtype(bank), dtype(tilt), dtype(heading)};
     const arma::uvec i_element = element == unsigned(-1) ? arma::uvec() : arma::uvec{element};
-    quadriga_lib::rotate_pattern(ant, orientation, usage, i_element);
+    quadriga_lib::rotate_pattern(ant, orientation, qd_rot_flags(usage), i_element);
 }
 
 template <typename dtype>
@@ -27,7 +37,7 @@ static inline void qd_rotate_multi(std::vector<quadriga_lib::arrayant<dtype>> &v
                                    double heading, unsigned usage = 0, const arma::uvec &i_element = {})
 {
     const arma::Col<dtype> orientation = {dtype(bank), dtype(tilt), dtype(heading)};
-    quadriga_lib::rotate_pattern(vec, orientation, usage, i_element);
+    quadriga_lib::rotate_pattern(vec, orientation, qd_rot_flags(usage), i_element);
 }
 
 template <typename T> // Keeps the output pointers out of the template argument deduction (nullptr arguments)
@@ -45,13 +55,10 @@ static inline void qd_beamwidth(const quadriga_lib::arrayant<dtype> &ant, arma::
 {
     const arma::uvec i_element = {element};
     dtype *out[] = {beamwidth_az, beamwidth_el, az_point_ang, el_point_ang};
-    arma::Col<dtype> res[4];
-    quadriga_lib::calc_beamwidth(ant, i_element, dtype(threshold_dB), out[0] ? &res[0] : nullptr,
-                                          out[1] ? &res[1] : nullptr, out[2] ? &res[2] : nullptr,
-                                          out[3] ? &res[3] : nullptr);
+    const arma::Mat<dtype> res = quadriga_lib::calc_beamwidth(ant, i_element, threshold_dB); // [1, 4]
     for (int k = 0; k < 4; ++k)
         if (out[k] != nullptr)
-            *out[k] = res[k][0];
+            *out[k] = res(0, k);
 }
 
 template <typename dtype>

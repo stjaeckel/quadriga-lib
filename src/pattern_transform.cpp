@@ -33,33 +33,29 @@ Rotate the patterns of an antenna array using Euler rotations, in place
 void quadriga_lib::rotate_pattern(
     arrayant<dtype> &ant,
     const double_mat &orientation,
-    unsigned usage = 0,
+    const flag_list &flags = {},
     const uint_list &i_element = {});
 
 void quadriga_lib::rotate_pattern(
     std::vector<arrayant<dtype>> &arrayant_vec,
     const double_mat &orientation,
-    unsigned usage = 0,
+    const flag_list &flags = {},
     const uint_list &i_element = {});
 ```
 
 ## Inputs:
 - **`ant`** — Antenna array ([[arrayant]]); updated in place
-- **`arrayant_vec`** — Vector form: non-empty vector of arrayant objects; updated in place; the grid is never adjusted,
-  so that all entries keep the same grid
+- **`arrayant_vec`** — Vector form: non-empty vector of arrayant objects; updated in place
 - **`orientation`** — Orientation (bank, tilt, heading) in rad; a positive tilt turns the main beam down, as in 3GPP TR
   38.901; `[3, 1]` or `[1, 3]`
-- **`usage`** *(optional)* — Rotation mode; vector form: 0 to 2, where 0 and 1 act as 3 and 4. In the single form, modes
-  0 and 1 adjust the sampling grid of non-uniformly sampled patterns, which needs all elements: a subset in `i_element`
-  then throws. Element positions turn in all modes except 2. For scalar acoustic fields (pressure in the real part of `e_theta` only),
-  use 1 to avoid spurious polarization effects:<br><br>
-   | Mode | Pattern | Polarization | Grid adjustment |
-   | ---- | ------- | ------------ | --------------- |
-   | 0    | Yes     | Yes          | Yes             |
-   | 1    | Yes     | No           | Yes             |
-   | 2    | No      | Yes          | No              |
-   | 3    | Yes     | Yes          | No              |
-   | 4    | Yes     | No           | No              |
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none, which turns
+  the pattern, the polarization and the element positions and, in the single form, adjusts the sampling grid of
+  non-uniformly sampled patterns (this needs all elements: a subset in `i_element` then throws)
+  - `"pattern"`: turn the pattern and the element positions, not the polarization; for scalar acoustic fields (pressure
+    in the real part of `e_theta` only), to avoid spurious polarization effects
+  - `"pol"`: turn the polarization only; the pattern, the grid and the element positions are kept
+  - `"nogrid"`: keep the sampling grid; the vector form never adjusts it, so that all entries keep the same grid
+  - `"pattern"` and `"pol"` together are the default
 - **`i_element`** *(optional)* — Element indices to rotate, 0-based, no duplicates; empty: all elements
 
 ## Example:
@@ -77,9 +73,12 @@ quadriga_lib::rotate_pattern(ant, downtilt);
 MD!*/
 
 template <typename dtype>
-void quadriga_lib::rotate_pattern(arrayant<dtype> &ant, const double_mat &orientation_in,
-                                           unsigned usage, const uint_list &i_element_in)
+static void qd_rotate_pattern_impl(quadriga_lib::arrayant<dtype> &ant, const quadriga_lib::double_mat &orientation_in,
+                                  bool turn_pattern, bool turn_pol, bool adjust_grid,
+                                  const quadriga_lib::uint_list &i_element_in)
 {
+    // turn_pattern without turn_pol: pattern and positions only; turn_pol without turn_pattern: polarization only (no
+    // grid adjustment, positions kept); adjust_grid: resample non-uniform grids when the pattern turns
     const arma::Mat<dtype> orientation = orientation_in.view<dtype>();
     const arma::uvec &i_element = i_element_in.vec();
     std::string error_message = qd_arrayant_check(ant);
@@ -87,8 +86,6 @@ void quadriga_lib::rotate_pattern(arrayant<dtype> &ant, const double_mat &orient
         throw std::invalid_argument("Input 'ant' is not valid: " + error_message);
 
     qd_xyz(orientation, "orientation");
-    if (usage > 4)
-        throw std::invalid_argument("Input 'usage' must be 0, 1, 2, 3 or 4.");
     // Set element indices; a subset without duplicates that holds every element counts as all elements
     const arma::uword n_elements = ant.e_theta.n_slices;
     arma::uvec i_out;
@@ -148,7 +145,7 @@ void quadriga_lib::rotate_pattern(arrayant<dtype> &ant, const double_mat &orient
     el_step_max = step > el_step_max ? step : el_step_max;
     step = el_step_min < az_step_min ? el_step_min : az_step_min;
 
-    const bool update_grid = (usage == 0 || usage == 1) && (az_step_max - az_step_min > limit ||
+    const bool update_grid = adjust_grid && turn_pattern && (az_step_max - az_step_min > limit ||
                                                             el_step_max - el_step_min > limit ||
                                                             std::abs(az_step_min - el_step_min) > limit ||
                                                             n_az == 1 || n_el == 1);
@@ -158,7 +155,7 @@ void quadriga_lib::rotate_pattern(arrayant<dtype> &ant, const double_mat &orient
     if (update_grid)
     {
         if (!use_all_elements)
-            throw std::invalid_argument("Input 'i_element' must select all elements when 'usage' 0 or 1 adjusts the sampling grid.");
+            throw std::invalid_argument("Input 'i_element' must select all elements when the sampling grid is adjusted; set the flag 'nogrid' to keep the grid.");
 
         if (step > dtype(0.0017)) // >= 0.1 degree --> Use entire sphere
         {
@@ -215,7 +212,7 @@ void quadriga_lib::rotate_pattern(arrayant<dtype> &ant, const double_mat &orient
                 p_sub[i] = ra[i / 181] == 1 && re[i % 181] == 1 ? dtype(1.0) : dtype(0.0);
 
             // Find target area for interpolation
-            quadriga_lib::rotate_pattern(sub, orientation, 1);
+            qd_rotate_pattern_impl(sub, orientation, true, false, true, {});
             quadriga_lib::trim_pattern(sub);
 
             // Subdivide target grid
@@ -277,15 +274,15 @@ void quadriga_lib::rotate_pattern(arrayant<dtype> &ant, const double_mat &orient
     arma::Cube<dtype> R;
     quadriga_lib::calc_rotation_matrix(orientation_cube, R);
 
-    if (usage == 1 || usage == 4)
+    if (!turn_pol)
         azimuth_loc.set_size(n_out, n_ang), elevation_loc.set_size(n_out, n_ang);
-    else if (usage == 2)
+    else if (!turn_pattern)
         gamma.set_size(n_out, n_ang);
 
-    const bool loc_angles = usage == 1 || usage == 4;
+    const bool loc_angles = !turn_pol;
     qd_interpolate_pattern_dispatch<dtype>(ant, azimuth, elevation, i_out, orientation_cube, element_pos_interp,
                                            V, H, nullptr, loc_angles ? &azimuth_loc : nullptr,
-                                            loc_angles ? &elevation_loc : nullptr, usage == 2 ? &gamma : nullptr, 1);
+                                            loc_angles ? &elevation_loc : nullptr, !turn_pattern ? &gamma : nullptr, 1);
     azimuth.reset(), elevation.reset();
 
     orientation_cube.zeros();
@@ -294,7 +291,7 @@ void quadriga_lib::rotate_pattern(arrayant<dtype> &ant, const double_mat &orient
                                                V, H, nullptr, nullptr, nullptr, nullptr, 1);
     azimuth_loc.reset(), elevation_loc.reset();
 
-    if (usage == 2) // Only adjust the polarization
+    if (!turn_pattern) // Only adjust the polarization
     {
         gamma = gamma.t();
         for (auto i = 0ULL; i < n_out; ++i)
@@ -348,12 +345,21 @@ void quadriga_lib::rotate_pattern(arrayant<dtype> &ant, const double_mat &orient
         quadriga_lib::trim_pattern(ant);
 }
 
-template void quadriga_lib::rotate_pattern(arrayant<float> &, const double_mat &, unsigned, const uint_list &);
-template void quadriga_lib::rotate_pattern(arrayant<double> &, const double_mat &, unsigned, const uint_list &);
+template <typename dtype>
+void quadriga_lib::rotate_pattern(arrayant<dtype> &ant, const double_mat &orientation, const flag_list &flags,
+                                  const uint_list &i_element)
+{
+    flags.check({"pattern", "pol", "nogrid"});
+    const bool pattern = flags.has("pattern"), pol = flags.has("pol"); // Both or neither: pattern and polarization
+    qd_rotate_pattern_impl(ant, orientation, pattern || !pol, pol || !pattern, !flags.has("nogrid"), i_element);
+}
+
+template void quadriga_lib::rotate_pattern(arrayant<float> &, const double_mat &, const flag_list &, const uint_list &);
+template void quadriga_lib::rotate_pattern(arrayant<double> &, const double_mat &, const flag_list &, const uint_list &);
 
 template <typename dtype>
 void quadriga_lib::rotate_pattern(std::vector<quadriga_lib::arrayant<dtype>> &arrayant_vec,
-                                                 const double_mat &orientation_in, unsigned usage,
+                                                 const double_mat &orientation_in, const flag_list &flags,
                                                  const uint_list &i_element_in)
 {
     const arma::Mat<dtype> orientation = orientation_in.view<dtype>();
@@ -361,8 +367,7 @@ void quadriga_lib::rotate_pattern(std::vector<quadriga_lib::arrayant<dtype>> &ar
     if (arrayant_vec.empty())
         throw std::invalid_argument("Input 'arrayant_vec' cannot be empty.");
 
-    if (usage > 2)
-        throw std::invalid_argument("Input 'usage' must be 0, 1 or 2.");
+    flags.check({"pattern", "pol", "nogrid"});
 
     // Validate input vector before modifying any entries; the entries share the element count, so orientation and
     // index errors surface at entry 0 before anything is changed
@@ -374,14 +379,14 @@ void quadriga_lib::rotate_pattern(std::vector<quadriga_lib::arrayant<dtype>> &ar
         throw std::invalid_argument("Input 'orientation' must have 3 elements.");
     const arma::Col<dtype> angles = {orientation[0], orientation[1], orientation[2]}; // A copy, the input may be in an entry
 
-    // Map usage to no-grid-adjustment modes: 0→3, 1→4, 2→2
-    const unsigned internal_usage = usage == 0 ? 3 : (usage == 1 ? 4 : usage);
+    // The entries share one grid, so the grid is never adjusted
+    const bool pattern = flags.has("pattern"), pol = flags.has("pol");
 
     for (size_t i = 0; i < arrayant_vec.size(); ++i)
     {
         try
         {
-            quadriga_lib::rotate_pattern(arrayant_vec[i], angles, internal_usage, i_element);
+            qd_rotate_pattern_impl(arrayant_vec[i], angles, pattern || !pol, pol || !pattern, false, i_element);
         }
         catch (const std::invalid_argument &e)
         {
@@ -390,8 +395,8 @@ void quadriga_lib::rotate_pattern(std::vector<quadriga_lib::arrayant<dtype>> &ar
     }
 }
 
-template void quadriga_lib::rotate_pattern(std::vector<quadriga_lib::arrayant<float>> &, const double_mat &, unsigned, const uint_list &);
-template void quadriga_lib::rotate_pattern(std::vector<quadriga_lib::arrayant<double>> &, const double_mat &, unsigned, const uint_list &);
+template void quadriga_lib::rotate_pattern(std::vector<quadriga_lib::arrayant<float>> &, const double_mat &, const flag_list &, const uint_list &);
+template void quadriga_lib::rotate_pattern(std::vector<quadriga_lib::arrayant<double>> &, const double_mat &, const flag_list &, const uint_list &);
 
 /*!MD
 # trim_pattern

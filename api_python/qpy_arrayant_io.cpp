@@ -197,8 +197,8 @@ Export antenna pattern geometry to a Wavefront OBJ file for 3D visualization
 
 ## Usage:
 ```
-quadriga_lib.arrayant.export_pattern_obj( fn, arrayant, *, directivity_range_dB, colormap, object_radius, \
-    icosphere_n_div, i_element, i_freq, strict )
+quadriga_lib.arrayant.export_pattern_obj( fn, arrayant, *, i_element, i_freq, directivity_range_dB, \
+    colormap, object_radius, icosphere_n_div, strict )
 ```
 
 ## Inputs:
@@ -206,6 +206,8 @@ quadriga_lib.arrayant.export_pattern_obj( fn, arrayant, *, directivity_range_dB,
   existing files are overwritten
 - **`arrayant`** — Antenna array ([[arrayant]]); 4D pattern arrays hold a multi-frequency antenna array; the exported
   elements must have finite field values and must not be zero in all directions
+- **`i_element`** — Element indices to export, 0-based; list or array of int; default: `None` (all elements)
+- **`i_freq`** — Frequency entry of a 4D input to export, 0-based, below `n_freq`; default: 0
 - **`directivity_range_dB`** — Range of the plot below the peak in dB, not 0; the sign is ignored; default:
   30.0
 - **`colormap`** — Colormap name: `jet`, `parula`, `winter`, `hot`, `turbo`, `copper`, `spring`, `cool`, `gray`,
@@ -213,8 +215,6 @@ quadriga_lib.arrayant.export_pattern_obj( fn, arrayant, *, directivity_range_dB,
 - **`object_radius`** — Radius of the surface at the peak in m, positive; default: 1.0
 - **`icosphere_n_div`** — Subdivisions of the [[icosphere]] that carries the surface; higher = finer mesh with $20 n^2$
   faces; default: 4
-- **`i_element`** — Element indices to export, 0-based; list or array of int; default: `None` (all elements)
-- **`i_freq`** — Frequency entry of a 4D input to export, 0-based, below `n_freq`; default: 0
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 
@@ -225,12 +225,12 @@ MD!*/
 
 void export_pattern_obj(const py::handle &fn,
                               const py::dict &arrayant,
+                              py::handle i_element,
+                              arma::uword i_freq,
                               double directivity_range_dB,
                               const std::string &colormap,
                               double object_radius,
                               arma::uword icosphere_n_div,
-                              py::handle i_element,
-                              arma::uword i_freq,
                               const py::handle &strict)
 {
     const std::string fn_s = qd_python_path(fn, "fn");
@@ -243,5 +243,5 @@ void export_pattern_obj(const py::handle &fn,
     if (i_freq >= ant.size())
         throw std::invalid_argument("Input 'i_freq' is out of range.");
 
-    quadriga_lib::export_pattern_obj(fn_s, ant[i_freq], directivity_range_dB, colormap, object_radius, icosphere_n_div, i_element_a);
+    quadriga_lib::export_pattern_obj(fn_s, ant[i_freq], i_element_a, directivity_range_dB, colormap, object_radius, icosphere_n_div);
 }

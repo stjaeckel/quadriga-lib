@@ -1129,7 +1129,7 @@ TEST_CASE("generate_antenna 3GPP-UT - locations, device size, polarization and f
         for (arma::uword p : {2, 3})
         {
             auto ref = quadriga_lib::generate_antenna<double>("3GPP", 10.0, 7.0e9, {125.0, 125.0, 22.5, 22.5, 5.3}, {}, {}, {p, 1});
-            quadriga_lib::rotate_pattern(ref, arma::vec{(p == 2 ? 0.25 : 0.5) * arma::datum::pi, 0.0, 0.0}, 3);
+            quadriga_lib::rotate_pattern(ref, arma::vec{(p == 2 ? 0.25 : 0.5) * arma::datum::pi, 0.0, 0.0}, {"nogrid"});
             const auto a = call({}, {p, 1}, {}, {4});
             CHECK(arma::abs(a.e_theta - ref.e_theta).max() < 1e-12);
             CHECK(arma::abs(a.e_phi - ref.e_phi).max() < 1e-12);

@@ -2,13 +2,15 @@
 // Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
-// Tests of rotate_pattern (single and vector form): usage modes, element subsets, element positions,
+// Tests of rotate_pattern (single and vector form): flags "pattern", "pol", "nogrid" (the helpers qd_rotate and
+// qd_rotate_multi take the codes 0 = none, 1 = "pattern", 2 = "pol", 3 = "nogrid", 4 = "pattern" + "nogrid"), element subsets, element positions,
 // grid adjustment, kept metadata, the orientation convention, validation.
 // Oracles: identities (zero and full-turn rotations, composition, inverse rotation), invariants (power per angle,
 // directivity, an omni pattern), exact element-position rotation, and interpolate_pattern with the same orientation.
 // Tolerances: each rotation interpolates the pattern on the grid, so round trips are compared to 1e-4.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "quadriga_lib.hpp"
 #include "qd_test_arrayant.hpp"
@@ -37,12 +39,44 @@ dtype max_pattern_diff(const quadriga_lib::arrayant<dtype> &a, const quadriga_li
 
 // ---- Input validation and error handling ----
 
-TEST_CASE("Rotate Pattern - Invalid usage parameter throws")
+TEST_CASE("Rotate Pattern - Unknown and repeated flags throw")
 {
     auto ant = quadriga_lib::generate_antenna<double>("omni", 1.0);
-    REQUIRE_THROWS_AS(qd_rotate(ant, 0.0, 0.0, 0.0, 5), std::invalid_argument);
-    REQUIRE_THROWS_AS(qd_rotate(ant, 0.0, 0.0, 0.0, 6), std::invalid_argument);
-    REQUIRE_THROWS_AS(qd_rotate(ant, 0.0, 0.0, 0.0, 100), std::invalid_argument);
+    std::vector<quadriga_lib::arrayant<double>> vec = {ant, ant};
+    const arma::vec o = {0.0, 0.0, 0.0};
+    REQUIRE_THROWS_AS(quadriga_lib::rotate_pattern(ant, o, {"banana"}), std::invalid_argument);
+    REQUIRE_THROWS_AS(quadriga_lib::rotate_pattern(ant, o, {"pol", "pol"}), std::invalid_argument);
+    REQUIRE_THROWS_AS(quadriga_lib::rotate_pattern(vec, o, {"banana"}), std::invalid_argument);
+    REQUIRE_THROWS_AS(quadriga_lib::rotate_pattern(vec, o, {"nogrid", "nogrid"}), std::invalid_argument);
+}
+
+TEST_CASE("Rotate Pattern - Flag combinations")
+{
+    // Non-uniform azimuth grid: the default adjusts the grid, "nogrid" and "pol" keep it
+    auto ant = quadriga_lib::generate_antenna<double>("dipole", 10.0);
+    ant.azimuth_grid(5) += 0.01;
+    ant.element_pos(0, 0) = 0.3;
+    const arma::vec o = {0.0, 0.4, 0.7};
+
+    auto d = ant, pp = ant, ng = ant, pol = ant;
+    quadriga_lib::rotate_pattern(d, o);
+    quadriga_lib::rotate_pattern(pp, o, {"pattern", "pol"}); // Redundant: equals the default
+    quadriga_lib::rotate_pattern(ng, o, {"nogrid"});
+    quadriga_lib::rotate_pattern(pol, o, {"pol"});
+    CHECK(d.n_azimuth() == pp.n_azimuth());
+    CHECK(arma::approx_equal(d.e_theta, pp.e_theta, "absdiff", 1e-12));
+    CHECK(d.n_azimuth() != ng.n_azimuth());
+    CHECK(pol.n_azimuth() == ant.n_azimuth());
+    CHECK(pol.element_pos(0, 0) == 0.3); // "pol" keeps the element positions
+    CHECK(ng.element_pos(0, 0) != 0.3);
+
+    // A subset cannot adjust the grid
+    const arma::uvec sub = {0};
+    auto two = quadriga_lib::generate_antenna<double>("omni", 10.0);
+    quadriga_lib::copy_element(two, 0, arma::uvec{1});
+    two.azimuth_grid(5) += 0.01;
+    CHECK_THROWS_WITH(quadriga_lib::rotate_pattern(two, o, {}, sub), Catch::Matchers::ContainsSubstring("set the flag 'nogrid'"));
+    CHECK_NOTHROW(quadriga_lib::rotate_pattern(two, o, {"nogrid"}, sub));
 }
 
 TEST_CASE("Rotate Pattern - Element index out of bounds throws")
@@ -55,7 +89,7 @@ TEST_CASE("Rotate Pattern - Element index out of bounds throws")
     REQUIRE_THROWS_AS(qd_rotate(ant, arma::datum::pi / 18.0, 0.0, 0.0, 0, 99), std::invalid_argument);
 }
 
-TEST_CASE("Rotate Pattern - Valid usage values accepted")
+TEST_CASE("Rotate Pattern - All flag sets accepted")
 {
     auto ant = quadriga_lib::generate_antenna<double>("omni", 1.0);
     for (unsigned u = 0; u <= 4; ++u)
@@ -100,7 +134,7 @@ TEST_CASE("Rotate Pattern - Zero rotation is identity (dipole)")
     CHECK(arma::approx_equal(ant.e_phi, ref.e_phi, "absdiff", 1e-13));
 }
 
-TEST_CASE("Rotate Pattern - 360 degree z-rotation approximates identity (usage 3, omni)")
+TEST_CASE("Rotate Pattern - 360 degree z-rotation approximates identity (\"nogrid\", omni)")
 {
     auto ant = quadriga_lib::generate_antenna<double>("omni", 1.0);
     auto ref = ant;
@@ -113,7 +147,7 @@ TEST_CASE("Rotate Pattern - 360 degree z-rotation approximates identity (usage 3
     CHECK(diff < 1e-6);
 }
 
-TEST_CASE("Rotate Pattern - 360 degree x-rotation approximates identity (usage 3)")
+TEST_CASE("Rotate Pattern - 360 degree x-rotation approximates identity (\"nogrid\")")
 {
     auto ant = quadriga_lib::generate_antenna<double>("dipole");
     auto ref = ant;
@@ -124,7 +158,7 @@ TEST_CASE("Rotate Pattern - 360 degree x-rotation approximates identity (usage 3
     CHECK(diff < 1e-4); // x-rotation has more interpolation artifacts near poles
 }
 
-TEST_CASE("Rotate Pattern - 360 degree y-rotation approximates identity (usage 3)")
+TEST_CASE("Rotate Pattern - 360 degree y-rotation approximates identity (\"nogrid\")")
 {
     auto ant = quadriga_lib::generate_antenna<double>("dipole");
     auto ref = ant;
@@ -135,7 +169,7 @@ TEST_CASE("Rotate Pattern - 360 degree y-rotation approximates identity (usage 3
     CHECK(diff < 1e-4);
 }
 
-TEST_CASE("Rotate Pattern - 360 degree z-rotation approximates identity (usage 3, dipole)")
+TEST_CASE("Rotate Pattern - 360 degree z-rotation approximates identity (\"nogrid\", dipole)")
 {
     auto ant = quadriga_lib::generate_antenna<double>("dipole");
     auto ref = ant;
@@ -146,7 +180,7 @@ TEST_CASE("Rotate Pattern - 360 degree z-rotation approximates identity (usage 3
     CHECK(diff < 1e-6);
 }
 
-TEST_CASE("Rotate Pattern - 360 degree z-rotation approximates identity (usage 3, xpol)")
+TEST_CASE("Rotate Pattern - 360 degree z-rotation approximates identity (\"nogrid\", xpol)")
 {
     auto ant = quadriga_lib::generate_antenna<double>("xpol", 1.0);
     auto ref = ant;
@@ -157,7 +191,7 @@ TEST_CASE("Rotate Pattern - 360 degree z-rotation approximates identity (usage 3
     CHECK(diff < 1e-6);
 }
 
-TEST_CASE("Rotate Pattern - 360 degree z-rotation approximates identity (usage 4, dipole)")
+TEST_CASE("Rotate Pattern - 360 degree z-rotation approximates identity (\"pattern\" and \"nogrid\", dipole)")
 {
     auto ant = quadriga_lib::generate_antenna<double>("dipole");
     auto ref = ant;
@@ -171,7 +205,7 @@ TEST_CASE("Rotate Pattern - 360 degree z-rotation approximates identity (usage 4
 
 // ---- Rotation composition ----
 
-TEST_CASE("Rotate Pattern - 90 + 270 = 360 z-rotation (usage 3)")
+TEST_CASE("Rotate Pattern - 90 + 270 = 360 z-rotation (\"nogrid\")")
 {
     auto ant_360 = quadriga_lib::generate_antenna<double>("dipole");
     auto ant_comp = ant_360;
@@ -185,7 +219,7 @@ TEST_CASE("Rotate Pattern - 90 + 270 = 360 z-rotation (usage 3)")
     CHECK(diff < 1e-4); // Two interpolation round-trips accumulate more error
 }
 
-TEST_CASE("Rotate Pattern - 180 + 180 = 360 z-rotation (usage 3)")
+TEST_CASE("Rotate Pattern - 180 + 180 = 360 z-rotation (\"nogrid\")")
 {
     auto ant_360 = quadriga_lib::generate_antenna<double>("custom", 1.0, NAN, {30.0, 30.0});
     auto ant_comp = ant_360;
@@ -200,7 +234,7 @@ TEST_CASE("Rotate Pattern - 180 + 180 = 360 z-rotation (usage 3)")
 
 // ---- Omni antenna invariance under rotation ----
 
-TEST_CASE("Rotate Pattern - Omni pattern invariant under z-rotation (usage 3)")
+TEST_CASE("Rotate Pattern - Omni pattern invariant under z-rotation (\"nogrid\")")
 {
     auto ant = quadriga_lib::generate_antenna<double>("omni", 1.0);
     auto ref = ant;
@@ -222,7 +256,7 @@ TEST_CASE("Rotate Pattern - Omni pattern invariant under z-rotation (usage 3)")
     }
 }
 
-TEST_CASE("Rotate Pattern - Omni pattern invariant under z-rotation (usage 4, pattern only)")
+TEST_CASE("Rotate Pattern - Omni pattern invariant under z-rotation (\"pattern\" and \"nogrid\")")
 {
     auto ant = quadriga_lib::generate_antenna<double>("omni", 1.0);
     auto ref = ant;
@@ -273,7 +307,7 @@ TEST_CASE("Rotate Pattern - Directivity preserved after rotation (custom beam)")
 
 // ---- Usage modes ----
 
-TEST_CASE("Rotate Pattern - Usage 2 only changes polarization, not power pattern")
+TEST_CASE("Rotate Pattern - \"pol\" only changes polarization, not power pattern")
 {
     auto ant = quadriga_lib::generate_antenna<double>("xpol", 1.0);
     auto ref = ant;
@@ -296,7 +330,7 @@ TEST_CASE("Rotate Pattern - Usage 2 only changes polarization, not power pattern
     }
 }
 
-TEST_CASE("Rotate Pattern - Usage 2 preserves grid")
+TEST_CASE("Rotate Pattern - \"pol\" preserves grid")
 {
     auto ant = quadriga_lib::generate_antenna<double>("dipole");
     auto ref = ant;
@@ -308,7 +342,7 @@ TEST_CASE("Rotate Pattern - Usage 2 preserves grid")
     CHECK(arma::approx_equal(ant.elevation_grid, ref.elevation_grid, "absdiff", 1e-14));
 }
 
-TEST_CASE("Rotate Pattern - Usage 3 and 4 preserve grid size")
+TEST_CASE("Rotate Pattern - \"nogrid\" preserves grid size, with and without \"pattern\"")
 {
     auto ant3 = quadriga_lib::generate_antenna<double>("dipole");
     auto ant4 = ant3;
@@ -372,7 +406,7 @@ TEST_CASE("Rotate Pattern - Element positions are rotated correctly (z-rotation)
     CHECK(std::abs(ant.element_pos(2, 1) - 0.0) < 1e-10);
 }
 
-TEST_CASE("Rotate Pattern - Element positions unchanged for usage 2")
+TEST_CASE("Rotate Pattern - Element positions unchanged for \"pol\"")
 {
     auto ant = quadriga_lib::generate_antenna<double>("xpol", 1.0);
     ant.element_pos.zeros(3, 2);
@@ -389,7 +423,7 @@ TEST_CASE("Rotate Pattern - Element positions unchanged for usage 2")
 
 // ---- Specific known rotation results ----
 
-TEST_CASE("Rotate Pattern - Dipole 90 deg x-rotation flips pattern to horizontal (usage 3)")
+TEST_CASE("Rotate Pattern - Dipole 90 deg x-rotation flips pattern to horizontal (\"nogrid\")")
 {
     auto ant = quadriga_lib::generate_antenna<double>("dipole");
 
@@ -403,7 +437,7 @@ TEST_CASE("Rotate Pattern - Dipole 90 deg x-rotation flips pattern to horizontal
     CHECK(std::abs(dir_before - dir_after) < 0.2);
 }
 
-TEST_CASE("Rotate Pattern - Float precision (custom beam, usage 3)")
+TEST_CASE("Rotate Pattern - Float precision (custom beam, \"nogrid\")")
 {
     auto ant = quadriga_lib::generate_antenna<float>("custom", 1.0, NAN, {20.0f, 20.0f});
     auto ref = ant;
@@ -416,7 +450,7 @@ TEST_CASE("Rotate Pattern - Float precision (custom beam, usage 3)")
 
 // ---- Grid adjustment (usage 0 and 1) ----
 
-TEST_CASE("Rotate Pattern - Usage 0 may adjust grid for non-uniform antenna")
+TEST_CASE("Rotate Pattern - Default flags may adjust grid for non-uniform antenna")
 {
     // Create a custom antenna with deliberately non-uniform grid
     quadriga_lib::arrayant<double> ant;
@@ -435,7 +469,7 @@ TEST_CASE("Rotate Pattern - Usage 0 may adjust grid for non-uniform antenna")
     CHECK(ant.is_valid().empty());
 }
 
-TEST_CASE("Rotate Pattern - Usage 0 preserves directivity for non-uniform grid")
+TEST_CASE("Rotate Pattern - Default flags preserve directivity for non-uniform grid")
 {
     quadriga_lib::arrayant<double> ant;
     ant.azimuth_grid = {-1.0, -0.3, 0.0, 0.3, 1.0};
@@ -454,7 +488,7 @@ TEST_CASE("Rotate Pattern - Usage 0 preserves directivity for non-uniform grid")
 
 // ---- Consistency between usage modes ----
 
-TEST_CASE("Rotate Pattern - Usage 0 and 3 give same result for uniform grid")
+TEST_CASE("Rotate Pattern - Default and \"nogrid\" give same result for uniform grid")
 {
     auto ant0 = quadriga_lib::generate_antenna<double>("dipole");
     auto ant3 = ant0;
@@ -471,7 +505,7 @@ TEST_CASE("Rotate Pattern - Usage 0 and 3 give same result for uniform grid")
     }
 }
 
-TEST_CASE("Rotate Pattern - Usage 1 and 4 give same result for uniform grid")
+TEST_CASE("Rotate Pattern - \"pattern\" with and without \"nogrid\" give same result for uniform grid")
 {
     auto ant1 = quadriga_lib::generate_antenna<double>("dipole");
     auto ant4 = ant1;
@@ -488,7 +522,7 @@ TEST_CASE("Rotate Pattern - Usage 1 and 4 give same result for uniform grid")
 
 // ---- Symmetry ----
 
-TEST_CASE("Rotate Pattern - Forward and inverse rotation recovers original (usage 3)")
+TEST_CASE("Rotate Pattern - Forward and inverse rotation recovers original (\"nogrid\")")
 {
     auto ant = quadriga_lib::generate_antenna<double>("custom", 1.0, NAN, {30.0, 60.0});
     auto ref = ant;
@@ -501,7 +535,7 @@ TEST_CASE("Rotate Pattern - Forward and inverse rotation recovers original (usag
     CHECK(diff < 1e-4); // Two interpolation round-trips
 }
 
-TEST_CASE("Rotate Pattern - Multiple small rotations accumulate correctly (usage 3)")
+TEST_CASE("Rotate Pattern - Multiple small rotations accumulate correctly (\"nogrid\")")
 {
     auto ant_single = quadriga_lib::generate_antenna<double>("custom", 1.0, NAN, {30.0, 30.0});
     auto ant_multi = ant_single;
@@ -555,7 +589,7 @@ TEST_CASE("Rotate Pattern - Negative rotation angles")
     CHECK(diff < 1e-6);
 }
 
-TEST_CASE("Rotate Pattern - All three axes simultaneously (usage 3)")
+TEST_CASE("Rotate Pattern - All three axes simultaneously (\"nogrid\")")
 {
     auto ant = quadriga_lib::generate_antenna<double>("custom", 1.0, NAN, {30.0, 30.0});
     double dir_before = qd_directivity(ant, 0);
@@ -569,7 +603,7 @@ TEST_CASE("Rotate Pattern - All three axes simultaneously (usage 3)")
 
 // ---- Pattern validity after rotation ----
 
-TEST_CASE("Rotate Pattern - Result is always valid (multiple usage modes)")
+TEST_CASE("Rotate Pattern - Result is always valid (all flag sets)")
 {
     auto ant0 = quadriga_lib::generate_antenna<double>("3GPP", 1.0);
     auto ant1 = ant0, ant2 = ant0, ant3 = ant0, ant4 = ant0;
@@ -635,15 +669,14 @@ TEST_CASE("Rotate Pattern Multi - Empty vector throws")
                       std::invalid_argument);
 }
 
-TEST_CASE("Rotate Pattern Multi - Invalid usage throws")
+TEST_CASE("Rotate Pattern Multi - Redundant nogrid flag is accepted")
 {
     auto ant = quadriga_lib::generate_antenna<double>("omni", 1.0);
     std::vector<quadriga_lib::arrayant<double>> vec = {ant, ant};
 
-    REQUIRE_THROWS_AS(qd_rotate_multi(vec, 0.0, 0.0, arma::datum::pi / 4.0, 3),
-                      std::invalid_argument);
-    REQUIRE_THROWS_AS(qd_rotate_multi(vec, 0.0, 0.0, arma::datum::pi / 4.0, 4),
-                      std::invalid_argument);
+    // "nogrid" is redundant in the vector form and accepted
+    REQUIRE_NOTHROW(qd_rotate_multi(vec, 0.0, 0.0, arma::datum::pi / 4.0, 3));
+    REQUIRE_NOTHROW(qd_rotate_multi(vec, 0.0, 0.0, arma::datum::pi / 4.0, 4));
 }
 
 TEST_CASE("Rotate Pattern Multi - Element index out of range throws")
@@ -711,7 +744,7 @@ TEST_CASE("Rotate Pattern Multi - 360 degree rotation approximates identity")
     CHECK(diff < 1e-6);
 }
 
-TEST_CASE("Rotate Pattern Multi - Usage mapping: 0->3, 1->4, 2->2")
+TEST_CASE("Rotate Pattern Multi - Flags map to the single form with \"nogrid\"")
 {
     // Verify that multi usage 0 behaves like single usage 3
     auto ant_u0 = quadriga_lib::generate_antenna<double>("dipole");
@@ -904,7 +937,7 @@ TEST_CASE("rotate_pattern - the rotated pattern equals interpolate_pattern with 
     for (unsigned usage : {0u, 3u})
     {
         auto rot = ant;
-        quadriga_lib::rotate_pattern(rot, o, usage);
+        quadriga_lib::rotate_pattern(rot, o, qd_rot_flags(usage));
         REQUIRE(rot.n_azimuth() == ant.n_azimuth()); // Uniform grid: no grid adjustment
         for (arma::uword s = 0; s < 2; ++s)
         {
@@ -921,9 +954,9 @@ TEST_CASE("rotate_pattern - an element subset is rotated in one call")
     ant.element_pos = {{0.0, 0.1, 0.2}, {0.3, 0.4, 0.5}, {0.6, 0.7, 0.8}};
     const arma::vec o = {0.1, 0.2, 0.3};
     auto all = ant, sub = ant;
-    quadriga_lib::rotate_pattern(all, o, 3);
+    quadriga_lib::rotate_pattern(all, o, {"nogrid"});
     const arma::uvec i_element = {2, 0};
-    quadriga_lib::rotate_pattern(sub, o, 3, i_element);
+    quadriga_lib::rotate_pattern(sub, o, {"nogrid"}, i_element);
     for (arma::uword s : {0, 2})
     {
         CHECK(arma::approx_equal(sub.e_theta.slice(s), all.e_theta.slice(s), "absdiff", 0.0));
@@ -938,10 +971,10 @@ TEST_CASE("rotate_pattern - an element subset is rotated in one call")
     nonuniform.azimuth_grid(5) += 0.01;
     auto a = nonuniform, b = nonuniform;
     const arma::uvec perm = {1, 2, 0}, part = {1, 2};
-    quadriga_lib::rotate_pattern(a, o, 0);
-    quadriga_lib::rotate_pattern(b, o, 0, perm);
+    quadriga_lib::rotate_pattern(a, o, {});
+    quadriga_lib::rotate_pattern(b, o, {}, perm);
     CHECK(arma::approx_equal(a.e_theta, b.e_theta, "absdiff", 0.0));
-    CHECK_THROWS_AS(quadriga_lib::rotate_pattern(b, o, 0, part), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::rotate_pattern(b, o, {}, part), std::invalid_argument);
 }
 
 TEST_CASE("rotate_pattern - invalid orientation and element indices throw")
@@ -952,10 +985,10 @@ TEST_CASE("rotate_pattern - invalid orientation and element indices throw")
     CHECK_THROWS_AS(quadriga_lib::rotate_pattern(ant, arma::vec(2, arma::fill::zeros)), std::invalid_argument);
     CHECK_THROWS_AS(quadriga_lib::rotate_pattern(ant, arma::vec{0.0, arma::datum::nan, 0.0}), std::invalid_argument);
     CHECK_THROWS_AS(quadriga_lib::rotate_pattern(ant, arma::vec(4, arma::fill::zeros)), std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::rotate_pattern(ant, arma::vec(3, arma::fill::zeros), 0, dup), std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::rotate_pattern(ant, arma::vec(3, arma::fill::zeros), 0, out), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::rotate_pattern(ant, arma::vec(3, arma::fill::zeros), {}, dup), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::rotate_pattern(ant, arma::vec(3, arma::fill::zeros), {}, out), std::invalid_argument);
     std::vector<quadriga_lib::arrayant<double>> vec = {ant, ant};
-    CHECK_THROWS_AS(quadriga_lib::rotate_pattern(vec, arma::vec(3, arma::fill::zeros), 0, dup), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::rotate_pattern(vec, arma::vec(3, arma::fill::zeros), {}, dup), std::invalid_argument);
     CHECK(arma::approx_equal(ant.e_theta, ref.e_theta, "absdiff", 0.0));
     CHECK(arma::approx_equal(vec[0].e_theta, ref.e_theta, "absdiff", 0.0));
 }
@@ -990,5 +1023,44 @@ TEST_CASE("rotate_pattern - orientation stored in one of the arrays")
         CHECK(arma::abs(va[i].e_theta - vb[i].e_theta).max() < 1e-13);
         CHECK(arma::abs(va[i].e_phi - vb[i].e_phi).max() < 1e-13);
         CHECK(arma::approx_equal(va[i].element_pos, vb[i].element_pos, "absdiff", 1e-13));
+    }
+}
+
+TEST_CASE("Rotate Pattern - \"nogrid\" keeps a non-uniform grid, also with \"pattern\"")
+{
+    quadriga_lib::arrayant<double> ant;
+    ant.azimuth_grid = {-1.0, -0.3, 0.0, 0.3, 1.0}; // non-uniform: the default flags resample the grid
+    ant.elevation_grid = {-0.5, 0.0, 0.5};
+    ant.e_theta.ones(3, 5, 1);
+    ant.e_phi.zeros(3, 5, 1);
+    const arma::vec orientation = {0.0, 0.0, arma::datum::pi / 4.0};
+
+    auto a = ant, b = ant, c = ant;
+    quadriga_lib::rotate_pattern(a, orientation, {"pattern", "nogrid"});
+    quadriga_lib::rotate_pattern(b, orientation, "nogrid");
+    quadriga_lib::rotate_pattern(c, orientation, "pattern");
+    CHECK(arma::approx_equal(a.azimuth_grid, ant.azimuth_grid, "absdiff", 0.0));
+    CHECK(arma::approx_equal(b.azimuth_grid, ant.azimuth_grid, "absdiff", 0.0));
+    CHECK(c.azimuth_grid.n_elem != ant.azimuth_grid.n_elem); // "pattern" alone adjusts the grid
+}
+
+TEST_CASE("Rotate Pattern Multi - Never adjusts a non-uniform grid")
+{
+    quadriga_lib::arrayant<double> ant;
+    ant.azimuth_grid = {-1.0, -0.3, 0.0, 0.3, 1.0};
+    ant.elevation_grid = {-0.5, 0.0, 0.5};
+    ant.e_theta.ones(3, 5, 1);
+    ant.e_phi.zeros(3, 5, 1);
+    std::vector<quadriga_lib::arrayant<double>> vec = {ant, ant};
+    vec[0].center_freq = 1.0e9;
+    vec[1].center_freq = 2.0e9;
+    const arma::vec orientation = {0.0, 0.0, arma::datum::pi / 4.0};
+
+    for (const auto &flags : {quadriga_lib::flag_list(), quadriga_lib::flag_list("pattern")})
+    {
+        auto v = vec;
+        quadriga_lib::rotate_pattern(v, orientation, flags);
+        for (const auto &e : v)
+            CHECK(arma::approx_equal(e.azimuth_grid, ant.azimuth_grid, "absdiff", 0.0));
     }
 }

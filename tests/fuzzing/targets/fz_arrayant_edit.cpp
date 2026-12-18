@@ -60,16 +60,14 @@ static void run(fz::input &in)
             bool all = in.ConsumeBool();
             if (in.ConsumeBool())
             {
-                arma::Col<T> bw_az, bw_el, p_az, p_el;
-                fz::clean([&] { quadriga_lib::calc_beamwidth(a, i_el, threshold, &bw_az, all ? &bw_el : nullptr,
-                                                                      all ? &p_az : nullptr, &p_el); });
+                arma::Mat<T> bw;
+                fz::clean([&] { bw = quadriga_lib::calc_beamwidth(a, i_el, all ? threshold : T(3)); });
             }
             else
             {
                 auto vec = fuzzed_vector<T>(in, a);
-                arma::Mat<T> bw_az, bw_el, p_az, p_el;
-                fz::clean([&] { quadriga_lib::calc_beamwidth(vec, i_el, threshold, &bw_az, all ? &bw_el : nullptr,
-                                                                            all ? &p_az : nullptr, &p_el); });
+                arma::Cube<T> bw;
+                fz::clean([&] { bw = quadriga_lib::calc_beamwidth(vec, i_el, all ? threshold : T(3)); });
             }
             break;
         }
@@ -99,7 +97,7 @@ static void run(fz::input &in)
             const int mode = in.ConsumeIntegralInRange<int>(0, 3);
             T speed = in.ConsumeBool() ? T(299792458.0) : in.value<T>();
             const bool center = in.ConsumeBool();
-            fz::clean([&] { a = quadriga_lib::apply_port_weights(a, fz::opt(mode & 1, az), fz::opt(mode & 2, el), speed, qdt_flags({{"center", center}})); });
+            fz::clean([&] { a = quadriga_lib::apply_port_weights(a, qdt_flags({{"center", center}}), fz::opt(mode & 1, az), fz::opt(mode & 2, el), speed); });
             break;
         }
         case 6:
@@ -126,7 +124,7 @@ static void run(fz::input &in)
                 i = in.index(n_e);
             const char *maps[] = {"jet", "parula", "winter", "hot", "turbo", "copper", "spring", "cool", "gray", "autumn", "summer", ""};
             std::string cmap = in.ConsumeBool() ? maps[in.ConsumeIntegralInRange<int>(0, 11)] : in.ConsumeRandomLengthString(12);
-            fz::clean([&] { quadriga_lib::export_pattern_obj(obj, a, range, cmap, radius, n_div, i_el); });
+            fz::clean([&] { quadriga_lib::export_pattern_obj(obj, a, i_el, range, cmap, radius, n_div); });
             break;
         }
         case 9:
@@ -150,11 +148,11 @@ static void run(fz::input &in)
         case 11:
         {
             const arma::Col<T> orientation = {in.value<T>(), in.value<T>(), in.value<T>()};
-            unsigned usage = in.ConsumeIntegralInRange<unsigned>(0, 5);
+            const bool f_pattern = in.ConsumeBool(), f_pol = in.ConsumeBool(), f_nogrid = in.ConsumeBool();
             arma::uvec i_el(in.size(3));
             for (auto &i : i_el)
                 i = in.index(n_e);
-            fz::clean([&] { quadriga_lib::rotate_pattern(a, orientation, usage, i_el); });
+            fz::clean([&] { quadriga_lib::rotate_pattern(a, orientation, qdt_flags({{"pattern", f_pattern}, {"pol", f_pol}, {"nogrid", f_nogrid}}), i_el); });
             break;
         }
         case 12:
@@ -197,11 +195,11 @@ static void run(fz::input &in)
         {
             auto vec = fuzzed_vector<T>(in, a);
             const arma::Col<T> orientation = {in.value<T>(), in.value<T>(), in.value<T>()};
-            unsigned usage = in.ConsumeIntegralInRange<unsigned>(0, 5);
+            const bool f_pattern = in.ConsumeBool(), f_pol = in.ConsumeBool(), f_nogrid = in.ConsumeBool();
             arma::uvec i_el(in.size(3));
             for (auto &i : i_el)
                 i = in.index(n_e);
-            fz::clean([&] { quadriga_lib::rotate_pattern(vec, orientation, usage, i_el); });
+            fz::clean([&] { quadriga_lib::rotate_pattern(vec, orientation, qdt_flags({{"pattern", f_pattern}, {"pol", f_pol}, {"nogrid", f_nogrid}}), i_el); });
             break;
         }
         case 17:
@@ -222,8 +220,8 @@ static void run(fz::input &in)
             const int mode = in.ConsumeIntegralInRange<int>(0, 7);
             T speed = in.ConsumeBool() ? T(343.0) : in.value<T>();
             const bool center = in.ConsumeBool();
-            fz::clean([&] { quadriga_lib::apply_port_weights(vec, fz::opt(mode & 1, az), fz::opt(mode & 2, el),
-                                                                         fz::opt(mode & 4, fr), speed, qdt_flags({{"center", center}})); });
+            fz::clean([&] { quadriga_lib::apply_port_weights(vec, qdt_flags({{"center", center}}), fz::opt(mode & 1, az), fz::opt(mode & 2, el),
+                                                                         fz::opt(mode & 4, fr), speed); });
             break;
         }
         default:

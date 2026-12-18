@@ -270,47 +270,37 @@ Calculate the beamwidth and pointing angles of the elements of an antenna array 
 
 ## Declarations:
 ```
-void quadriga_lib::calc_beamwidth(
+arma::Mat<dtype> quadriga_lib::calc_beamwidth(
     const arrayant<dtype> &ant,
     const uint_list &i_element = {},
-    double threshold_dB = 3.010299956639812,
-    arma::Col<dtype> *beamwidth_az_deg = nullptr,
-    arma::Col<dtype> *beamwidth_el_deg = nullptr,
-    arma::Col<dtype> *az_point_ang_deg = nullptr,
-    arma::Col<dtype> *el_point_ang_deg = nullptr);
+    double threshold_dB = 3.010299956639812);
 
-void quadriga_lib::calc_beamwidth(
+arma::Cube<dtype> quadriga_lib::calc_beamwidth(
     const std::vector<arrayant<dtype>> &arrayant_vec,
     const uint_list &i_element = {},
-    double threshold_dB = 3.010299956639812,
-    arma::Mat<dtype> *beamwidth_az_deg = nullptr,
-    arma::Mat<dtype> *beamwidth_el_deg = nullptr,
-    arma::Mat<dtype> *az_point_ang_deg = nullptr,
-    arma::Mat<dtype> *el_point_ang_deg = nullptr);
+    double threshold_dB = 3.010299956639812);
 ```
 
 ## Inputs:
 - **`ant`** — Antenna array ([[arrayant]])
 - **`arrayant_vec`** — Vector form: non-empty vector of `n_freq` arrayant objects that passes [[is_valid]]; column
-  `i_freq` of each output holds the results of `arrayant_vec[i_freq]`
+  `i_freq` of each slice holds the results of `arrayant_vec[i_freq]`
 - **`i_element`** *(optional)* — Element indices, 0-based, duplicates allowed; empty: all elements; `[n_out]`
 - **`threshold_dB`** *(optional)* — Threshold below the peak in dB, positive; the default is
   half power, $10 \log_{10} 2 = 3.0103$ dB; use 3 for widths defined at 3 dB, as in TR 38.901, and 6 for the coverage
   angle of loudspeakers between the -6 dB points
 
-## Outputs:
-- **`beamwidth_az_deg`** *(optional)* — Azimuth beamwidth in degrees; `[n_out]`, vector form `[n_out, n_freq]`
-- **`beamwidth_el_deg`** *(optional)* — Elevation beamwidth in degrees; `[n_out]`, vector form `[n_out, n_freq]`
-- **`az_point_ang_deg`** *(optional)* — Azimuth pointing angle of the main beam in degrees; `[n_out]`, vector form
-  `[n_out, n_freq]`
-- **`el_point_ang_deg`** *(optional)* — Elevation pointing angle of the main beam in degrees; `[n_out]`, vector form
-  `[n_out, n_freq]`
+## Returns:
+- Beamwidths and pointing angles in degrees, one row per element; `[n_out, 4]`, vector form `[n_out, n_freq, 4]`:
+  - column (vector form: slice) 0: azimuth beamwidth
+  - 1: elevation beamwidth
+  - 2: azimuth pointing angle of the main beam
+  - 3: elevation pointing angle of the main beam
 
 ## Example:
 ```
 auto ant = quadriga_lib::generate_antenna<double>("custom", 1.0, NAN, {30.0, 20.0});
-arma::vec bw_az, bw_el;
-quadriga_lib::calc_beamwidth(ant, {}, 3.0103, &bw_az, &bw_el); // half power: about 30 and 20 degrees
+arma::mat bw = quadriga_lib::calc_beamwidth(ant); // bw(0, 0) about 30, bw(0, 1) about 20 degrees
 ```
 
 ## Notes:
@@ -331,9 +321,7 @@ quadriga_lib::calc_beamwidth(ant, {}, 3.0103, &bw_az, &bw_el); // half power: ab
 MD!*/
 
 template <typename dtype>
-void quadriga_lib::calc_beamwidth(const arrayant<dtype> &ant, const uint_list &i_element_in, double threshold_dB_in,
-                                           arma::Col<dtype> *beamwidth_az_deg, arma::Col<dtype> *beamwidth_el_deg,
-                                           arma::Col<dtype> *az_point_ang_deg, arma::Col<dtype> *el_point_ang_deg)
+arma::Mat<dtype> quadriga_lib::calc_beamwidth(const arrayant<dtype> &ant, const uint_list &i_element_in, double threshold_dB_in)
 {
     const arma::uvec &i_element = i_element_in.vec();
     const dtype threshold_dB = dtype(threshold_dB_in);
@@ -343,35 +331,20 @@ void quadriga_lib::calc_beamwidth(const arrayant<dtype> &ant, const uint_list &i
     if (!std::isfinite(threshold_dB) || threshold_dB <= dtype(0.0))
         throw std::invalid_argument("Input 'threshold_dB' must be positive and finite.");
 
-    const arma::Col<dtype> *outs[] = {beamwidth_az_deg, beamwidth_el_deg, az_point_ang_deg, el_point_ang_deg};
-    const char *names[] = {"beamwidth_az_deg", "beamwidth_el_deg", "az_point_ang_deg", "el_point_ang_deg"};
-    qd_check_alias_list(outs, names, &i_element);
-    qd_check_alias_arrayant(outs, names, ant);
-
     const arma::uvec i_out = qd_calc_element_list(i_element, ant.e_theta.n_slices);
     const arma::uword n_out = i_out.n_elem;
-    for (arma::Col<dtype> *out : {beamwidth_az_deg, beamwidth_el_deg, az_point_ang_deg, el_point_ang_deg})
-        if (out != nullptr)
-            out->set_size(n_out);
-
+    arma::Mat<dtype> out(n_out, 4);
     for (arma::uword i = 0; i < n_out; ++i)
-        qd_calc_beamwidth_element(ant, i_out[i], threshold_dB,
-                                           beamwidth_az_deg == nullptr ? nullptr : beamwidth_az_deg->memptr() + i,
-                                           beamwidth_el_deg == nullptr ? nullptr : beamwidth_el_deg->memptr() + i,
-                                           az_point_ang_deg == nullptr ? nullptr : az_point_ang_deg->memptr() + i,
-                                           el_point_ang_deg == nullptr ? nullptr : el_point_ang_deg->memptr() + i);
+        qd_calc_beamwidth_element(ant, i_out[i], threshold_dB, &out.at(i, 0), &out.at(i, 1), &out.at(i, 2), &out.at(i, 3));
+    return out;
 }
 
-template void quadriga_lib::calc_beamwidth(const arrayant<float> &, const uint_list &, double, arma::Col<float> *,
-                                                    arma::Col<float> *, arma::Col<float> *, arma::Col<float> *);
-template void quadriga_lib::calc_beamwidth(const arrayant<double> &, const uint_list &, double, arma::Col<double> *,
-                                                    arma::Col<double> *, arma::Col<double> *, arma::Col<double> *);
+template arma::Mat<float> quadriga_lib::calc_beamwidth(const arrayant<float> &, const uint_list &, double);
+template arma::Mat<double> quadriga_lib::calc_beamwidth(const arrayant<double> &, const uint_list &, double);
 
 template <typename dtype>
-void quadriga_lib::calc_beamwidth(const std::vector<arrayant<dtype>> &arrayant_vec,
-                                                 const uint_list &i_element_in, double threshold_dB_in,
-                                                 arma::Mat<dtype> *beamwidth_az_deg, arma::Mat<dtype> *beamwidth_el_deg,
-                                                 arma::Mat<dtype> *az_point_ang_deg, arma::Mat<dtype> *el_point_ang_deg)
+arma::Cube<dtype> quadriga_lib::calc_beamwidth(const std::vector<arrayant<dtype>> &arrayant_vec,
+                                               const uint_list &i_element_in, double threshold_dB_in)
 {
     const arma::uvec &i_element = i_element_in.vec();
     const dtype threshold_dB = dtype(threshold_dB_in);
@@ -380,34 +353,22 @@ void quadriga_lib::calc_beamwidth(const std::vector<arrayant<dtype>> &arrayant_v
     const std::string error_message = qd_arrayant_vec_is_valid_quick(arrayant_vec);
     if (!error_message.empty())
         throw std::invalid_argument("Input 'arrayant_vec' is not valid: " + error_message);
-
-    arma::Mat<dtype> *const outs[] = {beamwidth_az_deg, beamwidth_el_deg, az_point_ang_deg, el_point_ang_deg};
-    const arma::Mat<dtype> *outs_c[] = {beamwidth_az_deg, beamwidth_el_deg, az_point_ang_deg, el_point_ang_deg};
-    const char *names[] = {"beamwidth_az_deg", "beamwidth_el_deg", "az_point_ang_deg", "el_point_ang_deg"};
-    qd_check_alias_list(outs_c, names, &i_element);
-    for (const auto &a : arrayant_vec)
-        qd_check_alias_arrayant(outs_c, names, a);
-
     if (!std::isfinite(threshold_dB) || threshold_dB <= dtype(0.0))
         throw std::invalid_argument("Input 'threshold_dB' must be positive and finite.");
     const arma::uvec i_out = qd_calc_element_list(i_element, arrayant_vec[0].e_theta.n_slices);
 
     // The entries share the element count (checked above)
     const arma::uword n_out = i_out.n_elem, n_freq = (arma::uword)arrayant_vec.size();
-    for (arma::Mat<dtype> *out : outs)
-        if (out != nullptr)
-            out->set_size(n_out, n_freq);
-    auto at = [&](int k, arma::uword i, arma::uword f) { return outs[k] == nullptr ? nullptr : &outs[k]->at(i, f); };
+    arma::Cube<dtype> out(n_out, n_freq, 4);
     for (arma::uword f = 0; f < n_freq; ++f)
         for (arma::uword i = 0; i < n_out; ++i)
-            qd_calc_beamwidth_element(arrayant_vec[f], i_out[i], threshold_dB, at(0, i, f), at(1, i, f),
-                                               at(2, i, f), at(3, i, f));
+            qd_calc_beamwidth_element(arrayant_vec[f], i_out[i], threshold_dB, &out.at(i, f, 0), &out.at(i, f, 1),
+                                      &out.at(i, f, 2), &out.at(i, f, 3));
+    return out;
 }
 
-template void quadriga_lib::calc_beamwidth(const std::vector<arrayant<float>> &, const uint_list &, double,
-                                                          arma::Mat<float> *, arma::Mat<float> *, arma::Mat<float> *, arma::Mat<float> *);
-template void quadriga_lib::calc_beamwidth(const std::vector<arrayant<double>> &, const uint_list &, double,
-                                                          arma::Mat<double> *, arma::Mat<double> *, arma::Mat<double> *, arma::Mat<double> *);
+template arma::Cube<float> quadriga_lib::calc_beamwidth(const std::vector<arrayant<float>> &, const uint_list &, double);
+template arma::Cube<double> quadriga_lib::calc_beamwidth(const std::vector<arrayant<double>> &, const uint_list &, double);
 
 /*!MD
 # calc_directivity

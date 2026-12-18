@@ -327,16 +327,16 @@ TEMPLATE_TEST_CASE("Arrayant - Full check rejects NaN and repeated grid values",
     {
         const std::vector<quadriga_lib::arrayant<T>> v = {a};
         arma::Col<T> az_ok = {T(-1.0), T(0.0), T(1.0)}, el_ok = {T(0.0)};
-        CHECK_NOTHROW(quadriga_lib::apply_port_weights(a, az_ok, el_ok));
+        CHECK_NOTHROW(quadriga_lib::apply_port_weights(a, {}, az_ok, el_ok));
 
         arma::Col<T> az_nan = {T(-1.0), nan, T(1.0)}, el_nan = {nan};
-        CHECK_THROWS_AS(quadriga_lib::apply_port_weights(a, az_nan, el_ok), std::invalid_argument);
-        CHECK_THROWS_AS(quadriga_lib::apply_port_weights(a, az_ok, el_nan), std::invalid_argument);
-        CHECK_THROWS_AS(quadriga_lib::apply_port_weights(v, az_nan, el_ok), std::invalid_argument);
-        CHECK_THROWS_AS(quadriga_lib::apply_port_weights(v, az_ok, el_nan), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::apply_port_weights(a, {}, az_nan, el_ok), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::apply_port_weights(a, {}, az_ok, el_nan), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::apply_port_weights(v, {}, az_nan, el_ok), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::apply_port_weights(v, {}, az_ok, el_nan), std::invalid_argument);
 
         arma::Col<T> az_rep = {T(-1.0), T(-1.0), T(1.0)};
-        CHECK_THROWS_AS(quadriga_lib::apply_port_weights(a, az_rep, el_ok), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::apply_port_weights(a, {}, az_rep, el_ok), std::invalid_argument);
     }
 }
 
@@ -350,21 +350,6 @@ TEST_CASE("Arrayant remove_zeros - non-finite field values")
         CHECK_THROWS_AS(quadriga_lib::trim_pattern(a), std::invalid_argument);
         CHECK(a.n_azimuth() == 37);
     }
-}
-
-TEST_CASE("Arrayant calc_beamwidth - outputs that are the same variable")
-{
-    auto a = quadriga_lib::generate_antenna<double>("custom", 10.0, NAN, {90.0, 60.0});
-    arma::vec bw_az, bw_el, p_az, p_el, d;
-    CHECK_NOTHROW(quadriga_lib::calc_beamwidth(a, {}, 3.0, &bw_az, &bw_el, &p_az, &p_el));
-    CHECK_THROWS_AS(quadriga_lib::calc_beamwidth(a, {}, 3.0, &bw_az, &bw_az), std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::calc_beamwidth<double>(a, {}, 3.0, &bw_az, nullptr, nullptr, &bw_az), std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::calc_beamwidth(a, {}, 3.0, &a.azimuth_grid), std::invalid_argument);
-
-    std::vector<quadriga_lib::arrayant<double>> v = {a, a};
-    arma::mat m1, m2;
-    CHECK_THROWS_AS(quadriga_lib::calc_beamwidth(v, {}, 3.0, &m1, &m1), std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::calc_beamwidth<double>(v, {}, 3.0, nullptr, &v[1].element_pos), std::invalid_argument);
 }
 
 // Index arguments take a single integer, brace lists and integer vectors of any type; a literal 0 is index 0 (#98)
@@ -483,10 +468,9 @@ TEST_CASE("double_list - Real-valued list arguments accept scalars and vectors o
     quadriga_lib::sos_randn(arma::fvec{10.0f}, pos, val2, arma::fmat(), {}, "Comb256", 1);
     CHECK(arma::approx_equal(val1, val2, "absdiff", 0.0f));
     const auto omni = quadriga_lib::generate_antenna<double>("omni", 10.0);
-    const auto one_dir = quadriga_lib::apply_port_weights(omni, 0.0, 0.0); // One output direction
+    const auto one_dir = quadriga_lib::apply_port_weights(omni, {}, 0.0, 0.0); // One output direction
     CHECK((one_dir.n_azimuth() == 1 && one_dir.n_elevation() == 1));
-    const auto spk = quadriga_lib::generate_speaker<float>("piston", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0, "hemisphere",
-                                                           NAN, NAN, NAN, 0.15, 0.25, 1000.0);
+    const auto spk = quadriga_lib::generate_speaker<float>("piston", "hemisphere", NAN, 1000.0, {0.05}, {80.0, 12000.0, 12.0, 12.0, 85.0}, {0.15, 0.25});
     CHECK((spk.size() == 1 && spk[0].center_freq == 1000.0f));
     const arma::cx_cube c_cx(arma::cube(1, 1, 1, arma::fill::ones), arma::cube(1, 1, 1, arma::fill::zeros));
     const arma::cube dl(1, 1, 1, arma::fill::value(1.0e-7));

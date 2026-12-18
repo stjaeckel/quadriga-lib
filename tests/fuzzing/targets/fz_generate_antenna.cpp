@@ -172,8 +172,9 @@ static void run(fz::input &in)
         if (in.ConsumeBool()) // cutoffs in the audible range give many third-octave bands
             f_low = in.ConsumeFloatingPointInRange<T>(T(10), T(30000)), f_high = in.ConsumeFloatingPointInRange<T>(T(10), T(30000));
         arma::Col<T> freq = in.col<T>(in.size(6));
-        fz::clean([&] { quadriga_lib::generate_speaker<T>(driver, radius, f_low, f_high, s_low, s_high, sens, type, hor, ver,
-                                                          f_ctrl, bw, bh, freq, res); });
+        arma::Col<T> drv = {radius, hor, ver, f_ctrl}, resp = {f_low, f_high, s_low, s_high, sens}, baffle = {bw, bh};
+        drv.resize(in.size(5)), resp.resize(in.size(6)), baffle.resize(in.size(3)); // Tuples of fuzzed length
+        fz::clean([&] { quadriga_lib::generate_speaker<T>(driver, type, res, freq, drv, resp, baffle); });
     }
     }
 }

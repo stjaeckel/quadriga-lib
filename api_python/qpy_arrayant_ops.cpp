@@ -90,8 +90,7 @@ Calculate the beamwidth and pointing angles of the elements of an antenna array 
 
 ## Usage:
 ```
-beamwidth_az_deg, beamwidth_el_deg, az_point_ang_deg, el_point_ang_deg = \
-    quadriga_lib.arrayant.calc_beamwidth( arrayant, *, i_element, threshold_dB, strict )
+beamwidth = quadriga_lib.arrayant.calc_beamwidth( arrayant, *, i_element, threshold_dB, strict )
 ```
 
 ## Inputs:
@@ -104,11 +103,13 @@ beamwidth_az_deg, beamwidth_el_deg, az_point_ang_deg, el_point_ang_deg = \
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 
-## Outputs:
-- **`beamwidth_az_deg`** — Azimuth beamwidth in degrees; `(n_out,)`, 4D input `(n_out, n_freq)`
-- **`beamwidth_el_deg`** — Elevation beamwidth in degrees; same shape
-- **`az_point_ang_deg`** — Azimuth pointing angle of the main beam in degrees; same shape
-- **`el_point_ang_deg`** — Elevation pointing angle of the main beam in degrees; same shape
+## Output:
+- **`beamwidth`** — Beamwidths and pointing angles in degrees, one row per element; `(n_out, 4)`, 4D input
+  with `n_freq` > 1 `(n_out, n_freq, 4)`:
+  - column (4D input: last axis) 0: azimuth beamwidth
+  - 1: elevation beamwidth
+  - 2: azimuth pointing angle of the main beam
+  - 3: elevation pointing angle of the main beam
 
 ## Notes:
 - **Main lobe**: starting at the maximum, the search goes outward until the power drops below the threshold; side lobes
@@ -127,28 +128,22 @@ beamwidth_az_deg, beamwidth_el_deg, az_point_ang_deg, el_point_ang_deg = \
 - [[generate_antenna]] (creates elements with a given beamwidth)
 MD!*/
 
-py::tuple calc_beamwidth(const py::dict &arrayant,
-                         py::handle i_element,
-                         double threshold_dB,
-                         const py::handle &strict)
+py::array_t<double> calc_beamwidth(const py::dict &arrayant,
+                                   py::handle i_element,
+                                   double threshold_dB,
+                                   const py::handle &strict)
 {
     // Pattern arrays as views; 3D single-frequency and 4D multi-frequency arrays; validated by the C++ function
     const auto ant_multi = qd_python_dict2arrayant_multi(arrayant, "arrayant", strict, true, false, false, false);
     const arma::uvec i_el = qd_python_numpy2arma_Col<arma::uword>(i_element, true, false, "i_element");
 
-    if (ant_multi.size() == 1) // Single frequency: 1D outputs (n_out,)
+    if (ant_multi.size() == 1) // Single frequency: (n_out, 4)
     {
-        arma::vec bw_az, bw_el, az_pt, el_pt;
-        quadriga_lib::calc_beamwidth(ant_multi[0], i_el, threshold_dB, &bw_az, &bw_el, &az_pt, &el_pt);
-        return py::make_tuple(qd_python_copy2numpy(&bw_az), qd_python_copy2numpy(&bw_el),
-                              qd_python_copy2numpy(&az_pt), qd_python_copy2numpy(&el_pt));
+        const arma::mat out = quadriga_lib::calc_beamwidth(ant_multi[0], i_el, threshold_dB);
+        return qd_python_copy2numpy(&out);
     }
-
-    // Multi-frequency: 2D outputs (n_out, n_freq)
-    arma::mat bw_az, bw_el, az_pt, el_pt;
-    quadriga_lib::calc_beamwidth(ant_multi, i_el, threshold_dB, &bw_az, &bw_el, &az_pt, &el_pt);
-    return py::make_tuple(qd_python_copy2numpy(&bw_az), qd_python_copy2numpy(&bw_el),
-                          qd_python_copy2numpy(&az_pt), qd_python_copy2numpy(&el_pt));
+    const arma::cube out = quadriga_lib::calc_beamwidth(ant_multi, i_el, threshold_dB); // (n_out, n_freq, 4)
+    return qd_python_copy2numpy(&out);
 }
 
 /*!MD
@@ -269,12 +264,12 @@ Apply the port weights of an antenna array: one pattern per port
 ```
 # Single frequency
 arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant )
-arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, *, freq_new, azimuth_grid_new, \
-    elevation_grid_new, strict )
+arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, *, flags, azimuth_grid_new, \
+    elevation_grid_new, freq_new, strict )
 
 # Multiple frequencies (freq_new as a 1D array, or a frequency-dependent input antenna)
-arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, *, freq_new, azimuth_grid_new, \
-    elevation_grid_new, strict )
+arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, *, flags, azimuth_grid_new, \
+    elevation_grid_new, freq_new, strict )
 
 # Acoustic array (speed of sound)
 arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, propagation_speed=343.0 )
@@ -286,13 +281,6 @@ arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, flags="center
 ## Inputs:
 - **`arrayant`** — Antenna array ([[arrayant]]); 4D pattern arrays hold a multi-frequency antenna array; with more than
   one entry, each `center_freq` > 0
-- **`freq_new`** — Output frequencies in Hz, positive; for a 3D input (one pattern, so that only the phase of
-  the element positions follows `freq_new`) a scalar may also be 0 or NaN (no phase) and is stored as its `center_freq`;
-  scalar or `(n_freq_new,)`; default: `None` (the `center_freq` of the entries, one output per entry)
-- **`azimuth_grid_new`** — Output azimuth grid in rad; `(n_azimuth_out,)`; default: `None` (the input grid)
-- **`elevation_grid_new`** — Output elevation grid in rad; `(n_elevation_out,)`; default: `None` (the input grid)
-- **`propagation_speed`** — Wave propagation speed $c$ in m/s, positive; the default is the speed of light
-  for radio waves, use about 343 for acoustic arrays (e.g. from [[generate_speaker]]); default: 299792458.0
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
   `None` = none
   - `"center"`: place each port $p$ at the power-weighted center of its elements,
@@ -300,6 +288,13 @@ arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, flags="center
     zero weights stays at the origin; 4D input: with $\lvert w_{i,p} \rvert^2$ averaged over the entries, one position
     for all output frequencies. A plane-wave channel is unchanged, and the slower phase over angle makes interpolation
     of coupled sub-arrays more accurate
+- **`azimuth_grid_new`** — Output azimuth grid in rad; `(n_azimuth_out,)`; default: `None` (the input grid)
+- **`elevation_grid_new`** — Output elevation grid in rad; `(n_elevation_out,)`; default: `None` (the input grid)
+- **`freq_new`** — Output frequencies in Hz, positive; for a 3D input (one pattern, so that only the phase of
+  the element positions follows `freq_new`) a scalar may also be 0 or NaN (no phase) and is stored as its `center_freq`;
+  scalar or `(n_freq_new,)`; default: `None` (the `center_freq` of the entries, one output per entry)
+- **`propagation_speed`** — Wave propagation speed $c$ in m/s, positive; the default is the speed of light
+  for radio waves, use about 343 for acoustic arrays (e.g. from [[generate_speaker]]); default: 299792458.0
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 
@@ -321,11 +316,11 @@ arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, flags="center
 MD!*/
 
 py::dict apply_port_weights(const py::dict &arrayant,
-                            py::handle freq_new,
+                            py::handle flags,
                             py::handle azimuth_grid_new,
                             py::handle elevation_grid_new,
+                            py::handle freq_new,
                             double propagation_speed,
-                            py::handle flags,
                             const py::handle &strict)
 {
     // Optional output grids (empty Col = keep the input grid)
@@ -340,7 +335,7 @@ py::dict apply_port_weights(const py::dict &arrayant,
     // Multi-frequency branch: frequency-dependent input, or a freq_new vector with > 1 entry
     if (ant.size() > 1 || freq_new_a.n_elem > 1)
     {
-        auto out = quadriga_lib::apply_port_weights(ant, azimuth_grid_a, elevation_grid_a, freq_new_a, propagation_speed, flags_l);
+        auto out = quadriga_lib::apply_port_weights(ant, flags_l, azimuth_grid_a, elevation_grid_a, freq_new_a, propagation_speed);
         return qd_python_arrayant2dict_multi(out);
     }
 
@@ -351,7 +346,7 @@ py::dict apply_port_weights(const py::dict &arrayant,
         ant[0].center_freq = freq_new_a[0];
     }
 
-    auto arrayant_out = quadriga_lib::apply_port_weights(ant[0], azimuth_grid_a, elevation_grid_a, propagation_speed, flags_l);
+    auto arrayant_out = quadriga_lib::apply_port_weights(ant[0], flags_l, azimuth_grid_a, elevation_grid_a, propagation_speed);
     return qd_python_arrayant2dict(arrayant_out);
 }
 
@@ -494,25 +489,21 @@ Rotate the patterns of an antenna array using Euler rotations
 
 ## Usage:
 ```
-arrayant_out = quadriga_lib.arrayant.rotate_pattern( arrayant, orientation, *, usage, i_element, strict )
+arrayant_out = quadriga_lib.arrayant.rotate_pattern( arrayant, orientation, *, flags, i_element, strict )
 ```
 
 ## Inputs:
 - **`arrayant`** — Antenna array ([[arrayant]]); 4D pattern arrays hold a multi-frequency antenna array
 - **`orientation`** — Orientation (bank, tilt, heading) in rad; a positive tilt turns the main beam down, as in 3GPP TR
   38.901; 3 elements
-- **`usage`** — Rotation mode; default: 0. Modes 0 and 1 adjust the sampling grid of non-uniformly sampled patterns,
-  which needs all elements: for such a pattern, a subset in `i_element` raises an error. 4D input never adjusts the
-  grid, so that all entries keep the same grid: there 0 equals 3, and 1 equals 4. Element positions turn in all modes
-  except 2. For scalar acoustic fields (pressure in the real part of `e_theta`), use 1 to avoid spurious polarization
-  effects:<br><br>
-   | Mode | Pattern | Polarization | Grid adjustment |
-   | ---- | ------- | ------------ | --------------- |
-   | 0    | Yes     | Yes          | Yes             |
-   | 1    | Yes     | No           | Yes             |
-   | 2    | No      | Yes          | No              |
-   | 3    | Yes     | Yes          | No              |
-   | 4    | Yes     | No           | No              |
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` (none), which turns the pattern, the polarization and the element positions and, for a single pattern, adjusts
+  the sampling grid of non-uniformly sampled patterns (this needs all elements: a subset in `i_element` then raises)
+  - `"pattern"`: turn the pattern and the element positions, not the polarization; for scalar acoustic fields
+    (pressure in the real part of `e_theta` only), to avoid spurious polarization effects
+  - `"pol"`: turn the polarization only; the pattern, the grid and the element positions are kept
+  - `"nogrid"`: keep the sampling grid; 4D input never adjusts it, so that all entries keep the same grid
+  - `"pattern"` and `"pol"` together are the default
 - **`i_element`** — Element indices to rotate, 0-based, no duplicates; default: `None` (all elements)
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
@@ -529,7 +520,7 @@ MD!*/
 
 py::dict rotate_pattern(const py::dict &arrayant,
                         const py::handle &orientation,
-                        unsigned usage,
+                        py::handle flags,
                         const py::handle &i_element,
                         const py::handle &strict)
 {
@@ -541,13 +532,11 @@ py::dict rotate_pattern(const py::dict &arrayant,
     // A copy: the caller's arrays are not changed
     auto ant_vec = qd_python_dict2arrayant_multi(arrayant, "arrayant", strict, false, false, false, false);
 
-    if (ant_vec.size() > 1) // Frequency-dependent: rotate every entry
-    {
-        const unsigned usage_multi = (usage == 3) ? 0 : ((usage == 4) ? 1 : usage);
-        quadriga_lib::rotate_pattern(ant_vec, ori, usage_multi, i_el);
-    }
-    else // Single-frequency: usage 0/1 adjust the sampling grid
-        quadriga_lib::rotate_pattern(ant_vec[0], ori, usage, i_el);
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
+    if (ant_vec.size() > 1) // Frequency-dependent: rotate every entry, never adjusting the grid
+        quadriga_lib::rotate_pattern(ant_vec, ori, flags_l, i_el);
+    else // Single-frequency: may adjust the sampling grid
+        quadriga_lib::rotate_pattern(ant_vec[0], ori, flags_l, i_el);
 
     return qd_python_arrayant2dict_multi(ant_vec);
 }

@@ -66,13 +66,7 @@ class TestGetChannelsMultifreq(unittest.TestCase):
     def test_documentation_example(self):
         """Run the exact example from the documentation."""
         # Build a 2-way speaker as TX (source)
-        tx_woofer = quadriga_lib.arrayant.generate_speaker(
-            driver_type='piston', radius=0.083,
-            lower_cutoff=50.0, upper_cutoff=3000.0,
-            lower_rolloff_slope_dB=12.0, upper_rolloff_slope_dB=24.0, sensitivity_dB=87.0,
-            radiation_type='hemisphere', baffle_width=0.20, baffle_height=0.30,
-            center_freq=np.array([100.0, 500.0, 1000.0, 5000.0, 10000.0]),
-            angular_resolution_deg=10.0)
+        tx_woofer = quadriga_lib.arrayant.generate_speaker(driver_type='piston', radiation_type='hemisphere', center_freq=np.array([100.0, 500.0, 1000.0, 5000.0, 10000.0]), res=10.0, driver=[0.083], response=[50.0, 3000.0, 12.0, 24.0, 87.0], baffle=[0.20, 0.30])
 
         # Omnidirectional microphone as RX (single-frequency, clamped for all output frequencies)
         rx = quadriga_lib.arrayant.generate_antenna('omni')
@@ -498,12 +492,7 @@ class TestGetChannelsMultifreq(unittest.TestCase):
 
     def test_acoustic_speaker_simulation(self):
         """Acoustic speaker: verify output shape and finite values."""
-        tx_woofer = quadriga_lib.arrayant.generate_speaker(
-            driver_type='piston', radius=0.083, lower_cutoff=50.0, upper_cutoff=3000.0,
-            lower_rolloff_slope_dB=12.0, upper_rolloff_slope_dB=24.0, sensitivity_dB=87.0,
-            radiation_type='hemisphere', baffle_width=0.20, baffle_height=0.30,
-            center_freq=np.array([100.0, 500.0, 1000.0, 5000.0, 10000.0]),
-            angular_resolution_deg=10.0)
+        tx_woofer = quadriga_lib.arrayant.generate_speaker(driver_type='piston', radiation_type='hemisphere', center_freq=np.array([100.0, 500.0, 1000.0, 5000.0, 10000.0]), res=10.0, driver=[0.083], response=[50.0, 3000.0, 12.0, 24.0, 87.0], baffle=[0.20, 0.30])
 
         rx = gen_omni()
         fbs = np.array([[0.5], [0.0], [0.0]], order='F')

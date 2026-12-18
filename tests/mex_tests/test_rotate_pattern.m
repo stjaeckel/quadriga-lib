@@ -25,14 +25,14 @@ out = quadriga_lib.rotate_pattern(ant, [0; -pi/4; 0]);
 assertEqual(s0,136);
 assertEqual(s1,181);
 
-out = quadriga_lib.rotate_pattern(ant, [0; pi/18; 0], 3);
+out = quadriga_lib.rotate_pattern(ant, [0; pi/18; 0], 'nogrid');
 [~,ii] = max(real(out.e_theta(:)));
 [s0,~] = ind2sub(size(real(out.e_theta)),ii);
 assertEqual(s0, 81);
 
 % The rotated pattern equals interpolate_pattern with the same orientation, at the grid points
 o = [0.2; 0.3; -0.4];
-out = quadriga_lib.rotate_pattern(ant, o, 3);
+out = quadriga_lib.rotate_pattern(ant, o, 'nogrid');
 [az, el] = meshgrid(ant.azimuth_grid, ant.elevation_grid);
 [V, H] = quadriga_lib.interpolate_pattern(ant, az(:).', el(:).', 1, o, [], [], 1); % GENERIC, as rotate_pattern
 assertElementsAlmostEqual( real(out.e_theta(:)), real(V(:)), 'absolute', 1e-12 );
@@ -50,12 +50,12 @@ out = quadriga_lib.rotate_pattern(ant, [pi; pi; pi]);
 
 assertElementsAlmostEqual( real(ant.e_theta), real(out.e_theta), 'absolute', 1e-13 );
 
-out = quadriga_lib.rotate_pattern(ant, [pi/2; 0; 0], 1);
+out = quadriga_lib.rotate_pattern(ant, [pi/2; 0; 0], 'pattern');
 
 assertElementsAlmostEqual( real(out.e_theta(91,181)) , v, 'absolute', 1e-14 );
 assertElementsAlmostEqual( real(ant.e_theta(92,181)) , real(out.e_theta(91,182)), 'absolute', 1e-14 );
 
-out = quadriga_lib.rotate_pattern(ant, [pi/2; 0; 0], 2);
+out = quadriga_lib.rotate_pattern(ant, [pi/2; 0; 0], 'pol');
 
 assertElementsAlmostEqual( (real(out.e_theta).^2 + real(out.e_phi).^2 - real(ant.e_theta).^2 - real(ant.e_phi).^2) , zeros(181,361), 'absolute', 1e-13 );
 assertElementsAlmostEqual( real(out.e_theta(91,181)), 0, 'absolute', 1e-14 );
@@ -70,7 +70,7 @@ e_theta_re(2,2:end-1,1) = 1:numel(azimuth_grid)-2;
 e_theta_re(:,:,2) = -e_theta_re(:,:,1);
 zr = zeros(numel(elevation_grid),numel(azimuth_grid),2);
 element_pos = rand(3,2);
-usage = 0;
+flags = [];
 
 
 x = 90;
@@ -85,7 +85,7 @@ R = quadriga_lib.calc_rotation_matrix([x;y;z]*pi/180);
 
 a = struct('e_theta', complex(e_theta_re, zr), 'e_phi', complex(zr, zr), ...
     'azimuth_grid', azimuth_grid, 'elevation_grid', elevation_grid, 'element_pos', element_pos);
-r = quadriga_lib.rotate_pattern(a, [x; y; z] * pi / 180, usage);
+r = quadriga_lib.rotate_pattern(a, [x; y; z] * pi / 180, flags);
 e_theta_re_r = real(r.e_theta); e_theta_im_r = imag(r.e_theta); e_phi_re_r = real(r.e_phi); e_phi_im_r = imag(r.e_phi);
 azimuth_grid_r = r.azimuth_grid; elevation_grid_r = r.elevation_grid; element_pos_r = r.element_pos;
 
@@ -114,15 +114,15 @@ assertTrue( all(abs( e_phi_re_r(end,:) ) < 1e-12) );
 assertTrue( all(abs( e_theta_im_r(:) ) < 1e-12) );
 assertTrue( all(abs( e_phi_im_r(:) ) < 1e-12) );
 
-q = quadriga_lib.rotate_pattern(r, [0; 0; -z] * pi / 180, usage);
-q = quadriga_lib.rotate_pattern(q, [0; -y; 0] * pi / 180, usage);
-q = quadriga_lib.rotate_pattern(q, [-x; 0; 0] * pi / 180, usage);
+q = quadriga_lib.rotate_pattern(r, [0; 0; -z] * pi / 180, flags);
+q = quadriga_lib.rotate_pattern(q, [0; -y; 0] * pi / 180, flags);
+q = quadriga_lib.rotate_pattern(q, [-x; 0; 0] * pi / 180, flags);
 
 assertElementsAlmostEqual( element_pos, q.element_pos, 'absolute', 1e-12 );
 
 % Single element rotation
 try
-    out = quadriga_lib.rotate_pattern(ant, [0; 0; pi/2], 1, 3);
+    out = quadriga_lib.rotate_pattern(ant, [0; 0; pi/2], 'pattern', 3);
     error('moxunit:exceptionNotRaised', 'Expected an error!');
 catch ME
     expectedErrorMessage = 'Input ''i_element'' contains an index that is out of range.';
@@ -133,7 +133,7 @@ end
 
 ant = quadriga_lib.copy_element(ant,1,[2,3]);
 ant = quadriga_lib.copy_element(ant,[1,2],[2,3]);
-out = quadriga_lib.rotate_pattern(ant, [0; 0; pi/2], [], [2,3]);
+out = quadriga_lib.rotate_pattern(ant, [0; 0; pi/2], 'nogrid', [2,3]);
 
 tmp = real(out.e_theta(:,:,1));
 [~,ii] = max(tmp(:));
@@ -212,16 +212,16 @@ assertElementsAlmostEqual(out_mf(2).azimuth_grid,   mf_ant.azimuth_grid,   'abso
 assertElementsAlmostEqual(out_mf(2).elevation_grid, mf_ant.elevation_grid, 'absolute', 1e-14);
 
 %% Equivalence with single-freq no-grid-adj modes
-% multi usage=0 maps internally to single-freq usage=3 (both, no grid adj)
-% multi usage=1 maps internally to single-freq usage=4 (pattern only, no grid adj)
-% multi usage=2 stays at single-freq usage=2 (pol only, no grid adj)
-ref_0 = quadriga_lib.rotate_pattern(mf_ant, [pi/6; pi/4; pi/3], 3);
-ref_1 = quadriga_lib.rotate_pattern(mf_ant, [pi/6; pi/4; pi/3], 4);
-ref_2 = quadriga_lib.rotate_pattern(mf_ant, [pi/6; pi/4; pi/3], 2);
+% multi {} equals single 'nogrid' (pattern and polarization, no grid adjustment)
+% multi 'pattern' equals single {'pattern','nogrid'}
+% multi 'pol' equals single 'pol'
+ref_0 = quadriga_lib.rotate_pattern(mf_ant, [pi/6; pi/4; pi/3], 'nogrid');
+ref_1 = quadriga_lib.rotate_pattern(mf_ant, [pi/6; pi/4; pi/3], {'pattern', 'nogrid'});
+ref_2 = quadriga_lib.rotate_pattern(mf_ant, [pi/6; pi/4; pi/3], 'pol');
 
-out_0 = quadriga_lib.rotate_pattern(mf_multi, [pi/6; pi/4; pi/3], 0);
-out_1 = quadriga_lib.rotate_pattern(mf_multi, [pi/6; pi/4; pi/3], 1);
-out_2 = quadriga_lib.rotate_pattern(mf_multi, [pi/6; pi/4; pi/3], 2);
+out_0 = quadriga_lib.rotate_pattern(mf_multi, [pi/6; pi/4; pi/3]);
+out_1 = quadriga_lib.rotate_pattern(mf_multi, [pi/6; pi/4; pi/3], 'pattern');
+out_2 = quadriga_lib.rotate_pattern(mf_multi, [pi/6; pi/4; pi/3], 'pol');
 
 for k = 1:2
     assertElementsAlmostEqual(real(out_0(k).e_theta), real(ref_0.e_theta), 'absolute', 1e-12);
@@ -236,16 +236,26 @@ for k = 1:2
     assertElementsAlmostEqual(real(out_2(k).e_phi),   real(ref_2.e_phi),   'absolute', 1e-12);
 end
 
-%% usage 3 and 4 in multi-freq mode map to 0 and 1, as in Python
-out_3 = quadriga_lib.rotate_pattern(mf_multi, [pi/6; pi/4; pi/3], 3);
-out_4 = quadriga_lib.rotate_pattern(mf_multi, [pi/6; pi/4; pi/3], 4);
+%% Flag sets: the redundant 'nogrid' in vector form, and {'pattern','pol'} equals the default
+out_3 = quadriga_lib.rotate_pattern(mf_multi, [pi/6; pi/4; pi/3], 'nogrid');
+out_4 = quadriga_lib.rotate_pattern(mf_multi, [pi/6; pi/4; pi/3], {'pattern', 'nogrid'});
 assertEqual(out_3, out_0);
 assertEqual(out_4, out_1);
+assertEqual(quadriga_lib.rotate_pattern(mf_ant, [pi/6; pi/4; pi/3], {'pattern', 'pol', 'nogrid'}), ref_0);
+
+% Single-element flag sets: default adjusts the grid, 'pol' keeps it and the element positions
+o3 = [pi/6; pi/4; pi/3];
+d_def = quadriga_lib.rotate_pattern(mf_ant, o3);
+d_pp  = quadriga_lib.rotate_pattern(mf_ant, o3, {'pattern', 'pol'});
+assertEqual(d_def, d_pp);
+d_pol = quadriga_lib.rotate_pattern(mf_ant, o3, 'pol');
+assertEqual(d_pol.azimuth_grid, mf_ant.azimuth_grid);
+assertEqual(d_pol.element_pos, mf_ant.element_pos);
 
 %% A call without output argument returns the result as ans (both branches)
-quadriga_lib.rotate_pattern(mf_ant, [pi/6; pi/4; pi/3], 3);
+quadriga_lib.rotate_pattern(mf_ant, [pi/6; pi/4; pi/3], 'nogrid');
 assertEqual(ans, ref_0); %#ok<NOANS>
-quadriga_lib.rotate_pattern(mf_multi, [pi/6; pi/4; pi/3], 0);
+quadriga_lib.rotate_pattern(mf_multi, [pi/6; pi/4; pi/3]);
 assertEqual(ans, out_0); %#ok<NOANS>
 
 %% Element selection in multi-freq mode
@@ -257,7 +267,7 @@ mf_multi3(1).center_freq = 3.5e9;
 mf_multi3(2).center_freq = 28e9;
 
 % Rotate only elements 2 and 3 (element 1 stays put)
-out_mf = quadriga_lib.rotate_pattern(mf_multi3, [0; 0; pi/2], 0, [2,3]);
+out_mf = quadriga_lib.rotate_pattern(mf_multi3, [0; 0; pi/2], [], [2,3]);
 
 for k = 1:2
     % Element 1 unrotated
@@ -288,12 +298,31 @@ catch ME
     end
 end
 
-%% Error: usage above 4, also for a struct array
+%% Error: unknown or repeated flag, also for a struct array
+for flg = { 'bogus', {'pattern', 'pattern'} }
+    for ci = {mf_ant, mf_multi}
+        try
+            out = quadriga_lib.rotate_pattern(ci{1}, [0; 0; 1], flg{1});
+            error('moxunit:exceptionNotRaised', 'Expected an error!');
+        catch ME
+            if strcmp(ME.identifier, 'moxunit:exceptionNotRaised')
+                error('moxunit:exceptionNotRaised', 'Expected an error!');
+            end
+        end
+    end
+end
+
+%% Error: a subset needs all elements when the grid is adjusted
 try
-    out = quadriga_lib.rotate_pattern(mf_multi, [0; 0; 1], 7);
+    irr = mf_ant3;   % irregular azimuth grid: the rotation resamples the grid
+    ia = [1:100, 150:361];
+    irr.azimuth_grid = irr.azimuth_grid(ia);
+    irr.e_theta = irr.e_theta(:, ia, :);
+    irr.e_phi = irr.e_phi(:, ia, :);
+    out = quadriga_lib.rotate_pattern(irr, [0; 0; 1], [], [2,3]);
     error('moxunit:exceptionNotRaised', 'Expected an error!');
 catch ME
-    expectedErrorMessage = 'Input ''usage'' must be 0, 1, 2, 3 or 4.';
+    expectedErrorMessage = 'Input ''i_element'' must select all elements when the sampling grid is adjusted; set the flag ''nogrid'' to keep the grid.';
     if strcmp(ME.identifier, 'moxunit:exceptionNotRaised') || isempty(strfind(ME.message, expectedErrorMessage))
         error('moxunit:exceptionNotRaised', ['EXPECTED: "', expectedErrorMessage, '", GOT: "',ME.message,'"']);
     end

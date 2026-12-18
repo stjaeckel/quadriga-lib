@@ -631,9 +631,7 @@ TEST_CASE("QDANT vector - Write/Read roundtrip with speaker model")
 
     // Generate a small speaker model: 5 frequencies, coarse grid
     arma::vec freqs = {100.0, 500.0, 1000.0, 5000.0, 10000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("piston", 0.05, 80.0, 12000.0,
-                                                       12.0, 12.0, 85.0, "hemisphere",
-                                                       0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("piston", "hemisphere", 10.0, freqs, {0.05}, {80.0, 12000.0, 12.0, 12.0, 85.0}, {0.15, 0.25});
     REQUIRE(spk.size() == 5);
 
     REQUIRE_NOTHROW(quadriga_lib::qdant_write(fn, spk));
@@ -683,9 +681,7 @@ TEST_CASE("QDANT vector - Single entry roundtrip")
     std::string fn = "test_speaker_single.qdant";
 
     arma::vec freqs = {1000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0,
-                                                       12.0, 12.0, 85.0, "monopole",
-                                                       0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
     REQUIRE(spk.size() == 1);
 
     quadriga_lib::qdant_write(fn, spk);
@@ -709,9 +705,7 @@ TEST_CASE("QDANT vector - Float template roundtrip")
     std::string fn = "test_speaker_float.qdant";
 
     arma::fvec freqs = {200.0f, 2000.0f};
-    auto spk = quadriga_lib::generate_speaker<float>("horn", 0.05f, 80.0f, 12000.0f,
-                                                      12.0f, 12.0f, 85.0f, "monopole",
-                                                      0.0f, 0.0f, 0.0f, 0.15f, 0.25f, freqs, 10.0f);
+    auto spk = quadriga_lib::generate_speaker<float>("horn", "monopole", 10.0f, freqs, {0.05f}, {80.0f, 12000.0f, 12.0f, 12.0f, 85.0f});
     REQUIRE(spk.size() == 2);
 
     quadriga_lib::qdant_write(fn, spk);
@@ -734,9 +728,7 @@ TEST_CASE("QDANT vector - an existing file is not overwritten")
 
     // Write a 3-entry file
     arma::vec freqs3 = {100.0, 500.0, 1000.0};
-    auto spk3 = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0,
-                                                        12.0, 12.0, 85.0, "monopole",
-                                                        0.0, 0.0, 0.0, 0.15, 0.25, freqs3, 10.0);
+    auto spk3 = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs3, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
     quadriga_lib::qdant_write(fn, spk3);
 
     auto read3 = quadriga_lib::qdant_read<double>(fn);
@@ -744,9 +736,7 @@ TEST_CASE("QDANT vector - an existing file is not overwritten")
 
     // Writing a 2-entry vector to the existing file throws and leaves the file unchanged
     arma::vec freqs2 = {2000.0, 8000.0};
-    auto spk2 = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0,
-                                                        12.0, 12.0, 85.0, "monopole",
-                                                        0.0, 0.0, 0.0, 0.15, 0.25, freqs2, 10.0);
+    auto spk2 = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs2, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
     CHECK_THROWS_AS(quadriga_lib::qdant_write(fn, spk2), std::runtime_error);
 
     auto read2 = quadriga_lib::qdant_read<double>(fn);
@@ -771,9 +761,7 @@ TEST_CASE("QDANT vector - All driver/radiation types survive roundtrip")
         {
             INFO("driver=" << drv << " radiation=" << rad);
 
-            auto spk = quadriga_lib::generate_speaker<double>(drv, 0.05, 80.0, 12000.0,
-                                                               12.0, 12.0, 85.0, rad,
-                                                               0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+            auto spk = quadriga_lib::generate_speaker<double>(drv, rad, 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0}, rad == "hemisphere" ? arma::vec{0.15, 0.25} : arma::vec{});
 
             quadriga_lib::qdant_write(fn, spk);
             auto spk_read = quadriga_lib::qdant_read<double>(fn);
@@ -796,9 +784,7 @@ TEST_CASE("QDANT vector - Roundtrip preserves frequency ordering")
 
     // Non-uniform frequency spacing
     arma::vec freqs = {63.0, 250.0, 1000.0, 4000.0, 16000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("piston", 0.05, 30.0, 20000.0,
-                                                       12.0, 12.0, 85.0, "hemisphere",
-                                                       0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("piston", "hemisphere", 10.0, freqs, {0.05}, {30.0, 20000.0, 12.0, 12.0, 85.0}, {0.15, 0.25});
 
     quadriga_lib::qdant_write(fn, spk);
     auto spk_read = quadriga_lib::qdant_read<double>(fn);
@@ -817,9 +803,7 @@ TEST_CASE("QDANT vector - Read of single IDs matches the read of all entries")
     std::string fn = "test_speaker_compat.qdant";
 
     arma::vec freqs = {100.0, 1000.0, 10000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("piston", 0.05, 80.0, 12000.0,
-                                                       12.0, 12.0, 85.0, "hemisphere",
-                                                       0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("piston", "hemisphere", 10.0, freqs, {0.05}, {80.0, 12000.0, 12.0, 12.0, 85.0}, {0.15, 0.25});
 
     quadriga_lib::qdant_write(fn, spk);
 
@@ -853,8 +837,7 @@ TEST_CASE("QDANT vector - Write with auto-generated frequencies")
     std::string fn = "test_speaker_auto_freq.qdant";
 
     // Use default (auto third-octave) frequency generation
-    auto spk = quadriga_lib::generate_speaker<double>("piston", 0.05, 200.0, 8000.0,
-                                                       12.0, 12.0, 85.0, "hemisphere");
+    auto spk = quadriga_lib::generate_speaker<double>("piston", "hemisphere", NAN, {}, {0.05}, {200.0, 8000.0, 12.0, 12.0, 85.0});
     CHECK(spk.size() > 5); // Should have many third-octave bands
 
     quadriga_lib::qdant_write(fn, spk);
@@ -884,9 +867,7 @@ TEST_CASE("QDANT vector - Write empty vector throws")
 TEST_CASE("QDANT vector - Write empty filename throws")
 {
     arma::vec freqs = {1000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0,
-                                                       12.0, 12.0, 85.0, "monopole",
-                                                       0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
 
     REQUIRE_THROWS_AS(quadriga_lib::qdant_write("", spk), std::runtime_error);
 }
@@ -906,9 +887,7 @@ TEST_CASE("QDANT vector - Read without layout pointer")
     std::string fn = "test_speaker_no_layout.qdant";
 
     arma::vec freqs = {500.0, 2000.0};
-    auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0,
-                                                       12.0, 12.0, 85.0, "monopole",
-                                                       0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, freqs, {}, {80.0, 12000.0, 12.0, 12.0, 85.0});
 
     quadriga_lib::qdant_write(fn, spk);
 
@@ -966,9 +945,7 @@ TEST_CASE("QDANT vector - Large number of entries")
     std::string fn = "test_speaker_many.qdant";
 
     // Generate many frequency samples via auto third-octave over a wide range
-    auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, 30.0, 16000.0,
-                                                       12.0, 12.0, 85.0, "monopole",
-                                                       0.0, 0.0, 0.0, 0.15, 0.25, {}, 10.0);
+    auto spk = quadriga_lib::generate_speaker<double>("omni", "monopole", 10.0, {}, {}, {30.0, 16000.0, 12.0, 12.0, 85.0});
 
     CHECK(spk.size() >= 20); // Expect ~28 third-octave bands
 

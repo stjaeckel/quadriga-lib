@@ -30,15 +30,15 @@ TEST_CASE("Arrayant OBJ Export")
     ant.name = "g_pp";
 
     REQUIRE_THROWS_AS(quadriga_lib::export_pattern_obj("testantenna.obx", ant), std::invalid_argument);
-    REQUIRE_THROWS_AS(quadriga_lib::export_pattern_obj<float>("testantenna.obj", ant, 0.0), std::invalid_argument);
+    REQUIRE_THROWS_AS(quadriga_lib::export_pattern_obj<float>("testantenna.obj", ant, {}, 0.0), std::invalid_argument);
     REQUIRE_THROWS_AS(quadriga_lib::export_pattern_obj("test_no_such_dir_ant/testantenna.obj", ant), std::runtime_error);
 
     // Non-finite range or radius would give NaN or Inf vertex coordinates
     const float inf = std::numeric_limits<float>::infinity(), nan = std::numeric_limits<float>::quiet_NaN();
-    REQUIRE_THROWS_AS(quadriga_lib::export_pattern_obj<float>("testantenna.obj", ant, inf), std::invalid_argument);
-    REQUIRE_THROWS_AS(quadriga_lib::export_pattern_obj<float>("testantenna.obj", ant, nan), std::invalid_argument);
-    REQUIRE_THROWS_AS(quadriga_lib::export_pattern_obj<float>("testantenna.obj", ant, 30.0, "jet", nan), std::invalid_argument);
-    REQUIRE_THROWS_AS(quadriga_lib::export_pattern_obj<float>("testantenna.obj", ant, 30.0, "jet", inf), std::invalid_argument);
+    REQUIRE_THROWS_AS(quadriga_lib::export_pattern_obj<float>("testantenna.obj", ant, {}, inf), std::invalid_argument);
+    REQUIRE_THROWS_AS(quadriga_lib::export_pattern_obj<float>("testantenna.obj", ant, {}, nan), std::invalid_argument);
+    REQUIRE_THROWS_AS(quadriga_lib::export_pattern_obj<float>("testantenna.obj", ant, {}, 30.0, "jet", nan), std::invalid_argument);
+    REQUIRE_THROWS_AS(quadriga_lib::export_pattern_obj<float>("testantenna.obj", ant, {}, 30.0, "jet", inf), std::invalid_argument);
 
     // Non-finite field values; the throw comes before any file is written
     std::remove("testantenna.mtl");
@@ -50,7 +50,7 @@ TEST_CASE("Arrayant OBJ Export")
         CHECK(!std::ifstream("testantenna.mtl").good());
     }
 
-    quadriga_lib::export_pattern_obj<float>("testantenna.obj", ant, 30.0, "jet", 0.4, 4);
+    quadriga_lib::export_pattern_obj<float>("testantenna.obj", ant, {}, 30.0, "jet", 0.4, 4);
 
     // An all-zero pattern has no shape to draw
     auto z = quadriga_lib::generate_antenna<float>("omni", 10.0f);
@@ -66,7 +66,7 @@ TEST_CASE("Arrayant OBJ Export - an omni pattern is a sphere around the element 
 {
     auto ant = quadriga_lib::generate_antenna<double>("omni", 10.0);
     ant.element_pos = arma::mat({1.5, -2.0, 0.25}).t();
-    quadriga_lib::export_pattern_obj<double>("test_pattern_sphere.obj", ant, 30.0, "jet", 0.5, 2);
+    quadriga_lib::export_pattern_obj<double>("test_pattern_sphere.obj", ant, {}, 30.0, "jet", 0.5, 2);
     std::ifstream f("test_pattern_sphere.obj");
     REQUIRE(f.is_open());
     size_t n = 0;
@@ -122,11 +122,11 @@ TEST_CASE("Arrayant OBJ Export - tiny range and tiny pattern give finite vertice
     };
 
     auto ant = quadriga_lib::generate_antenna<double>("dipole", 10.0);
-    quadriga_lib::export_pattern_obj("testantenna_tiny.obj", ant, std::numeric_limits<double>::denorm_min(), "jet", 1.0, 2);
+    quadriga_lib::export_pattern_obj("testantenna_tiny.obj", ant, {}, std::numeric_limits<double>::denorm_min(), "jet", 1.0, 2);
     CHECK(vertices_finite("testantenna_tiny.obj"));
 
     ant.e_theta *= 1.0e-160, ant.e_phi *= 1.0e-160;
-    quadriga_lib::export_pattern_obj("testantenna_tiny.obj", ant, 30.0, "jet", 1.0, 2);
+    quadriga_lib::export_pattern_obj("testantenna_tiny.obj", ant, {}, 30.0, "jet", 1.0, 2);
     CHECK(vertices_finite("testantenna_tiny.obj"));
     std::remove("testantenna_tiny.obj"), std::remove("testantenna_tiny.mtl");
 }
@@ -137,7 +137,7 @@ TEST_CASE("Arrayant OBJ Export - every vertex is written once per element")
     auto ant = quadriga_lib::generate_antenna<double>("omni", 1.0);
     quadriga_lib::copy_element(ant, 0, {1}); // two elements
     ant.element_pos(0, 1) = 2.0;
-    quadriga_lib::export_pattern_obj("testantenna_unique.obj", ant, 30.0, "jet", 0.4, 3);
+    quadriga_lib::export_pattern_obj("testantenna_unique.obj", ant, {}, 30.0, "jet", 0.4, 3);
 
     std::ifstream f("testantenna_unique.obj");
     REQUIRE(f.is_open());
@@ -197,13 +197,13 @@ TEST_CASE("Arrayant OBJ Export - vertices shared by neighbouring faces are writt
     };
     size_t n_v = 0, n_f = 0;
     auto omni = quadriga_lib::generate_antenna<double>("omni");
-    quadriga_lib::export_pattern_obj("test_vf.obj", omni, 30.0, "jet", 1.0, 8);
+    quadriga_lib::export_pattern_obj("test_vf.obj", omni, {}, 30.0, "jet", 1.0, 8);
     count("test_vf.obj", n_v, n_f);
     CHECK(n_v == 642);
     CHECK(n_f == 1280);
 
     auto beam = quadriga_lib::generate_antenna<double>("custom", 5.0, 3.5e9, {60.0, 60.0});
-    quadriga_lib::export_pattern_obj("test_vf.obj", beam, 30.0, "jet", 1.0, 8);
+    quadriga_lib::export_pattern_obj("test_vf.obj", beam, {}, 30.0, "jet", 1.0, 8);
     count("test_vf.obj", n_v, n_f);
     CHECK(n_v == 294);
     CHECK(n_f == 584);
@@ -211,14 +211,14 @@ TEST_CASE("Arrayant OBJ Export - vertices shared by neighbouring faces are writt
     // A short dipole has nulls at the poles: vertices near them lie within the merge distance of the centre, also
     // across the cells of the merge grid
     auto dipole = quadriga_lib::generate_antenna<double>("dipole", 5.0);
-    quadriga_lib::export_pattern_obj("test_vf.obj", dipole, 30.0, "jet", 1.0, 16);
+    quadriga_lib::export_pattern_obj("test_vf.obj", dipole, {}, 30.0, "jet", 1.0, 16);
     count("test_vf.obj", n_v, n_f);
     CHECK(n_v == 2561);
     CHECK(n_f == 5120);
 
     // Each element is a separate object with its own vertices
     auto xpol = quadriga_lib::generate_antenna<double>("xpol", 10.0);
-    quadriga_lib::export_pattern_obj("test_vf.obj", xpol, 30.0, "jet", 1.0, 8);
+    quadriga_lib::export_pattern_obj("test_vf.obj", xpol, {}, 30.0, "jet", 1.0, 8);
     count("test_vf.obj", n_v, n_f);
     CHECK(n_v == 2 * 642);
     CHECK(n_f == 2 * 1280);
