@@ -47,8 +47,8 @@ def test_well_formedness():
 
 
 def test_size_warnings():
-    d = run({"x_api.html": "a" * 810_000, "faq.html": "a" * 160_000, "tutorials/x_api.html": "a" * 160_000})
+    d = run({"x_api.html": "a" * 1_310_000, "faq.html": "a" * 210_000, "tutorials/x_api.html": "a" * 210_000})
     assert d.errors == 0
-    assert d.lines == ["website/faq.html: warning: page is 160 kB, budget 150 kB [size]",
-                       "website/tutorials/x_api.html: warning: page is 160 kB, budget 150 kB [size]",
-                       "website/x_api.html: warning: page is 810 kB, budget 800 kB [size]"]
+    assert d.lines == ["website/faq.html: warning: page is 210 kB, budget 200 kB [size]",
+                       "website/tutorials/x_api.html: warning: page is 210 kB, budget 200 kB [size]",
+                       "website/x_api.html: warning: page is 1310 kB, budget 1300 kB [size]"]

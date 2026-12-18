@@ -1,6 +1,6 @@
 [page]
 title = "Publications"
-description = "%%GAP: Publications and IEEE 802.11 contributions behind Quadriga-Lib and QuaDRiGa.%%"
+description = "Publications and IEEE 802.11 contributions behind Quadriga-Lib and QuaDRiGa."
 lead = "How to cite the library itself is described under [Questions](faq.html#cite)."
 
 [[group]]

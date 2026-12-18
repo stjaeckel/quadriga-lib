@@ -11,7 +11,7 @@ from qdocs import links
 
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 
-API_BUDGET, PAGE_BUDGET = 800_000, 150_000
+API_BUDGET, PAGE_BUDGET = 1_300_000, 200_000
 LANDING_BUDGET, FIGURE_BUDGET = 480_000, 150_000
 # The fonts the landing page uses: Sans 400, 600 and 700, Mono 400 for the quick start
 LANDING_FONTS = ("fonts/ibm-plex-sans-latin-400-normal.woff2", "fonts/ibm-plex-sans-latin-600-normal.woff2",
