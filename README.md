@@ -5,28 +5,26 @@
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 [![Docs](https://img.shields.io/badge/docs-quadriga--lib.org-informational)](http://quadriga-lib.org)
 
-C++ library with MATLAB, Octave and Python interfaces for radio channel modeling and simulation.
+Realistic radio channels for mobile and Wi-Fi network simulation.
 
-Quadriga-Lib generates channel impulse responses for system-level studies of mobile radio networks. It also provides tools for antenna arrays, channel data storage and processing, and site-specific (ray-tracing) simulations. Documentation and API reference: **[quadriga-lib.org](http://quadriga-lib.org)**.
+Quadriga-Lib is an open-source library built on the 3GPP TR 38.901 and IEEE 802.11 channel models: a fast C++ core with MATLAB, Octave and Python interfaces. Its 3GPP models are [calibrated against 3GPP results](tools/calibration_study/report.md#11-where-does-the-calibration-land), with the scripts included. Documentation, tutorials and API reference: **[quadriga-lib.org](http://quadriga-lib.org)**.
 
 ## Relation to QuaDRiGa
 
-[QuaDRiGa](https://quadriga-channel-model.de) is a geometry-based stochastic channel model written in MATLAB. Quadriga-Lib builds on its concepts and implements them in C++, with interfaces to MATLAB, Octave and Python. It is not a drop-in replacement for the MATLAB toolbox; functions, names and file formats follow their own API. See the [API documentation](http://quadriga-lib.org) for what is available.
-
-[QuaDRiGa-NG](https://github.com/stjaeckel/QuaDRiGa-NG) is a fork of the MATLAB QuaDRiGa toolbox that uses Quadriga-Lib in its backend.
+Quadriga-Lib uses the concepts of the [QuaDRiGa](https://quadriga-channel-model.de) channel model, a geometry-based stochastic channel model written in MATLAB and published since 2014. It implements them in C++, with interfaces to MATLAB, Octave and Python. It is not a drop-in replacement for the MATLAB toolbox; functions, names and file formats follow their own API. The papers behind the models are listed on the [Publications](http://quadriga-lib.org/publications.html) page.
 
 ## Features
 
-- **Stochastic channel model (GBSM)**: large-scale and small-scale fading parameters, path loss, LOS probability, O2I loss, and scenario parameters for 3GPP TR 38.901 (configuration files in `data/config/`, installed to `share/quadriga-lib/config/`)
-- **Link-level channel models**: the CDL and TDL models of 3GPP TR 38.901 and the NTN models of TR 38.811 (satellite links), and the TDL test profiles of TS 38.101-4, TS 36.101 and TS 38.101-5 (TDLA30, EPA, NTN-TDLA100, …), CDL with real antenna arrays and moving ends, TDL with fading per port pair, MIMO correlation (the matrices of TS 36.101 and TS 38.101-4), Doppler shift and beams; delay scaling, K-factor and delay window for both, angle scaling for CDL
-- **IEEE 802.11 (Wi-Fi) indoor channel models**: TGn channel types A to F with the TGac, TGax and TGah extensions (MU-MIMO, floor penetration loss, time-evolving channels)
-- **Spatially consistent random fields**: sum-of-sinusoids generators for correlated random variables
-- **Antenna arrays**: predefined models (isotropic, dipole, ULA, 3GPP panels with several beams, reflecting surfaces), pattern interpolation, rotation, port weights, directivity and beamwidth, QDANT file format
-- **Channel coefficients**: antenna patterns applied to path data (spherical and planar wave, multi-frequency, IRS), baseband frequency response, delay quantization, delay and angular spread, K-factor, XPR
-- **Channel data storage**: HDF5 channel files for large datasets (read, write, reshape)
-- **Site-specific simulation**: ray–triangle and ray–point intersection, mesh tools, OBJ and Mitsuba XML export, reading of QRT ray-tracing results
-- **Acoustics (experimental)**: room-acoustic simulation with the ray tracer, loudspeaker models and acoustic material tables; under active development
-- **Fast core**: C++17 with OpenMP, optional AVX2 and CUDA acceleration
+Use the parts together, or only the one you need:
+
+- **Stochastic channel model**: TR 38.901 Release 19 scenarios with blockage and near field at the base station, CDL and TDL profiles, satellite link models of TR 38.811
+- **IEEE 802.11 channels**: TGn A to F with TGac, TGax, TGah: several access points and stations, uplink and downlink
+- **Array antennas**: 3GPP panels, handheld devices, steered beams, reflecting surfaces and your own patterns
+- **Channel coefficients**: planar and spherical waves, frequency response, delay and angular spreads, capacity
+- **Site-specific simulation**: OBJ scenes with materials, ray-mesh intersection, diffraction gain, export to Sionna RT
+- **Channel data storage**: HDF5 channel files, readable with h5py or MATLAB, no HDF5 installation needed
+- **Fast core**: C++17 and OpenMP on all cores, AVX2 where the CPU has it, no GPU needed
+- **Acoustics** (experimental): scalar mode for sound waves, loudspeaker models, first material table
 
 ## Platforms
 
@@ -36,41 +34,45 @@ Quadriga-Lib generates channel impulse responses for system-level studies of mob
 | Windows (x64)         | yes | yes    | –      | yes    |
 | macOS (Apple Silicon) | yes | yes    | yes    | yes    |
 
-Prebuilt Python wheels also exist for Linux aarch64. On macOS (15 or later), only the Python module comes as a package; C++, MATLAB and Octave are built from source.
+Python wheels exist for Python 3.11 to 3.15 on Linux (x86_64 and aarch64), Windows and macOS 15 or later. On macOS, only the Python module comes as a package; C++, MATLAB and Octave are built from source. Octave needs version 8.4 or later.
 
 ## Installation
 
-Binary packages are built for each release. The [download page](http://quadriga-lib.org/download.html) always offers the latest release; the `main` branch on GitHub may be ahead of it (see [Changes on main](#changes-on-main)).
+Each release comes as binary packages; the [Get started](http://quadriga-lib.org/download.html) page has the downloads of the latest release and the steps for each platform. The `main` branch on GitHub may be ahead of the latest release.
 
-| Package                     | How to install                                                                 |
-| :-------------------------- | :----------------------------------------------------------------------------- |
-| Python (Linux, Windows, macOS) | `pip install quadriga-lib`                                                  |
-| Ubuntu (`.deb`)             | download from the [download page](http://quadriga-lib.org/download.html), then `sudo dpkg -i quadriga-lib_<version>+<distro>_amd64.deb`; MATLAB path: `/usr/share/quadriga-lib` |
-| Windows (`.zip`)            | download and extract; contains the MEX files, static library, headers and Python wheels |
-| Source                      | see [Building from source](#building-from-source)                              |
+| Package                 | How to install                                                                 |
+| :---------------------- | :----------------------------------------------------------------------------- |
+| Python (Linux, Windows, macOS) | `pip install quadriga-lib`                                            |
+| Ubuntu 24.04 and 26.04 (`.deb`, MATLAB, Octave, C++) | download, then `sudo apt install ./quadriga-lib_<version>-1+<release>_amd64.deb`; MATLAB / Octave path: `/usr/share/quadriga-lib` |
+| Windows (`.zip`, MATLAB, C++, Python wheels) | download and extract, e.g. to `C:\quadriga-lib`                       |
+| Source                  | see [Building from source](#building-from-source)                              |
 
 For MATLAB or Octave, add the folder that contains `+quadriga_lib` to the path, e.g. `addpath('/usr/share/quadriga-lib')`.
 
 ## Quick start
 
-All three examples create a 2 × 2 3GPP antenna array at 3.7 GHz and print the directivity of the first element (about 9.8 dBi).
+All three examples create a 4 × 4 3GPP antenna panel, generate the channels of an urban micro (UMi) network with 570 terminals, and compute the downlink capacity with dirty-paper coding and interference from all other cells. They print the mean capacity per terminal, 1.96 bit/s/Hz. More examples are in the [tutorials](http://quadriga-lib.org/tutorials.html) and the API references.
 
 **Python**
 
 ```python
 import quadriga_lib as qd
 
-ant = qd.arrayant.generate_antenna('3gpp', panel=[2, 2], center_freq=3.7e9)
-print(qd.version())
-print(qd.arrayant.calc_directivity(ant, i_element=0))
+ant = qd.arrayant.generate_antenna('3gpp', panel=[4, 4], center_freq=3.7e9)
+chan, _, _, ind = qd.channel.tr38901(ant, qd.arrayant.generate_antenna('iso'), 'UMi', 3.7e9,
+    n_ut=10, seed=1, flags='all')
+rate = qd.channel.calc_capacity(chan, [0], 20e6, flags='dpc', chan_ind=ind, tx_power_dBm=44)
+print(rate.mean())
 ```
 
 **MATLAB / Octave**
 
 ```matlab
-ant = quadriga_lib.generate_antenna('3GPP', 1, 3.7e9, [], [2, 2]);
-disp(quadriga_lib.version())
-disp(quadriga_lib.calc_directivity(ant, 1))
+ant = quadriga_lib.generate_antenna('3gpp', [], 3.7e9, [], [4, 4]);
+[chan, ~, ~, ind] = quadriga_lib.get_channels_tr38901(ant, quadriga_lib.generate_antenna('iso'), ...
+    'UMi', 3.7e9, 10, 1, 'all');
+rate = quadriga_lib.calc_capacity(chan, 0, 20e6, 'dpc', ind, [], 44);
+disp(mean(rate(:)))
 ```
 
 **C++**
@@ -81,93 +83,153 @@ disp(quadriga_lib.calc_directivity(ant, 1))
 
 int main()
 {
-    auto ant = quadriga_lib::generate_antenna<double>("3GPP", 1.0, 3.7e9, {}, {2, 2});
-    std::cout << quadriga_lib::quadriga_lib_version() << "\n";
-    arma::vec directivity_dBi = quadriga_lib::calc_directivity(ant);
-    std::cout << directivity_dBi(0) << " dBi\n";
+    using namespace quadriga_lib;
+    arma::umat ind;
+    auto ant = generate_antenna<double>("3gpp", NAN, 3.7e9, {}, {4, 4});
+    auto chan = get_channels_tr38901({ant}, {generate_antenna<double>("iso")}, "UMi", 3.7e9, 10, 1,
+        "all", {}, {}, {}, {}, {}, {}, {}, {}, "", NAN, {}, {}, {}, {}, nullptr, nullptr, &ind);
+    auto rate = calc_capacity(chan, 0.0, 20e6, "dpc", ind, {}, 44.0);
+    std::cout << arma::mean(arma::vectorise(rate)) << "\n";
 }
 ```
 
-```bash
-g++ -std=c++17 -O2 -fopenmp -I include -I external/armadillo-15.6.2/include example.cpp lib/libquadriga.a -o example
-```
+Compile on Linux in the source folder after `make`; `make` unpacks the Armadillo headers into `build_linux` only if the system has none, and with a system Armadillo the second `-I` is left out. On macOS, the build folder is `build_macos` and OpenMP is enabled with `-Xclang -fopenmp -lomp` and the folders of `brew --prefix libomp`.
 
-More examples are in the usage sections of the [API documentation](http://quadriga-lib.org).
+```bash
+g++ -std=c++17 -O2 -fopenmp -I include -I build_linux/armadillo-*/include example.cpp lib/libquadriga.a -o example
+```
 
 ## Building from source
 
 ### Requirements
 
-- C++17 compiler (GCC 11 or newer, MSVC 2022, or Apple Clang on macOS) and CMake 3.18 or newer
-- Optional: MATLAB (with a supported compiler, see [MATLAB and GCC](#matlab-and-gcc)), Octave 8.4 or later with `octave-dev`, Python 3 with `numpy` and `pytest`
-- Bundled in `external/` (no install needed): Armadillo, pybind11, Catch2, MOxUnit, pugixml
+- C++17 compiler (GCC 11 or newer on Linux, MSVC 2022 on Windows, Apple Clang on macOS) and CMake 3.18 or newer
+- Optional: MATLAB (with a supported compiler, see [MATLAB and GCC](#matlab-and-gcc)), Octave 8.4 or later (Linux and macOS), Python 3 with `numpy` and `pytest`
+- Bundled in `external/` (no install needed): Armadillo, pybind11, Catch2, MOxUnit, pugixml, the MATLAB MEX headers
 - Optional, tests only: HDF5 C library 1.12 or newer, for an interoperability test of the HDF5 channel files
 - Optional, faster builds: Ninja, ccache and mold (see [Faster builds](#faster-builds))
-
-On Ubuntu:
-
-```bash
-sudo apt install build-essential cmake git python3-dev python3-numpy python3-pytest octave-dev
-```
 
 ### Linux
 
 ```bash
-git clone https://github.com/stjaeckel/quadriga-lib
+sudo apt install build-essential cmake git python3-dev python3-numpy python3-pytest octave-dev
+git clone https://github.com/stjaeckel/quadriga-lib.git
 cd quadriga-lib
 make
+make python_install
 ```
 
-`make` configures CMake in `build_linux/`, builds, and installs into the repository folder:
-
-| Output                              | Location           |
-| :---------------------------------- | :----------------- |
-| Static library `libquadriga.a`      | `lib/`             |
-| Python module `quadriga_lib*.so`    | `lib/`             |
-| MATLAB / Octave MEX files and help  | `+quadriga_lib/`   |
-
-Then use it from:
-
-- **MATLAB / Octave**: `addpath('/path/to/quadriga-lib')`
-- **Python**: `export PYTHONPATH=/path/to/quadriga-lib/lib`, or `make python_install` to copy the module into the active environment's `site-packages`
-- **C++**: headers in `include/`, link `lib/libquadriga.a` with `-fopenmp` (see the [C++ example](#quick-start))
+`make` (`GNUmakefile`) configures CMake in `build_linux/`, builds, and installs into the repository folder: the static library `libquadriga.a` and the Python module into `lib/`, the MATLAB / Octave MEX files and help files into `+quadriga_lib/`. The MATLAB interface is built when `matlab` is on the `PATH`, with GCC 12 (see [MATLAB and GCC](#matlab-and-gcc)). `make python_install` copies the Python module into the active (virtual or conda) environment; `PYTHONPATH=/path/to/quadriga-lib/lib` works as well. MATLAB / Octave: `addpath('/path/to/quadriga-lib')`. C++: headers in `include/`, link `lib/libquadriga.a` with `-fopenmp` (see [Quick start](#quick-start)).
 
 ### macOS
 
-On a Mac with Apple Silicon, with the Xcode Command Line Tools and [Homebrew](https://brew.sh):
+On a Mac with Apple Silicon, with the Xcode Command Line Tools and [Homebrew](https://brew.sh); `octave` is optional:
 
 ```bash
-xcode-select --install                    # compiler
-brew install cmake ninja libomp octave    # octave is optional
-git clone https://github.com/stjaeckel/quadriga-lib
+xcode-select --install
+brew install cmake ninja libomp octave
+git clone https://github.com/stjaeckel/quadriga-lib.git
 cd quadriga-lib
 make
+make python_install
 ```
 
-`make` works as on Linux, with Apple Clang and the build folder `build_macos/`. The Python module is built for the `python3` on the `PATH` (with `numpy`, e.g. in an activated virtual environment). The MATLAB interface (R2024a or later) needs `make matlab=ON` when `matlab` is not on the `PATH`; its MEX files use the OpenMP runtime that MATLAB brings. OpenMP comes from Homebrew's `libomp`; without it, the library runs on one thread. C++ programs link `lib/libquadriga.a` with `-Xclang -fopenmp -lomp` and the folders of `brew --prefix libomp`. Intel Macs are not supported.
+`make` works as on Linux, with Apple Clang and the build folder `build_macos/`. The Python module is built for the `python3` on the `PATH`, which needs `numpy` (e.g. in an activated virtual environment). The MATLAB interface (R2024a or later) needs `make matlab=ON` when `matlab` is not on the `PATH`; its MEX files use the OpenMP runtime that MATLAB brings. OpenMP comes from Homebrew's `libomp`; without it, the library runs on one thread. Intel Macs are not supported.
+
+### Windows
+
+1. Install the Build Tools for Visual Studio 2022 with the workload "Desktop development with C++" (it includes CMake and Ninja), Git, and Python 3.11 or newer with `numpy` and `pytest` for the Python module and its tests; optionally MATLAB.
+2. Open the "x64 Native Tools Command Prompt" and run:
+
+```bat
+git clone https://github.com/stjaeckel/quadriga-lib.git
+cd quadriga-lib
+nmake
+```
+
+`nmake` (`Makefile`) builds in `build_windows\` the library (`quadriga.lib`) and the Python module into `lib\`, and the MATLAB interface into `+quadriga_lib\`. MATLAB: `addpath('C:\path\to\quadriga-lib')`. Python: `set PYTHONPATH=C:\path\to\quadriga-lib\lib`. Octave is not supported on Windows.
+
+### Conda
+
+The conda environment `quadriga` has everything for the tests, the tutorials and the website, and on Linux also the compiler, CMake and Octave. On Linux, in the repository folder:
+
+```bash
+conda create -n quadriga --override-channels -c conda-forge python=3.15 pip numpy matplotlib \
+    jupyter octave octave_kernel cxx-compiler cmake make git \
+    pytest h5py pandoc resvg markdown-it-py mdit-py-plugins
+conda activate quadriga
+make
+make python_install
+```
+
+In an active environment, `make` uses its compiler and Octave. If MATLAB is on the `PATH`, `make` uses GCC 12 of the system instead (see [MATLAB and GCC](#matlab-and-gcc)); `make matlab=OFF` leaves the MATLAB interface out.
+
+On Windows, the compiler and CMake are installed as described under [Windows](#windows). In the Miniforge Prompt:
+
+```bat
+conda create -n quadriga --override-channels -c conda-forge python=3.15 pip numpy matplotlib ^
+    jupyter pytest h5py pandoc resvg markdown-it-py mdit-py-plugins
+conda activate quadriga
+call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
+nmake
+conda env config vars set PYTHONPATH=%CD%\lib
+```
+
+The last line makes the Python module available in the environment; it is needed once, and takes effect after `conda deactivate` and `conda activate quadriga`. If the environment `quadriga` already exists, activate it and install the packages with `conda install` (without `-n quadriga`) instead.
 
 ### Build options
 
-Options are variables at the top of `GNUmakefile` and can be overridden on the command line:
+Options are variables at the top of `GNUmakefile` (Linux, macOS) and `Makefile` (Windows) and are set on the command line, e.g. `make matlab=OFF` or `nmake avx2=OFF`:
 
-| Variable      | Default | Meaning                                                        |
-| :------------ | :------ | :------------------------------------------------------------- |
-| `matlab`      | `ON`    | MATLAB MEX interface; switched off when `matlab` is not on the `PATH`, unless `matlab=ON` is given |
-| `gcc_version` | `12` if `matlab=ON`, else empty | Uses `gcc-12`/`g++-12`; empty: the compiler of an active conda environment, else the system compiler |
-| `octave`      | `ON`    | Octave MEX interface                                           |
-| `python`      | `ON`    | Python interface                                               |
-| `avx2`        | `ON`    | AVX2 acceleration (turn off on CPUs without AVX2)              |
-| `cuda`        | `OFF`   | CUDA GPU acceleration                                          |
-| `shared_lib`  | `OFF`   | Also build a shared library                                    |
-| `MATLAB_BIN`  | `matlab` | MATLAB command used by `make test`                            |
+| Variable      | Default | Platforms             | Meaning                                                        |
+| :------------ | :------ | :-------------------- | :------------------------------------------------------------- |
+| `matlab`      | `ON`    | all                   | MATLAB MEX interface; `make` switches it off when `matlab` is not on the `PATH`, unless `matlab=ON` is given. MATLAB need not be installed to build it. |
+| `octave`      | `ON`    | Linux, macOS          | Octave MEX interface                                           |
+| `python`      | `ON`    | all                   | Python interface                                               |
+| `avx2`        | `ON`    | Linux, Windows        | AVX2 acceleration, used only on CPUs that have it              |
+| `tests`       | `OFF`   | all                   | Builds the C++ test binary; `make test` turns it on          |
+| `USE_NINJA`   | `1` if installed (`make`), `1` (`nmake`) | all | Ninja instead of Make or the Visual Studio generator; switching needs a clean build |
+| `gcc_version` | `12` if `matlab=ON`, else empty | Linux | Uses `gcc-<n>`/`g++-<n>`; empty: the compiler of an active conda environment, else the system compiler |
+| `cuda`        | `OFF`   | Linux                 | CUDA GPU acceleration                                          |
+| `shared_lib`  | `OFF`   | Linux, macOS          | Also builds a shared library, with the soname `libquadriga.so.<major>.<minor>`; the API may change between minor releases, so programs that link it are rebuilt for each minor release |
+| `MATLAB_BIN`  | `matlab` | Linux, macOS         | MATLAB command used by `make test`                           |
 
-Example: the MATLAB interface on a machine without MATLAB (e.g. to build it for others), with GCC 12:
+The same switches exist as CMake options (`ENABLE_MATLAB`, `ENABLE_OCTAVE`, `ENABLE_PYTHON`, `ENABLE_AVX2`, `ENABLE_CUDA`, `ENABLE_SHARED_LIB`, `ENABLE_TESTS`) for calling CMake directly. `ENABLE_SANITIZERS` (default `OFF`) builds with AddressSanitizer and UndefinedBehaviorSanitizer and turns MATLAB, Octave and CUDA off. `ENABLE_FUZZING` (default `OFF`, Clang) builds the fuzz targets of [tests/fuzzing](tests/fuzzing/README.md) instead of the interfaces.
 
-```bash
-make matlab=ON
-```
+### Make targets
 
-The same switches exist as CMake options (`ENABLE_MATLAB`, `ENABLE_OCTAVE`, `ENABLE_PYTHON`, `ENABLE_AVX2`, `ENABLE_CUDA`, `ENABLE_SHARED_LIB`, `ENABLE_TESTS`) if you prefer to call CMake directly. `ENABLE_SANITIZERS` (CMake only, default `OFF`) builds with AddressSanitizer and UndefinedBehaviorSanitizer for testing; it turns MATLAB, Octave and CUDA off. `ENABLE_FUZZING` (CMake only, default `OFF`, Clang) builds the fuzz targets of [tests/fuzzing](tests/fuzzing/README.md) instead of the interfaces.
+`make` on Linux and macOS, `nmake` on Windows; Windows has only a subset of the targets:
+
+| Target                | Platforms     | Does                                                                |
+| :-------------------- | :------------ | :------------------------------------------------------------------ |
+| (none)                | all           | Builds and installs the library and all enabled interfaces          |
+| `python`              | Linux, macOS  | Builds only the static library and the Python module                |
+| `python_install`      | Linux, macOS  | Copies the Python module into the active environment                |
+| `test`                | all           | Builds and runs the C++ tests, then the Octave, MATLAB and Python tests that are enabled; without MATLAB: `make test matlab=OFF` |
+| `python_test`         | Linux, macOS  | Runs only the Python tests                                          |
+| `test-asan`           | Linux         | Builds the C++ tests with AddressSanitizer and UndefinedBehaviorSanitizer in `build_linux_asan` and runs them |
+| `test-clang`          | Linux         | Builds the C++ tests with Clang, libc++ and fused multiply-add in `build_linux_clang` and runs them; finds results that depend on the compiler (packages `clang`, `libc++-dev`, `libc++abi-dev`, `libomp-dev`) |
+| `test-fuzz`           | Linux         | Builds the fuzz targets with Clang in `build_linux_fuzz` and fuzzes the library for `FUZZ_TIME` (default 10 minutes); see [tests/fuzzing/README.md](tests/fuzzing/README.md) |
+| `docs`                | Linux, macOS  | Writes the documentation as Markdown files into `docs/` from the source comments (not tracked); on Windows `python docs_builder\build.py docs` |
+| `website`             | all           | Builds the website into `website/`                                  |
+| `tutorials`           | all           | Runs the tutorial notebooks into `tutorials/executed/`              |
+| `release`             | Linux         | Builds the source package, the Ubuntu packages and the Linux wheels into `release/` and `wheelhouse/` |
+| `pip-win`, `release-win` | Windows  | Build the Windows wheels, then the Windows package                  |
+| `clean`               | all           | Removes build files; `make clean` keeps `website/` and the executed tutorials |
+| `tidy`                | all           | Also removes the build folders and the installed interfaces; `make tidy` also `website/` and the executed tutorials |
+
+The documentation targets are described in [docs_builder/README.md](docs_builder/README.md) and [website_builder/README.md](website_builder/README.md), the tutorials in [tutorials/README.md](tutorials/README.md).
+
+### Tests
+
+| Suite           | Location                          | Run directly                                                  |
+| :-------------- | :-------------------------------- | :------------------------------------------------------------ |
+| C++ (Catch2)    | `tests/catch2_tests/`             | `build_linux/test_bin` (one case: `build_linux/test_bin "<test name>"`) |
+| MATLAB / Octave | `tests/mex_tests/`                | `octave --eval "cd tests; quadriga_lib_mex_tests;"`           |
+| Python (pytest) | `tests/python_tests/`             | `PYTHONPATH=lib python3 -m pytest tests/python_tests -x`      |
+| Fuzzing         | `tests/fuzzing/`                  | `make test-fuzz FUZZ_TIME=8h`; see [its README](tests/fuzzing/README.md) |
+
+On macOS the test binary is `build_macos/test_bin`, on Windows `build_windows\test_bin.exe`.
 
 ### Faster builds
 
@@ -183,96 +245,9 @@ sudo apt install ninja-build ccache mold
 
 The MEX files share a precompiled header with Armadillo and the library headers, and the MEX, Python and test code is compiled with `-O2` (the library itself with `-O3`). Changing a library source therefore relinks the MEX files instead of compiling them again.
 
-The shared library has the soname `libquadriga.so.<major>.<minor>`. The API may change between minor releases, so programs linked against the shared library are rebuilt for each minor release.
-
-### Make targets
-
-| Target                | Does                                                                |
-| :-------------------- | :------------------------------------------------------------------ |
-| `make`                | Builds and installs the library and all enabled interfaces          |
-| `make python`         | Builds only the static library and the Python module                |
-| `make python_install` | Copies the Python module into the active environment                |
-| `make test`           | Builds and runs the C++ tests, then the Octave, MATLAB and Python tests that are enabled |
-| `make python_test`    | Runs only the Python tests                                          |
-| `make test-asan`      | Builds the C++ tests with AddressSanitizer and UndefinedBehaviorSanitizer in `build_linux_asan` and runs them |
-| `make test-clang`     | Builds the C++ tests with Clang, libc++ and fused multiply-add in `build_linux_clang` and runs them; finds results that depend on the compiler (packages `clang`, `libc++-dev`, `libc++abi-dev`, `libomp-dev`) |
-| `make test-fuzz`      | Builds the fuzz targets with Clang in `build_linux_fuzz` and fuzzes the library for `FUZZ_TIME` (default 10 minutes); see [tests/fuzzing/README.md](tests/fuzzing/README.md) |
-| `make docs`           | Writes the documentation as Markdown files into `docs/` from the source comments (not tracked, about a second) |
-| `make website`        | Builds the website into `website/`                                  |
-| `make tutorials`      | Runs the tutorial notebooks into `tutorials/executed/`, four at a time |
-| `make clean`          | Removes build files; keeps `website/` and the executed tutorials    |
-| `make tidy`           | Also removes the build folders and `website/`, and clears the tutorials |
-
-The documentation targets are described in [docs_builder/README.md](docs_builder/README.md) and [website_builder/README.md](website_builder/README.md), the tutorials in [tutorials/README.md](tutorials/README.md).
-
-Without MATLAB, run the tests with `make test matlab=OFF`.
-
-### Tests
-
-| Suite           | Location                          | Run directly                                                  |
-| :-------------- | :-------------------------------- | :------------------------------------------------------------ |
-| C++ (Catch2)    | `tests/catch2_tests/`             | `build_linux/test_bin` (one case: `build_linux/test_bin "<test name>"`) |
-| MATLAB / Octave | `tests/mex_tests/`                | `octave --eval "cd tests; quadriga_lib_mex_tests;"`           |
-| Python (pytest) | `tests/python_tests/`             | `PYTHONPATH=lib python3 -m pytest tests/python_tests -x`      |
-| Fuzzing         | `tests/fuzzing/`                  | `make test-fuzz FUZZ_TIME=8h`; see [its README](tests/fuzzing/README.md) |
-
-### Windows
-
-1. Install the Build Tools for Visual Studio 2022, CMake and Python 3.11 or newer (3.10 with `tomli`), which `nmake release-win` needs for its documentation check; optionally MATLAB, and `numpy` and `pytest` for the Python tests.
-2. Open the "x64 Native Tools Command Prompt" and go to the repository folder.
-3. Run `nmake` to build the library, the MEX files and the Python module; `nmake test` builds and runs the tests.
-
-Octave is not supported on Windows.
-
-### Conda
-
-The conda environment `quadriga` has everything for the tests, the tutorials and the website, and on Linux also the compiler, CMake and Octave. On Linux, in the repository folder:
-
-```bash
-conda create -n quadriga --override-channels -c conda-forge python=3.14 pip numpy matplotlib \
-    jupyter octave octave_kernel cxx-compiler cmake make git \
-    pytest h5py pandoc resvg markdown-it-py mdit-py-plugins
-conda activate quadriga
-make
-make python_install
-```
-
-If MATLAB is on the `PATH`, `make` uses GCC 12 of the system instead of the compiler of the environment (see [MATLAB and GCC](#matlab-and-gcc)); `make matlab=OFF` leaves the MATLAB interface out.
-
-On Windows, the compiler and CMake are installed as described under [Windows](#windows); Octave is not supported. In the Miniforge Prompt:
-
-```bat
-conda create -n quadriga --override-channels -c conda-forge python=3.14 pip numpy matplotlib ^
-    jupyter pytest h5py pandoc resvg markdown-it-py mdit-py-plugins
-conda activate quadriga
-call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
-```
-
-Then, in the repository folder, `nmake` builds the library, and `conda env config vars set PYTHONPATH=%CD%\lib` makes its Python module available in the environment. This is needed once; run `conda deactivate` and `conda activate quadriga` afterwards, so that it takes effect in the open prompt.
-
-If the environment `quadriga` already exists, activate it and install the packages with `conda install` (without `-n quadriga`) instead.
-
 ### MATLAB and GCC
 
 MATLAB ships its own, older C++ runtime (`libstdc++`). MEX files built with a newer GCC than your MATLAB release supports fail to load with a `GLIBCXX_... not found` error. The `GNUmakefile` therefore uses GCC 12 whenever it builds the MATLAB interface. If your MATLAB release needs a different version, install it (e.g. `sudo apt install g++-11`) and build with `make gcc_version=11`. The compilers supported by each MATLAB release are listed by MathWorks.
-
-## Changes on main
-
-The HDF5 channel files use file format version 4. Files of version 2 (written by quadriga-lib 0.12.4 and earlier) are rejected. Convert them once with:
-
-```bash
-python tools/hdf5_convert_v2.py old.hdf5 new.hdf5
-```
-
-This needs `numpy`, `h5py` and the `quadriga_lib` Python module, also for MATLAB and Octave users.
-
-The MATLAB / Octave functions take and return complex data as one complex array instead of `_re` / `_im` pairs (`coeff` instead of `coeff_re` and `coeff_im`, also in channel structs). In C++, channel coefficients (`channel::coeff`), the ground permittivity `gr_eps` (`gbsm_rays`, `lsp_generate`, `ssf_clusters`, `ssf_rays`, `gbsm_paths2rays`) and the complex arguments of `get_channels_*`, `freq_response*`, `quantize_delays`, `interpolate_pattern` and `fast_slerp` are `std::complex` arrays; the optional complex outputs next to them are gone. The arrayant fields `e_theta`, `e_phi` and `port_weights` are complex arrays in C++, MATLAB / Octave and Python; the split fields `e_theta_re`, `e_theta_im`, `e_phi_re`, `e_phi_im`, `port_weights_re` and `port_weights_im` are rejected as unknown (with `strict` set to `False` / `false` they are ignored, and an arrayant without `port_weights` gets identity port weights). Changed signatures: `freq_response`, `freq_response_mf`, `gbsm_paths2rays`, `get_channels_irs`, `get_channels_multifreq`, `get_channels_planar`, `get_channels_spherical`, `interpolate_pattern`, `lsp_generate`, `quantize_delays`, `ssf_clusters` and `ssf_rays` have one complex argument or output where they had two; MATLAB / Octave and Python calls written for the old signatures can run without an error and give wrong results (e.g. `ssf_clusters` with separate `gr_eps_re` and `gr_eps_im`). The Octave interface needs Octave 8.4 or later; there is no Ubuntu 22.04 package.
-
-The Python and MATLAB / Octave functions reject unknown keys or fields in the dicts and structs of arrayants and channels, as they did for rays and layouts, so misspelled and outdated names (e.g. `port_weights_re`) are no longer ignored. To keep own entries, set `strict` to `False` / `false` in the dict or struct, or pass `strict=False` to the Python function.
-
-The Python index, count and label inputs reject bool values, fractional `Decimal` and `Fraction` values, fractions in object arrays, and complex, string, date and time values with a `ValueError`; before, `np.array([True, False])` was read as the indices 1, 0 and `np.array([1.9], dtype=object)` as the index 1.
-
-`get_channels_ieee_indoor` (Python `channel.ieee_indoor`) has a new interface like `get_channels_tr38901`: `n_sta` in place of `n_users`, `time_grid` in place of `observation_time` and `update_interval`, grouped inputs (`doppler` with speeds in m/s, `modelpar`), positions (`sta_pos`, `ap_pos`, `sta_angles_deg`) in place of `dist` and `offset_angles_deg`, several APs, flags (also `uplink`) and the outputs `gain_dB` and `chan_ind`. `kf_dB` no longer forces LOS; the flags `los` and `nlos` do. The default STA sees the LOS path at the cluster-1 angles of TGac, and the path loss uses the 3D distance. The channels are named `AP<j>_STA<i>` (uplink `STA<i>_AP<j>`), counted from 1. C++ calls with positional arguments written for the old interface can compile and give other channels; check each call against the new argument order. The IEEE channels also follow TGn more closely: each tap fades around its table power also in a single snapshot, co-polarized links receive the path power on average (1.76 dB more than before on NLOS paths), the four polarization entries of each sub-path fade independently, the LOS path has no environment Doppler, and the vehicle reflection of model F holds 14 % of its tap at 40 km/h.
 
 ## Repository layout
 
@@ -313,7 +288,7 @@ If you use Quadriga-Lib in published work, please cite the software and the vers
 ```bibtex
 @software{quadriga_lib,
   author  = {Jaeckel, Stephan},
-  title   = {Quadriga-Lib: C++/MATLAB/Python library for radio channel modelling and simulation},
+  title   = {Quadriga-Lib: C++/MATLAB/Python library for radio channel modeling and simulation},
   url     = {https://github.com/stjaeckel/quadriga-lib},
   version = {<version>},
   year    = {<year>}
