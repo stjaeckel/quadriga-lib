@@ -1,11 +1,8 @@
 +++
 title = "Get started"
 description = "Download and install Quadriga-Lib on Windows, Ubuntu and other Linux systems and macOS, from the packages or from the source code, with a first example in Python, MATLAB/Octave and C++."
+lead = "Install Quadriga-Lib from the binary packages or build it from source on Windows, Linux or macOS, then run a first example in Python, MATLAB/Octave or C++. Each platform section is self-contained."
 +++
-
-How to get Quadriga-Lib running: the downloads, then the installation for each platform, from the packages or built from the source code, and a first example in each language. Pick your platform in the menu; each section is complete on its own.
-
-%%GAP: before the 1.0 release: update the downloads (current version, Windows package), build and upload the wheels to PyPI (macOS: the artifact of the workflow "macOS wheels"), including Python 3.15 (and 3.16 if released), then drop the python=3.14 pin here, in the Setup section of the tutorials page and in the README, and check every install route on this page with the released packages.%%
 
 ## Download {#download}
 
@@ -24,20 +21,20 @@ How to get Quadriga-Lib running: the downloads, then the installation for each p
 
 ### Python
 
-- Install from PyPI; wheels exist for Python 3.10 to 3.14:
+- Install from PyPI; wheels exist for Python 3.11 to 3.15:
 
 ```bat
 pip install quadriga-lib
 ```
 
-- Without internet access, install the wheel of the Windows package that matches your Python version (`python --version` shows it): `pip install wheels\quadriga_lib-{{ version }}-cp314-cp314-win_amd64.whl`.
+- Without internet access, install the wheel of the Windows package that matches your Python version (`python --version` shows it): `pip install wheels\quadriga_lib-{{ version }}-cp315-cp315-win_amd64.whl`.
 
 ### conda
 
 - With [Miniforge](https://conda-forge.org/download/), in the "Miniforge Prompt":
 
 ```bat
-conda create -n quadriga --override-channels -c conda-forge python=3.14 pip numpy
+conda create -n quadriga --override-channels -c conda-forge python=3.15 pip numpy
 conda activate quadriga
 pip install quadriga-lib
 ```
@@ -48,7 +45,7 @@ pip install quadriga-lib
 - With conda, set up the environment first, in the Miniforge Prompt. It also has the packages for the tests, the [tutorials](tutorials.html) and the website. If the environment `quadriga` already exists, activate it and install the packages with `conda install` (without `-n quadriga`) instead:
 
 ```bat
-conda create -n quadriga --override-channels -c conda-forge python=3.14 pip numpy matplotlib ^
+conda create -n quadriga --override-channels -c conda-forge python=3.15 pip numpy matplotlib ^
     jupyter pytest h5py pandoc resvg markdown-it-py mdit-py-plugins
 conda activate quadriga
 ```
@@ -106,7 +103,7 @@ make python_install
 - With [Miniforge](https://conda-forge.org/download/), also on other Linux distributions; `octave` is optional:
 
 ```bash
-conda create -n quadriga --override-channels -c conda-forge python=3.14 pip numpy octave
+conda create -n quadriga --override-channels -c conda-forge python=3.15 pip numpy octave
 conda activate quadriga
 pip install quadriga-lib
 ```
@@ -118,7 +115,7 @@ pip install quadriga-lib
 - The environment has the compiler, Octave and the packages for the tests, the [tutorials](tutorials.html) and the website:
 
 ```bash
-conda create -n quadriga --override-channels -c conda-forge python=3.14 pip numpy matplotlib \
+conda create -n quadriga --override-channels -c conda-forge python=3.15 pip numpy matplotlib \
     jupyter octave octave_kernel cxx-compiler cmake make git \
     pytest h5py pandoc resvg markdown-it-py mdit-py-plugins
 conda activate quadriga
@@ -134,7 +131,7 @@ make python_install
 
 ### Python
 
-- On a Mac with Apple Silicon and macOS 15 or later, install from PyPI; wheels exist for Python 3.10 to 3.14:
+- On a Mac with Apple Silicon and macOS 15 or later, install from PyPI; wheels exist for Python 3.11 to 3.15:
 
 ```bash
 pip install quadriga-lib
@@ -162,26 +159,28 @@ make python_install
 
 ## Quick Start {#quick-start}
 
-%%GAP: replace the antenna example with a first example that shows what the library is for (e.g. a small channel between two antennas), the same in all three languages%%
-
-All three examples create a 2 × 2 3GPP antenna array at 3.7 GHz and print the directivity of the first element (about 9.8 dBi). More examples are in the API references.
+All three examples create a 4 × 4 3GPP antenna panel, generate the channels of an urban micro (UMi) network with 570 terminals, and compute the downlink capacity with dirty-paper coding and interference from all other cells. They print the mean capacity per terminal, 1.96 bit/s/Hz. More examples are in the [tutorials](tutorials.html) and the API references.
 
 ### Python
 
 ```python
 import quadriga_lib as qd
 
-ant = qd.arrayant.generate_antenna('3gpp', panel=[2, 2], center_freq=3.7e9)
-print(qd.version())
-print(qd.arrayant.calc_directivity(ant, i_element=0))
+ant = qd.arrayant.generate_antenna('3gpp', panel=[4, 4], center_freq=3.7e9)
+chan, _, _, ind = qd.channel.tr38901( ant, qd.arrayant.generate_antenna('iso'), 'UMi', 3.7e9,
+    n_ut=10, seed=1, flags='all')
+rate = qd.channel.calc_capacity( chan, [0], 20e6, flags='dpc', chan_ind=ind, tx_power_dBm=44)
+print(rate.mean())
 ```
 
 ### MATLAB / Octave
 
 ```matlab
-ant = quadriga_lib.generate_antenna('3GPP', 1, 3.7e9, [], [2, 2]);
-disp(quadriga_lib.version())
-disp(quadriga_lib.calc_directivity(ant, 1))
+ant = quadriga_lib.generate_antenna('3gpp', [], 3.7e9, [], [4, 4]);
+[chan, ~, ~, ind] = quadriga_lib.get_channels_tr38901(ant, quadriga_lib.generate_antenna('iso'), ...
+    'UMi', 3.7e9, 10, 1, 'all');
+rate = quadriga_lib.calc_capacity(chan, 0, 20e6, 'dpc', ind, [], 44);
+disp(mean(rate(:)))
 ```
 
 ### C++
@@ -192,15 +191,20 @@ disp(quadriga_lib.calc_directivity(ant, 1))
 
 int main()
 {
-    auto ant = quadriga_lib::generate_antenna<double>("3GPP", 1.0, 3.7e9, {}, {2, 2});
-    std::cout << quadriga_lib::quadriga_lib_version() << "\n";
-    arma::vec directivity_dBi = quadriga_lib::calc_directivity(ant);
-    std::cout << directivity_dBi(0) << " dBi\n";
+    using namespace quadriga_lib;
+    arma::umat ind;
+    auto ant = generate_antenna<double>("3gpp", NAN, 3.7e9, {}, {4, 4});
+    auto chan = get_channels_tr38901( {ant}, {generate_antenna<double>("iso")}, "UMi", 3.7e9, 10, 1,
+        "all", {}, {}, {}, {}, {}, {}, {}, {}, "", NAN, {}, {}, {}, {}, nullptr, nullptr, &ind);
+    auto rate = calc_capacity(chan, 0.0, 20e6, "dpc", ind, {}, 44.0);
+    std::cout << arma::mean(arma::vectorise(rate)) << "\n";
 }
 ```
 
 Compile in the source folder after `make`:
 
 ```bash
-g++ -std=c++17 -O2 -fopenmp -I include -I external/armadillo-{{ armadillo_version }}/include example.cpp lib/libquadriga.a -o example
+g++ -std=c++17 -O2 -fopenmp -I include -I build_linux/armadillo-{{ armadillo_version }}/include example.cpp lib/libquadriga.a -o example
 ```
+
+- `make` unpacks the Armadillo headers into `build_linux` (`build_macos` on macOS) only if the system has none; with a system Armadillo, leave out the second `-I`.
