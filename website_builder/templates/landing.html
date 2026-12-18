@@ -28,7 +28,7 @@
   <h2 id="why">Why Quadriga-Lib</h2>
   <p class="sub">Spend your time on the system you study, not on building its channel model.</p>
   <div class="grid-3">
-    <div class="card"><h3>Standard models, one call</h3><p>Name a TR&nbsp;38.901 scenario, add two antennas and get the channels of the whole network: sites, users, path loss, clusters and rays.</p></div>
+    <div class="card"><h3>Standard models, one call</h3><p>Name a TR&nbsp;38.901 scenario, add two antennas and get the channels of the whole network: sites, terminals, path loss, clusters and rays.</p></div>
     <div class="card"><h3>Wi-Fi and cellular together</h3><p>IEEE 802.11 indoor models and 3GPP indoor office or factory models return the same kind of data. Compare both with one script, starting with the <a href="{{ url("python_api") }}#channel.ieee_indoor">IEEE 802.11 function</a>.</p></div>
     <div class="card"><h3>Builds on QuaDRiGa</h3><p>Uses the concepts of the QuaDRiGa channel model, published since 2014. See the <a href="{{ url("publications") }}#quadriga-background">publications</a>.</p></div>
   </div>
@@ -38,7 +38,7 @@
 <div class="duo-text">
 <section class="section" aria-labelledby="quickstart">
   <h2 id="quickstart">Quick start</h2>
-  <p class="sub">Create a 4&nbsp;×&nbsp;4 3GPP antenna panel, generate the channels of an urban micro (UMi) network with 570 users, and compute the downlink capacity with dirty-paper coding and interference from all other cells: 1.96&nbsp;bit/s/Hz per user on average.</p>
+  <p class="sub">Create a 4&nbsp;×&nbsp;4 3GPP antenna panel, generate the channels of an urban micro (UMi) network with 570 terminals, and compute the downlink capacity with dirty-paper coding and interference from all other cells: 1.96&nbsp;bit/s/Hz per terminal on average.</p>
   <div class="ltabs" data-lang-tabs><input type="radio" name="qs" id="qs-python" value="python" checked><input type="radio" name="qs" id="qs-matlab" value="matlab"><input type="radio" name="qs" id="qs-cpp" value="cpp"><div class="tablist" role="presentation"><label for="qs-python">Python</label><label for="qs-matlab">MATLAB / Octave</label><label for="qs-cpp">C++</label></div><div class="panel"><div class="code"><pre><code class="language-bash">{% filter highlight("bash") %}pip install quadriga-lib{% endfilter %}</code></pre></div><div class="code"><pre><code class="language-python">{% filter highlight("python") %}
 import quadriga_lib as qd
 
@@ -92,7 +92,7 @@ int main()
 </div>
 <div class="duo-figures">
 {{ figure("antenna", "Antenna panel with 16 by 16 elements and a fan of 15 beams in two rows, colored by gain, above a ground area with four handsets", "Another example: fifteen selectable beams of a 16&nbsp;×&nbsp;16 panel at 28&nbsp;GHz, one at a time, made with <code>arrayant.generate_antenna</code>.") }}
-{{ figure("fading", "Surface of the received power over time and frequency, with hills where the signal is strong and narrow pits where it fades", "The channel of a walking user over 0.6&nbsp;s and 30&nbsp;MHz: 3GPP CDL-C at 3.5&nbsp;GHz, made with <code>channel.cdl</code> and <code>channel.freq_response</code>.") }}
+{{ figure("fading", "Surface of the received power over time and frequency, with hills where the signal is strong and narrow pits where it fades", "Received power over 0.6&nbsp;s and 30&nbsp;MHz, relative to its mean: 3GPP CDL-C at 3.5&nbsp;GHz, terminal moving at 1.5&nbsp;m/s. Made with <code>channel.cdl</code> and <code>channel.freq_response</code>.") }}
 </div>
 </div>
 

@@ -3,7 +3,7 @@
 # Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 # Part of quadriga-lib — see LICENSE for terms.
 
-"""Landing-page figure "fading": the channel of a walking terminal over time and frequency.
+"""Landing-page figure "fading": small-scale fading of a moving terminal over time and frequency.
 
 Usage:  python tools/landing_page/fading_surface.py [--draft]
 
@@ -21,7 +21,7 @@ import common as c
 
 NAME = "fading_surface"
 MODEL, FREQ, DELAY_SPREAD = "CDL-C", 3.5e9, 300e-9                  # TR 38.901 profile, Hz, s
-SPEED = 1.5                                                         # walking, in m/s
+SPEED = 1.5                                                         # terminal speed in m/s
 DURATION, BANDWIDTH = 0.6, 30e6                                     # s, Hz
 N_TIME, N_FREQ = 601, 600
 DB_MIN, DB_MAX = -20.0, 8.0                                         # shown range, relative to the mean power
@@ -124,8 +124,8 @@ def label(theme):
     callout(img, "strong signal", px["strong"], th)
     callout(img, "fade", px["fade"], th)
     d, f = ImageDraw.Draw(img), c.font(36, 400)
-    d.text((70, 56), "A radio channel while you walk", font=c.font(54, 600), fill=th["text"])
-    d.text((70, 128), f"3GPP {MODEL}, {FREQ / 1e9:.1f} GHz", font=f, fill=th["muted"])
+    d.text((70, 56), "Small-scale fading of a moving terminal", font=c.font(50, 600), fill=th["text"])
+    d.text((70, 128), f"3GPP {MODEL} · {FREQ / 1e9:.1f} GHz · {SPEED:g} m/s", font=f, fill=th["muted"])
 
     x, y, width, height = 1100, 152, 360, 22
     img.paste(c.color_bar(width, height), (x, y))

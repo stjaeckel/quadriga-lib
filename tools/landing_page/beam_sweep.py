@@ -121,8 +121,8 @@ def label(theme):
     from PIL import Image, ImageDraw
     th, img = c.THEMES[theme], c.load_render(NAME, theme)
     d = ImageDraw.Draw(img)
-    d.text((70, 62), "One panel, 15 beams to choose from", font=c.font(56, 600), fill=th["text"])
-    d.text((70, 142), "3GPP TR 38.901 · 16 × 16 elements · 28 GHz", font=c.font(42, 400), fill=th["muted"])
+    d.text((70, 62), "Beam steering with a 16 × 16 panel", font=c.font(56, 600), fill=th["text"])
+    d.text((70, 142), "3GPP TR 38.901 · 15 beam directions · 28 GHz", font=c.font(42, 400), fill=th["muted"])
 
     x, y, width, height = 1140, 108, 390, 26
     mask = Image.new("L", (width, height))
