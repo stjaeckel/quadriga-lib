@@ -45,13 +45,13 @@ State of the propagation links of one realization of a layout
 | `arma::u32_vec los` | `[n_link]` | 1 = line of sight; a terminal in a building uses the `*_LOS_O2I` conf, which has no LOS ray |
 | `arma::s32_vec indoor` | `[n_link]` | Indoor state at the start of the segment, as in [[layout_nodes]] |
 | `arma::u32_vec floor_id` | `[n_link]` | Floor of the Rx node minus 1 (0 = ground floor and outdoors), as in [[gbsm_draw]] |
-| `arma::vec d2d_in` | `[n_link]` | Indoor 2D distance in [m] |
+| `arma::vec d2d_in` | `[n_link]` | Indoor 2D distance in m |
 | `arma::mat o2i_rnd` | `[n_terminal, 4]` | Random inputs of [[o2i_loss]] |
 | `arma::u32_vec o2i_model` | `[n_terminal]` | Building O2I model, 0-based index into the list of the family |
 | `arma::s64_vec gbsm_seed` | `[n_link]` | Seed of the random phases ([[gbsm_init]]) |
 | `arma::sword seed` | scalar | Master seed of all random values; -1 = not set |
 | `std::string method`, `sos_preset` | | Method and SOS preset in use; an empty `method` means that the links are not filled |
-| `double anchor_freq`, `bandwidth` | scalar | Input `anchor` of [[init_link_states]], in [Hz] |
+| `double anchor_freq`, `bandwidth` | scalar | Input `anchor` of [[init_link_states]], in Hz |
 | `arma::uword n_ray_max` | scalar | Input `anchor` of [[init_link_states]] |
 | `bool polvar`, `sns`, `nearfield`, `selfblock` | scalar | Flags of [[init_link_states]] |
 | `arma::vec blockage` | `[8]` or empty | Input `blockage` of [[init_link_states]]; empty = no blockers |
@@ -815,8 +815,8 @@ void quadriga_lib::init_link_states(
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"polvar"`: random power of each polarization component of the rays (polarization power variability, TR 38.901
     clause 7.6.16); TR methods only
-  - `"sns"`: each cluster is seen by only a part of a large Tx array (visibility regions, spatial non-stationarity,
-    see [[ssf_models]])
+  - `"sns"`: each cluster is seen by only a part of a large Tx antenna array (visibility regions, spatial
+    non-stationarity, see [[ssf_models]])
   - `"nearfield"`: curved instead of plane wavefronts at the Tx arrays, for large arrays at short distances (near
     field, see [[ssf_models]])
   - `"blockage"`: random blockers around each terminal, e.g. people, that attenuate the rays from some directions
@@ -824,8 +824,8 @@ void quadriga_lib::init_link_states(
   - `"selfblock"`: the region that the user's own body blocks, from the grip of the terminal ([[set_grip]]); a
     terminal without a grip is held in landscape mode
 - **`anchor`** *(optional)* — Settings of the `_MF` and `_LB` methods; `[anchor_freq, bandwidth, n_ray_max]`:
-  - `anchor_freq`: anchor frequency of the `_MF` methods in [Hz]; default: 2 GHz
-  - `bandwidth`: bandwidth in [Hz] for the number of rays per cluster of the `_LB` methods (see Notes); default: 0,
+  - `anchor_freq`: anchor frequency of the `_MF` methods in Hz; default: 2 GHz
+  - `bandwidth`: bandwidth in Hz for the number of rays per cluster of the `_LB` methods (see Notes); default: 0,
     only the array size counts
   - `n_ray_max`: largest number of rays per cluster of the `_LB` methods, 1 to 1000; default: 100
 - **`o2i_low`** *(optional)* — Share of the low-loss O2I model among the building UTs of UMa and UMi, in [0, 1];
@@ -837,14 +837,14 @@ void quadriga_lib::init_link_states(
     RMa), 15° to 45° (InH, InF)
   - `height_min`, `height_max`: range of the elevation span in degrees, in (0, 60); default: 5° (UMi, UMa, SMa, RMa),
     5° to 15° (InH, InF)
-  - `distance`: distance of the blockers from the terminal in [m]; default: 10 m (UMi, UMa, SMa, RMa), 2 m (InH, InF)
-  - `d_corr`: correlation distance of the blockers in [m]; default: 10 m for terminals outdoors and in cars, 5 m in
+  - `distance`: distance of the blockers from the terminal in m; default: 10 m (UMi, UMa, SMa, RMa), 2 m (InH, InF)
+  - `d_corr`: correlation distance of the blockers in m; default: 10 m for terminals outdoors and in cars, 5 m in
     buildings and in InH and InF
-  - `speed`: speed of the blockers in [m/s]; default: 0, static
+  - `speed`: speed of the blockers in m/s; default: 0, static
 - **`sos_preset`** *(optional)* — SOS preset of the random sets, see [[sos_preset]]; omitted: `Exp256` (TR methods),
   `Comb256` (`"quadriga"`)
-- **`seed`** *(optional)* — Master seed; -1 = `layout.seed`, and if that is -1, a random seed. The seed in use is
-  written to `layout.seed`.
+- **`seed`** *(optional)* — Master seed, >= 0; -1: `layout.seed` if it is set, else drawn from the system random device.
+  The seed in use is written to `layout.seed`.
 - **`config_dirs`** *(optional)* — Folders of user conf files, searched before the shipped folder
 
 ## Notes:
@@ -2326,8 +2326,8 @@ arma::cube quadriga_lib::get_link_lsp(
 
 ## Returns:
 - Large-scale parameters per link and frequency, in the order of [[lsp_generate]]. Last dimension: 0 = delay
-  spread DS in [s]; 1 = K-factor KF and 2 = shadow fading SF as power ratios; 3 to 6 = the spreads ASD, ASA, ESD
-  and ESA in [deg]; 7 = cross-polarization ratio XPR as a power ratio; `[n_out, n_freq, 8]`
+  spread DS in s; 1 = K-factor KF and 2 = shadow fading SF as power ratios; 3 to 6 = the spreads ASD, ASA, ESD
+  and ESA in deg; 7 = cross-polarization ratio XPR as a power ratio; `[n_out, n_freq, 8]`
 
 ## Example:
 ```
@@ -2400,7 +2400,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_from_rays(
   omitted = all links; `[n_out]`
 - **`i_tx_node`** *(optional)* — Serving Tx node of each Rx terminal, 0-based, e.g. from [[attach_terminals]]; only
   the channels to it are computed (see `"all"`); omitted = all Tx nodes; `[n_rx_terminal]`
-- **`times`** *(optional)* — Times in [s] at which all nodes are sampled, see [[sample_track]]; omitted = each row of
+- **`times`** *(optional)* — Times in s at which all nodes are sampled, see [[sample_track]]; omitted = each row of
   a node is one snapshot; `[n_snap]`
 - **`overlap`** *(optional)* — Length of the cross-fade between consecutive segments, as a part of the shorter one, in
   [0, 1], see [[crossfade_segments]]
@@ -2488,7 +2488,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_layout(
   `"nolinkgain"`, `"all"`; default: none
 - **`i_tx_node`** *(optional)* — Serving Tx node of each Rx terminal, as in [[get_channels_from_rays]]; omitted = all Tx nodes;
   `[n_rx_terminal]`
-- **`times`** *(optional)* — Times in [s] at which all nodes are sampled, see [[sample_track]]; omitted = each row of
+- **`times`** *(optional)* — Times in s at which all nodes are sampled, see [[sample_track]]; omitted = each row of
   a node is one snapshot; `[n_snap]`
 - **`overlap`** *(optional)* — Length of the cross-fade between consecutive segments, as in [[get_channels_from_rays]]
 - **`method`** *(optional)* — Method for links drawn in this call, as in [[init_link_states]]; omitted = the method of
@@ -2640,7 +2640,7 @@ arma::uvec quadriga_lib::attach_terminals(
 
 ## Outputs:
 - **`i_site`** *(optional)* — Serving site of each terminal, 0-based; `[n_rx_terminal]`
-- **`gain_dB`** *(optional)* — Coupling gain or RSRP in [dB] of each terminal from each Tx node, for the Tx port of
+- **`gain_dB`** *(optional)* — Coupling gain or RSRP in dB of each terminal from each Tx node, for the Tx port of
   `i_port_freq`, averaged over the Rx ports; for a terminal with several Rx nodes, the best one for each Tx node; -Inf
   for a Tx node without a link; `[n_rx_terminal, n_tx_node]`
 
@@ -2675,8 +2675,8 @@ auto chan_site = quadriga_lib::get_channels_layout(L);   // all sectors of the s
 - **SIR and SINR** of a terminal follow from its row in `gain_dB`: with the linear gains $g_n$, the serving node $s$
   and all nodes transmitting with power $P$, $\mathrm{SIR} = g_s / \sum_{n \neq s} g_n$ and
   $\mathrm{SINR} = g_s / (\sum_{n \neq s} g_n + N/P)$, where the noise power is
-  $N = -174 + 10 \log_{10} B + F_\mathrm{N}$ dBm for the bandwidth $B$ in [Hz] and the noise figure $F_\mathrm{N}$ in
-  [dB]. For unequal powers, use $P_n g_n$ in place of $g_n$.
+  $N = -174 + 10 \log_{10} B + F_\mathrm{N}$ dBm for the bandwidth $B$ in Hz and the noise figure $F_\mathrm{N}$ in
+  dB. For unequal powers, use $P_n g_n$ in place of $g_n$.
 - **Pairing**: `layout.pairing` links sites, so the Example computes all sectors of the serving site, while
   `i_tx_node` selects the serving sector. For multi-connectivity, `layout.pairing` may list several sites per
   terminal.
@@ -2926,7 +2926,7 @@ arma::vec quadriga_lib::export_rays_qrt(
   omitted = generated; `[n_link][1]`
 
 ## Returns:
-- Shift of the local coordinates in x and y in [m]; add it to the positions read back; `[2]`
+- Shift of the local coordinates in x and y in m; add it to the positions read back; `[2]`
 
 ## Notes:
 - **Content**: the paths of each CIR hold the rays of the segment at that row, the link gain, and the loss of screens

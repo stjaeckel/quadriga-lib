@@ -37,15 +37,15 @@ arma::Mat<dtype> quadriga_lib::icosphere(
 
 ## Inputs:
 - **`n_div`** *(optional)* — Subdivisions per edge of the icosahedron
-- **`radius`** *(optional)* — Radius in [m], > 0
+- **`radius`** *(optional)* — Radius in m, > 0
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"xyz"`: `tridir` as Cartesian vectors; without it, as azimuth and elevation
 
 ## Outputs:
-- **`center`** *(optional)* — Face centers in [m]; `[n_face, 3]`
-- **`length`** *(optional)* — Distance of each face center from the sphere center in [m]; `[n_face]`
-- **`trivec`** *(optional)* — Corners of each face relative to its center in [m]; `[n_face, 9]`
-- **`tridir`** *(optional)* — Directions of the three corner rays, {az, el} in [rad] per corner, or {x, y, z} with
+- **`center`** *(optional)* — Face centers in m; `[n_face, 3]`
+- **`length`** *(optional)* — Distance of each face center from the sphere center in m; `[n_face]`
+- **`trivec`** *(optional)* — Corners of each face relative to its center in m; `[n_face, 9]`
+- **`tridir`** *(optional)* — Directions of the three corner rays, {az, el} in rad per corner, or {x, y, z} with
   `"xyz"`; `[n_face, 6]` or `[n_face, 9]`
 
 ## Returns:

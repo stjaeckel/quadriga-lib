@@ -30,8 +30,8 @@ arma::Col<dtype> quadriga_lib::sos_acf_interp(
 
 ## Inputs:
 - **`acf`** — Target ACF at the distances `dist` (e.g. from [[sos_preset]]); at least 2 elements; `[n_acf]`
-- **`dist`** — Distances of the target ACF in [m]; must start at 0, increase strictly and be finite; `[n_acf]`
-- **`dist_out`** — Distances in [m] at which the ACF is wanted; must be >= 0; `[n_out]`
+- **`dist`** — Distances of the target ACF in m; must start at 0 and increase strictly; `[n_acf]`
+- **`dist_out`** — Distances in m at which the ACF is wanted; must be >= 0; `[n_out]`
 
 ## Returns:
 - ACF `acf_out` at the distances `dist_out`; `[n_out]`

@@ -26,11 +26,10 @@ Cartesian vectors from azimuth, elevation and length
 ```
 
 ## Inputs:
-- **`az`** — Azimuth angles in [rad]; up to 4 dimensions
-- **`el`** — Elevation angles in [rad]; size of `az`
+- **`az`** — Azimuth angles in rad; up to 4 dimensions
+- **`el`** — Elevation angles in rad; size of `az`
 - **`len`** — Vector lengths; size of `az`; default: `[]` (unit vectors)
-- **`use_kernel`** — Compute kernel ([usage notes](mex_api.html#sec-general-usage-notes)): 0 = auto, 1 = GENERIC,
-  2 = AVX2; default: 0
+- **`use_kernel`** — Kernel ([usage notes](mex_api.html#sec-general-usage-notes)); 0 = auto; default: 0
 
 ## Outputs:
 - **`x`** — X-coordinates; size of `az`

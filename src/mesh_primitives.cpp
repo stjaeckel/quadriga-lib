@@ -82,8 +82,8 @@ arma::Mat<dtype> quadriga_lib::cube(
 
 ## Inputs:
 - **`scale`** *(optional)* — Scale factors {x, y, z}, or one factor for all axes; empty: 1
-- **`rotation`** *(optional)* — Euler angles {x, y, z} in [rad], applied as `R = Rz·Ry·Rx` (Blender XYZ); empty: none
-- **`location`** *(optional)* — Position of the center {x, y, z} in [m]; empty: origin
+- **`rotation`** *(optional)* — Euler angles {x, y, z} in rad, applied as `R = Rz·Ry·Rx` (Blender XYZ); empty: none
+- **`location`** *(optional)* — Position of the center {x, y, z} in m; empty: origin
 - **`n_div`** *(optional)* — Subdivisions per edge
 
 ## Returns:
@@ -162,8 +162,8 @@ arma::Mat<dtype> quadriga_lib::plane(
 ## Inputs:
 - **`scale`** *(optional)* — Scale factors {x, y}, or one factor for both axes; a third value is ignored, so that the
   arguments of [[cube]] fit; empty: 1
-- **`rotation`** *(optional)* — Euler angles {x, y, z} in [rad], applied as `R = Rz·Ry·Rx` (Blender XYZ); empty: none
-- **`location`** *(optional)* — Position of the center {x, y, z} in [m]; empty: origin
+- **`rotation`** *(optional)* — Euler angles {x, y, z} in rad, applied as `R = Rz·Ry·Rx` (Blender XYZ); empty: none
+- **`location`** *(optional)* — Position of the center {x, y, z} in m; empty: origin
 - **`n_div`** *(optional)* — Subdivisions per edge
 
 ## Returns:

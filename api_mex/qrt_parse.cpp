@@ -39,7 +39,7 @@ Read metadata from a QRT file
 - **`orig_names`** — Origin names, empty for a slot not written yet; cell array of strings; `[n_orig, 1]`
 - **`dest_names`** — Destination names; cell array of strings; `[n_dest, 1]`
 - **`version`** — File version: 5 (EM) or 6 (scalar); int32
-- **`center_freq`** — Frequencies in Hz; single; `[n_freq, 1]`
+- **`center_freq`** — Center frequencies in Hz; single; `[n_freq, 1]`
 - **`cir_pos`** — CIR positions in m; single; `[n_cir, 3]`
 - **`cir_orientation`** — CIR orientations (bank, tilt, heading) in rad; single; `[n_cir, 3]`
 - **`orig_pos`** — Origin positions in m, zeros for a slot not written yet; single; `[n_orig, 3]`

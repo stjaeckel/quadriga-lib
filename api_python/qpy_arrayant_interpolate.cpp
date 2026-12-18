@@ -33,7 +33,7 @@ V, H = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, elevation, 
 ```
 
 ## Inputs:
-- **`arrayant`** — [[arrayant]]; 4D pattern arrays hold a multi-frequency array; entries need
+- **`arrayant`** — Antenna array ([[arrayant]]); 4D pattern arrays hold a multi-frequency antenna array; entries need
   not be sorted by frequency; with more than one entry, each `center_freq` > 0
 - **`azimuth`** — Azimuth angles in GCS in rad; one row: the same angles for all outputs (planar wave), `n_out` rows:
   one angle per output (spherical wave); `(1, n_ang)` or `(n_out, n_ang)`; a 1D array of length n is read as `(n, 1)`:
@@ -41,13 +41,13 @@ V, H = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, elevation, 
 - **`elevation`** — Elevation angles in GCS in rad; same shape as `azimuth`
 - **`i_element`** — Element indices, 0-based, duplicates allowed; `(n_out,)`; default: `None` (all elements in order,
   `n_out = n_elements`)
-- **`orientation`** — Euler angles (bank, tilt, heading) of the array, for all outputs and angles, per output, per
-  angle, or both, applied at all frequencies; `(3, 1)` or `(1, 3)`, `(3, n_out)`, `(3, 1, n_ang)` or
+- **`orientation`** — Orientation (bank, tilt, heading) of the antenna array in rad, for all outputs and angles, per
+  output, per angle, or both, applied at all frequencies; `(3, 1)` or `(1, 3)`, `(3, n_out)`, `(3, 1, n_ang)` or
   `(3, n_out, n_ang)`; default: `None` (no rotation)
 - **`element_pos`** — Element positions in local antenna coordinates, used for `dist`; multi-frequency mode: checked for
   its shape only, since no output depends on the positions; `(3, n_out)`, `(1, 3)` is one position; default: `None`
   (the positions of the selected elements)
-- **`freq_new`** — Target frequencies in Hz, positive and finite; selects the multi-frequency mode, in which a 3D pattern
+- **`freq_new`** — Target frequencies in Hz, positive; selects the multi-frequency mode, in which a 3D pattern
   is the same at every frequency; ascending or descending order is fastest; `(n_freq,)`; default: `None` (the
   `center_freq` of the entries in order)
 - **`dist`** — Also return the projected distance, at extra time and memory; single-frequency mode only; default:
@@ -57,8 +57,8 @@ V, H = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, elevation, 
 - **`fast_access`** — Require the pattern arrays to be float64 and Fortran-contiguous, so that they are read without a
   copy; raises otherwise. With `False`, such arrays are read without a copy as well and others are copied; default:
   `False`
-- **`use_kernel`** — Kernel: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2 (raises if unavailable or if the
-  pattern has more than $2^{30} - 1$ samples); other values raise; `int`; default: 0
+- **`use_kernel`** — Kernel ([usage notes](python_api.html#sec-general-usage-notes)); 0 = auto; AVX2 raises for patterns
+  with more than $2^{30} - 1$ samples; `int`; default: 0
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 
@@ -93,7 +93,7 @@ V, H = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, elevation, 
 ## See also:
 - [[apply_port_weights]] (patterns per port instead of per element)
 - [[rotate_pattern]] (applies an orientation to the stored patterns)
-- [[join_arrays]], [[generate_speaker]] (build multi-element, multi-frequency arrays)
+- [[join_arrays]], [[generate_speaker]] (build multi-element, multi-frequency antenna arrays)
 - [[channel.spherical]] (channel coefficients from the interpolated patterns)
 MD!*/
 

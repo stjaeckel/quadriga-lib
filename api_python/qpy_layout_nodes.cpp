@@ -32,14 +32,14 @@ layout_out = quadriga_lib.layout.set_antenna( layout_in, type, args, *, flags, i
 - **`args`** — Dict with the arguments of [[generate_antenna]] by name, e.g. `panel`, `spacing`, `pol`, `grip`
   (`steer`: one matrix for all panels); for a QDANT file only `id`, the 1-based entry of the file (default 1); not
   with antenna entries; e.g. `{"panel": [4, 4, 1, 2], "pol": 3}`; default: None
-- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
-  default: none
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  none
   - `"rx"`: set the antenna of Rx nodes; without it, of Tx nodes
   - `"noeval"`: do not generate the antenna now; until [[eval_antennas]] is called, its nodes use the generic antenna
     (see Evaluation in [[layout]])
 - **`i_node`** — Indices of the nodes, 0-based; int or `(n,)`; `None` = all; default: `None`
-- **`center_freq`** — Band in [Hz] that the antenna is set for; a new frequency is added to the layout; NaN = all
-  bands; default: NaN
+- **`center_freq`** — Center frequency in Hz of the band that the antenna is set for; a new frequency is added to the
+  layout; NaN = all bands; default: NaN
 - **`strict`** — `True` / `False`: reject / ignore unknown keys of `layout_in`; `None`: the key `strict` of each dict
   decides (missing: reject); default: `None`
 
@@ -122,10 +122,11 @@ layout_out, grip = quadriga_lib.layout.set_grip( layout_in, args, *, i_node, sha
   default: `None`
 - **`share`** — Weights of the four grips (none, one hand, dual hand, head and one hand), `(4,)`; `None` = 0.1, 0.522,
   0.261, 0.117 (TR 38.901 Table 7.6.14.2-1); default: `None`
-- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
-  default: none
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  none
   - `"fixed"`: keep the orientations; without it, the tilt and bank of the grip are set on all rows
-- **`seed`** — Seed >= 0; -1 = `layout_in["seed"]` if it is set, else a random seed; default: -1
+- **`seed`** — Seed of the random numbers, >= 0; -1: `layout_in["seed"]` if it is set, else drawn from the system random
+  device; default: -1
 - **`strict`** — `True` / `False`: reject / ignore unknown keys of `layout_in`; `None`: the key `strict` of each dict
   decides (missing: reject); default: `None`
 
@@ -181,11 +182,11 @@ py::tuple set_grip(const py::dict &layout_in,
 
 /*!MD
 # set_antenna_array
-Set the antenna of layout nodes from an array
+Set the antenna of layout nodes from an antenna array
 
 - Sets the antenna of Tx nodes or Rx nodes to an array, e.g. a measured pattern from [[qdant_read]].
 - An antenna can apply to all bands of the layout or to one band.
-- The function stores the array, which [[layout.csv_write]] exports to a QDANT file.
+- The function stores the antenna array, which [[layout.csv_write]] exports to a QDANT file.
 
 ## Usage:
 ```
@@ -196,12 +197,12 @@ layout_out = quadriga_lib.layout.set_antenna_array( layout_in, array, *, flags, 
 ## Inputs:
 - **`layout_in`** — Layout, see [[layout]]
 - **`array`** — Antenna array of one frequency, see [[arrayant]]
-- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
-  default: none
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  none
   - `"rx"`: set the antenna of Rx nodes; without it, of Tx nodes
 - **`i_node`** — Indices of the nodes, 0-based; int or `(n,)`; `None` = all; default: `None`
-- **`center_freq`** — Band in [Hz] that the antenna is set for; a new frequency is added to the layout; NaN = all
-  bands; default: NaN
+- **`center_freq`** — Center frequency in Hz of the band that the antenna is set for; a new frequency is added to the
+  layout; NaN = all bands; default: NaN
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 
@@ -257,7 +258,7 @@ layout_out = quadriga_lib.layout.eval_antennas( layout_in, *, center_freq, stric
 
 ## Inputs:
 - **`layout_in`** — Layout, see [[layout]]
-- **`center_freq`** — Simulation frequencies in [Hz], strictly ascending; `None` = keep `layout_in["center_freq"]`;
+- **`center_freq`** — Center frequencies in Hz, strictly ascending; `None` = keep `layout_in["center_freq"]`;
   `(n_freq,)`; default: None
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`

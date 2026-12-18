@@ -96,12 +96,11 @@ hmat = quadriga_lib.channel.freq_response( coeff, delay, pilot_grid, bandwidth, 
 - **`coeff`** — Complex coefficients; list of `n_snap` arrays `(n_rx, n_tx, n_path)`, or `(n_rx, n_tx, n_path, n_snap)`
 - **`delay`** — Delays in s; list of `n_snap` arrays `(n_rx, n_tx, n_path)` or `(1, 1, n_path)`, or
   `(n_rx, n_tx, n_path, n_snap)` or `(1, 1, n_path, n_snap)`
-- **`pilot_grid`** — Subcarrier positions relative to the bandwidth, finite: 0 = carrier, 1 = carrier + `bandwidth`;
+- **`pilot_grid`** — Subcarrier positions relative to the bandwidth: 0 = carrier, 1 = carrier + `bandwidth`;
   `(n_carrier,)`; `np.linspace(-0.5, 0.5, n)` gives `n` evenly spaced carriers, centered on the carrier frequency
-- **`bandwidth`** — Bandwidth in Hz, finite and >= 0
+- **`bandwidth`** — Bandwidth in Hz, >= 0
 - **`i_snap`** — 0-based indices of the snapshots to compute; `(n_out,)`; default: `None` (all snapshots)
-- **`use_kernel`** — Kernel: 0 = auto (AVX2 if available, else GENERIC), 1 = GENERIC, 2 = AVX2 (raises if
-  unavailable); default: 0
+- **`use_kernel`** — Kernel ([usage notes](python_api.html#sec-general-usage-notes)); 0 = auto; default: 0
 
 ## Output:
 - **`hmat`** — Complex frequency response; complex128; `(n_rx, n_tx, n_carrier, n_out)`; the selected snapshots must
@@ -226,15 +225,15 @@ hmat = quadriga_lib.channel.freq_response_mf( coeff, delay, freq, freq_new, *, f
   `(n_rx, n_tx, n_path)`
 - **`delay`** — Delays in s; list of `n_snap` arrays `(n_rx, n_tx, n_path)` or `(1, 1, n_path)` (a 4th dimension of
   length `n_freq` is allowed, only the first frequency is used)
-- **`freq`** — Input frequencies in Hz, finite, strictly ascending; `(n_freq,)`
-- **`freq_new`** — Output carrier frequencies in Hz, finite; `(n_carrier,)`
+- **`freq`** — Input frequencies in Hz, strictly ascending; `(n_freq,)`
+- **`freq_new`** — Output carrier frequencies in Hz; `(n_carrier,)`
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
   `None` = none
   - `"dephased"`: the coefficients carry no delay phase, so none is removed before the interpolation; without it, the
     delay phase is removed, as needed for the coefficients of [[channel.multifreq]] and [[channel.spherical]]
 - **`i_snap`** — 0-based indices of the snapshots to compute; `(n_out,)`; default: `None` (all snapshots)
-- **`use_kernel`** — Kernel of the sin / cos and SLERP evaluation: 0 = auto (AVX2 if available, else GENERIC),
-  1 = GENERIC, 2 = AVX2 (raises if unavailable); default: 0
+- **`use_kernel`** — Kernel of the sin / cos and SLERP evaluation
+  ([usage notes](python_api.html#sec-general-usage-notes)); 0 = auto; default: 0
 
 ## Output:
 - **`hmat`** — Complex frequency response; complex128; `(n_rx, n_tx, n_carrier, n_out)`; the selected snapshots must

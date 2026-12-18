@@ -499,24 +499,24 @@ arma::cube quadriga_lib::gbsm_init(
   none
   - `"dual"`: Tx and Rx both move, as in [[gbsm_draw]]
   - `"3d"`: 3D mode, as in [[gbsm_draw]]; without it, 2D mode (TR); `"3D"` is accepted too
-- **`i_freq`** *(optional)* — Index into the carrier frequencies, 0-based: for `"clsf"` the set of that frequency, >= 0;
+- **`i_freq`** *(optional)* — Index into `center_freq`, 0-based: for `"clsf"` the set of that frequency, >= 0;
   for `"ray"` -1 = one set for all frequencies (`"quadriga"`), else the set of that frequency (TR methods); not used by
   the other sets
-- **`seed`** *(optional)* — Seed of the site and scenario, >= -1, the same for all sets; -1 = system random device, new
-  SOS phases on each call
+- **`seed`** *(optional)* — Seed of the site and scenario, the same for all sets, >= 0; -1: drawn from the system random
+  device, new SOS phases on each call
 - **`preset`** *(optional)* — Sum-of-sinusoids preset, see [[sos_preset]]; sets the number of sinusoids per generator,
   `n_sin` (e.g. 256 for `"Exp256"`); default: `"Exp256"` (TR 38.901 clause 7.4.4); `"Comb256"`, smooth at
   distance 0, suits `"quadriga"` and tracks (the layout functions use it for `"quadriga"`)
-- **`tx_pos`**, **`rx_pos`** *(optional)* — Link positions in [m] for the bias removal of the `"lsf"` set, as in
+- **`tx_pos`**, **`rx_pos`** *(optional)* — Link positions in m for the bias removal of the `"lsf"` set, as in
   [[gbsm_draw]]; `rx_pos` with at least 3 links turns the bias removal on, `tx_pos` is needed with `"dual"`; other sets
-  throw; omitted: no bias removal; `[3, 1]`, `[1, 3]` or `[3, n_link]` (Tx), `[3, n_link]` (Rx)
+  throw; omitted: no bias removal; `[3, n_link]`, or `[3, 1]` or `[1, 3]` for all links (Tx), `[3, n_link]` (Rx)
 
 ## Output:
 - **`sos_rotation`** *(optional)* — Random rotation of the spatial frequencies (used by [[gbsm_draw]]); not requested:
   no rotation; `[3, 3]`
 
 ## Returns:
-- SOS phases `sos_phase` in [rad] (used by [[gbsm_draw]]), in [-pi, pi), row = sinusoid, column = generator; slice 0 =
+- SOS phases `sos_phase` in rad (used by [[gbsm_draw]]), in [-pi, pi), row = sinusoid, column = generator; slice 0 =
   Rx side, slice 1 = Tx side; `[n_sin, n_gen, 2]`
 
 ## Notes:
@@ -525,13 +525,13 @@ arma::cube quadriga_lib::gbsm_init(
   and 6 (ESA), the ASD and ESD fields with Tx and Rx exchanged, are not corrected
 - **Rotation** (`sos_rotation` requested): the random rotation of the spatial frequencies that [[sos_init]] draws for
   the seed of the set, one for all generators of the set; without it, far-apart links keep a correlation residual of
-  rms `1/sqrt(2·n_sin)` that is the same in every drop
+  rms $1/\sqrt{2\, n_\mathrm{sin}}$ that is the same in every drop
   ([SOS section intro](cpp_api.html#sec-sum-of-sinusoids-random-fields)). The bias removal uses the rotated
   frequencies, so pass the same `sos_rotation` to [[gbsm_draw]]
 - **Sample correlation**: within one drop, the columns of a set keep a sample cross-correlation of rms about
-  `1/sqrt(2·n_sin)` (0.04 for 256 sinusoids, also with the rotation), so the inter-LSP correlations of one drop of
-  3000 links differ from those of the conf file by about 0.04 rms, single pairs by up to about 0.15; this averages out
-  over drops
+  $1/\sqrt{2\, n_\mathrm{sin}}$ (0.04 for 256 sinusoids, also with the rotation), so the inter-LSP correlations of one
+  drop of 3000 links differ from those of the conf file by about 0.04 rms, single pairs by up to about 0.15; this
+  averages out over drops
 - **Reproducibility**: the SOS phases and the rotation are a fixed function of `seed`, `set_type` and `i_freq`, equal on
   all platforms within rounding (bias-removed `"lsf"` phases within about 2e-14 rad; they also depend on whether the
   rotation is requested); the sets are independent; each scenario of a site needs its own seed
@@ -675,22 +675,23 @@ arma::mat quadriga_lib::gbsm_draw(
   [[random_sets]]), `NumClusters` and `NumSubPaths` (the size of the set) and, for `"ray"`, the `PerClusterDS*` keys,
   `PerClusterAS_A` and `PerClusterAS_D`
 - **`set_type`** — Random set: `"lsf"`, `"cluster"`, `"clsf"` or `"ray"`; the one used for [[gbsm_init]]
-- **`sos_phase`** — SOS phases (from [[gbsm_init]]), finite; `n_sin` sinusoids (set by `preset`) for each of the
+- **`sos_phase`** — SOS phases (from [[gbsm_init]]); `n_sin` sinusoids (set by `preset`) for each of the
   `n_gen` columns of the set; `[n_sin, n_gen, 2]`
-- **`tx_pos`** — Tx positions in [m]; used only with `"dual"`, else it may be empty; `[3, 1]`, `[1, 3]` or `[3, n_link]`
-- **`rx_pos`** — Rx positions in [m]; empty = no links; `[3, n_link]`
+- **`tx_pos`** — Tx positions in m; used only with `"dual"`, else it may be empty; `[3, n_link]`, or `[3, 1]` or
+  `[1, 3]` for all links
+- **`rx_pos`** — Rx positions in m; empty = no links; `[3, n_link]`
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"dual"`: Tx and Rx both move (Notes, **Both ends move**)
   - `"3d"`: 3D mode; without it, 2D mode (TR); `"3D"` is accepted too
-- **`i_freq`** *(optional)* — Carrier-frequency index of the set, as for [[gbsm_init]]; not used by `"lsf"` and `"cluster"`
+- **`i_freq`** *(optional)* — Frequency index of the set, as for [[gbsm_init]]; not used by `"lsf"` and `"cluster"`
 - **`sos_rotation`** *(optional)* — Rotation of the spatial frequencies (from [[gbsm_init]]), orthogonal within 1e-6;
   omitted = no rotation; `[3, 3]`
 - **`preset`** *(optional)* — Preset of [[gbsm_init]]; default: `"Exp256"`
 - **`floor_id`** *(optional)* — Floor number of the UT per link, ground floor 0 (`n_fl - 1` for the UT heights of TR
   38.901 Table 7.2-1, 0 for outdoor UTs); omitted = floor 0; 2D mode only; `[n_link]`
-- **`center_freq`** *(optional)* — Carrier frequencies in [Hz], finite and > 0; required by the `"ray"` sets, whose
-  block 14 uses the c_DS of frequency `i_freq` or, for `i_freq = -1`, their mean c_DS: pass the list of the simulation
-  (for -1 the same list as to [[ssf_rays]]); not used by the other sets; `[n_freq]`
+- **`center_freq`** *(optional)* — Center frequencies in Hz, > 0; required by the `"ray"` sets, whose block 14 uses the
+  c_DS of frequency `i_freq` or, for `i_freq = -1`, their mean c_DS: pass the list of the simulation (for -1 the same
+  list as to [[ssf_rays]]); not used by the other sets; `[n_freq]`
 
 ## Returns:
 - Random values `rnd` (used by [[lsp_generate]], [[path_loss]], [[ssf_clusters]], [[ssf_rays]]); `[n_link, n_gen]`
@@ -704,11 +705,11 @@ arma::mat quadriga_lib::gbsm_draw(
 - **Floors in 2D mode**: links with equal `floor_id` share one field, fields of different floors are uncorrelated at
   equal horizontal positions (TR 38.901 Table 7.5-6 note 3 and clause 7.6.3.3): exactly for IDs in the same group of
   `n_sin` consecutive IDs (0 to `n_sin - 1`, ...), otherwise up to a random residual of standard deviation
-  `1/sqrt(2·n_sin)`. With `"dual"`, both devices of a link are on the link's floor
+  $1/\sqrt{2\, n_\mathrm{sin}}$. With `"dual"`, both devices of a link are on the link's floor
 - **3D mode**: the height separates the floors, so UTs on different floors are correlated by the ACF of their height
   difference. The per-link statistics are the same in both modes
-- **Precision**: the values are within `4e-7 · sqrt(2·n_sin)` of a double-precision evaluation (`n_sin` sinusoids
-  per generator); the self-mirrored columns with `"dual"` within about 1.7 times that
+- **Precision**: the values are within $4 \cdot 10^{-7} \sqrt{2\, n_\mathrm{sin}}$ of a double-precision evaluation
+  (`n_sin` sinusoids per generator); the self-mirrored columns with `"dual"` within about 1.7 times that
 - **Empty sets**: with `NumClusters = 1`, the sets `"clsf"` and `"ray"` are empty, give `[n_link, 0]` and accept any empty
   `sos_phase`; `"cluster"` keeps the 5 columns of the LOS visibility region
 - **Mismatches not detected**: the SOS phases of another set or preset of the same size are not detected

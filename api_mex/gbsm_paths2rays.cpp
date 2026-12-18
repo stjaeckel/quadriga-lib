@@ -28,11 +28,11 @@ rays = quadriga_lib.gbsm_paths2rays( center_freq, tx_pos, rx_pos, fbs_pos, lbs_p
 ```
 
 ## Inputs:
-- **`center_freq`** — Carrier frequencies in [Hz], finite and > 0; `[n_freq]`
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx position in [m]; `[3]`
-- **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in [m]; `[3, n_path]`
+- **`center_freq`** — Center frequencies in Hz, > 0; `[n_freq]`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m; 3 elements
+- **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in m; `[3, n_path]`
 - **`path_gain`** — Path gains (linear); `[n_path, n_freq]`
-- **`path_length`** — Path lengths in [m]; `[n_path]`
+- **`path_length`** — Path lengths in m; `[n_path]`
 - **`polmat`** — Polarization transfer matrices, layout as in [[gbsm_rays]]; `[8, n_path, n_freq]`
 - **`method`** — Value of `rays.method` in the result; sets the GR power law and the default path model; default:
   `'quadriga'`

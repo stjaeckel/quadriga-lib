@@ -55,13 +55,13 @@ arma::Mat<dtype> quadriga_lib::path_to_tube(
 ```
 
 ## Inputs:
-- **`path_coord`** — Points of the path in [m], one column per point (e.g. the `path_coord` output of [[coord2path]]);
+- **`path_coord`** — Points of the path in m, one column per point (e.g. the `path_coord` output of [[coord2path]]);
   `[3, n_coord]`
-- **`radius`** *(optional)* — Tube radius in [m], > 0
+- **`radius`** *(optional)* — Tube radius in m, > 0
 - **`n_edges`** *(optional)* — Corners of each ring, ≥ 3
 
 ## Outputs:
-- **`vert`** *(optional)* — Ring corners in [m], one column each; `[3, n_ring·n_edges]` with `n_ring` the used points
+- **`vert`** *(optional)* — Ring corners in m, one column each; `[3, n_ring·n_edges]` with `n_ring` the used points
   plus the extra rings
 - **`faces`** *(optional)* — Quads as 4 0-based column indices into `vert`; `[4, n_quad]` with
   `n_quad = (n_used - 1)·n_edges`

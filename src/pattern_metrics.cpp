@@ -290,11 +290,11 @@ void quadriga_lib::calc_beamwidth(
 ```
 
 ## Inputs:
-- **`ant`** — Valid arrayant
+- **`ant`** — Antenna array ([[arrayant]])
 - **`arrayant_vec`** — Vector form: non-empty vector of `n_freq` arrayant objects that passes [[is_valid]]; column
   `i_freq` of each output holds the results of `arrayant_vec[i_freq]`
 - **`i_element`** *(optional)* — Element indices, 0-based, duplicates allowed; empty: all elements; `[n_out]`
-- **`threshold_dB`** *(optional)* — Threshold below the peak in dB, positive and finite; the default is
+- **`threshold_dB`** *(optional)* — Threshold below the peak in dB, positive; the default is
   half power, $10 \log_{10} 2 = 3.0103$ dB; use 3 for widths defined at 3 dB, as in TR 38.901, and 6 for the coverage
   angle of loudspeakers between the -6 dB points
 
@@ -429,7 +429,7 @@ arma::Mat<dtype> quadriga_lib::calc_directivity(
 ```
 
 ## Inputs:
-- **`ant`** — Valid arrayant
+- **`ant`** — Antenna array ([[arrayant]])
 - **`arrayant_vec`** — Vector form: non-empty vector of `n_freq` arrayant objects that passes [[is_valid]]; column
   `i_freq` of the output holds the results of `arrayant_vec[i_freq]`
 - **`i_element`** *(optional)* — Element indices, 0-based, duplicates allowed; empty: all elements; `[n_out]`
@@ -497,7 +497,7 @@ template arma::Mat<double> quadriga_lib::calc_directivity(const std::vector<arra
 
 /*!MD
 # calc_aperture
-Size of an antenna array in [m] in its horizontal and vertical dimension
+Size of an antenna array in m in its horizontal and vertical dimension
 
 - The span of the element positions between the outer element centers: `D_v` along the local z-axis, `D_h`
   along the horizontal direction in which the elements spread most (the local y-axis for an array that faces the local
@@ -517,12 +517,12 @@ arma::Mat<dtype> quadriga_lib::calc_aperture(
 ```
 
 ## Inputs:
-- **`ant`** — Valid arrayant
+- **`ant`** — Antenna array ([[arrayant]])
 - **`arrayant_vec`** — Vector form: non-empty vector of `n_freq` arrayant objects that passes [[is_valid]]; column
   `i_freq` of the output holds the size of `arrayant_vec[i_freq]`
 
 ## Returns:
-- `[D_h, D_v]` in [m]; `[2]`, vector form `[2, n_freq]`
+- `[D_h, D_v]` in m; `[2]`, vector form `[2, n_freq]`
 
 ## Example:
 ```

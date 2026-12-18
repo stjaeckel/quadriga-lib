@@ -58,18 +58,19 @@ std::vector<channel<double>> quadriga_lib::get_channels_tr38901(
 ```
 
 ## Inputs:
-- **`bs_array`** — BS antenna array, valid ([[arrayant]]), or one per frequency; every sector uses it, turned to the
+- **`bs_array`** — BS antenna array ([[arrayant]]), or one per frequency; every sector uses it, turned to the
   sector heading; `[1 or n_freq]`
-- **`ut_array`** — UT antenna array, valid, or one per frequency; `[1 or n_freq]`
+- **`ut_array`** — UT antenna array ([[arrayant]]), or one per frequency; `[1 or n_freq]`
 - **`scenario`** — `"UMa"`, `"UMi"`, `"RMa"`, `"SMa"`, `"InH_Open"`, `"InH_Mixed"`, `"InF_SL"`, `"InF_DL"`, `"InF_SH"`,
   `"InF_DH"` or `"InF_HH"`
-- **`center_freq`** *(optional)* — Carrier frequencies in Hz, strictly ascending; one set of channels per frequency;
+- **`center_freq`** *(optional)* — Center frequencies in Hz, strictly ascending; one set of channels per frequency;
   `[n_freq]`
 - **`n_ut`** *(optional)* — UTs per cell (per BS sector), or in total with the flag `"global"`; 0 = only the UTs of
   `ut_pos`, which are then required
-- **`seed`** *(optional)* — Seed of the random numbers: the same seed gives the same drop and channels; -1 = a random
-  seed, which `layout_out.seed` returns
-- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)), see **Flags** under Notes; default: none
+- **`seed`** *(optional)* — Seed of the random numbers, >= 0; -1: drawn from the system random device, returned in
+  `layout_out.seed`; the same seed gives the same drop and channels
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)), see **Flags** under Notes;
+  default: none
 
 Changes to the scenario layout. Each input is a list of values in the order below; give only the values to change: an
 omitted value or NaN keeps the value of the scenario, which follows each value below. A value the scenario does not use

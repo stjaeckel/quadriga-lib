@@ -32,9 +32,8 @@ void quadriga_lib::fast_sincos(const arma::vec &x,  arma::fvec *sin_x = nullptr,
 ```
 
 ## Inputs:
-- **`x`** — Angles in [rad]; `[n_elem]`
-- **`use_kernel`** *(optional)* — Compute kernel ([usage notes](cpp_api.html#sec-general-usage-notes)): 0 = auto, 1 =
-  GENERIC, 2 = AVX2
+- **`x`** — Angles in rad; `[n_elem]`
+- **`use_kernel`** *(optional)* — Kernel ([usage notes](cpp_api.html#sec-general-usage-notes)); 0 = auto
 
 ## Outputs:
 - **`sin_x`** *(optional)* — sin(x); `[n_elem]`
@@ -109,11 +108,10 @@ void quadriga_lib::fast_asin(const arma::vec &x,  arma::fvec &asin_x, int use_ke
 
 ## Inputs:
 - **`x`** — Input values in [-1, 1]; `[n_elem]`
-- **`use_kernel`** *(optional)* — Compute kernel ([usage notes](cpp_api.html#sec-general-usage-notes)): 0 = auto, 1 =
-  GENERIC, 2 = AVX2
+- **`use_kernel`** *(optional)* — Kernel ([usage notes](cpp_api.html#sec-general-usage-notes)); 0 = auto
 
 ## Output:
-- **`asin_x`** — asin(x) in [rad]; `[n_elem]`
+- **`asin_x`** — asin(x) in rad; `[n_elem]`
 
 ## Notes:
 - **Accuracy**: max error about 2 ULP (2.4e-7) for x in [-1, 1], both kernels; values outside [-1, 1] give NaN.
@@ -161,11 +159,10 @@ void quadriga_lib::fast_acos(const arma::vec &x,  arma::fvec &acos_x, int use_ke
 
 ## Inputs:
 - **`x`** — Input values in [-1, 1]; `[n_elem]`
-- **`use_kernel`** *(optional)* — Compute kernel ([usage notes](cpp_api.html#sec-general-usage-notes)): 0 = auto, 1 =
-  GENERIC, 2 = AVX2
+- **`use_kernel`** *(optional)* — Kernel ([usage notes](cpp_api.html#sec-general-usage-notes)); 0 = auto
 
 ## Output:
-- **`acos_x`** — acos(x) in [rad]; `[n_elem]`
+- **`acos_x`** — acos(x) in rad; `[n_elem]`
 
 ## Notes:
 - **Accuracy**: max error about 2 ULP (2.4e-7) for x in [-1, 1], both kernels; values outside [-1, 1] give NaN.
@@ -217,11 +214,10 @@ void quadriga_lib::fast_atan2(const arma::vec &y,  const arma::vec &x,  arma::fv
 ## Inputs:
 - **`y`** — Y-coordinates (numerator); `[n_elem]`
 - **`x`** — X-coordinates (denominator); `[n_elem]`
-- **`use_kernel`** *(optional)* — Compute kernel ([usage notes](cpp_api.html#sec-general-usage-notes)): 0 = auto, 1 =
-  GENERIC, 2 = AVX2
+- **`use_kernel`** *(optional)* — Kernel ([usage notes](cpp_api.html#sec-general-usage-notes)); 0 = auto
 
 ## Output:
-- **`atan2_yx`** — atan2(y, x) in [rad]; `[n_elem]`
+- **`atan2_yx`** — atan2(y, x) in rad; `[n_elem]`
 
 ## Notes:
 - **Accuracy**: max error about 3 ULP (3.6e-7), both kernels.
@@ -283,8 +279,7 @@ void quadriga_lib::fast_slerp(const arma::cx_vec &A, const arma::cx_vec &B, cons
 - **`A`** — Values at `w` = 0; `[n_elem]`
 - **`B`** — Values at `w` = 1; `[n_elem]`
 - **`w`** — Interpolation weight per element, in [0, 1]; `[n_elem]`
-- **`use_kernel`** *(optional)* — Compute kernel ([usage notes](cpp_api.html#sec-general-usage-notes)): 0 = auto, 1 =
-  GENERIC, 2 = AVX2
+- **`use_kernel`** *(optional)* — Kernel ([usage notes](cpp_api.html#sec-general-usage-notes)); 0 = auto
 
 ## Output:
 - **`X`** — Interpolated values; `[n_elem]`
@@ -354,11 +349,10 @@ void quadriga_lib::fast_geo2cart(
 ```
 
 ## Inputs:
-- **`az`** — Azimuth angles in [rad]; `[n_elem]`
-- **`el`** — Elevation angles in [rad]; `[n_elem]`
+- **`az`** — Azimuth angles in rad; `[n_elem]`
+- **`el`** — Elevation angles in rad; `[n_elem]`
 - **`len`** *(optional)* — Vector lengths; `[n_elem]`; omitted: 1 (unit vectors)
-- **`use_kernel`** *(optional)* — Compute kernel ([usage notes](cpp_api.html#sec-general-usage-notes)): 0 = auto, 1 =
-  GENERIC, 2 = AVX2
+- **`use_kernel`** *(optional)* — Kernel ([usage notes](cpp_api.html#sec-general-usage-notes)); 0 = auto
 
 ## Outputs:
 - **`x`** — X-coordinates; `[n_elem]`
@@ -467,12 +461,11 @@ void quadriga_lib::fast_cart2geo(const arma::vec &x, const arma::vec &y, const a
 - **`x`** — X-coordinates; `[n_elem]`
 - **`y`** — Y-coordinates; `[n_elem]`
 - **`z`** — Z-coordinates; `[n_elem]`
-- **`use_kernel`** *(optional)* — Compute kernel ([usage notes](cpp_api.html#sec-general-usage-notes)): 0 = auto, 1 =
-  GENERIC, 2 = AVX2
+- **`use_kernel`** *(optional)* — Kernel ([usage notes](cpp_api.html#sec-general-usage-notes)); 0 = auto
 
 ## Outputs:
-- **`az`** — Azimuth angles in [rad]; `[n_elem]`
-- **`el`** — Elevation angles in [rad]; `[n_elem]`
+- **`az`** — Azimuth angles in rad; `[n_elem]`
+- **`el`** — Elevation angles in rad; `[n_elem]`
 - **`len`** *(optional)* — Vector lengths; `[n_elem]`
 
 ## Notes:

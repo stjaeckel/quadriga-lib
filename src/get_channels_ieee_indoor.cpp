@@ -50,15 +50,15 @@ std::vector<channel<double>> quadriga_lib::get_channels_ieee_indoor(
 ```
 
 ## Inputs:
-- **`ap_array`** — AP antenna array, valid ([[arrayant]]); all APs use it
-- **`sta_array`** — STA antenna array, valid
+- **`ap_array`** — AP antenna array ([[arrayant]]); all APs use it
+- **`sta_array`** — STA antenna array ([[arrayant]])
 - **`channel_type`** — TGn model and its environment: `"A"` flat fading, one tap, for stress tests only;
   `"B"` residential, 15 ns rms delay spread; `"C"` residential or small office, 30 ns; `"D"` typical
   office, 50 ns; `"E"` large office, 100 ns; `"F"` large space, indoors and outdoors, 150 ns
-- **`center_freq`** *(optional)* — Carrier frequency in Hz, finite, above 100 MHz; below 1 GHz the TGah values apply
+- **`center_freq`** *(optional)* — Center frequency in Hz, above 100 MHz; below 1 GHz the TGah values apply
 - **`n_sta`** *(optional)* — STAs placed at each AP (Notes), after those of `sta_pos`; 0 = only those of `sta_pos`
-- **`seed`** *(optional)* — Seed of the random numbers; the same seed gives the same channels on all platforms;
-  -1 = the system random device
+- **`seed`** *(optional)* — Seed of the random numbers, >= 0; -1: drawn from the system random device; the same seed
+  gives the same channels on all platforms
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"all"`: the channels to all APs, not only to the serving AP
   - `"uplink"`: the uplink, with the STA as Tx (Notes)

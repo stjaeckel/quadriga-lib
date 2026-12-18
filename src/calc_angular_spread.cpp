@@ -149,12 +149,12 @@ arma::Col<dtype> quadriga_lib::calc_angular_spread(
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"rotate"`: rotate the paths to the equator before computing the spreads
   - `"bank"`: rotate them also about the mean direction, for the largest azimuth spread; only with `"rotate"`
-- **`quantize_deg`** *(optional)* — Quantization step of the angle deviations in deg; 0 = none, else finite and >= 1e-3
+- **`quantize_deg`** *(optional)* — Quantization step of the angle deviations in deg; 0 = none, else >= 1e-3
 
 ## Outputs:
 - **`elevation_spread`** *(optional)* — Elevation spread in rad; `[n_snap]`
-- **`orientation`** *(optional)* — Euler angles (bank, tilt, heading) in rad of an antenna pointing at the mean
-  direction (a positive tilt points down), zero without `"rotate"`; `[3, n_snap]`
+- **`orientation`** *(optional)* — Orientation (bank, tilt, heading) in rad of an antenna pointing at the mean direction
+  (a positive tilt points down), zero without `"rotate"`; `[3, n_snap]`
 - **`phi`** *(optional)* — Path azimuths in rad in the frame of that antenna (as [[interpolate_pattern]]
   returns them), the input `az` without `"rotate"`; one vector per snapshot, like `az`
 - **`theta`** *(optional)* — Path elevations in rad in that frame, the input `el` without `"rotate"`; like `phi`

@@ -39,7 +39,7 @@ Select the serving Tx node of each terminal by coupling gain or RSRP
 - **`i_tx_node`** — Serving Tx node of each terminal, 1-based (`i_tx_node` of [[get_channels_layout]] and
   [[get_channels_from_rays]]); uint64; `[n_rx_terminal, 1]`
 - **`i_site`** — Serving site of each terminal, 1-based; uint64; `[n_rx_terminal, 1]`
-- **`gain_dB`** — Coupling gain or RSRP in [dB] of each terminal from each Tx node, for the Tx port of `i_port_freq`,
+- **`gain_dB`** — Coupling gain or RSRP in dB of each terminal from each Tx node, for the Tx port of `i_port_freq`,
   averaged over the Rx ports; for a terminal with several Rx nodes, the best one for each Tx node; -Inf for a Tx node
   without a link; `[n_rx_terminal, n_tx_node]`
 
@@ -69,8 +69,8 @@ chan_site = quadriga_lib.get_channels_layout( layout );   % all sectors of the s
 - **SIR and SINR** of a terminal follow from its row in `gain_dB`: with the linear gains $g_n$, the serving node $s$
   and all nodes transmitting with power $P$, $\mathrm{SIR} = g_s / \sum_{n \neq s} g_n$ and
   $\mathrm{SINR} = g_s / (\sum_{n \neq s} g_n + N/P)$, where the noise power is
-  $N = -174 + 10 \log_{10} B + F_\mathrm{N}$ dBm for the bandwidth $B$ in [Hz] and the noise figure $F_\mathrm{N}$
-  in [dB]. For unequal powers, use $P_n g_n$ in place of $g_n$.
+  $N = -174 + 10 \log_{10} B + F_\mathrm{N}$ dBm for the bandwidth $B$ in Hz and the noise figure $F_\mathrm{N}$
+  in dB. For unequal powers, use $P_n g_n$ in place of $g_n$.
 - **Pairing**: `layout.pairing` links sites, so the Example computes all sectors of the serving site, while
   `i_tx_node` selects the serving sector. For multi-connectivity, `layout.pairing` may list several sites per
   terminal.

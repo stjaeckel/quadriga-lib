@@ -26,17 +26,17 @@ quadriga_lib.export_pattern_obj( fn, arrayant, directivity_range_dB, colormap, o
 ## Inputs:
 - **`fn`** — Output OBJ file name, must end in `.obj`; the colormap is written to a `.mtl` file of the same name;
   existing files are overwritten
-- **`arrayant`** — [[arrayant]], or 1xN struct array for a multi-frequency array; the exported
+- **`arrayant`** — Antenna array ([[arrayant]]), or 1xN struct array for a multi-frequency antenna array; the exported
   elements must have finite field values and must not be zero in all directions
-- **`directivity_range_dB`** — Range of the plot below the peak in dB, finite and not 0; the sign is ignored; default:
+- **`directivity_range_dB`** — Range of the plot below the peak in dB, not 0; the sign is ignored; default:
   30
 - **`colormap`** — Colormap name: `jet`, `parula`, `winter`, `hot`, `turbo`, `copper`, `spring`, `cool`, `gray`,
   `autumn` or `summer`; default: `jet`
-- **`object_radius`** — Radius of the surface at the peak in m, positive and finite; default: 1
+- **`object_radius`** — Radius of the surface at the peak in m, positive; default: 1
 - **`icosphere_n_div`** — Subdivisions $n$ of the [[icosphere]] that carries the surface; higher = finer mesh with
   $20 n^2$ faces; default: 4
 - **`i_element`** — Element indices to export, 1-based; default: all elements
-- **`i_freq`** — Entry of a multi-frequency array to export, 1-based, at most `numel(arrayant)`; default: 1
+- **`i_freq`** — Entry of a multi-frequency antenna array to export, 1-based, at most `numel(arrayant)`; default: 1
 
 ## See also:
 - [[calc_directivity]], [[calc_beamwidth]] (the same pattern as numbers)

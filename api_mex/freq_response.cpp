@@ -33,12 +33,11 @@ hmat = quadriga_lib.freq_response( coeff, delay, pilot_grid, bandwidth, i_snap, 
 - **`coeff`** — Complex coefficients; `[n_rx, n_tx, n_path, n_snap]`, or a cell array of length `n_snap` with one
   `[n_rx, n_tx, n_path]` array per snapshot
 - **`delay`** — Delays in s; `[n_rx, n_tx, n_path, n_snap]` or `[1, 1, n_path, n_snap]`, or a cell array as `coeff`
-- **`pilot_grid`** — Subcarrier positions relative to the bandwidth, finite: 0 = carrier, 1 = carrier + `bandwidth`;
+- **`pilot_grid`** — Subcarrier positions relative to the bandwidth: 0 = carrier, 1 = carrier + `bandwidth`;
   -0.5 to 0.5 is a band centered on the carrier; `[n_carrier, 1]`
-- **`bandwidth`** — Bandwidth in Hz, finite and >= 0
+- **`bandwidth`** — Bandwidth in Hz, >= 0
 - **`i_snap`** — 1-based indices of the snapshots to compute; `[n_out, 1]`; default: `[]` (all snapshots)
-- **`use_kernel`** — Kernel: 0 = auto (AVX2 if available, else GENERIC), 1 = GENERIC, 2 = AVX2 (error if unavailable);
-  default: 0
+- **`use_kernel`** — Kernel ([usage notes](mex_api.html#sec-general-usage-notes)); 0 = auto; default: 0
 
 ## Outputs:
 - **`hmat`** — Complex frequency response; `[n_rx, n_tx, n_carrier, n_out]`; the selected snapshots must have equal

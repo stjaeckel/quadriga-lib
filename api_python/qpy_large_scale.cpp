@@ -39,12 +39,12 @@ lsp, abs_toa, gr_eps, eod_offset_deg, lsp_mu, lsp_sigma = quadriga_lib.gbsm.lsp_
 ## Inputs:
 - **`scenpar`** — Scenario parameters (from [[conf_file_read]]); the LSP cross-correlation matrix must be positive
   definite
-- **`center_freq`** — Carrier frequencies in Hz, finite and > 0; `(n_freq,)`
-- **`tx_pos`** — Tx positions in m; `(3,)`, `(3, 1)`, `(1, 3)` or `(3, n_link)`
+- **`center_freq`** — Center frequencies in Hz, > 0; `(n_freq,)`
+- **`tx_pos`** — Tx positions in m; `(3, n_link)`, or `(3,)`, `(3, 1)` or `(1, 3)` for all links
 - **`rx_pos`** — Rx positions in m; `(3, n_link)`
-- **`rnd`** — Random values of the `"lsf"` set (from [[gbsm.draw]]), finite; column 8 the absolute TOA offset, column 9
+- **`rnd`** — Random values of the `"lsf"` set (from [[gbsm.draw]]); column 8 the absolute TOA offset, column 9
   in [0, 1] (the permittivity is always computed); column 10 is not used; `(n_link, 11)`
-- **`sf_sigma_dB`** — SF standard deviation in dB (from [[path_loss]]), finite and >= 0; replaces the value from
+- **`sf_sigma_dB`** — SF standard deviation in dB (from [[path_loss]]), >= 0; replaces the value from
   `scenpar`, also in `lsp_sigma`; `None` or empty = the scenario value; `(n_link, n_freq)`; default: None
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
   `None` = none
@@ -67,9 +67,9 @@ lsp, abs_toa, gr_eps, eod_offset_deg, lsp_mu, lsp_sigma = quadriga_lib.gbsm.lsp_
   - 6: elevation spread of arrival ESA in deg
   - 7: cross-polarization ratio XPR, linear power ratio
 - **`abs_toa`** — Absolute TOA offset in s, 0 if not active (used by [[ssf_clusters]]); `(n_link,)`
-- **`gr_eps`** — Complex relative permittivity of the ground in the form of TR 38.901 eq. (7.6-40), ε′ − jσ/(2πf ε₀),
-  imaginary part <= 0 (used by [[ssf_clusters]], [[ssf_rays]]); complex128; ground reflection: [[ssf_models]];
-  `(n_link, n_freq)`
+- **`gr_eps`** — Complex relative permittivity of the ground in the form of TR 38.901 eq. (7.6-40),
+  $\varepsilon' - j\sigma / (2\pi f \varepsilon_0)$, imaginary part <= 0 (used by [[ssf_clusters]], [[ssf_rays]]);
+  complex128; ground reflection: [[ssf_models]]; `(n_link, n_freq)`
 - **`eod_offset_deg`** — EoD offset in deg, positive = up (used by [[ssf_clusters]]); `(n_link, n_freq)`
 - **`lsp_mu`** — Mean `mu` in the log domain (used by [[ssf_rays]]), slices as `lsp`: $\log_{10}$ of s for DS,
   $\log_{10}$ of deg for the angular spreads, dB for KF, SF and XPR; `(n_link, n_freq, 8)`
@@ -135,7 +135,7 @@ Path loss and shadow-fading standard deviation of a set of links
 
 - The path loss is the mean power lost between BS and UT over distance, without the slow random variation of the shadow
   fading. This function evaluates the [path-loss model](formats.html#conf-path-loss) of a conf file (`plpar` of
-  [[conf_file_read]]) for every link and carrier frequency, together with the standard deviation of the shadow fading,
+  [[conf_file_read]]) for every link and frequency, together with the standard deviation of the shadow fading,
   which [[lsp_generate]] takes
 - The O2I penetration loss is not included (see [[o2i_loss]]). The models are evaluated as written for any positive
   frequency, also outside their validity range
@@ -151,11 +151,11 @@ pl_dB, sf_sigma_dB = quadriga_lib.gbsm.path_loss( plpar, scenpar, center_freq, t
   scalar or 1D array per further parameter, named without "PL_"; keys not read are ignored; `None` or `{}`: no model
   (loss 0)
 - **`scenpar`** — Scenario parameters (from [[conf_file_read]]); used: the SF std terms and `LSP_fc_min`
-- **`center_freq`** — Carrier frequencies in Hz, finite and > 0; `(n_freq,)`
-- **`tx_pos`** — Tx positions in m; `(3,)`, `(3, 1)`, `(1, 3)` or `(3, n_link)`
+- **`center_freq`** — Center frequencies in Hz, > 0; `(n_freq,)`
+- **`tx_pos`** — Tx positions in m; `(3, n_link)`, or `(3,)`, `(3, 1)` or `(1, 3)` for all links
 - **`rx_pos`** — Rx positions in m; `(3, n_link)`
 - **`d2d_in`** — Indoor 2D distance in m of the UT of each link (from [[o2i_loss]]), only for the outdoor part of the
-  distances (leave it `None` for TR 38.901, which uses the geometric distance); finite and >= 0; 0 = outdoor link;
+  distances (leave it `None` for TR 38.901, which uses the geometric distance); >= 0; 0 = outdoor link;
   `(n_link,)`; default: None
 - **`rnd_he`** — Uniform(0,1) value per link for the random environment height, column 10 of the `"lsf"` set
   (from [[gbsm.draw]]);
@@ -242,22 +242,22 @@ p_los, soft_los = quadriga_lib.gbsm.los_probability( model, h_bs, h_ut, d2d_out,
     `InF_DH`, `InF_HH`
   - TR 38.811 Table 6.6.1-1 (satellites): `38.811_DenseUrban`, `38.811_Urban`, `38.811_Suburban`, `38.811_Rural`
   - Other: `QuaDRiGa_Industrial`, `LOS` (always 1), `NLOS` (always 0)
-- **`h_bs`** — BS height in m, finite; float or `(n_link,)`
-- **`h_ut`** — UT height in m, finite; float or `(n_link,)`
-- **`d2d_out`** — 2D outdoor distance in m, finite and >= 0:
+- **`h_bs`** — BS height in m; float or `(n_link,)`
+- **`h_ut`** — UT height in m; float or `(n_link,)`
+- **`d2d_out`** — 2D outdoor distance in m, >= 0:
   $d_\mathrm{2D,out} = \max(d_\mathrm{2D} - d_\mathrm{2D,in}, 0)$ for O2I UTs, with the indoor distance
   $d_\mathrm{2D,in}$ = `d2d_in` (from [[o2i_loss]]); the 2D distance in indoor scenarios; its length is the number of
   links `n_link`; `(n_link,)`
 - **`clutter`** — Clutter parameters of the InF and SMa models, up to three values `[d_clutter, r_clutter, h_clutter]`;
   a missing value or NaN selects the TR default; the other models ignore them, but they are checked for every model;
   default: None
-  - `d_clutter`: clutter size in m, finite; values <= 0 also select the default (InF-SL and InF-SH 10 m, InF-DL and
+  - `d_clutter`: clutter size in m; NaN or a value <= 0 selects the default (InF-SL and InF-SH 10 m, InF-DL and
     InF-DH 2 m, SMa 30 m)
   - `r_clutter`: clutter density of InF (default 0.2 for SL and SH, 0.6 for DL and DH) or vegetation density of SMa
     (default 0; 0.1 sparse, 0.2 dense); in [0, 1)
   - `h_clutter`: clutter height in m of InF-SH (default 2 m) and InF-DH (default 6 m); >= 0
 - **`rnd_g`** — Normal(0,1) value per link, the random value of eq. (7.6-18); `(n_link,)`; default: None
-- **`center_freq`** — Carrier frequencies in Hz, finite and > 0; `(n_freq,)`; default: None
+- **`center_freq`** — Center frequencies in Hz, > 0; `(n_freq,)`; default: None
 
 ## Outputs:
 - **`p_los`** — LOS probability in [0, 1]; `(n_link,)`
@@ -278,7 +278,8 @@ p_los, soft_los = quadriga_lib.gbsm.los_probability( model, h_bs, h_ut, d2d_out,
     with another `d_clutter`, draw the LOS state at a matching decorrelation distance
 - **TR 38.811 models**: Table 6.6.1-1 over the elevation `atan2(hBS, d2d_out)`, linearly interpolated; `Suburban` and
   `Rural` share one table
-- **Other models**: `QuaDRiGa_Industrial` gives `min(1, exp(-(d2d_out + 20)/80)·exp(min(hBS, 8)/5 - 1))`
+- **Other models**: `QuaDRiGa_Industrial` gives
+  $\min(1, e^{-(d_\mathrm{2D,out} + 20)/80} \, e^{\min(h_\mathrm{BS}, 8)/5 - 1})$
 
 ## See also:
 - [[o2i_loss]] (indoor distance for `d2d_out`)
@@ -322,7 +323,7 @@ O2I building or car penetration loss of a set of UTs
 
 - A UT inside a building or a car receives the signal through walls, windows or the car body, which costs power. This
   function draws for each UT one of the given penetration-loss models (TR 38.901 clause 7.4.3), evaluates its loss at
-  each carrier frequency, and returns the indoor distance of the UT from the wall
+  each frequency, and returns the indoor distance of the UT from the wall
 - Add `loss_dB` to the path loss of the UT (link gain in [[lsf_models]]); pass the 2D outdoor distance `d2d_out`,
   $d_\mathrm{2D,out} = \max(d_\mathrm{2D} - d_\mathrm{2D,in}, 0)$ with $d_\mathrm{2D,in}$ = `d2d_in`, to
   [[los_probability]]
@@ -335,9 +336,9 @@ loss_dB, d2d_in, model_ind = quadriga_lib.gbsm.o2i_loss( center_freq, rnd, model
 ```
 
 ## Inputs:
-- **`center_freq`** — Carrier frequencies in Hz, finite and > 0; `(n_freq,)`
+- **`center_freq`** — Center frequencies in Hz, > 0; `(n_freq,)`
 - **`rnd`** — Random values per UT: columns 0 to 2 Uniform(0,1) from [[sos.rand]] (model choice, two indoor distances),
-  column 3 Normal(0,1) from [[sos.randn]] (deviation `sigma_P`, car loss), spatially correlated (Notes); finite;
+  column 3 Normal(0,1) from [[sos.randn]] (deviation `sigma_P`, car loss), spatially correlated (Notes);
   `(n_ut, 4)`, `n_ut = 0` allowed
 - **`models`** — Models to mix, of TR 38.901 v19.5.0; list of str or one str; `n_model` entries:
   - `low`: low-loss building (standard glass and concrete), Table 7.4.3-2 with the materials of Table 7.4.3-1
@@ -348,9 +349,9 @@ loss_dB, d2d_in, model_ind = quadriga_lib.gbsm.o2i_loss( center_freq, rnd, model
   - `car`: car penetration loss, clause 7.4.3.2
   - `car_metal`: car with metallized windows, clause 7.4.3.2
 - **`weights`** — Share of the UTs per model, the probability that a UT gets it; a choice of the user (TR 38.901 clause
-  7.4.3.1), e.g. `[0.5, 0.5]` for `low` and `high` as in the TR calibration of UMa and UMi; finite and >= 0, sum 1
+  7.4.3.1), e.g. `[0.5, 0.5]` for `low` and `high` as in the TR calibration of UMa and UMi; >= 0, sum 1
   within 1e-6; `(n_model,)`
-- **`d2d_in_max`** — Maximum indoor 2D distance in m, finite and >= 0 (`scenpar["O2I_d2D_in_max"]` of the O2I conf
+- **`d2d_in_max`** — Maximum indoor 2D distance in m, >= 0 (`scenpar["O2I_d2D_in_max"]` of the O2I conf
   files; TR: 25 m for UMa, UMi and SMa commercial buildings, 10 m for RMa and SMa residential buildings); default: 25.0
 
 ## Outputs:

@@ -41,8 +41,8 @@ layout_out = quadriga_lib.set_antenna( layout_in, i_antenna, flags, i_node, cent
   - `'noeval'`: do not generate the antenna now; until [[eval_antennas]] is called, its nodes use the generic antenna
     (see Evaluation in [[layout]])
 - **`i_node`** — Indices of the nodes, 1-based; `[]` = all; default: `[]`
-- **`center_freq`** — Band in [Hz] that the antenna is set for; a new frequency is added to the layout; NaN = all
-  bands; default: NaN
+- **`center_freq`** — Center frequency in Hz of the band that the antenna is set for; a new frequency is added to the
+  layout; NaN = all bands; default: NaN
 
 ## Outputs:
 - **`layout_out`** — The layout with the new antenna lists and `i_antenna`

@@ -25,24 +25,15 @@ simulations").<br><br>
 
 **Terms**:
 
-- **Element**: one radiator or sensor (antenna element, loudspeaker driver, microphone capsule) with a pattern, a
-  position and one row of the port weights
-- **Grid**: azimuth $\phi$ in $[-\pi, \pi]$, measured from +x toward +y, and elevation $\theta$ in $[-\pi/2, \pi/2]$,
-  measured from the x-y plane (TR 38.901 uses the zenith angle $90° - \theta$), both in rad and strictly increasing.
-  Boresight is +x
-- **Pattern**: the direction-dependent far field of an element: $F_\theta$ (`e_theta`) along
-  $\hat\theta = (\sin\theta\cos\phi, \sin\theta\sin\phi, -\cos\theta)$, the zenith-angle unit vector of TR 38.901, which
-  points toward decreasing elevation, and $F_\phi$ (`e_phi`) along $\hat\phi = (-\sin\phi, \cos\phi, 0)$. For an
-  antenna, $\lvert F_\theta \rvert^2 + \lvert F_\phi \rvert^2$ is the linear gain over an isotropic radiator, for a port
-  if its weights have unit power. Ports add isolated element patterns without mutual coupling, so this value can exceed
-  the directivity
-- **Port**: one signal of the array, one column of the port weights
-- **Port weights**: the fixed complex feed network $w_{i,p}$ from element $i$ to port $p$, `[n_elements, n_ports]`. It
-  is not the mutual coupling between elements. Empty means identity (one port per element)
-- **Element position**: local Cartesian coordinates in m, `[3, n_elements]`; empty means all at the origin
-- **Multi-frequency array**: a `std::vector` of arrayants, one entry per `center_freq`, with equal grids, element
-  positions and port weight sizes ([[is_valid]]). [[interpolate_pattern]] and [[apply_port_weights]] interpolate over
-  frequency between the entries
+| Term | Meaning |
+| --- | --- |
+| Element | One radiator or sensor (antenna element, loudspeaker driver, microphone capsule) with a pattern, a position and one row of the port weights. |
+| Grid | The azimuth angles $\phi$ in $[-\pi, \pi]$, measured from +x toward +y, and the elevation angles $\theta$ in $[-\pi/2, \pi/2]$, measured from the x-y plane, both in rad and strictly increasing. TR 38.901 uses the zenith angle $90° - \theta$. Boresight is +x. |
+| Pattern | The direction-dependent far field of an element: $F_\theta$ (`e_theta`) along $\hat\theta = (\sin\theta\cos\phi, \sin\theta\sin\phi, -\cos\theta)$, the zenith-angle unit vector of TR 38.901, which points toward decreasing elevation, and $F_\phi$ (`e_phi`) along $\hat\phi = (-\sin\phi, \cos\phi, 0)$. For an antenna, $\lvert F_\theta \rvert^2 + \lvert F_\phi \rvert^2$ is the linear gain over an isotropic radiator, for a port if its weights have unit power. Ports add isolated element patterns without mutual coupling, so this value can exceed the directivity. |
+| Port | One signal of the antenna array: one column of the port weights. |
+| Port weights | The fixed complex feed network $w_{i,p}$ from element $i$ to port $p$, `[n_elements, n_ports]`. It is not the mutual coupling between elements. Empty means identity, one port per element. |
+| Element position | The local Cartesian coordinates of the elements in m, `[3, n_elements]`. Empty means all elements at the origin. |
+| Multi-frequency antenna array | A `std::vector` of arrayants, one entry per `center_freq`, with equal grids, element positions and port weight sizes ([[is_valid]]). [[interpolate_pattern]] and [[apply_port_weights]] interpolate over frequency between the entries. |
 
 The field of port $p$ in a direction is the weighted sum of the element fields, each with the phase of its position,
 
@@ -52,7 +43,7 @@ where $d_i = -\hat{r} \cdot x_i$ is the distance of element $i$ at position $x_i
 origin, negative for elements closer to the source, $\hat{r}$ the unit vector toward the source, $f$ the frequency and
 $c$ the propagation speed.<br><br>
 
-**Functions by task:**
+**Functions by task**:
 
 | Task | Functions |
 | ---- | --------- |
@@ -62,7 +53,9 @@ $c$ the propagation speed.<br><br>
 | Edit and combine | [[join_arrays]], [[copy_element]], [[set_element_pos]] |
 | Check, store, show | [[is_valid]], [[qdant_write]], [[export_pattern_obj]] |
 
-Arrays are stored in the [QDANT file format](formats.html#qdant).
+**Conventions**:
+
+- **File format**: Antenna arrays are stored in the [QDANT file format](formats.html#qdant).
 SECTION_DESC!*/
 
 /*!MD
@@ -72,7 +65,7 @@ Class for storing and manipulating an array of antenna or acoustic elements
 - An antenna or acoustic array: the patterns of its elements on an azimuth and elevation grid, the element positions
   and the port weights (section overview, "Terms")
 - Created by [[generate_antenna]], [[generate_irs]], [[generate_speaker]] and [[qdant_read]]; the other functions of
-  this section and the channel functions take it; a multi-frequency array is a `std::vector` of arrayants
+  this section and the channel functions take it; a multi-frequency antenna array is a `std::vector` of arrayants
 
 ## Attributes:<br>
 | Attribute                                     | Size                                   | Description                                                    |
@@ -83,7 +76,7 @@ Class for storing and manipulating an array of antenna or acoustic elements
 | `arma::Col<dtype> elevation_grid`             | `[n_elevation]`                        | Elevation angles in rad, in $[-\pi/2, \pi/2]$, strictly increasing |
 | `arma::Mat<dtype> element_pos`                | `[3, n_elements]` or empty             | Element positions relative to the phase center, in m           |
 | `arma::Mat<std::complex<dtype>> port_weights` | `[n_elements, n_ports]` or empty       | Port weights                                                   |
-| `dtype center_freq`                           | scalar                                 | Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no phase between the elements; default 299792458 |
+| `dtype center_freq`                           | scalar                                 | Center frequency in Hz, >= 0, or NaN; 0 or NaN: no phase between the elements; default 299792458 |
 | `std::string name`                            | string                                 | Name of the antenna array object                               |
 
 ## Member functions:<br>
@@ -350,7 +343,7 @@ static std::string qd_arrayant_vec_validate(const std::vector<quadriga_lib::arra
 # is_valid
 Validate a vector of arrayant objects for multi-frequency consistency
 
-- Checks that the entries can be used together as one multi-frequency array and stops at the first error
+- Checks that the entries can be used together as one multi-frequency antenna array and stops at the first error
 - Each entry gets the full check of its `is_valid` member, which marks a passing entry as validated. It is then compared
   with the first entry: size and values of the angle grids, number of elements, element positions, size of the port
   weights
@@ -374,7 +367,7 @@ std::string quadriga_lib::is_valid(
 ## See also:
 - [[arrayant]] (its `is_valid()` member checks a single object)
 - [[set_element_pos]] (keeps the positions of all entries equal)
-- [[generate_speaker]] (typical source of multi-frequency arrayant vectors)
+- [[generate_speaker]] (typical source of multi-frequency antenna arrayant vectors)
 MD!*/
 
 template <typename dtype>

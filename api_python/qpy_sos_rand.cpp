@@ -28,18 +28,18 @@ val = quadriga_lib.sos.rand( dist_decorr, pos, pos_b, *, dist_decorr_b, preset, 
 ```
 
 ## Inputs:
-- **`dist_decorr`** — Decorrelation distances in [m], one generator per entry; must be >= 0, and 0 is replaced by 0.1
+- **`dist_decorr`** — Decorrelation distances in m, one generator per entry; must be >= 0, and 0 is replaced by 0.1
   m; `(n_gen,)`
-- **`pos`** — Positions of the first device in [m]; `(n_pos, 1)`, `(n_pos, 2)` or `(n_pos, 3)`; a 1-D array is one
-  column, i.e. one x-coordinate per position
-- **`pos_b`** — Positions of the second device in [m]; `None` or empty means one device; the number of columns may
-  differ from `pos`; `(n_pos, 1)`, `(n_pos, 2)` or `(n_pos, 3)`; a 1-D array is one column, i.e. one x-coordinate per
-  position; default: `None`
-- **`dist_decorr_b`** — Decorrelation distances of the second device in [m]; requires `pos_b`; must be >= 0; `None` or
+- **`pos`** — Positions of the first device in m, one row per position; `(n_pos, 1)`, `(n_pos, 2)` or `(n_pos, 3)`; a
+  1-D array is one column, i.e. one x-coordinate per position
+- **`pos_b`** — Positions of the second device in m, one row per position; `None` or empty means one device; the number
+  of columns may differ from `pos`; `(n_pos, 1)`, `(n_pos, 2)` or `(n_pos, 3)`; a 1-D array is one column, i.e. one
+  x-coordinate per position; default: `None`
+- **`dist_decorr_b`** — Decorrelation distances of the second device in m; requires `pos_b`; must be >= 0; `None` or
   empty means the same as `dist_decorr`; `(n_gen,)`; default: `None`
 - **`preset`** — Name of the preset, see [[sos.preset]]; `str`; default: "Comb256"
-- **`seed`** — Seed of the SOS phases and the rotation; `int`; must be >= -1; -1 seeds from the system random device
-  and gives a new realization on each call; default: -1
+- **`seed`** — Seed of the SOS phases and the rotation, >= 0; `int`; -1: drawn from the system random device, a new
+  realization on each call; default: -1
 
 ## Output:
 - **`val`** — Values, approximately Uniform distributed between 0 and 1; one row per position, one column per
@@ -96,19 +96,19 @@ val = quadriga_lib.sos.randi( dist_decorr, pos, imax, pos_b, *, dist_decorr_b, p
 ```
 
 ## Inputs:
-- **`dist_decorr`** — Decorrelation distances in [m], one generator per entry; must be >= 0, and 0 is replaced by 0.1
+- **`dist_decorr`** — Decorrelation distances in m, one generator per entry; must be >= 0, and 0 is replaced by 0.1
   m; `(n_gen,)`
-- **`pos`** — Positions of the first device in [m]; `(n_pos, 1)`, `(n_pos, 2)` or `(n_pos, 3)`; a 1-D array is one
-  column, i.e. one x-coordinate per position
+- **`pos`** — Positions of the first device in m, one row per position; `(n_pos, 1)`, `(n_pos, 2)` or `(n_pos, 3)`; a
+  1-D array is one column, i.e. one x-coordinate per position
 - **`imax`** — Largest value; `int`; must be > 0
-- **`pos_b`** — Positions of the second device in [m]; `None` or empty means one device; the number of columns may
-  differ from `pos`; `(n_pos, 1)`, `(n_pos, 2)` or `(n_pos, 3)`; a 1-D array is one column, i.e. one x-coordinate per
-  position; default: `None`
-- **`dist_decorr_b`** — Decorrelation distances of the second device in [m]; requires `pos_b`; must be >= 0; `None` or
+- **`pos_b`** — Positions of the second device in m, one row per position; `None` or empty means one device; the number
+  of columns may differ from `pos`; `(n_pos, 1)`, `(n_pos, 2)` or `(n_pos, 3)`; a 1-D array is one column, i.e. one
+  x-coordinate per position; default: `None`
+- **`dist_decorr_b`** — Decorrelation distances of the second device in m; requires `pos_b`; must be >= 0; `None` or
   empty means the same as `dist_decorr`; `(n_gen,)`; default: `None`
 - **`preset`** — Name of the preset, see [[sos.preset]]; `str`; default: "Comb256"
-- **`seed`** — Seed of the SOS phases and the rotation; `int`; must be >= -1; -1 seeds from the system random device
-  and gives a new realization on each call; default: -1
+- **`seed`** — Seed of the SOS phases and the rotation, >= 0; `int`; -1: drawn from the system random device, a new
+  realization on each call; default: -1
 
 ## Output:
 - **`val`** — Integer values from 1 to `imax`, each with approximately the same probability; returned as `float64`;
@@ -165,18 +165,18 @@ val = quadriga_lib.sos.randn( dist_decorr, pos, pos_b, *, dist_decorr_b, preset,
 ```
 
 ## Inputs:
-- **`dist_decorr`** — Decorrelation distances in [m], one generator per entry; must be >= 0, and 0 is replaced by 0.1
+- **`dist_decorr`** — Decorrelation distances in m, one generator per entry; must be >= 0, and 0 is replaced by 0.1
   m; `(n_gen,)`
-- **`pos`** — Positions of the first device in [m]; `(n_pos, 1)`, `(n_pos, 2)` or `(n_pos, 3)`; a 1-D array is one
-  column, i.e. one x-coordinate per position
-- **`pos_b`** — Positions of the second device in [m]; `None` or empty means one device; the number of columns may
-  differ from `pos`; `(n_pos, 1)`, `(n_pos, 2)` or `(n_pos, 3)`; a 1-D array is one column, i.e. one x-coordinate per
-  position; default: `None`
-- **`dist_decorr_b`** — Decorrelation distances of the second device in [m]; requires `pos_b`; must be >= 0; `None` or
+- **`pos`** — Positions of the first device in m, one row per position; `(n_pos, 1)`, `(n_pos, 2)` or `(n_pos, 3)`; a
+  1-D array is one column, i.e. one x-coordinate per position
+- **`pos_b`** — Positions of the second device in m, one row per position; `None` or empty means one device; the number
+  of columns may differ from `pos`; `(n_pos, 1)`, `(n_pos, 2)` or `(n_pos, 3)`; a 1-D array is one column, i.e. one
+  x-coordinate per position; default: `None`
+- **`dist_decorr_b`** — Decorrelation distances of the second device in m; requires `pos_b`; must be >= 0; `None` or
   empty means the same as `dist_decorr`; `(n_gen,)`; default: `None`
 - **`preset`** — Name of the preset, see [[sos.preset]]; `str`; default: "Comb256"
-- **`seed`** — Seed of the SOS phases and the rotation; `int`; must be >= -1; -1 seeds from the system random device
-  and gives a new realization on each call; default: -1
+- **`seed`** — Seed of the SOS phases and the rotation, >= 0; `int`; -1: drawn from the system random device, a new
+  realization on each call; default: -1
 
 ## Output:
 - **`val`** — Values, approximately Normal distributed with zero mean and unit variance; one row per position, one

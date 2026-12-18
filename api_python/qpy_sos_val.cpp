@@ -22,8 +22,8 @@ The functions are in the submodule `quadriga_lib.sos`: [[sos.val]] is called as 
 | Term | Meaning |
 | --- | --- |
 | Random field | A random value at every position. One draw of the whole field is a realization. |
-| Spatial frequency | A vector in [1/m] that sets the direction and the number of periods per meter of one sinusoid. |
-| SOS phase | The random start phase of one sinusoid in [rad]. |
+| Spatial frequency | A vector in 1/m that sets the direction and the number of periods per meter of one sinusoid. |
+| SOS phase | The random start phase of one sinusoid in rad. |
 | Generator | One set of spatial frequencies with one set of SOS phases. It gives one realization of a random field. Generators that share the spatial frequencies but have their own SOS phases give independent realizations. |
 | ACF | Autocorrelation function: the correlation of the values at two positions as a function of the displacement between them. |
 | Decorrelation distance | The distance at which the ACF has fallen to $e^{-1} \approx 0.37$. |
@@ -58,7 +58,7 @@ where $p$ is a fixed pseudo-random permutation of the sinusoids that depends onl
 itself, and $b$ is the decorrelation distance of the first device divided by that of the second (`decorr_ratio`). For
 $b = 1$ the reciprocal value is
 
-$$ s_r(\mathbf{x}, \mathbf{y}) = \frac{s(\mathbf{x}, \mathbf{y}) + s(\mathbf{y}, \mathbf{x})}{\sqrt{2 + 2c}} \quad \text{with} \quad c = \frac{1}{N} \sum_{n=1}^{N} \cos\left( 2\pi (\mathbf{f}_n - \mathbf{f}_{p(n)}) \cdot (\mathbf{x} - \mathbf{y}) \right) $$
+$$ s_r(\mathbf{x}, \mathbf{y}) = \frac{s(\mathbf{x}, \mathbf{y}) + s(\mathbf{y}, \mathbf{x})}{\sqrt{2 + 2\rho}} \quad \text{with} \quad \rho = \frac{1}{N} \sum_{n=1}^{N} \cos\left( 2\pi (\mathbf{f}_n - \mathbf{f}_{p(n)}) \cdot (\mathbf{x} - \mathbf{y}) \right) $$
 
 A reciprocal value needs the same decorrelation distance at both devices. For $b \ne 1$, or with the flag `"directed"`
 of [[sos.val]], the value is therefore the directed value. Both values change smoothly when either device moves. The
@@ -80,7 +80,7 @@ and correlated around it. Quantities that must be independent, such as shadow fa
 seeds or different columns of one call.
 
 **Mean over an area**: values at positions within a few decorrelation distances of each other are similar, so their
-mean is not 0 in one realization. This is how a correlated field behaves. [[sos.remove_bias]] sets the mean to 0 at
+mean is not 0 in one realization. [[sos.remove_bias]] sets the mean to 0 at
 the cost of variance.
 
 **Workflow**:
@@ -101,15 +101,15 @@ distances.
 
 **Conventions**:
 
-- Positions: one row per position with the columns (x, y, z) in [m]. With fewer columns, the missing coordinates are
+- **Positions**: One row per position with the columns (x, y, z) in m. With fewer columns, the missing coordinates are
   0.
-- Values: Normal distributed with zero mean and unit variance. The flag `"uniform"` maps them to Uniform between 0 and
-  1.
-- Seeds: -1 seeds from the system random device and gives new values on each call. A seed >= 0 gives the same SOS
+- **Values**: Normal distributed with zero mean and unit variance. The flag `"uniform"` maps them to Uniform between 0
+  and 1.
+- **Seeds**: -1: drawn from the system random device, new values on each call. A seed >= 0 gives the same SOS
   phases on all platforms and the same rotation within rounding. The random state of numpy is not used.
-- Threads: the functions that take noticeable time run in parallel, except [[sos.generate]]. No result depends on the
-  number of threads beyond the last digits of [[sos.calc_mse]].
-- Target ACF tables: functions that need equally spaced distances accept deviations of up to 1e-4 of the step.
+- **Threads**: The functions that take noticeable time run in parallel, except [[sos.generate]]. No result depends on
+  the number of threads beyond the last digits of [[sos.calc_mse]].
+- **Target ACF tables**: Functions that need equally spaced distances accept deviations of up to 1e-4 of the step.
 SECTION_DESC!*/
 
 /*!MD
@@ -130,11 +130,11 @@ val = quadriga_lib.sos.val( spatial_freq, sos_phase, pos, *, sos_rotation, flags
 ```
 
 ## Inputs:
-- **`spatial_freq`** — Spatial frequencies in [1/m], one row per sinusoid (from [[sos.preset]] or [[sos.generate]]);
+- **`spatial_freq`** — Spatial frequencies in 1/m, one row per sinusoid (from [[sos.preset]] or [[sos.generate]]);
   `n_dim` = 1, 2 or 3; `(n_sin, n_dim)`
-- **`sos_phase`** — SOS phases in [rad], one column per generator (from [[sos.init]]); `(n_sin, n_gen)`
-- **`pos`** — Positions of the first device in [m]; at most `n_dim` columns; `(n_pos, 1)`, `(n_pos, 2)` or
-  `(n_pos, 3)`; a 1-D array is one column, i.e. one x-coordinate per position
+- **`sos_phase`** — SOS phases in rad, one column per generator (from [[sos.init]]); `(n_sin, n_gen)`
+- **`pos`** — Positions of the first device in m, one row per position; at most `n_dim` columns; `(n_pos, 1)`,
+  `(n_pos, 2)` or `(n_pos, 3)`; a 1-D array is one column, i.e. one x-coordinate per position
 - **`sos_rotation`** — Random rotation of the spatial frequencies (from [[sos.init]]); applied as
   `spatial_freq @ sos_rotation.T`; `None` or empty means the spatial frequencies are used as given; requires 3 columns
   of `spatial_freq`; `(3, 3)`; default: `None`
@@ -142,14 +142,13 @@ val = quadriga_lib.sos.val( spatial_freq, sos_phase, pos, *, sos_rotation, flags
   none
   - `"directed"`: with two devices, the directed value instead of the reciprocal value; no effect for one device
   - `"uniform"`: values Uniform between 0 and 1 instead of Normal(0,1)
-- **`pos_b`** — Positions of the second device in [m]; `None` or empty means one device; at most `n_dim` columns, and
-  the number may differ from `pos`; `(n_pos, 1)`, `(n_pos, 2)` or `(n_pos, 3)`; a 1-D array is one column, i.e. one
-  x-coordinate per position; default: `None`
+- **`pos_b`** — Positions of the second device in m, one row per position; `None` or empty means one device; at most
+  `n_dim` columns, and the number may differ from `pos`; `(n_pos, 1)`, `(n_pos, 2)` or `(n_pos, 3)`; a 1-D array is one
+  column, i.e. one x-coordinate per position; default: `None`
 - **`decorr_ratio`** — Decorrelation distance of the first device divided by that of the second ($b$ in the
-  [section intro](python_api.html#sec-sum-of-sinusoids-random-fields)); must be finite and > 0; a value other than 1
-  requires `pos_b` and gives the directed value; default: 1.0
-- **`use_kernel`** — Compute kernel ([usage notes](python_api.html#sec-general-usage-notes)): 0 = auto, 1 = GENERIC, 2
-  = AVX2; `int`; default: 0
+  [section intro](python_api.html#sec-sum-of-sinusoids-random-fields)); must be > 0; a value other than 1 requires
+  `pos_b` and gives the directed value; default: 1.0
+- **`use_kernel`** — Kernel ([usage notes](python_api.html#sec-general-usage-notes)); 0 = auto; `int`; default: 0
 
 ## Output:
 - **`val`** — Values; one row per position, one column per generator; `(n_pos, n_gen)`
@@ -166,7 +165,7 @@ val = quadriga_lib.sos.val( spatial_freq, sos_phase, pos, *, sos_rotation, flags
 - **Kernels**: GENERIC computes in double precision. AVX2 reduces $\mathbf{f}_n \cdot \mathbf{x}$ to one period in
   double precision, evaluates sine and cosine and partial sums over 16 sinusoids in single precision, and adds these
   in double precision. It differs from GENERIC by less than $4 \cdot 10^{-7} \sqrt{2N}$, typically by less than 1e-6.
-  For the reciprocal value the difference can be up to $2 / \sqrt{2 + 2c}$ times this bound, with $c$ as in the
+  For the reciprocal value the difference can be up to $2 / \sqrt{2 + 2\rho}$ times this bound, with $\rho$ as in the
   section intro, which is at most about 1.7 for the presets. With 2 sinusoids the difference was measured up to about
   20 times the bound.
 - **Far from the origin**: use local coordinates. The argument $\mathbf{f}_n \cdot \mathbf{x}$ is known to about 1e-16
@@ -222,22 +221,21 @@ map = quadriga_lib.sos.map( spatial_freq, sos_phase, x, *, sos_rotation, flags, 
 ```
 
 ## Inputs:
-- **`spatial_freq`** — Spatial frequencies in [1/m], one row per sinusoid (from [[sos.preset]] or [[sos.generate]]);
+- **`spatial_freq`** — Spatial frequencies in 1/m, one row per sinusoid (from [[sos.preset]] or [[sos.generate]]);
   `n_dim` = 1, 2 or 3; `(n_sin, n_dim)`
-- **`sos_phase`** — SOS phases in [rad], one column per generator (from [[sos.init]]); `(n_sin, n_gen)`
-- **`x`** — Grid points on the x-axis in [m]; `(nx,)`
+- **`sos_phase`** — SOS phases in rad, one column per generator (from [[sos.init]]); `(n_sin, n_gen)`
+- **`x`** — Grid points on the x-axis in m; `(nx,)`
 - **`sos_rotation`** — Random rotation of the spatial frequencies (from [[sos.init]]); applied as
   `spatial_freq @ sos_rotation.T`; `None` or empty means the spatial frequencies are used as given; requires 3 columns
   of `spatial_freq`; `(3, 3)`; default: `None`
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
   none
   - `"uniform"`: values Uniform between 0 and 1 instead of Normal(0,1), as in [[sos.val]]
-- **`y`** — Grid points on the y-axis in [m]; requires `n_dim >= 2`; `None` or empty means one sample at 0; `(ny,)`;
+- **`y`** — Grid points on the y-axis in m; requires `n_dim >= 2`; `None` or empty means one sample at 0; `(ny,)`;
   default: `None`
-- **`z`** — Grid points on the z-axis in [m]; requires `n_dim = 3`, also without `y`; `None` or empty means one sample
+- **`z`** — Grid points on the z-axis in m; requires `n_dim = 3`, also without `y`; `None` or empty means one sample
   at 0; `(nz,)`; default: `None`
-- **`use_kernel`** — Compute kernel ([usage notes](python_api.html#sec-general-usage-notes)): 0 = auto, 1 = GENERIC, 2
-  = AVX2; `int`; default: 0
+- **`use_kernel`** — Kernel ([usage notes](python_api.html#sec-general-usage-notes)); 0 = auto; `int`; default: 0
 
 ## Output:
 - **`map`** — Values; element `(iy, ix, iz, g)` belongs to the grid position as described above and to generator `g`;
@@ -299,27 +297,27 @@ sos_phase_out, offset, mean_before = quadriga_lib.sos.remove_bias( spatial_freq,
 ```
 
 ## Inputs:
-- **`spatial_freq`** — Spatial frequencies in [1/m], one row per sinusoid (from [[sos.preset]] or [[sos.generate]]);
+- **`spatial_freq`** — Spatial frequencies in 1/m, one row per sinusoid (from [[sos.preset]] or [[sos.generate]]);
   `n_dim` = 1, 2 or 3; `(n_sin, n_dim)`
-- **`sos_phase_in`** — SOS phases in [rad], one column per generator (from [[sos.init]]); `(n_sin, n_gen)`
-- **`pos`** — Positions of the first device in [m]; at most `n_dim` columns; `(n_pos, 1)`, `(n_pos, 2)` or
-  `(n_pos, 3)`; a 1-D array is one column, i.e. one x-coordinate per position
+- **`sos_phase_in`** — SOS phases in rad, one column per generator (from [[sos.init]]); `(n_sin, n_gen)`
+- **`pos`** — Positions of the first device in m, one row per position; at most `n_dim` columns; `(n_pos, 1)`,
+  `(n_pos, 2)` or `(n_pos, 3)`; a 1-D array is one column, i.e. one x-coordinate per position
 - **`sos_rotation`** — Random rotation of the spatial frequencies (from [[sos.init]]); applied as
   `spatial_freq @ sos_rotation.T`; `None` or empty means the spatial frequencies are used as given; requires 3 columns
   of `spatial_freq`; `(3, 3)`; default: `None`
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
   none
   - `"directed"`: with two devices, the directed value instead of the reciprocal value, as in [[sos.val]]
-- **`pos_b`** — Positions of the second device in [m]; `None` or empty means one device; at most `n_dim` columns, and
-  the number may differ from `pos`; `(n_pos, 1)`, `(n_pos, 2)` or `(n_pos, 3)`; a 1-D array is one column, i.e. one
-  x-coordinate per position; default: `None`
+- **`pos_b`** — Positions of the second device in m, one row per position; `None` or empty means one device; at most
+  `n_dim` columns, and the number may differ from `pos`; `(n_pos, 1)`, `(n_pos, 2)` or `(n_pos, 3)`; a 1-D array is one
+  column, i.e. one x-coordinate per position; default: `None`
 - **`decorr_ratio`** — Decorrelation distance of the first device divided by that of the second ($b$ in the
-  [section intro](python_api.html#sec-sum-of-sinusoids-random-fields)); must be finite and > 0; a value other than 1
-  requires `pos_b` and gives the directed value; default: 1.0
+  [section intro](python_api.html#sec-sum-of-sinusoids-random-fields)); must be > 0; a value other than 1 requires
+  `pos_b` and gives the directed value; default: 1.0
 
 ## Outputs:
-- **`sos_phase_out`** — SOS phases with the offsets added, in [rad]; `(n_sin, n_gen)`
-- **`offset`** — Offsets added to the phases in [rad]; `(n_gen, 1)`
+- **`sos_phase_out`** — SOS phases with the offsets added, in rad; `(n_sin, n_gen)`
+- **`offset`** — Offsets added to the phases in rad; `(n_gen, 1)`
 - **`mean_before`** — Mean of the values over the positions before the correction; `(n_gen, 1)`
 
 ## Notes:

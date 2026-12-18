@@ -697,54 +697,44 @@ models with their materials, build and check triangle meshes, sort meshes and po
 intersect rays with meshes and points, and compute the reflection and transmission at surfaces and the diffraction gain
 of a link. They are the building blocks of site-specific simulations, such as ray tracing in a city model or a room.
 
-**Functions by task**:
-
-- **Files**: [[obj_read]] reads a Wavefront OBJ model with its materials, [[obj_write]] writes one,
-  [[mitsuba_xml_write]] exports a scene for Mitsuba 3 and Sionna RT, [[write_png]] saves a map of values as an
-  image with the colors of [[colormap]].
-- **Meshes**: [[cube]], [[plane]] and [[icosphere]] build simple bodies, [[subdivide_triangles]] refines a mesh,
-  [[path_to_tube]] turns a path into a tube for display, [[mesh_check]] finds modeling errors, and [[point_inside_mesh]]
-  tests whether points lie inside objects.
-- **Spatial index**: [[triangle_mesh_segmentation]] and [[point_cloud_segmentation]] sort a mesh or a point cloud into
-  spatial clusters, and [[triangle_mesh_aabb]] and [[point_cloud_aabb]] give their bounding boxes. The intersection
-  functions use both to skip distant geometry.
-- **Rays**: [[ray_triangle_intersect]] finds where rays hit a mesh, [[ray_point_intersect]] finds the points inside ray
-  tubes, and [[subdivide_rays]] splits ray tubes into four.
-- **Propagation**: [[calc_diffraction_gain]] gives the diffraction gain of links in a mesh. [[ray_mesh_interact]] gives
-  the reflection and transmission at the faces that rays hit, and [[ray_state_update]] corrects them for the medium a
-  ray travels in.
-- **Path data**: [[path]] holds one traced path; [[coord2path]] and [[combine_irs_coord]] turn interaction coordinates
-  into path geometry.
-
 **Terms**:
 
 | Term | Meaning |
 | --- | --- |
-| Mesh | A surface made of triangles (faces), one row per face with the corners {x1, y1, z1, x2, y2, z2, x3, y3, z3} in [m]. The corners run counterclockwise when seen from the front side. |
+| Mesh | A surface made of triangles (faces), one row per face with the corners {x1, y1, z1, x2, y2, z2, x3, y3, z3} in m. The corners run counterclockwise when seen from the front side. |
 | Object | A group of faces that forms one body, such as a wall or a building (`obj_ind`). |
 | Material table | The properties of each material, one entry per property name (`mtl_prop`, the `csv_prop` output of [[obj_read]]). The [material model](http://quadriga-lib.org/quadriga_lib_material_model.md) defines the properties and formulas, the [materials format](formats.html#materials) the CSV file. |
 | Sheet | A face of a material with a thickness `thk` > 0. It stands for a thin layer, such as a window pane, that is not modeled as a body. |
-| Sub-mesh, sub-cloud | A spatial cluster of faces or points after segmentation; `sub_mesh_ind` and `sub_cloud_ind` hold the first row of each. |
+| Sub-mesh, sub-cloud | A spatial cluster of faces or points after segmentation; `sub_mesh_ind` and `sub_cloud_ind` hold the first row of each. The intersection functions use them to skip distant geometry. |
 | AABB | Axis-aligned bounding box, one row {x_min, x_max, y_min, y_max, z_min, z_max} per sub-mesh or sub-cloud. |
-| Ray | A straight segment from an origin `orig` to a destination `dest`. |
+| Ray | A straight segment from an origin `orig` to a destination `dest`: a geometric ray of the ray tracer, not the ray of a channel model. |
 | Ray tube | A ray with a triangular cross-section that widens with distance: `trivec` holds the corners of the wavefront relative to the origin, `tridir` the directions of the three corner rays. |
 | FBS, SBS | The first and second point where a ray hits the mesh. |
 | EM mode, scalar mode | EM mode follows polarized waves with a 2×2 Jones matrix per path. Scalar mode (flag `"scalar"`) follows one complex coefficient, such as the sound pressure in acoustics. |
 
+**Functions by task**:
+
+| Task | Functions |
+| --- | --- |
+| Files | [[obj_read]], [[obj_write]], [[mitsuba_xml_write]], [[write_png]], [[colormap]] |
+| Meshes | [[cube]], [[plane]], [[icosphere]], [[subdivide_triangles]], [[path_to_tube]], [[mesh_check]], [[point_inside_mesh]] |
+| Spatial index | [[triangle_mesh_segmentation]], [[point_cloud_segmentation]], [[triangle_mesh_aabb]], [[point_cloud_aabb]] |
+| Rays | [[ray_triangle_intersect]], [[ray_point_intersect]], [[subdivide_rays]] |
+| Propagation | [[calc_diffraction_gain]], [[ray_mesh_interact]], [[ray_state_update]] |
+| Path data | [[path]], [[coord2path]], [[combine_irs_coord]] |
+
 **Conventions**:
 
-- Positions, points, faces and rays: one row per item, in [m] in the global Cartesian coordinate system. Path data
-  (`interact_coord`, `path_coord`) has one column per point, as in the [[channel]] class.
-- Link ends are `tx_pos` and `rx_pos`, ray segments `orig` and `dest`. For the reverse link, swap `tx_pos` and
+- **Positions**: Points, faces and rays have one row per item, in m in the global Cartesian coordinate system. Path
+  data (`interact_coord`, `path_coord`) has one column per point, as in the [[channel]] class.
+- **Link ends**: `tx_pos` and `rx_pos`; ray segments `orig` and `dest`. For the reverse link, swap `tx_pos` and
   `rx_pos`.
-- Indices: faces, vertices, objects, sub-meshes and sub-clouds are 0-based. Material indices are 1-based, with 0 for
+- **Indices**: Faces, vertices, objects, sub-meshes and sub-clouds are 0-based. Material indices are 1-based, with 0 for
   no material (air). The hit indices `fbs_ind` and `sbs_ind` are 1-based, with 0 for no hit, and so are the row maps
   `forward_ind` and `mesh_ind` of the segmentation functions, with 0 for padding.
-- Polarization transfer matrix `polmat`: in EM mode 8 rows per path, interleaved complex and column-major,
+- **Polarization transfer matrix** `polmat`: In EM mode 8 rows per path, interleaved complex and column-major,
   `[ReVV ImVV ReHV ImHV ReVH ImVH ReHH ImHH]`. The first letter is the receive polarization, the second the transmit
   polarization, as in the `polmat` of [[get_channels_spherical]]. In scalar mode 2 rows `[Re Im]`.
-- Kernels: `use_kernel` 0 selects one automatically, 1 the generic C++ code, 2 AVX2 and 3 CUDA; a kernel that is not
-  available throws.
 SECTION_DESC!*/
 
 /*!MD
@@ -788,7 +778,7 @@ arma::uword quadriga_lib::obj_read(
 
 ## Outputs:
 - **`mesh`** *(optional)* — Triangle mesh; `[n_mesh, 9]`
-- **`vert_list`** *(optional)* — All vertices of the file in [m]; `[n_vert, 3]`
+- **`vert_list`** *(optional)* — All vertices of the file in m; `[n_vert, 3]`
 - **`face_ind`** *(optional)* — Corners of each face as 0-based rows of `vert_list`; `[n_mesh, 3]`
 - **`obj_ind`** *(optional)* — Object of each face, 0-based; `[n_mesh]`
 - **`obj_names`** *(optional)* — Names of the objects (`o` lines) in file order, also of objects without faces;
@@ -1252,18 +1242,18 @@ void quadriga_lib::obj_write(
 - **`obj_names`** *(optional)* — Object names, at least `max(obj_ind) + 1`; needed with `obj_ind`; not blank, no line
   break
 - **`mtl_names`** *(optional)* — Names of the visual materials, at least `max(mtl_ind)`; no line break
-- **`vert_list`** *(optional)* — Vertices in [m]; together with `face_ind`; `[n_vert, 3]`
+- **`vert_list`** *(optional)* — Vertices in m; together with `face_ind`; `[n_vert, 3]`
 - **`face_ind`** *(optional)* — Corners of each face as 0-based rows of `vert_list`; `[n_mesh, 3]`
 - **`bsdf`** *(optional)* — Principled BSDF values of the visual materials, columns as the `bsdf` output of
   [[obj_read]]; empty: gray; `[n_mtl, 17]`
-- **`threshold`** *(optional)* — Distance in [m] below which the corners of one object become one vertex
+- **`threshold`** *(optional)* — Distance in m below which the corners of one object become one vertex
 - **`csv_ind`** *(optional)* — Table material of each face, 1-based, 0 = none (see Notes); `[n_mesh]`
 - **`csv_names`** *(optional)* — Names of all materials of the table; unique, not empty, without comma, line break or
   leading `#` or `"`; needed for the CSV file
 - **`csv_prop`** *(optional)* — Material table, one vector per column name with one value per `csv_names` entry
 
 ## Outputs:
-- **`vert_list_out`** *(optional)* — With `mesh`: the merged vertices as written in [m]; with `vert_list`: a copy of
+- **`vert_list_out`** *(optional)* — With `mesh`: the merged vertices as written in m; with `vert_list`: a copy of
   `vert_list`; `[n_vert, 3]`
 - **`face_ind_out`** *(optional)* — Corners of each face as 0-based rows of `vert_list_out`; with `vert_list`: a copy
   of `face_ind`; `[n_mesh, 3]`

@@ -36,9 +36,9 @@ Map the path delays to a tap grid by two-tap interpolation
 
 ## Inputs:
 - **`coeff`** — Complex coefficients, the paths of a snapshot zero-padded to `n_path`; `[n_rx, n_tx, n_path, n_snap]`
-- **`delay`** — Delays in s; `[n_rx, n_tx, n_path, n_snap]` or `[1, 1, n_path, n_snap]`; finite, above
+- **`delay`** — Delays in s; `[n_rx, n_tx, n_path, n_snap]` or `[1, 1, n_path, n_snap]`; above
   `-tap_spacing / 2` and below `2^31` · `tap_spacing`
-- **`tap_spacing`** — Tap spacing in s, > 0 and finite; 5 ns is a sampling rate of 200 MHz; default: 5e-9
+- **`tap_spacing`** — Tap spacing in s, > 0; 5 ns is a sampling rate of 200 MHz; default: 5e-9
 - **`max_taps`** — Largest number of taps of a grid; 0 = unlimited; default: 48
 - **`power_exponent`** — Interpolation exponent $\alpha$, > 0; default: 1
 - **`fix_taps`** — Which coefficients share a grid; default: 0

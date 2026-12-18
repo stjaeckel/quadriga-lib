@@ -17,26 +17,15 @@ channel simulations").<br><br>
 
 **Terms**:
 
-- **Element**: one radiator or sensor (antenna element, loudspeaker driver, microphone capsule) with a pattern, a
-  position and one row of the port weights
-- **Grid**: azimuth $\phi$ in $[-\pi, \pi]$, measured from +x toward +y, and elevation $\theta$ in $[-\pi/2, \pi/2]$,
-  measured from the x-y plane (TR 38.901 uses the zenith angle $90° - \theta$), both in rad and strictly increasing.
-  Boresight is +x
-- **Pattern**: the direction-dependent far field of an element: $F_\theta$ (`e_theta`) along
-  $\hat\theta = (\sin\theta\cos\phi, \sin\theta\sin\phi, -\cos\theta)$, the zenith-angle unit vector of TR 38.901, which
-  points toward decreasing elevation, and $F_\phi$ (`e_phi`) along $\hat\phi = (-\sin\phi, \cos\phi, 0)$. For an
-  antenna, $\lvert F_\theta \rvert^2 + \lvert F_\phi \rvert^2$ is the linear gain over an isotropic radiator, for a port
-  if its weights have unit power. Ports add isolated element patterns without mutual coupling, so this value can exceed
-  the directivity
-- **Port**: one signal of the array, one column of the port weights
-- **Port weights**: the fixed complex feed network $w_{i,p}$ from element $i$ to port $p$, `(n_elements, n_ports)`. It
-  is not the mutual coupling between elements. Empty means identity (one port per element)
-- **Element position**: local Cartesian coordinates in m, `(3, n_elements)`; empty means all at the origin
-- **Multi-frequency array**: a dict whose pattern arrays have the frequency as fourth axis,
-  `(n_elevation, n_azimuth, n_elements, n_freq)`, with `center_freq` `(n_freq,)`, one grid and one set of element
-  positions, and port weights `(n_elements, n_ports)` or, if they differ between frequencies,
-  `(n_elements, n_ports, n_freq)`. [[interpolate_pattern]] and [[apply_port_weights]] interpolate over frequency between
-  the entries
+| Term | Meaning |
+| --- | --- |
+| Element | One radiator or sensor (antenna element, loudspeaker driver, microphone capsule) with a pattern, a position and one row of the port weights. |
+| Grid | The azimuth angles $\phi$ in $[-\pi, \pi]$, measured from +x toward +y, and the elevation angles $\theta$ in $[-\pi/2, \pi/2]$, measured from the x-y plane, both in rad and strictly increasing. TR 38.901 uses the zenith angle $90° - \theta$. Boresight is +x. |
+| Pattern | The direction-dependent far field of an element: $F_\theta$ (`e_theta`) along $\hat\theta = (\sin\theta\cos\phi, \sin\theta\sin\phi, -\cos\theta)$, the zenith-angle unit vector of TR 38.901, which points toward decreasing elevation, and $F_\phi$ (`e_phi`) along $\hat\phi = (-\sin\phi, \cos\phi, 0)$. For an antenna, $\lvert F_\theta \rvert^2 + \lvert F_\phi \rvert^2$ is the linear gain over an isotropic radiator, for a port if its weights have unit power. Ports add isolated element patterns without mutual coupling, so this value can exceed the directivity. |
+| Port | One signal of the antenna array: one column of the port weights. |
+| Port weights | The fixed complex feed network $w_{i,p}$ from element $i$ to port $p$, `(n_elements, n_ports)`. It is not the mutual coupling between elements. Empty means identity, one port per element. |
+| Element position | The local Cartesian coordinates of the elements in m, `(3, n_elements)`. Empty means all elements at the origin. |
+| Multi-frequency antenna array | A dict whose pattern arrays have the frequency as fourth axis, `(n_elevation, n_azimuth, n_elements, n_freq)`, with `center_freq` `(n_freq,)`, one grid and one set of element positions, and port weights `(n_elements, n_ports)` or, if they differ between frequencies, `(n_elements, n_ports, n_freq)`. [[interpolate_pattern]] and [[apply_port_weights]] interpolate over frequency between the entries. |
 
 The field of port $p$ in a direction is the weighted sum of the element fields, each with the phase of its position,
 
@@ -46,7 +35,7 @@ where $d_i = -\hat{r} \cdot x_i$ is the distance of element $i$ at position $x_i
 origin, negative for elements closer to the source, $\hat{r}$ the unit vector toward the source, $f$ the frequency and
 $c$ the propagation speed.<br><br>
 
-**Functions by task:**
+**Functions by task**:
 
 | Task | Functions |
 | ---- | --------- |
@@ -56,7 +45,9 @@ $c$ the propagation speed.<br><br>
 | Edit and combine | [[join_arrays]], [[copy_element]] |
 | Store, show | [[qdant_write]], [[export_pattern_obj]] |
 
-Arrays are stored in the [QDANT file format](formats.html#qdant).
+**Conventions**:
+
+- **File format**: Antenna arrays are stored in the [QDANT file format](formats.html#qdant).
 SECTION_DESC!*/
 
 /*!SECTION_DESC
@@ -67,8 +58,8 @@ Arrayant dict
   and the port weights (see **Terms** above)
 - Created by [[generate_antenna]], [[generate_irs]], [[generate_speaker]] and [[qdant_read]]; the other functions of
   this section and the channel functions take it
-- A multi-frequency array is one dict with the frequency as fourth axis of the patterns (see **Multi-frequency array**
-  above)
+- A multi-frequency antenna array is one dict with the frequency as fourth axis of the patterns (see **Multi-frequency
+  antenna array** above)
 
 | Key | Shape | Description |
 | --- | --- | --- |
@@ -78,7 +69,7 @@ Arrayant dict
 | `elevation_grid` | `(n_elevation,)` | Elevation angles in rad, in $[-\pi/2, \pi/2]$, strictly increasing |
 | `element_pos` | `(3, n_elements)` or empty | Element (x, y, z) positions relative to the phase center, in m |
 | `port_weights` | `(n_elements, n_ports)` or empty | Port weights, complex |
-| `center_freq` | scalar; `(n_freq,)` for a multi-frequency array | Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no phase between the elements |
+| `center_freq` | scalar; `(n_freq,)` for a multi-frequency antenna array | Center frequency in Hz, >= 0, or NaN; 0 or NaN: no phase between the elements |
 | `name` | str | Name of the antenna array object |
 
 - **Inputs**: `e_theta`, `e_phi`, `azimuth_grid` and `elevation_grid` are mandatory; the others are optional (defaults:
@@ -104,10 +95,10 @@ beamwidth_az_deg, beamwidth_el_deg, az_point_ang_deg, el_point_ang_deg = \
 ```
 
 ## Inputs:
-- **`arrayant`** — [[arrayant]]; 4D pattern arrays hold a multi-frequency array; only the
+- **`arrayant`** — Antenna array ([[arrayant]]); 4D pattern arrays hold a multi-frequency antenna array; only the
   pattern arrays and the grids are needed
 - **`i_element`** — Element indices, 0-based, duplicates allowed; `(n_out,)`; default: `None` (all elements)
-- **`threshold_dB`** — Threshold below the peak in dB, positive and finite; use 3 for widths defined at 3 dB, as in
+- **`threshold_dB`** — Threshold below the peak in dB, positive; use 3 for widths defined at 3 dB, as in
   TR 38.901, and 6 for the coverage angle of loudspeakers between the -6 dB points; default: 3.010299956639812 (half
   power, $10 \log_{10} 2$)
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
@@ -174,7 +165,7 @@ directivity_dBi = quadriga_lib.arrayant.calc_directivity( arrayant, *, i_element
 ```
 
 ## Inputs:
-- **`arrayant`** — [[arrayant]]; 4D pattern arrays hold a multi-frequency array; only the
+- **`arrayant`** — Antenna array ([[arrayant]]); 4D pattern arrays hold a multi-frequency antenna array; only the
   pattern arrays and the grids are needed
 - **`i_element`** — Element indices, 0-based, duplicates allowed; `(n_out,)`; default: `None` (all elements)
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
@@ -231,7 +222,7 @@ size_m = quadriga_lib.arrayant.calc_aperture( arrayant, *, strict )
 ```
 
 ## Inputs:
-- **`arrayant`** — [[arrayant]]; 4D pattern arrays hold a multi-frequency array
+- **`arrayant`** — Antenna array ([[arrayant]]); 4D pattern arrays hold a multi-frequency antenna array
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 
@@ -293,14 +284,14 @@ arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, flags="center
 ```
 
 ## Inputs:
-- **`arrayant`** — [[arrayant]]; 4D pattern arrays hold a multi-frequency array; with more than one
-  entry, each `center_freq` > 0
-- **`freq_new`** — Output frequencies in Hz, positive and finite; for a 3D input (one pattern, so that only the phase of
+- **`arrayant`** — Antenna array ([[arrayant]]); 4D pattern arrays hold a multi-frequency antenna array; with more than
+  one entry, each `center_freq` > 0
+- **`freq_new`** — Output frequencies in Hz, positive; for a 3D input (one pattern, so that only the phase of
   the element positions follows `freq_new`) a scalar may also be 0 or NaN (no phase) and is stored as its `center_freq`;
   scalar or `(n_freq_new,)`; default: `None` (the `center_freq` of the entries, one output per entry)
 - **`azimuth_grid_new`** — Output azimuth grid in rad; `(n_azimuth_out,)`; default: `None` (the input grid)
 - **`elevation_grid_new`** — Output elevation grid in rad; `(n_elevation_out,)`; default: `None` (the input grid)
-- **`propagation_speed`** — Wave propagation speed $c$ in m/s, positive and finite; the default is the speed of light
+- **`propagation_speed`** — Wave propagation speed $c$ in m/s, positive; the default is the speed of light
   for radio waves, use about 343 for acoustic arrays (e.g. from [[generate_speaker]]); default: 299792458.0
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
   `None` = none
@@ -447,7 +438,7 @@ arrayant_out = quadriga_lib.arrayant.copy_element( arrayant, [0, 1], [2, 3] )
 ```
 
 ## Inputs:
-- **`arrayant`** — [[arrayant]]; 4D pattern arrays hold a multi-frequency array; the same copy
+- **`arrayant`** — Antenna array ([[arrayant]]); 4D pattern arrays hold a multi-frequency antenna array; the same copy
   is made at every frequency
 - **`i_source`** — Index of the element to copy, 0-based, below `n_elements`; int, or list or array `(n_copy,)` for
   pairwise copies from `i_source[k]` to `i_target[k]`
@@ -507,9 +498,9 @@ arrayant_out = quadriga_lib.arrayant.rotate_pattern( arrayant, orientation, *, u
 ```
 
 ## Inputs:
-- **`arrayant`** — [[arrayant]]; 4D pattern arrays hold a multi-frequency array
-- **`orientation`** — Euler angles (bank, tilt, heading) in rad, finite; a positive tilt turns the main beam down, as in
-  3GPP TR 38.901; 3 elements
+- **`arrayant`** — Antenna array ([[arrayant]]); 4D pattern arrays hold a multi-frequency antenna array
+- **`orientation`** — Orientation (bank, tilt, heading) in rad; a positive tilt turns the main beam down, as in 3GPP TR
+  38.901; 3 elements
 - **`usage`** — Rotation mode; default: 0. Modes 0 and 1 adjust the sampling grid of non-uniformly sampled patterns,
   which needs all elements: for such a pattern, a subset in `i_element` raises an error. 4D input never adjusts the
   grid, so that all entries keep the same grid: there 0 equals 3, and 1 equals 4. Element positions turn in all modes

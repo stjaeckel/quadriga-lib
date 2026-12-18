@@ -45,20 +45,21 @@ void quadriga_lib::ray_triangle_intersect(
 ```
 
 ## Inputs:
-- **`orig`** — Ray origins in [m]; `[n_ray, 3]`
-- **`dest`** — Ray destinations in [m]; `[n_ray, 3]`
+- **`orig`** — Ray origins in m; `[n_ray, 3]`
+- **`dest`** — Ray destinations in m; `[n_ray, 3]`
 - **`mesh`** — Triangle mesh; further columns are ignored; `[n_mesh, 9]`
 - **`sub_mesh_ind`** *(optional)* — First row of each sub-mesh, 0-based (from [[triangle_mesh_segmentation]]);
   `[n_sub]`
 - **`aabb`** *(optional)* — Bounding boxes of the sub-meshes (from [[triangle_mesh_aabb]]); empty: computed here;
   `[n_sub, 6]`
-- **`use_kernel`** *(optional)* — Kernel (section intro); 0 selects CUDA for large problems (`n_mesh` ≥ 1e4 and
-  `n_ray·n_mesh` ≥ 2e9) if available, else AVX2, else the generic code; CUDA takes at most 65535 sub-meshes
+- **`use_kernel`** *(optional)* — Kernel ([usage notes](cpp_api.html#sec-general-usage-notes)); 0 selects CUDA for large
+  problems (`n_mesh` ≥ 1e4 and `n_ray·n_mesh` ≥ 2e9) if available, else AVX2, else the generic code; CUDA takes at most
+  65535 sub-meshes
 - **`gpu_id`** *(optional)* — CUDA device
 
 ## Outputs:
-- **`fbs`** *(optional)* — First hit in [m]; `[n_ray, 3]`
-- **`sbs`** *(optional)* — Second hit in [m]; `[n_ray, 3]`
+- **`fbs`** *(optional)* — First hit in m; `[n_ray, 3]`
+- **`sbs`** *(optional)* — Second hit in m; `[n_ray, 3]`
 - **`n_interact`** *(optional)* — Number of faces between `orig` and `dest`; `[n_ray]`
 - **`fbs_ind`** *(optional)* — Face of the first hit, 1-based, 0 = no hit (used by [[ray_mesh_interact]]); `[n_ray]`
 - **`sbs_ind`** *(optional)* — Face of the second hit, 1-based, 0 = none (used by [[ray_mesh_interact]]); `[n_ray]`

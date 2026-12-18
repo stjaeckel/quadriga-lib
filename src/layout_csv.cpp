@@ -731,7 +731,7 @@ quadriga_lib::layout quadriga_lib::layout_csv_read(
 ## Inputs:
 - **`fn_tx`**, **`fn_rx`** — Tx and Rx CSV files; "" = no Tx nodes or no Rx nodes
 - **`fn_screens`** *(optional)* — Screens CSV file ([[layout_screens]]); "" = no screens
-- **`center_freq`** *(optional)* — Simulation frequencies in [Hz], ascending; omitted = from the files; `[n_freq]`
+- **`center_freq`** *(optional)* — Center frequencies in Hz, ascending; omitted = from the files; `[n_freq]`
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"noeval"`: do not generate the antennas; the nodes use the generic antenna until `layout.eval_antennas()` is
     called (see Evaluation in [[layout]])
@@ -740,7 +740,7 @@ quadriga_lib::layout quadriga_lib::layout_csv_read(
 - **`extra_tx`**, **`extra_rx`** *(optional)* — Names of the unknown columns of the Tx and Rx file
 
 ## Returns:
-- The layout, with angles in [rad], see [[layout]]
+- The layout, with angles in rad, see [[layout]]
 
 ## Notes:
 - **Errors** name the file, the line and the column (see [Reading](formats.html#layout-csv-reading)).

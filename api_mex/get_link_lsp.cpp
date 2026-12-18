@@ -30,8 +30,8 @@ lsp = quadriga_lib.get_link_lsp( layout, i_link );
 
 ## Outputs:
 - **`lsp`** — Large-scale parameters per link and frequency, in the order of [[lsp_generate]]. Last dimension: 1 = delay
-  spread DS in [s]; 2 = K-factor KF and 3 = shadow fading SF as power ratios; 4 to 7 = the spreads ASD, ASA, ESD
-  and ESA in [deg]; 8 = cross-polarization ratio XPR as a power ratio; `[n_out, n_freq, 8]`
+  spread DS in s; 2 = K-factor KF and 3 = shadow fading SF as power ratios; 4 to 7 = the spreads ASD, ASA, ESD
+  and ESA in deg; 8 = cross-polarization ratio XPR as a power ratio; `[n_out, n_freq, 8]`
 
 ## Example:
 ```

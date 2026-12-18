@@ -313,7 +313,7 @@ SECTION!*/
 # point_cloud_aabb
 Calculate the axis-aligned bounding boxes of the sub-clouds of a point cloud
 
-- Each box is one row {x_min, x_max, y_min, y_max, z_min, z_max} in [m]. The row count can be padded with rows of
+- Each box is one row {x_min, x_max, y_min, y_max, z_min, z_max} in m. The row count can be padded with rows of
   zeros to a multiple of `vec_size`.
 
 ## Declaration:
@@ -325,7 +325,7 @@ arma::Mat<dtype> quadriga_lib::point_cloud_aabb(
 ```
 
 ## Inputs:
-- **`points`** — Points in [m]; `[n_points, 3]`
+- **`points`** — Points in m; `[n_points, 3]`
 - **`sub_cloud_ind`** *(optional)* — First row of each sub-cloud, 0-based (from [[point_cloud_segmentation]]); empty:
   the whole cloud is one box; `[n_sub]`
 - **`vec_size`** *(optional)* — Rows are padded to a multiple of this; 1: no padding
@@ -364,7 +364,7 @@ template arma::Mat<double> quadriga_lib::point_cloud_aabb(const arma::Mat<double
 # triangle_mesh_aabb
 Calculate the axis-aligned bounding boxes of the sub-meshes of a mesh
 
-- Each box is one row {x_min, x_max, y_min, y_max, z_min, z_max} in [m]. The row count can be padded to a multiple
+- Each box is one row {x_min, x_max, y_min, y_max, z_min, z_max} in m. The row count can be padded to a multiple
   of `vec_size` for the AVX2 and CUDA kernels.
 
 ## Declaration:
@@ -436,7 +436,7 @@ arma::uword quadriga_lib::point_cloud_segmentation(
 ```
 
 ## Inputs:
-- **`points`** — Points in [m]; `[n_points, 3]`
+- **`points`** — Points in m; `[n_points, 3]`
 - **`target_size`** *(optional)* — Largest number of points per sub-cloud before padding
 - **`vec_size`** *(optional)* — Points per sub-cloud are padded to a multiple of this (e.g. 8 for AVX2); 1: no padding
 

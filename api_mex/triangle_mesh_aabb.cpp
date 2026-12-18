@@ -14,7 +14,7 @@ SECTION!*/
 # TRIANGLE_MESH_AABB
 Calculate the axis-aligned bounding boxes of the sub-meshes of a mesh
 
-- Each box is one row [x_min, x_max, y_min, y_max, z_min, z_max] in [m]. The row count can be padded to a multiple
+- Each box is one row [x_min, x_max, y_min, y_max, z_min, z_max] in m. The row count can be padded to a multiple
   of `vec_size` for the AVX2 and CUDA kernels.
 
 ## Usage:

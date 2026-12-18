@@ -229,8 +229,10 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(
 - **`mesh`** — Triangle mesh faces; see [[obj_read]]; `[n_mesh, 9]`
 - **`mtl_ind`** — 1-based material index per face (the `csv_ind` output of [[obj_read]]); `[n_mesh]`. 0 = air
 - **`mtl_prop`** — Material properties keyed by column name (the `csv_prop` output of [[obj_read]]); each value has length `n_mtl` (max 16383)
-- **`center_freq`** — Center frequencies in [Hz], in scalar mode the acoustic frequencies; `[n_freq]`, 1 to 127 entries. `center_freq[0]` is the reference frequency that defines the traced geometry
-- **`orig_pos`** — Point-source (transmitter) position in GCS [m]; `[3, 1]` or `[1, 3]`; used to recompute path length at new sub-beam origins
+- **`center_freq`** — Center frequencies in Hz, in scalar mode the acoustic frequencies; `[n_freq]`, 1 to 127 entries.
+  `center_freq[0]` is the reference frequency that defines the traced geometry
+- **`orig_pos`** — Point-source (transmitter) position in m, GCS; `[3, 1]` or `[1, 3]`; used to recompute path length at
+  new sub-beam origins
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"refract"`: refraction (Snell-bent transmission); without it, straight-path transmission
   - `"scalar"`: scalar (acoustic) layout; without it, EM (2×2 Jones). Must match the layout of `paths`
@@ -246,7 +248,7 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(
   counter `n_sub` saturates at 255 instead of wrapping
 - **`min_gain_dB`** *(optional)* — Path gain below which a continuation is not launched, in dB; the gain is the accumulated
   per-path gain times the interaction gain, at `center_freq[0]` and including the free-space loss of the path length
-- **`subdivision_tolerance`** *(optional)* — Maximum beam-tube edge length before a ray is subdivided, in [m]; must be > 0
+- **`subdivision_tolerance`** *(optional)* — Maximum beam-tube edge length before a ray is subdivided, in m; must be > 0
 - **`thin_slab_threshold`** *(optional)* — Thin-slab (Fabry-Pérot) resolve threshold forwarded to [[ray_state_update]] as its `eps`, 0 to 1; see there. Default 0.15
 - **`n_interact_in`** *(optional)* — Externally computed intersection count per ray from [[ray_triangle_intersect]]; `[n_ray]`.
   When given, the internal intersector is skipped and `fbs_ind_in` and `sbs_ind_in` become mandatory

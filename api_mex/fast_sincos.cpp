@@ -24,10 +24,9 @@ cos_x = quadriga_lib.fast_sincos( x, true );
 ```
 
 ## Inputs:
-- **`x`** — Angles in [rad]; vector, matrix or 3-D array
+- **`x`** — Angles in rad; vector, matrix or 3-D array
 - **`cos_only`** — With one output: `true` returns `cos(x)`; default: `false` (`sin(x)`)
-- **`use_kernel`** — Compute kernel ([usage notes](mex_api.html#sec-general-usage-notes)): 0 = auto, 1 = GENERIC,
-  2 = AVX2; default: 0
+- **`use_kernel`** — Kernel ([usage notes](mex_api.html#sec-general-usage-notes)); 0 = auto; default: 0
 
 ## Outputs:
 - **`sin_x`** — sin(x); single; size of `x`

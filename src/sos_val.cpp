@@ -121,8 +121,8 @@ independent far apart. Typical uses are shadow-fading maps and the spatially con
 | Term | Meaning |
 | --- | --- |
 | Random field | A random value at every position. One draw of the whole field is a realization. |
-| Spatial frequency | A vector in [1/m] that sets the direction and the number of periods per meter of one sinusoid. |
-| SOS phase | The random start phase of one sinusoid in [rad]. |
+| Spatial frequency | A vector in 1/m that sets the direction and the number of periods per meter of one sinusoid. |
+| SOS phase | The random start phase of one sinusoid in rad. |
 | Generator | One set of spatial frequencies with one set of SOS phases. It gives one realization of a random field. Generators that share the spatial frequencies but have their own SOS phases give independent realizations. |
 | ACF | Autocorrelation function: the correlation of the values at two positions as a function of the displacement between them. |
 | Decorrelation distance | The distance at which the ACF has fallen to $e^{-1} \approx 0.37$. |
@@ -157,7 +157,7 @@ where $p$ is a fixed pseudo-random permutation of the sinusoids that depends onl
 itself, and $b$ is the decorrelation distance of the first device divided by that of the second (`decorr_ratio`). For
 $b = 1$ the reciprocal value is
 
-$$ s_r(\mathbf{x}, \mathbf{y}) = \frac{s(\mathbf{x}, \mathbf{y}) + s(\mathbf{y}, \mathbf{x})}{\sqrt{2 + 2c}} \quad \text{with} \quad c = \frac{1}{N} \sum_{n=1}^{N} \cos\left( 2\pi (\mathbf{f}_n - \mathbf{f}_{p(n)}) \cdot (\mathbf{x} - \mathbf{y}) \right) $$
+$$ s_r(\mathbf{x}, \mathbf{y}) = \frac{s(\mathbf{x}, \mathbf{y}) + s(\mathbf{y}, \mathbf{x})}{\sqrt{2 + 2\rho}} \quad \text{with} \quad \rho = \frac{1}{N} \sum_{n=1}^{N} \cos\left( 2\pi (\mathbf{f}_n - \mathbf{f}_{p(n)}) \cdot (\mathbf{x} - \mathbf{y}) \right) $$
 
 A reciprocal value needs the same decorrelation distance at both devices. For $b \ne 1$, or with the flag `"directed"`
 of [[sos_val]], the value is therefore the directed value. Both values change smoothly when either device moves. The
@@ -179,7 +179,7 @@ and correlated around it. Quantities that must be independent, such as shadow fa
 seeds or different columns of one call.
 
 **Mean over an area**: values at positions within a few decorrelation distances of each other are similar, so their
-mean is not 0 in one realization. This is how a correlated field behaves. [[sos_remove_bias]] sets the mean to 0 at
+mean is not 0 in one realization. [[sos_remove_bias]] sets the mean to 0 at
 the cost of variance.
 
 **Workflow**:
@@ -200,15 +200,15 @@ distances.
 
 **Conventions**:
 
-- Positions: one row per position with the columns {x, y, z} in [m]. With fewer columns, the missing coordinates are
+- **Positions**: One row per position with the columns {x, y, z} in m. With fewer columns, the missing coordinates are
   0.
-- Values: Normal distributed with zero mean and unit variance. The flag `"uniform"` maps them to Uniform between 0 and
-  1.
-- Seeds: -1 seeds from the system random device and gives new values on each call. A seed >= 0 gives the same SOS
+- **Values**: Normal distributed with zero mean and unit variance. The flag `"uniform"` maps them to Uniform between 0
+  and 1.
+- **Seeds**: -1: drawn from the system random device, new values on each call. A seed >= 0 gives the same SOS
   phases on all platforms and the same rotation within rounding.
-- Threads: the functions that take noticeable time run in parallel, except [[sos_generate]]. No result depends on the
-  number of threads beyond the last digits of [[sos_calc_mse]].
-- Target ACF tables: functions that need equally spaced distances accept deviations of up to 1e-4 of the step, and
+- **Threads**: The functions that take noticeable time run in parallel, except [[sos_generate]]. No result depends on
+  the number of threads beyond the last digits of [[sos_calc_mse]].
+- **Target ACF tables**: Functions that need equally spaced distances accept deviations of up to 1e-4 of the step, and
   more for long single-precision tables.
 SECTION_DESC!*/
 
@@ -238,24 +238,23 @@ void quadriga_lib::sos_val(
 ```
 
 ## Inputs:
-- **`spatial_freq`** — Spatial frequencies in [1/m], one row per sinusoid (from [[sos_preset]] or [[sos_generate]]);
+- **`spatial_freq`** — Spatial frequencies in 1/m, one row per sinusoid (from [[sos_preset]] or [[sos_generate]]);
   `n_dim` = 1, 2 or 3; `[n_sin, n_dim]`
-- **`sos_phase`** — SOS phases in [rad], one column per generator (from [[sos_init]]); `[n_sin, n_gen]`
-- **`pos`** — Positions of the first device in [m]; at most `n_dim` columns; `[n_pos, 1]`, `[n_pos, 2]` or
-  `[n_pos, 3]`
+- **`sos_phase`** — SOS phases in rad, one column per generator (from [[sos_init]]); `[n_sin, n_gen]`
+- **`pos`** — Positions of the first device in m, one row per position; at most `n_dim` columns; `[n_pos, 1]`,
+  `[n_pos, 2]` or `[n_pos, 3]`
 - **`sos_rotation`** *(optional)* — Random rotation of the spatial frequencies (from [[sos_init]]); applied as
   `spatial_freq * sos_rotation.t()`; omitted or empty means the spatial frequencies are used as given; requires 3
   columns of `spatial_freq`; `[3, 3]`
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"directed"`: with two devices, the directed value instead of the reciprocal value; no effect for one device
   - `"uniform"`: values Uniform between 0 and 1 instead of Normal(0,1)
-- **`pos_b`** *(optional)* — Positions of the second device in [m]; omitted or empty means one device; at most `n_dim`
-  columns, and the number may differ from `pos`; `[n_pos, 1]`, `[n_pos, 2]` or `[n_pos, 3]`
-- **`decorr_ratio`** *(optional)* — Decorrelation distance of the first device divided by that of the second ($b$ in
-  the [section intro](cpp_api.html#sec-sum-of-sinusoids-random-fields)); must be finite and > 0; a value other than 1
-  requires `pos_b` and gives the directed value
-- **`use_kernel`** *(optional)* — Compute kernel ([usage notes](cpp_api.html#sec-general-usage-notes)): 0 = auto, 1 =
-  GENERIC, 2 = AVX2
+- **`pos_b`** *(optional)* — Positions of the second device in m, one row per position; omitted or empty means one
+  device; at most `n_dim` columns, and the number may differ from `pos`; `[n_pos, 1]`, `[n_pos, 2]` or `[n_pos, 3]`
+- **`decorr_ratio`** *(optional)* — Decorrelation distance of the first device divided by that of the second ($b$ in the
+  [section intro](cpp_api.html#sec-sum-of-sinusoids-random-fields)); must be > 0; a value other than 1 requires `pos_b`
+  and gives the directed value
+- **`use_kernel`** *(optional)* — Kernel ([usage notes](cpp_api.html#sec-general-usage-notes)); 0 = auto
 
 ## Output:
 - **`val`** — Values; one row per position, one column per generator; `[n_pos, n_gen]`
@@ -273,7 +272,7 @@ void quadriga_lib::sos_val(
 - **Kernels**: GENERIC computes in double precision. AVX2 reduces $\mathbf{f}_n \cdot \mathbf{x}$ to one period in
   double precision, evaluates sine and cosine and partial sums over 16 sinusoids in single precision, and adds these
   in double precision. It differs from GENERIC by less than $4 \cdot 10^{-7} \sqrt{2N}$, typically by less than 1e-6.
-  For the reciprocal value the difference can be up to $2 / \sqrt{2 + 2c}$ times this bound, with $c$ as in the
+  For the reciprocal value the difference can be up to $2 / \sqrt{2 + 2\rho}$ times this bound, with $\rho$ as in the
   section intro, which is at most about 1.7 for the presets. With 2 sinusoids the difference was measured up to about
   20 times the bound.
 - **Far from the origin**: use local coordinates. The argument $\mathbf{f}_n \cdot \mathbf{x}$ is known to about 1e-16

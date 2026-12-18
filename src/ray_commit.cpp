@@ -82,7 +82,7 @@ arma::uword quadriga_lib::ray_commit(
   faces named by `fbs_ind` are read, for the shading plane
 - **`mtl_prop`** — Material properties keyed by column name (the `csv_prop` output of [[obj_read]]);
   each value has length `n_mtl` (max 16383)
-- **`center_freq`** — Center frequencies in [Hz], in scalar mode the acoustic frequencies; `[n_freq]`, 1 to 127
+- **`center_freq`** — Center frequencies in Hz, in scalar mode the acoustic frequencies; `[n_freq]`, 1 to 127
   entries, must match the layout of `paths`. `center_freq[0]` is the reference frequency for the gain gate
 - **`orig`** — Ray origins in GCS; `[n_ray, 3]`. Defines `n_ray`; must be non-empty
 - **`fbs_ind`** — 1-based index of the first intersected mesh element, 0 = no hit; `[n_ray]`. Obtained from
@@ -102,7 +102,7 @@ arma::uword quadriga_lib::ray_commit(
 - **`subdiv_flag_in`** *(optional)* — Rays that will be split in the next generation and must not be
   committed now; `[n_ray]`, indexed in the full ray set. Pass the output of [[ray_subdivide_flag]] for the
   same launch configuration. Empty → no ray is excluded on these grounds
-- **`max_path_length`** *(optional)* — Maximum total path length including the leg to the receiver [m]
+- **`max_path_length`** *(optional)* — Maximum total path length including the leg to the receiver, in m
 - **`min_gain_dB`** *(optional)* — Gain at `center_freq[0]` below which a path is not committed, in dB;
   evaluated with free-space path loss and the in-medium loss of the final leg included
 - **`min_segments`** *(optional)* — Minimum number of interaction segments (`nSEG`) a ray must carry

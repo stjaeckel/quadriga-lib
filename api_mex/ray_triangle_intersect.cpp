@@ -25,21 +25,21 @@ Find where rays hit a triangle mesh
 ```
 
 ## Inputs:
-- **`orig`** — Ray origins in [m]; `[n_ray, 3]`
-- **`dest`** — Ray destinations in [m]; `[n_ray, 3]`
+- **`orig`** — Ray origins in m; `[n_ray, 3]`
+- **`dest`** — Ray destinations in m; `[n_ray, 3]`
 - **`mesh`** — Triangle mesh; further columns are ignored; `[n_mesh, 9]`
 - **`sub_mesh_ind`** — First row of each sub-mesh, 1-based (from [[triangle_mesh_segmentation]]); `[n_sub]`;
   default: `[]`, no sub-meshes
 - **`aabb`** — Bounding boxes of the sub-meshes (from [[triangle_mesh_aabb]]); `[n_sub, 6]`; default: `[]`, computed
   here
-- **`use_kernel`** — Kernel (section intro); 0 selects CUDA for large problems (`n_mesh` ≥ 1e4 and
-  `n_ray·n_mesh` ≥ 2e9) if available, else AVX2, else the generic code; CUDA takes at most 65535 sub-meshes;
-  default: 0
+- **`use_kernel`** — Kernel ([usage notes](mex_api.html#sec-general-usage-notes)); 0 selects CUDA for large problems
+  (`n_mesh` ≥ 1e4 and `n_ray·n_mesh` ≥ 2e9) if available, else AVX2, else the generic code; CUDA takes at most 65535
+  sub-meshes; default: 0
 - **`gpu_id`** — CUDA device; default: 0
 
 ## Outputs:
-- **`fbs`** — First hit in [m]; `[n_ray, 3]`
-- **`sbs`** — Second hit in [m]; `[n_ray, 3]`
+- **`fbs`** — First hit in m; `[n_ray, 3]`
+- **`sbs`** — Second hit in m; `[n_ray, 3]`
 - **`n_interact`** — Number of faces between `orig` and `dest`; uint32; `[n_ray, 1]`
 - **`fbs_ind`** — Face of the first hit, 1-based, 0 = no hit (used by [[ray_mesh_interact]]); uint32; `[n_ray, 1]`
 - **`sbs_ind`** — Face of the second hit, 1-based, 0 = none (used by [[ray_mesh_interact]]); uint32; `[n_ray, 1]`

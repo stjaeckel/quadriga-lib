@@ -61,11 +61,11 @@ std::vector<channel<double>> quadriga_lib::get_channels_tdl(
   `"TDLD30"`, `"TDLA10"`, `"TDLD10"` of TS 38.101-4 (TDLD30 and TDLD10 have a LOS path), `"EPA"`, `"EVA"`, `"ETU"` of
   TS 36.101, `"NTN-TDLA100"`, `"NTN-TDLC5"` of TS 38.101-5 (NTN-TDLC5 has a LOS path)
 - **`n_tx`**, **`n_rx`** *(optional)* — Number of Tx (BS) and Rx (UT) ports, >= 1
-- **`center_freq`** *(optional)* — Carrier frequency in Hz, > 0, only stored in the channels; the TR models are meant
-  for 0.5 to 100 GHz (not checked) with a bandwidth of up to 2 GHz
+- **`center_freq`** *(optional)* — Center frequency in Hz, > 0, only stored in the channels; the TR models are meant for
+  0.5 to 100 GHz (not checked) with a bandwidth of up to 2 GHz
 - **`n_drop`** *(optional)* — Number of independent realizations, >= 1
-- **`seed`** *(optional)* — Seed of the random numbers, >= 0; realization i does not depend on `n_drop`; -1 = system
-  random device
+- **`seed`** *(optional)* — Seed of the random numbers, >= 0; -1: drawn from the system random device; realization i
+  does not depend on `n_drop`
 - **`ds_kf`** *(optional)* — `{ds, kf_dB}`: RMS delay spread in s, > 0 and at most 1e-4 (100 µs), default 100 ns;
   K-factor in dB, the LOS power over the sum of all fading powers (eq. 7.7.6-2), models with a LOS path only, default
   the model value (TDL-D 8.98, TDL-E 9.27, NTN-TDL-C 10.0, NTN-TDL-D 7.0 dB; the K-factors in the notes of the TR
@@ -73,16 +73,17 @@ std::vector<channel<double>> quadriga_lib::get_channels_tdl(
   `"raw"`), Inf leaves only the LOS path; NaN or missing: default; not for the fixed profiles
 - **`time_grid`** *(optional)* — `{T, dt}` in s: snapshots at 0, dt, 2 dt, … up to T; `dt` defaults to 1 ms; omitted =
   one snapshot
-- **`max_doppler`** *(optional)* — Maximum Doppler shift f_D = v f_c / c in Hz of a UT moving at v, >= 0: the fading
-  paths have the classical spectrum within ±f_D, the LOS path the shift 0.7 f_D; 0 = static fading
-- **`doppler_shift`** *(optional)* — Doppler shift f_s in Hz of all paths, the LOS included, e.g. of a satellite (Notes)
-  or a frequency offset; a negative value lowers the frequency
+- **`max_doppler`** *(optional)* — Maximum Doppler shift $f_\mathrm{D} = v f_c / c$ in Hz of a UT moving at $v$, >= 0:
+  the fading paths have the classical spectrum within $\pm f_\mathrm{D}$, the LOS path the shift $0.7 f_\mathrm{D}$; 0 =
+  static fading
+- **`doppler_shift`** *(optional)* — Doppler shift $f_\mathrm{s}$ in Hz of all paths, the LOS included, e.g. of a
+  satellite (Notes) or a frequency offset; a negative value lowers the frequency
 - **`corr`** *(optional)* — Spatial correlation of the fading part (Notes), `[n_pair, n_pair, 1]` for all paths or
   `[n_pair, n_pair, n_path]` per path of the returned channel, `n_pair = n_rx · n_tx`, n_tx = BS ports, as `bs_ports` of
-  [[spatial_correlation]]: R(a, b) = E[h_a · conj(h_b)] of the port pairs a = `i_rx + n_rx · i_tx` (0-based); finite,
+  [[spatial_correlation]]: $R(a, b) = \mathrm{E}[h_a h_b^*]$ of the port pairs a = `i_rx + n_rx · i_tx` (0-based);
   Hermitian and positive semidefinite, e.g. from [[spatial_correlation]] or the output `corr` of [[get_channels_cdl]];
   the slice of the LOS path is not used and may be zero; omitted = independent
-- **`los_matrix`** *(optional)* — LOS coefficients of the port pairs, `[n_rx, n_tx]`, finite, models with a LOS path only;
+- **`los_matrix`** *(optional)* — LOS coefficients of the port pairs, `[n_rx, n_tx]`, models with a LOS path only;
   a magnitude other than 1 changes the K-factor of that pair; omitted = all ones (rank 1)
 - **`tx_beam_deg`** *(optional)* — Tx beam (spatial filter of eq. 7.7-3): full widths `{azimuth, elevation}` in
   degrees, > 0, one value for both; at least 360 and 180 degrees set no limit. Rows of the CDL model of the same
@@ -125,15 +126,16 @@ auto c4 = quadriga_lib::get_channels_tdl("NTN-TDL-A", 1, 2, 2e9, 1, 1, {50e-9},
 ```
 
 ## Notes:
-- **Fading** (7.7.2), with N = `n_sin` and the path power P:
-  - A fading path of a port pair is `sqrt(P / N) · sum_k exp(j (2π f_D t cos(2π (k + u) / N) + φ_k))`, with u in
-    [0, 1) and the phases φ_k drawn anew for each path, port pair and realization, so they are uncorrelated without
-    `corr`; averaged over realizations, the autocorrelation is J0(2π f_D τ)
-  - The LOS path is `sqrt(P) · los_matrix · exp(j (2π 0.7 f_D t + φ))`, with one random phase φ per realization for
-    all port pairs
-  - Every coefficient is then multiplied by `exp(j 2π f_s t)`
+- **Fading** (7.7.2), with $N$ = `n_sin` and the path power $P$:
+  - A fading path of a port pair is
+    $\sqrt{P / N} \sum_k \exp(j (2\pi f_\mathrm{D} t \cos(2\pi (k + u) / N) + \varphi_k))$, with $u$ in [0, 1) and the
+    phases $\varphi_k$ drawn anew for each path, port pair and realization, so they are uncorrelated without `corr`;
+    averaged over realizations, the autocorrelation is $J_0(2\pi f_\mathrm{D} \tau)$
+  - The LOS path is $\sqrt{P}$ times `los_matrix` times $\exp(j (2\pi \cdot 0.7 f_\mathrm{D} t + \varphi))$, with one
+    random phase $\varphi$ per realization for all port pairs
+  - Every coefficient is then multiplied by $\exp(j 2\pi f_\mathrm{s} t)$
 - **Spatial correlation**: with `corr`, the vector of the port pairs of each fading path is multiplied by the
-  Hermitian root L of R (L · L^H = R); the LOS path is not changed
+  Hermitian root $L$ of $R$ ($L L^H = R$); the LOS path is not changed
   - A diagonal other than 1 also sets the power of the port pairs, e.g. the array gains of a `corr` from
     [[get_channels_cdl]]
   - R must be Hermitian within 1e-6 times its largest diagonal value; eigenvalues down to -1e-3 times that value,
@@ -162,7 +164,7 @@ auto c4 = quadriga_lib::get_channels_tdl("NTN-TDL-A", 1, 2, 2e9, 1, 1, {50e-9},
   - TS 38.101-5 derived NTN-TDLA100 and NTN-TDLC5 from NTN-TDL-A and NTN-TDL-C in the same way (delays rounded to
     5 ns); NTN-TDLC5 corresponds to NTN-TDL-C with K = 8.07 dB (8.05 dB in TS 38.101-5), not its default 10 dB
   - The first tap of TDLD30, TDLD10 and NTN-TDLC5 (Ricean in the TS) is a LOS path and a fading path at delay 0; the
-    TS give no LOS Doppler shift, so the 0.7 f_D of TR 38.901 is used
+    TS give no LOS Doppler shift, so the $0.7 f_\mathrm{D}$ of TR 38.901 is used
   - TS 38.101-4 and TS 38.101-5 take the LOS matrix from their static channel, in TS 38.101-4 [1 j; 1 −j] for 2 x 2
     ports (Example); for more ports, reorder the TS matrix to the port order of `corr` (polarization fastest, see
     [[spatial_correlation]])

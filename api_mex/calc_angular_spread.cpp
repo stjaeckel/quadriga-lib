@@ -51,13 +51,13 @@ Calculate the azimuth and elevation angular spreads of the paths of each snapsho
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'rotate'`: rotate the paths to the equator before computing the spreads
   - `'bank'`: rotate them also about the mean direction, for the largest azimuth spread; only with `'rotate'`
-- **`quantize_deg`** — Quantization step of the angle deviations in deg; 0 = none, else finite and >= 1e-3; default: 0
+- **`quantize_deg`** — Quantization step of the angle deviations in deg; 0 = none, else >= 1e-3; default: 0
 
 ## Outputs:
 - **`azimuth_spread`** — Azimuth spread in rad; `[n_snap, 1]`
 - **`elevation_spread`** — Elevation spread in rad; `[n_snap, 1]`
-- **`orientation`** — Euler angles (bank, tilt, heading) in rad of an antenna pointing at the mean
-  direction (a positive tilt points down), zero without `'rotate'`; `[3, n_snap]`
+- **`orientation`** — Orientation (bank, tilt, heading) in rad of an antenna pointing at the mean direction (a positive
+  tilt points down), zero without `'rotate'`; `[3, n_snap]`
 - **`phi`** — Path azimuths in rad in the frame of that antenna (as [[interpolate_pattern]]
   returns them), the input `az` without `'rotate'`; `[n_path, n_snap]`
 - **`theta`** — Path elevations in rad in that frame, the input `el` without `'rotate'`;

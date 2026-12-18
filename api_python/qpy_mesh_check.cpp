@@ -35,7 +35,7 @@ findings = quadriga_lib.RTtools.mesh_check( mesh, obj_ind, mtl_ind, mtl_prop, *,
   [[obj_read]]; given together with `mtl_prop`; `(n_mesh,)`; default: `None`
 - **`mtl_prop`** — Material properties as a `dict`, e.g. `csv_prop` of [[obj_read]]; only `thk` is used, which must
   be finite and not negative; default: `None`
-- **`tolerance`** — Diameter of the smallest shared ball that counts as an overlap; > 0; in [m]; default: 0.0005
+- **`tolerance`** — Diameter of the smallest shared ball that counts as an overlap; > 0; in m; default: 0.0005
 
 ## Output:
 - **`findings`** — List with one `dict` per problem; first open, then inside-out objects, overlaps from large to small,
@@ -46,8 +46,8 @@ findings = quadriga_lib.RTtools.mesh_check( mesh, obj_ind, mtl_ind, mtl_prop, *,
   |-----|---------|
   | `type` | `"open"`, `"inside_out"`, `"overlap"` or `"sheets"` |
   | `obj` | IDs of all objects involved, ascending |
-  | `pos` | Overlap: center of the ball; open: center of the object's bounding box, not the hole; inside out: center of one of its faces; sheets: a point in the shared area; in [m]; `[x, y, z]` |
-  | `size` | Overlap: diameter of the largest shared ball found, a lower bound for the largest one that fits; otherwise 0; in [m] |
+  | `pos` | Overlap: center of the ball; open: center of the object's bounding box, not the hole; inside out: center of one of its faces; sheets: a point in the shared area; in m; `[x, y, z]` |
+  | `size` | Overlap: diameter of the largest shared ball found, a lower bound for the largest one that fits; otherwise 0; in m |
 
 ## Example:
 ```

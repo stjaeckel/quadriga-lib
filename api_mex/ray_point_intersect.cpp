@@ -25,15 +25,15 @@ Find the points that lie inside ray tubes
 ```
 
 ## Inputs:
-- **`points`** — Points in [m]; `[n_points, 3]`
-- **`orig`** — Ray origins in [m]; `[n_ray, 3]`
-- **`trivec`** — Corners of the wavefront relative to the origin, [x1, y1, z1, ..., z3] in [m]; `[n_ray, 9]`
+- **`points`** — Points in m; `[n_points, 3]`
+- **`orig`** — Ray origins in m; `[n_ray, 3]`
+- **`trivec`** — Corners of the wavefront relative to the origin, [x1, y1, z1, ..., z3] in m; `[n_ray, 9]`
 - **`tridir`** — Directions of the three corner rays, Cartesian, need not be normalized; `[n_ray, 9]`
 - **`sub_cloud_ind`** — First row of each sub-cloud, 1-based (from [[point_cloud_segmentation]]); `[n_sub]`;
   default: `[]`, no sub-clouds
-- **`use_kernel`** — Kernel (section intro); 0 selects CUDA for large problems (`n_points` ≥ 1e4 and
-  `n_points·n_ray` ≥ 1e8) if available, else AVX2, else the generic code; CUDA takes at most 65535 sub-clouds;
-  default: 0
+- **`use_kernel`** — Kernel ([usage notes](mex_api.html#sec-general-usage-notes)); 0 selects CUDA for large problems
+  (`n_points` ≥ 1e4 and `n_points·n_ray` ≥ 1e8) if available, else AVX2, else the generic code; CUDA takes at most 65535
+  sub-clouds; default: 0
 - **`gpu_id`** — CUDA device; default: 0
 
 ## Outputs:

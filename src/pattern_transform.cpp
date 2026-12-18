@@ -44,11 +44,11 @@ void quadriga_lib::rotate_pattern(
 ```
 
 ## Inputs:
-- **`ant`** — Valid arrayant; updated in place
+- **`ant`** — Antenna array ([[arrayant]]); updated in place
 - **`arrayant_vec`** — Vector form: non-empty vector of arrayant objects; updated in place; the grid is never adjusted,
   so that all entries keep the same grid
-- **`orientation`** — Euler angles (bank, tilt, heading) in rad, finite; a positive tilt turns the main beam down, as in
-  3GPP TR 38.901; `[3, 1]` or `[1, 3]`
+- **`orientation`** — Orientation (bank, tilt, heading) in rad; a positive tilt turns the main beam down, as in 3GPP TR
+  38.901; `[3, 1]` or `[1, 3]`
 - **`usage`** *(optional)* — Rotation mode; vector form: 0 to 2, where 0 and 1 act as 3 and 4. In the single form, modes
   0 and 1 adjust the sampling grid of non-uniformly sampled patterns, which needs all elements: a subset in `i_element`
   then throws. Element positions turn in all modes except 2. For scalar acoustic fields (pressure in the real part of `e_theta` only),
@@ -406,7 +406,7 @@ void quadriga_lib::trim_pattern(arrayant<dtype> &ant);
 ```
 
 ## Input:
-- **`ant`** — Valid arrayant; updated in place; to keep the original, call it on a copy (`auto b = ant;`)
+- **`ant`** — Antenna array ([[arrayant]]); updated in place; to keep the original, call it on a copy (`auto b = ant;`)
 
 ## Notes:
 - **Threshold**: a column or row is removed if its total power, summed over all field components and elements, does not

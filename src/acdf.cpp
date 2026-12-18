@@ -19,24 +19,25 @@ SECTION!*/
 Helper functions for rotations and coordinates, fast trigonometry, interpolation and statistics. The library uses them
 internally; they are also useful in own code.
 
-- **Rotations and coordinates**: [[calc_rotation_matrix]] turns orientations into rotation matrices; [[fast_geo2cart]]
-  and [[fast_cart2geo]] convert between Cartesian vectors and azimuth, elevation and length.
-- **Fast trigonometry** for very large arrays: [[fast_sincos]], [[fast_asin]], [[fast_acos]], [[fast_atan2]], and
-  [[fast_slerp]] to interpolate between complex values along the phase arc.
-- **Interpolation**: [[interp_2D]] (also `interp_1D`) interpolates several data sets on one grid at once.
-- **Statistics**: [[acdf]] gives the empirical CDFs of several data sets and their average.
+**Functions by task**:
+
+| Task | Functions |
+| --- | --- |
+| Rotations and coordinates | [[calc_rotation_matrix]], [[fast_geo2cart]], [[fast_cart2geo]] |
+| Fast trigonometry | [[fast_sincos]], [[fast_asin]], [[fast_acos]], [[fast_atan2]], [[fast_slerp]] |
+| Interpolation | [[interp_2D]] (also `interp_1D`) |
+| Statistics | [[acdf]] |
 
 **Conventions**:
 
-- Angles: azimuth in $[-\pi, \pi]$, counted from the x-axis toward the y-axis; elevation in $[-\pi/2, \pi/2]$,
-  counted from the x-y plane, $\pi/2$ points to the zenith.
-- Elementwise functions: all inputs have the same number of elements, the outputs too; empty inputs give empty outputs.
-- Fast functions (`fast_*`): each has an AVX2 kernel and a GENERIC kernel (plain C++), both within the error stated per
-  function; `use_kernel = 0` picks AVX2 where the CPU has it. [[fast_sincos]], [[fast_asin]], [[fast_acos]],
-  [[fast_atan2]] and [[fast_slerp]] compute in single precision and return it also for double input: they are meant for
-  very large arrays, where a double output would add a pass and a copy that doubles the peak memory; double-precision
-  callers use the standard library. [[fast_geo2cart]] and [[fast_cart2geo]] return `dtype`; their GENERIC kernel
-  computes in `dtype`, so `use_kernel = 1` gives full double precision.
+- **Elementwise functions**: All inputs have the same number of elements, the outputs too; empty inputs give empty
+  outputs.
+- **Fast functions** (`fast_*`): Each has an AVX2 kernel and a GENERIC kernel (plain C++), both within the error stated
+  per function. [[fast_sincos]], [[fast_asin]], [[fast_acos]], [[fast_atan2]] and [[fast_slerp]] compute in single
+  precision and return it also for double input: they are meant for very large arrays, where a double output would add a
+  pass and a copy that doubles the peak memory; double-precision callers use the standard library. [[fast_geo2cart]] and
+  [[fast_cart2geo]] return `dtype`; their GENERIC kernel computes in `dtype`, so `use_kernel = 1` gives full double
+  precision.
 SECTION_DESC!*/
 
 /*!MD
@@ -64,7 +65,7 @@ void quadriga_lib::acdf(
 
 ## Inputs:
 - **`data`** — Data sets, one per column, magnitudes below about 1e18; `[n_samples, n_sets]`
-- **`bins`** *(optional, in/out)* — Bin centers: non-empty = used, finite and strictly ascending; empty = generated and
+- **`bins`** *(optional, in/out)* — Bin centers: non-empty = used, strictly ascending; empty = generated and
   stored; `nullptr` = generated, not returned; `[n_bins]`
 - **`n_bins`** *(optional)* — Number of generated bins, >= 2; not used with given bins
 

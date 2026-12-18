@@ -29,8 +29,9 @@ Calculate MIMO channel coefficients and delays for paths over an intelligent ref
 - Each IRS element $k$ reflects once with its weight $w_k$, column `i_irs` of the IRS port weights (a codebook entry):
   per path pair, $\mathbf{H} = \mathbf{B} \, \mathrm{diag}(\mathbf{w}) \, \mathbf{A}$ with the element channels
   $\mathbf{A}$ of segment 1 `[n_irs, n_tx]` and $\mathbf{B}$ of segment 2 `[n_rx, n_irs]`
-- The delay of a pair is the sum of its segment delays, each the $|w_k|^2$-weighted mean over the IRS elements; the
-  departure angles come from segment 1, the arrival angles from segment 2, as $|w_k|^2$-weighted mean directions
+- The delay of a pair is the sum of its segment delays, each the $\lvert w_k \rvert^2$-weighted mean over the IRS
+  elements; the departure angles come from segment 1, the arrival angles from segment 2, as
+  $\lvert w_k \rvert^2$-weighted mean directions
 - Kept are the path pairs whose strongest coefficient has a power above `threshold_dB`, or those set in `active_path`;
   the pair of segment-1 path $i_1$ and segment-2 path $i_2$ (1-based) has the index $(i_1 - 1) n_{\mathrm{path},2} + i_2$
   in `active_path` and `active_path_out`, and the output keeps this order
@@ -47,24 +48,29 @@ Calculate MIMO channel coefficients and delays for paths over an intelligent ref
 ```
 
 ## Inputs:
-- **`tx_array`**, **`rx_array`** — Tx and Rx array, see [[arrayant]]; `n_tx` and `n_rx` ports
+- **`tx_array`**, **`rx_array`** — Tx and Rx antenna array ([[arrayant]]) with `n_tx` and `n_rx` ports
 - **`irs_array`** — IRS array with `n_irs` elements, struct, valid, with port weights `[n_irs, n_codebook]` that hold
   the reflection weights; its patterns serve both segments unless `irs_array_2` is given
-- **`tx_pos`**, **`rx_pos`**, **`irs_pos`** — Tx, Rx and IRS position in m, finite; 3 elements
-- **`tx_orientation`**, **`rx_orientation`**, **`irs_orientation`** — Orientations, Euler angles (bank, tilt, heading)
-  in rad, finite; 3 elements
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m; 3 elements
+- **`irs_pos`** — IRS position in m; 3 elements
+- **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation (bank, tilt, heading) in rad; 3 elements
+- **`irs_orientation`** — IRS orientation (bank, tilt, heading) in rad; 3 elements
 - **`fbs_pos_1`**, **`lbs_pos_1`** — First- and last-bounce scatterer positions of the segment-1 paths in m;
   `[3, n_path_1]`
-- **`path_gain_1`** — Path gains of segment 1, linear power, finite and >= 0; `[n_path_1, 1]`
+- **`path_gain_1`** — Path gains of segment 1, linear power, >= 0; `[n_path_1, 1]`
 - **`path_length_1`** — Path lengths of segment 1 in m between the Tx and IRS phase centers, as in
   [[get_channels_spherical]]; `[n_path_1, 1]`
 - **`polmat_1`** — Jones matrices of segment 1, the IRS receiving (section description); `[8, n_path_1]`
-- **`fbs_pos_2`**, **`lbs_pos_2`**, **`path_gain_2`**, **`path_length_2`**, **`polmat_2`** — The same for segment 2
-  from the IRS to the Rx, the IRS transmitting; `n_path_2` paths
+- **`fbs_pos_2`**, **`lbs_pos_2`** — First- and last-bounce scatterer positions of the segment-2 paths in m, from the
+  IRS to the Rx; `[3, n_path_2]`
+- **`path_gain_2`** — Path gains of segment 2, linear power, >= 0; `[n_path_2, 1]`
+- **`path_length_2`** — Path lengths of segment 2 in m between the IRS and Rx phase centers, as in
+  [[get_channels_spherical]]; `[n_path_2, 1]`
+- **`polmat_2`** — Jones matrices of segment 2, the IRS transmitting (section overview, "Terms"); `[8, n_path_2]`
 - **`i_irs`** — Codebook entry, 1-based column of the IRS port weights, at most `n_codebook`; default: 1
 - **`threshold_dB`** — Minimum power in dB of the strongest coefficient of a kept path pair; not used with
   `active_path`; default: -140
-- **`center_freq`** — Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no delay phase, as in
+- **`center_freq`** — Center frequency in Hz, >= 0, or NaN; 0 or NaN: no delay phase, as in
   [[get_channels_spherical]]; default: 0
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
@@ -80,8 +86,8 @@ Calculate MIMO channel coefficients and delays for paths over an intelligent ref
 - **`coeff`** — Complex coefficients; `[n_rx, n_tx, n_path_irs]` with the number of kept path pairs `n_path_irs`
 - **`delay`** — Delays in s; `[n_rx, n_tx, n_path_irs]`
 - **`active_path_out`** — Kept path pairs, for `active_path` of a later call; logical; `[n_path_1 * n_path_2, 1]`
-- **`aod`**, **`eod`**, **`aoa`**, **`eoa`** — Azimuth and elevation of departure and arrival in rad, GCS;
-  `[n_rx, n_tx, n_path_irs]`
+- **`aod`**, **`eod`** — Azimuth and elevation of departure in rad, GCS; `[n_rx, n_tx, n_path_irs]`
+- **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in rad, GCS; `[n_rx, n_tx, n_path_irs]`
 
 ## Notes:
 - **IRS port weights**: an `irs_array` without `port_weights` gives an error here, unlike in the

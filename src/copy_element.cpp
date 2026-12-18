@@ -39,9 +39,9 @@ void quadriga_lib::copy_element(
 ```
 
 ## Inputs:
-- **`ant`** — Valid arrayant; updated in place
-- **`arrayant_vec`** — Vector form: non-empty vector of valid arrayant objects; the same copy is made in every entry;
-  updated in place
+- **`ant`** — Antenna array ([[arrayant]]); updated in place
+- **`arrayant_vec`** — Vector form: non-empty vector of antenna arrays (arrayant objects); the same copy is made in
+  every entry; updated in place
 - **`i_source`** — Index of the element to copy, 0-based; must be below `n_elements`
 - **`i_target`** — Destination indices, 0-based, not empty; a single index is passed as `{i}`; the largest `arma::uword`
   (e.g. `-1` cast to unsigned) throws
@@ -151,7 +151,7 @@ template void quadriga_lib::copy_element(std::vector<quadriga_lib::arrayant<doub
 
 /*!MD
 # set_element_pos
-Set element positions for all entries in a multi-frequency arrayant vector
+Set element positions for all entries in a multi-frequency antenna arrayant vector
 
 - Writes the same positions to every entry in place, since [[is_valid]] requires equal positions in all entries
 
@@ -173,7 +173,7 @@ void quadriga_lib::set_element_pos(
 ## See also:
 - [[copy_element]] (adds elements before their positions are set)
 - [[join_arrays]] (joins arrays, e.g. the drivers of a loudspeaker)
-- [[generate_speaker]] (typical source of multi-frequency arrayant vectors)
+- [[generate_speaker]] (typical source of multi-frequency antenna arrayant vectors)
 MD!*/
 
 template <typename dtype>

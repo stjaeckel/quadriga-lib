@@ -26,8 +26,8 @@ mesh = quadriga_lib.cube( scale, rotation, location, n_div );
 
 ## Inputs:
 - **`scale`** — Scale factors [x, y, z], or one factor for all axes; default: `[]`, 1
-- **`rotation`** — Euler angles [x, y, z] in [rad], applied as `R = Rz·Ry·Rx` (Blender XYZ); default: `[]`, none
-- **`location`** — Position of the center [x, y, z] in [m]; default: `[]`, origin
+- **`rotation`** — Euler angles [x, y, z] in rad, applied as `R = Rz·Ry·Rx` (Blender XYZ); default: `[]`, none
+- **`location`** — Position of the center [x, y, z] in m; default: `[]`, origin
 - **`n_div`** — Subdivisions per edge; default: 1
 
 ## Outputs:

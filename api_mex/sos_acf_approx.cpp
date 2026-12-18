@@ -28,14 +28,14 @@ ACF produced by a set of sinusoids
 ```
 
 ## Inputs:
-- **`spatial_freq`** — Spatial frequencies in [1/m], one row per sinusoid (from [[sos_preset]] or [[sos_generate]]);
+- **`spatial_freq`** — Spatial frequencies in 1/m, one row per sinusoid (from [[sos_preset]] or [[sos_generate]]);
   `n_dim` = 1, 2 or 3; `[n_sin, n_dim]`
-- **`dist`** — Distances of the target ACF in [m]; must start at 0, be equally spaced and finite; at least 2 elements;
+- **`dist`** — Distances of the target ACF in m; must start at 0 and be equally spaced; at least 2 elements;
   `[n_acf]`
 
 ## Outputs:
 - **`acf_approx`** — ACF of the sinusoids; its size depends on `n_dim` as described above
-- **`dist_2d`** — Grid axis in [m]; `[n_grid, 1]`
+- **`dist_2d`** — Grid axis in m; `[n_grid, 1]`
 
 ## See also:
 - [[sos_acf_2d]] (target ACF on the same grid)

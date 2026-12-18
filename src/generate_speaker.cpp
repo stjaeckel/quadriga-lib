@@ -78,7 +78,7 @@ std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::generate_speaker(
 - **`lower_rolloff_slope_dB`** *(optional)* — Low-frequency rolloff in dB per octave, > 0; 12 is a second-order
   Butterworth filter
 - **`upper_rolloff_slope_dB`** *(optional)* — High-frequency rolloff in dB per octave, > 0
-- **`sensitivity_dB`** *(optional)* — On-axis sensitivity in dB SPL at 1 W and 1 m, finite; 85 dB gives unity amplitude
+- **`sensitivity_dB`** *(optional)* — On-axis sensitivity in dB SPL at 1 W and 1 m; 85 dB gives unity amplitude
 - **`radiation_type`** *(optional)* — Enclosure radiation model: `"monopole"` (no change), `"hemisphere"` (sealed box
   with baffle-step transition), `"dipole"` (figure-8, rear hemisphere inverted) or `"cardioid"`
 - **`hor_coverage_deg`** *(optional)* — `"horn"`: horizontal coverage in degrees, below 180, between the -6 dB points at
@@ -87,8 +87,8 @@ std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::generate_speaker(
 - **`horn_control_freq`** *(optional)* — `"horn"`: frequency in Hz above which the horn controls its pattern; NaN or <=
   0: $c / (2\pi a)$ with the speed of sound $c$ and $a$ = `radius`
 - **`baffle_width`, `baffle_height`** *(optional)* — Baffle size in m, > 0; used by `"hemisphere"`
-- **`center_freq`** *(optional)* — Frequency samples in Hz, positive and finite; `[n_freq]`; empty: third-octave bands
-  `1000 · 2^(n/3)` Hz, those enclosing the cutoffs plus one more on each side, limited to 20 to 20000 Hz
+- **`center_freq`** *(optional)* — Center frequencies in Hz of the patterns, positive; `[n_freq]`; empty: third-octave
+  bands `1000 · 2^(n/3)` Hz, those enclosing the cutoffs plus one more on each side, limited to 20 to 20000 Hz
 - **`angular_resolution_deg`** *(optional)* — Resolution of the azimuth and elevation grid in degrees; 0.1 to 90; a
   value r gives `floor(360 / r)` azimuth and `floor(180 / r)` elevation steps
 
@@ -117,7 +117,7 @@ auto sub = quadriga_lib::generate_speaker<double>("omni", 0.13, 30.0, 200.0,
   wavenumber $k = 2\pi f / c$, the speed of sound $c$ = 343 m/s and $a$ = `radius`:
   - `piston`: $D = 2 J_1(x) / x$ with $x = k a \sin\alpha$, rotationally symmetric about +x
   - `horn`: $D = 1 - b + b \cos^{m_h}\phi \, \cos^{m_v}\theta$ in the front half ($\lvert\phi\rvert < 90°$) and
-    $D = 1 - b$ behind it, with $b = f^2 / (f^2 + f_c^2)$ and $f_c$ = `horn_control_freq`. The exponents follow from the
+    $D = 1 - b$ behind it, with $b = f^2 / (f^2 + f_\mathrm{h}^2)$ and $f_\mathrm{h}$ = `horn_control_freq`. The exponents follow from the
     coverage angle $\Theta$ by $\cos^m(\Theta / 2) = 1/2$
   - `omni`: $D = 1$
 - **Enclosure radiation** $R$:

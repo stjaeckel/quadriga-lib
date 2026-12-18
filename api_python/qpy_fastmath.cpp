@@ -27,12 +27,11 @@ az, el, length = quadriga_lib.tools.fast_cart2geo( x, y, z, *, use_kernel )
 - **`x`** — X-coordinates; up to 3 dimensions
 - **`y`** — Y-coordinates; shape of `x`
 - **`z`** — Z-coordinates; shape of `x`
-- **`use_kernel`** — Compute kernel ([usage notes](python_api.html#sec-general-usage-notes)): 0 = auto, 1 = GENERIC,
-  2 = AVX2; default: 0
+- **`use_kernel`** — Kernel ([usage notes](python_api.html#sec-general-usage-notes)); 0 = auto; default: 0
 
 ## Outputs:
-- **`az`** — Azimuth angles in [rad]; shape of `x`
-- **`el`** — Elevation angles in [rad]; shape of `x`
+- **`az`** — Azimuth angles in rad; shape of `x`
+- **`el`** — Elevation angles in rad; shape of `x`
 - **`length`** — Vector lengths; shape of `x`
 
 ## Notes:
@@ -90,11 +89,10 @@ x, y, z = quadriga_lib.tools.fast_geo2cart( az, el, len, *, use_kernel )
 ```
 
 ## Inputs:
-- **`az`** — Azimuth angles in [rad]; up to 3 dimensions
-- **`el`** — Elevation angles in [rad]; shape of `az`
+- **`az`** — Azimuth angles in rad; up to 3 dimensions
+- **`el`** — Elevation angles in rad; shape of `az`
 - **`len`** — Vector lengths; shape of `az`; default: `None` (unit vectors)
-- **`use_kernel`** — Compute kernel ([usage notes](python_api.html#sec-general-usage-notes)): 0 = auto, 1 = GENERIC,
-  2 = AVX2; default: 0
+- **`use_kernel`** — Kernel ([usage notes](python_api.html#sec-general-usage-notes)); 0 = auto; default: 0
 
 ## Outputs:
 - **`x`** — X-coordinates; shape of `az`
@@ -155,9 +153,8 @@ sin_x, cos_x = quadriga_lib.tools.fast_sincos( x, *, use_kernel )
 ```
 
 ## Inputs:
-- **`x`** — Angles in [rad]; up to 3 dimensions
-- **`use_kernel`** — Compute kernel ([usage notes](python_api.html#sec-general-usage-notes)): 0 = auto, 1 = GENERIC,
-  2 = AVX2; default: 0
+- **`x`** — Angles in rad; up to 3 dimensions
+- **`use_kernel`** — Kernel ([usage notes](python_api.html#sec-general-usage-notes)); 0 = auto; default: 0
 
 ## Outputs:
 - **`sin_x`** — sin(x); float32; shape of `x`

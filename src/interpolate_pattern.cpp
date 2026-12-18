@@ -26,8 +26,8 @@ Interpolate the polarimetric field pattern of an antenna array at given azimuth 
 - Returns the complex e-theta (vertical) and e-phi (horizontal) field of the selected elements for directions in the
   global coordinate system (GCS), with the orientation of the array and the resulting polarization rotation applied
 - Between the samples of the pattern, amplitude and phase are interpolated separately (spherical interpolation)
-- Vector form: for a multi-frequency array, the two entries whose center frequencies bracket each target frequency are
-  interpolated and blended
+- Vector form: for a multi-frequency antenna array, the two entries whose center frequencies bracket each target
+  frequency are interpolated and blended
 
 ## Declarations:
 ```
@@ -60,24 +60,24 @@ void quadriga_lib::interpolate_pattern(
 ```
 
 ## Inputs:
-- **`ant`** — Antenna array with `n_elements` elements
-- **`arrayant_vec`** — Vector form: multi-frequency array that passes [[is_valid]], not empty; entries need not be
-  sorted by frequency; with more than one entry, each `center_freq` > 0
+- **`ant`** — Antenna array ([[arrayant]]) with `n_elements` elements
+- **`arrayant_vec`** — Vector form: multi-frequency antenna array that passes [[is_valid]], not empty; entries need not
+  be sorted by frequency; with more than one entry, each `center_freq` > 0
 - **`azimuth`** — Azimuth angles in GCS in rad; one row: the same angles for all outputs (planar wave), `n_out` rows:
   one angle per output (spherical wave); `[1, n_ang]` or `[n_out, n_ang]`
 - **`elevation`** — Elevation angles in GCS in rad; same size as `azimuth`
-- **`freq_new`** *(optional)* — Vector form: target frequencies in Hz, positive and finite; empty: the center
+- **`freq_new`** *(optional)* — Vector form: target frequencies in Hz, positive; empty: the center
   frequencies of the entries in vector order; ascending or descending order is fastest; `[n_freq]`
 - **`i_element`** *(optional)* — Element indices, 0-based, duplicates allowed; empty: all elements in order
   (`n_out = n_elements`); `[n_out]`
-- **`orientation`** *(optional)* — Euler angles (bank, tilt, heading) of the array, for all outputs and angles, per
-  output, per angle, or both, applied at all frequencies; empty: no rotation; `[3, 1, 1]` or `[1, 3, 1]`,
+- **`orientation`** *(optional)* — Orientation (bank, tilt, heading) of the antenna array in rad, for all outputs and
+  angles, per output, per angle, or both, applied at all frequencies; empty: no rotation; `[3, 1, 1]` or `[1, 3, 1]`,
   `[3, n_out, 1]`, `[3, 1, n_ang]` or `[3, n_out, n_ang]`
 - **`element_pos`** *(optional)* — Element positions in local antenna coordinates, used for `dist`; empty: the columns
   `i_element` of `ant.element_pos`, zeros if that is empty; vector form: checked for its size only, since no output
   depends on the positions; `[3, n_out]`; `[1, 3]` is one position
-- **`use_kernel`** *(optional)* — Kernel: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2 (throws if unavailable or if
-  the pattern has more than `INT_MAX / 2` samples); other values throw
+- **`use_kernel`** *(optional)* — Kernel ([usage notes](cpp_api.html#sec-general-usage-notes)); 0 = auto; AVX2 throws
+  for patterns with more than `INT_MAX / 2` samples
 
 ## Outputs:
 - **`V`** — e-theta (vertical) field; `[n_out, n_ang]`, vector form `[n_out, n_ang, n_freq]`
@@ -129,7 +129,7 @@ quadriga_lib::interpolate_pattern(speaker, azimuth, elevation, Vf, Hf, freq);
 ## See also:
 - [[apply_port_weights]] (patterns per port instead of per element)
 - [[rotate_pattern]] (applies an orientation to the stored patterns)
-- [[join_arrays]], [[generate_speaker]] (build multi-element, multi-frequency arrays)
+- [[join_arrays]], [[generate_speaker]] (build multi-element, multi-frequency antenna arrays)
 - [[get_channels_spherical]] (channel coefficients from the interpolated patterns)
 MD!*/
 

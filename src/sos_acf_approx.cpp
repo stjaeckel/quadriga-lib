@@ -35,13 +35,13 @@ arma::Cube<dtype> quadriga_lib::sos_acf_approx(
 ```
 
 ## Inputs:
-- **`spatial_freq`** — Spatial frequencies in [1/m], one row per sinusoid (from [[sos_preset]] or [[sos_generate]]);
+- **`spatial_freq`** — Spatial frequencies in 1/m, one row per sinusoid (from [[sos_preset]] or [[sos_generate]]);
   `n_dim` = 1, 2 or 3; `[n_sin, n_dim]`
-- **`dist`** — Distances of the target ACF in [m]; must start at 0, be equally spaced and finite; at least 2 elements;
+- **`dist`** — Distances of the target ACF in m; must start at 0 and be equally spaced; at least 2 elements;
   `[n_acf]`
 
 ## Output:
-- **`dist_2d`** *(optional)* — Grid axis in [m]; `[n_grid]`
+- **`dist_2d`** *(optional)* — Grid axis in m; `[n_grid]`
 
 ## Returns:
 - ACF of the sinusoids `acf_approx`; its size depends on `n_dim` as described above

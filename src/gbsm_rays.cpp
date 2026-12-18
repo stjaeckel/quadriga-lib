@@ -59,16 +59,17 @@ Class for the ray data of one link (geometry-based stochastic model)
 | Attribute | Type, size | Meaning | Set by |
 | --- | --- | --- | --- |
 | `method` | `std::string`, default `"38.901"` | Model that made the rays: `"38.901"`, `"38.901_MF"`, `"38.901_LB"`, `"38.901_MF_LB"` or `"quadriga"`; sets the GR power law and the default path model | all |
-| `tx_pos`, `rx_pos` | `arma::mat`, 3 elements; `[3, 1]` as written by the library | Tx and Rx position in [m] the ray data refer to | all |
-| `center_freq` | `arma::vec`, `[n_freq]` | Carrier frequencies in [Hz] | all |
-| `delay` | `arma::vec`, `[n_ray]` | Delays in [s] relative to the direct path, whose delay is the Tx-Rx distance / c | all |
+| `tx_pos`, `rx_pos` | `arma::mat`, 3 elements; `[3, 1]` as written by the library | Tx and Rx position in m the ray data refer to | all |
+| `center_freq` | `arma::vec`, `[n_freq]` | Center frequencies in Hz | all |
+| `delay` | `arma::vec`, `[n_ray]` | Delays in s relative to the direct path, whose delay is the Tx-Rx distance / c | all |
 | `power` | `arma::mat`, `[n_ray, n_freq]` | Ray powers (linear) without the link gain; for data from paths the path gain | all |
-| `aod`, `eod`, `aoa`, `eoa` | `arma::vec`, `[n_ray]` | Departure and arrival azimuth and elevation in [rad], GCS | all |
+| `aod`, `eod` | `arma::vec`, `[n_ray]` | Departure azimuth and elevation in rad, GCS | all |
+| `aoa`, `eoa` | `arma::vec`, `[n_ray]` | Arrival azimuth and elevation in rad, GCS | all |
 | `polmat` | `arma::cube`, `[8, n_ray, n_freq]` | Polarization transfer (Jones) matrix of each ray including its initial phase: the 2×2 matrix in column-major order with real and imaginary parts interleaved, ReVV, ImVV, ReHV, ImHV, ReVH, ImVH, ReHH, ImHH (first letter Rx, second Tx; V = θ, H = φ) | all |
 | `path_type` | `arma::u32_vec`, `[n_ray]` | 0 = LOS, 1 = GR (ground reflection), 2 = NLOS | all |
 | `tap` | `arma::u32_vec`, `[n_ray]` | Tap index; the rays with equal index are summed into one tap; numbered as in [[ssf_models]] | all |
 | `gr_eps` | `arma::cx_vec`, `[n_freq]` or empty | Complex relative permittivity of the ground, imaginary part <= 0; needed only where a GR ray is recomputed (path model `"drift"` with moved ends) | [[ssf_rays]], [[gbsm_paths2rays]] |
-| `fbs_pos`, `lbs_pos` | `arma::mat`, `[3, n_ray]` or empty | First- and last-bounce scatterer of each ray in [m]; needed by the path model `"drift"` | [[ssf_scatterers]], [[gbsm_paths2rays]] |
+| `fbs_pos`, `lbs_pos` | `arma::mat`, `[3, n_ray]` or empty | First- and last-bounce scatterer of each ray in m; needed by the path model `"drift"` | [[ssf_scatterers]], [[gbsm_paths2rays]] |
 | `fallback` | `arma::u32_vec`, `[n_ray]` or empty | 1 where [[ssf_scatterers]] found no scatterers at least `d_min` from both ends that fit the delay; the ray then has its scatterers at `d_min` and a longer path than `delay` says | [[ssf_scatterers]] |
 | `vis_region` | `arma::cube`, `[4, n_ray, n_freq]` or empty | Visibility region of each ray at the Tx array, see [[ssf_models]]; per ray and frequency the azimuth of the visible side, the vertical side (±1), width and height as parts of the array | [[ssf_rays]] (flag `"sns"`) |
 | `nf_scale` | `arma::mat`, `[n_ray, n_freq]` or empty | Near-field scale of each ray, see [[ssf_models]]: virtual source at `nf_scale` times the path length from the Tx; LOS and GR 1, NLOS in [0, 1], NaN = plane wave; empty: plane waves | [[ssf_rays]] (flag `"nearfield"`) |
@@ -80,8 +81,8 @@ Class for the ray data of one link (geometry-based stochastic model)
 | `n_freq()` | Number of frequencies, length of `center_freq` |
 | `empty()` | `true` if `n_ray() == 0` |
 | `is_valid()` | Empty string if the object is valid, else the message of the first failed check |
-| `b_med(i_freq = 0)` | Validity scale of the path model `"drift"` in [m], two values (Tx, Rx): the lower power-weighted median of the distances Tx to FBS and Rx to LBS over the NLOS rays with power > 0 at `i_freq` (0-based); see [[ssf_models]]; NaN without scatterers or without NLOS power |
-| `b_eff(i_freq = 0)` | Validity scale of the path model `"phase"` in [m], two values (Tx, Rx): `sqrt(ΣP / Σ(P / b²))` over the rays with power `P > 0` at `i_freq`, `b` the distance to the source of the ray (the scatterer, for LOS the other end, for GR the path length); see [[ssf_models]]; NaN without scatterers or without power |
+| `b_med(i_freq = 0)` | Validity scale of the path model `"drift"` in m, two values (Tx, Rx): the lower power-weighted median of the distances Tx to FBS and Rx to LBS over the NLOS rays with power > 0 at `i_freq` (0-based); see [[ssf_models]]; NaN without scatterers or without NLOS power |
+| `b_eff(i_freq = 0)` | Validity scale of the path model `"phase"` in m, two values (Tx, Rx): $\sqrt{\sum P / \sum (P / b^2)}$ over the rays with power `P > 0` at `i_freq`, `b` the distance to the source of the ray (the scatterer, for LOS the other end, for GR the path length); see [[ssf_models]]; NaN without scatterers or without power |
 
 ## Notes:
 - **Errors**: `b_med` and `b_eff` throw the `is_valid()` message for an invalid object and an error for
@@ -285,7 +286,7 @@ void quadriga_lib::ssf_scatterers(gbsm_rays &rays, double d_min = 2.0);
 ## Inputs:
 - **`rays`** — Ray data of one link (from [[ssf_rays]] or [[generate_rays]]), see [[gbsm_rays]]; `fbs_pos`, `lbs_pos`
   and `fallback` are written (used by [[ssf_paths]] and [[gbsm_channel]] with `"drift"`)
-- **`d_min`** *(optional)* — Minimum distance of the scatterers to both ends in [m], finite and > 0
+- **`d_min`** *(optional)* — Minimum distance of the scatterers to both ends in m, > 0
 
 ## Notes:
 - **No exact solution**: where no scatterer pair at least `d_min` from both ends fits the delay, both scatterers are

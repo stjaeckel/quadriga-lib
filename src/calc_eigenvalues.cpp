@@ -24,13 +24,13 @@ Calculate the eigenvalues of the channel covariance for groups of subcarriers
 
 - The eigenvalues show how the power of a MIMO channel is spread over its spatial layers. 3GPP TR 38.901 calls them
   "PRB singular values", but they are powers, not amplitudes
-- Each group holds $K$ consecutive subcarriers with the channel matrices $H_k$. Its covariance is a mean over the
-  subcarriers; the mean of $H_k$ is not subtracted:
+- Each group holds $N_\mathrm{g}$ consecutive subcarriers with the channel matrices $H_k$. Its covariance is a mean over
+  the subcarriers; the mean of $H_k$ is not subtracted:
 
   | `flags` | Covariance | `n_eig` |
   | ------- | ---------- | ------- |
-  | none (Rx side) | $\frac{1}{K} \sum_k H_k H_k^H$ | `n_rx` |
-  | `"tx"` (Tx side) | $\frac{1}{K} \sum_k H_k^H H_k$ | `n_tx` |
+  | none (Rx side) | $\frac{1}{N_\mathrm{g}} \sum_k H_k H_k^H$ | `n_rx` |
+  | `"tx"` (Tx side) | $\frac{1}{N_\mathrm{g}} \sum_k H_k^H H_k$ | `n_tx` |
 
 - All `n_eig` eigenvalues are returned, zeros included: linear powers in descending order, not normalized
 
@@ -57,8 +57,8 @@ arma::Cube<dtype> quadriga_lib::calc_eigenvalues(
 - **Side:** for one subcarrier, both sides have the same non-zero eigenvalues; for the mean over several, they
   generally differ. Transposing the channel swaps the sides: for the uplink of [[get_channels_tr38901]]
   (`uplink = true`), the other side (the flag `"tx"` toggled) gives the downlink values
-- **Rank:** a group has up to min(`n_eig`, $K$ · ports of the other side) non-zero eigenvalues, which can be more than
-  min(`n_rx`, `n_tx`)
+- **Rank:** a group has up to min(`n_eig`, $N_\mathrm{g}$ · ports of the other side) non-zero eigenvalues, which can be
+  more than min(`n_rx`, `n_tx`)
 - **TR 38.901 calibration** (v19.5.0, Tables 7.8-2, 7.8-4 and 7.8-6A to C): use channels with `"nolinkgain"` and
   12 contiguous subcarriers per PRB, and plot 10 log10 of the values or of their ratios to the largest one; the TR does
   not name the side. Tables 7.8-6A to C use min(BS ports, UT ports) values: all of the side with fewer ports, or the same

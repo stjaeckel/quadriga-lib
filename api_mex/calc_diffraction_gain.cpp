@@ -27,12 +27,11 @@ Calculate the diffraction gain of links in a triangle mesh
 ```
 
 ## Inputs:
-- **`tx_pos`** — Tx positions in [m]; `[n_pos, 3]`
-- **`rx_pos`** — Rx positions in [m], one per Tx position; `[n_pos, 3]`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m, one row per link; `[n_pos, 3]`
 - **`mesh`** — Triangle mesh; `[n_mesh, 9]`
 - **`mtl_ind`** — Material of each face, 1-based, 0 = none (the `csv_ind` output of [[obj_read]]); `[n_mesh]`
 - **`mtl_prop`** — Material table, a struct with one field per column (the `csv_prop` output of [[obj_read]])
-- **`center_freq`** — Frequency in [Hz]
+- **`center_freq`** — Center frequency in Hz
 - **`lod`** — Level of detail of the ellipsoid; default: 2<br><br>
    | `lod` | Arcs per link | Segments per arc | Use |
    | ----- | ------------- | ---------------- | --- |
@@ -55,7 +54,8 @@ Calculate the diffraction gain of links in a triangle mesh
   out; 0: always summed; default: 0
 - **`sub_mesh_ind`** — First row of each sub-mesh, 1-based (from [[triangle_mesh_segmentation]]); `[n_sub]`;
   default: `[]`, no sub-meshes
-- **`use_kernel`** — Kernel of the intersections (section intro); 0 selects as [[ray_triangle_intersect]]; default: 0
+- **`use_kernel`** — Kernel of the intersections ([usage notes](mex_api.html#sec-general-usage-notes)); 0 selects as
+  [[ray_triangle_intersect]]; default: 0
 - **`gpu_id`** — CUDA device; default: 0
 
 ## Outputs:
@@ -63,14 +63,14 @@ Calculate the diffraction gain of links in a triangle mesh
   free-space loss; `[n_pos, 1]`
 - **`polmat`** — Polarization transfer matrix (section intro), normalized to a largest column power of 1, so that it
   holds only the polarization coupling and the phase; `[8, n_pos]`, or `[2, n_pos]` in scalar mode
-- **`coord`** — Inner points of the diffraction path in [m], the mean of all arcs weighted with their gains, without Tx
+- **`coord`** — Inner points of the diffraction path in m, the mean of all arcs weighted with their gains, without Tx
   and Rx; `[3, n_seg - 1, n_pos]` with `n_seg` the segments per arc
 
 ## Notes:
-- **Free-space loss** (`'fspl'`) of the direct distance `d` in [m], as [[qrt_read]] applies it to a path without
+- **Free-space loss** (`'fspl'`) of the direct distance `d` in m, as [[qrt_read]] applies it to a path without
   reflections: in EM mode `32.45 + 20·log10(f_GHz) + 20·log10(d)` dB; in scalar mode `20·log10(d) + α(f)·d` dB, with
   the air absorption `α` of ISO 9613-1 at 20 °C, 50 % humidity and 1 atm.
-- **Phase** (`'phase'`): `exp(-j·2π·d/λ)` with the wavelength of `center_freq`, the phase that
+- **Phase** (`'phase'`): $e^{-j 2\pi d / \lambda}$ with the wavelength of `center_freq`, the phase that
   [[get_channels_spherical]] adds from the path length. It has unit magnitude, so `polmat` stays normalized.
 - **Thin layers**: the default `thin_slab_threshold` 0 differs from the 0.15 of the C++ ray tracer (`ray_progress`).
 

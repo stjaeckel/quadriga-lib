@@ -29,17 +29,17 @@ Generate the channels of a TR 38.901 scenario in one call
 ```
 
 ## Inputs:
-- **`bs_array`** — BS antenna array, see [[arrayant]], or a struct array with one per frequency; every
+- **`bs_array`** — BS antenna array ([[arrayant]]), or a struct array with one per frequency; every
   sector uses it, turned to the sector heading
-- **`ut_array`** — UT antenna array, struct, or a struct array with one per frequency
+- **`ut_array`** — UT antenna array ([[arrayant]]), or a struct array with one per frequency
 - **`scenario`** — `'UMa'`, `'UMi'`, `'RMa'`, `'SMa'`, `'InH_Open'`, `'InH_Mixed'`, `'InF_SL'`, `'InF_DL'`, `'InF_SH'`,
   `'InF_DH'` or `'InF_HH'`
-- **`center_freq`** — Carrier frequencies in Hz, strictly ascending; one set of channels per frequency; default: 3.5e9;
+- **`center_freq`** — Center frequencies in Hz, strictly ascending; one set of channels per frequency; default: 3.5e9;
   `[n_freq]`
 - **`n_ut`** — UTs per cell (per BS sector), or in total with the flag `'global'`; 0 = only the UTs of `ut_pos`, which
   are then required; default: 1
-- **`seed`** — Seed of the random numbers: the same seed gives the same drop and channels; -1 = a random seed, which
-  `layout.seed` returns; default: -1
+- **`seed`** — Seed of the random numbers, >= 0; -1: drawn from the system random device, returned in `layout.seed`; the
+  same seed gives the same drop and channels; default: -1
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)), see **Flags** under Notes; default: none
 

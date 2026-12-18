@@ -21,9 +21,9 @@ Spatial frequencies and ACF of a predefined sum-of-sinusoids generator
 - At the distance $D$, the target ACF is $e^{-D/d_c}$ for `Exp` and $e^{-(D/d_c)^2}$ for `Gauss`. `Comb` follows
   `Gauss` up to $D = d_c$ and `Exp` beyond. All three are $e^{-1}$ at $D = d_c$.
 - Each doubling of `n_sin` doubles the computing time and lowers the mean squared error of the ACF by 3 to 5 dB.
-  [[sos_calc_mse]] reports an $\text{MSE}_{dB}$ of -27, -31, -34 and -38 dB for `Exp128` to `Exp1024`, and -31, -36,
-  -40 and -42 dB for `Comb128` to `Comb1024`. `Comb256` is a good default; take a larger table if the shape of the ACF
-  matters, and a smaller one if speed does.
+  [[sos_calc_mse]] reports an $\mathrm{MSE}_\mathrm{dB}$ of -27, -31, -34 and -38 dB for `Exp128` to `Exp1024`, and -31,
+  -36, -40 and -42 dB for `Comb128` to `Comb1024`. `Comb256` is a good default; take a larger table if the shape of the
+  ACF matters, and a smaller one if speed does.
 
 ## Usage:
 ```
@@ -32,13 +32,13 @@ Spatial frequencies and ACF of a predefined sum-of-sinusoids generator
 
 ## Inputs:
 - **`name`** — Name of the preset, e.g. `'Comb256'`; string
-- **`dist_decorr`** — Decorrelation distance $d_c$ in [m]; must be > 0; default: 10
+- **`dist_decorr`** — Decorrelation distance $d_c$ in m; must be > 0; default: 10
 
 ## Outputs:
-- **`spatial_freq`** — Spatial frequencies in [1/m] (used by [[sos_val]] and [[sos_map]] after the rotation of
+- **`spatial_freq`** — Spatial frequencies in 1/m (used by [[sos_val]] and [[sos_map]] after the rotation of
   [[sos_init]]); `[n_sin, 3]`
 - **`acf`** — Target ACF at the distances `dist` (used by [[sos_calc_mse]], [[sos_acf_interp]]); `[200, 1]`
-- **`dist`** — Distances of the target ACF in [m], from 0 to $4.975\, d_c$ in steps of $0.025\, d_c$; `[200, 1]`
+- **`dist`** — Distances of the target ACF in m, from 0 to $4.975\, d_c$ in steps of $0.025\, d_c$; `[200, 1]`
 
 ## Notes:
 - **Dimensions**: the tables are 3-dimensional and work with positions of 1, 2 or 3 columns.

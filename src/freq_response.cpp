@@ -52,13 +52,12 @@ void quadriga_lib::freq_response(
 - **`coeff`** — Channel coefficients; `[n_rx, n_tx, n_path]`; vector form: one cube per snapshot, `[n_snap]`, at
   least one
 - **`delay`** — Delays in s; `[n_rx, n_tx, n_path]` or `[1, 1, n_path]`; vector form: one cube per snapshot
-- **`pilot_grid`** — Subcarrier positions relative to the bandwidth, finite: 0 = carrier, 1 = carrier + `bandwidth`;
+- **`pilot_grid`** — Subcarrier positions relative to the bandwidth: 0 = carrier, 1 = carrier + `bandwidth`;
   -0.5 to 0.5 is a band centered on the carrier; `[n_carrier]`, at least one
-- **`bandwidth`** — Bandwidth in Hz, finite and >= 0
+- **`bandwidth`** — Bandwidth in Hz, >= 0
 - **`i_snap`** *(optional)* — Vector form: 0-based indices of the snapshots to compute, each below `n_snap`; omitted =
   all; `[n_out]`
-- **`use_kernel`** *(optional)* — Kernel: 0 = auto (AVX2 if available, else GENERIC), 1 = GENERIC, 2 = AVX2; throws if
-  unavailable
+- **`use_kernel`** *(optional)* — Kernel ([usage notes](cpp_api.html#sec-general-usage-notes)); 0 = auto
 
 ## Outputs:
 - **`hmat`** — Frequency response; `[n_rx, n_tx, n_carrier]`; vector form: one cube per selected snapshot,
@@ -254,15 +253,15 @@ void quadriga_lib::freq_response_mf(
   `[n_rx, n_tx, n_path]`, `n_rx` and `n_tx` >= 1; vector form: one such vector per snapshot, `[n_snap]`, at least one
 - **`delay`** — Delays in s, one cube per input frequency, `[n_freq]`; only `delay[0]` is used, `[n_rx, n_tx, n_path]`
   or `[1, 1, n_path]`, the others may be empty; vector form: one such vector per snapshot
-- **`freq`** — Input frequencies in Hz, finite, strictly ascending; `[n_freq]`, at least one
-- **`freq_new`** — Output carrier frequencies in Hz, finite; `[n_carrier]`, at least one
+- **`freq`** — Input frequencies in Hz, strictly ascending; `[n_freq]`, at least one
+- **`freq_new`** — Output carrier frequencies in Hz; `[n_carrier]`, at least one
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"dephased"`: the coefficients carry no delay phase, so none is removed before the interpolation; without it, the
     delay phase is removed, as needed for the coefficients of [[get_channels_multifreq]] and [[get_channels_spherical]]
 - **`i_snap`** *(optional)* — Vector form: 0-based indices of the snapshots to compute, each below `n_snap`; omitted =
   all; `[n_out]`
-- **`use_kernel`** *(optional)* — Kernel of the sin / cos and SLERP evaluation: 0 = auto (AVX2 if available, else
-  GENERIC), 1 = GENERIC, 2 = AVX2; throws if unavailable
+- **`use_kernel`** *(optional)* — Kernel of the sin / cos and SLERP evaluation
+  ([usage notes](cpp_api.html#sec-general-usage-notes)); 0 = auto
 
 ## Outputs:
 - **`hmat`** — Frequency response; `[n_rx, n_tx, n_carrier]`; vector form: one cube per selected snapshot,

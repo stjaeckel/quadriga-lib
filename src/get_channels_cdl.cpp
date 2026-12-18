@@ -52,15 +52,15 @@ std::vector<channel<double>> quadriga_lib::get_channels_cdl(
 ```
 
 ## Inputs:
-- **`tx_array`** — Tx antenna array, the BS (the departure side of the tables), valid ([[arrayant]]), `n_tx` ports
-- **`rx_array`** — Rx antenna array, the UT (the arrival side), `n_rx` ports
+- **`tx_array`** — Tx antenna array ([[arrayant]]) with `n_tx` ports: the BS, the departure side of the tables
+- **`rx_array`** — Rx antenna array ([[arrayant]]) with `n_rx` ports: the UT, the arrival side
 - **`model`** — `"CDL-A"` to `"CDL-E"` of TR 38.901 (D and E have a LOS path), `"NTN-CDL-A"` to `"NTN-CDL-D"` of
   TR 38.811 (C and D have a LOS path)
-- **`center_freq`** *(optional)* — Carrier frequency in Hz, > 0; the TR models are meant for 0.5 to 100 GHz (not
-  checked) with a bandwidth of up to 2 GHz
+- **`center_freq`** *(optional)* — Center frequency in Hz, > 0; the TR models are meant for 0.5 to 100 GHz (not checked)
+  with a bandwidth of up to 2 GHz
 - **`n_drop`** *(optional)* — Number of independent realizations, >= 1
-- **`seed`** *(optional)* — Seed of the random numbers, >= 0; realization i does not depend on `n_drop`, the arrays,
-  their orientations or the velocities, so other antennas see the same rays; -1 = system random device
+- **`seed`** *(optional)* — Seed of the random numbers, >= 0; -1: drawn from the system random device; realization i
+  does not depend on `n_drop`, the arrays, their orientations or the velocities, so other antennas see the same rays
 - **`ds_kf`** *(optional)* — `{ds, kf_dB}`: RMS delay spread in s, > 0 and at most 1e-4 (100 µs), default 100 ns;
   K-factor in dB, the LOS power over the sum of all fading powers (eq. 7.7.6-2), models with a LOS path only, default
   the model value (CDL-D 8.98, CDL-E 9.27, NTN-CDL-C 10.0, NTN-CDL-D 7.0 dB); -Inf removes the LOS path (not
@@ -70,8 +70,8 @@ std::vector<channel<double>> quadriga_lib::get_channels_cdl(
 - **`tx_velocity`**, **`rx_velocity`** *(optional)* — Cartesian velocity `[v_x, v_y, v_z]` of each end in m/s in the
   GCS (speed and direction, not angles), `[3, 1]`; the Doppler shift of a ray is positive when the end moves along its
   departure (Tx) or arrival (Rx) direction; omitted = 0
-- **`tx_orientation`**, **`rx_orientation`** *(optional)* — Euler angles (bank, tilt, heading) of the arrays in rad,
-  `[3, 1]`; omitted = 0
+- **`tx_orientation`**, **`rx_orientation`** *(optional)* — Tx and Rx orientation (bank, tilt, heading) in rad; omitted:
+  (0, 0, 0); `[3, 1]`
 - **`spread_deg`** *(optional)* — Cluster angular spreads `{ASD, ASA, ESD, ESA}` in degrees, >= 0 (TR 38.901 Annex A.5;
   definition `"38.901"` of [[calc_angular_spread]]): the angles are scaled around their mean to reach them;
   a spread the model cannot reach throws; NaN or missing: not scaled
@@ -90,9 +90,10 @@ std::vector<channel<double>> quadriga_lib::get_channels_cdl(
     the widths of the table, as in eq. 7.7-5
 
 ## Output:
-- **`corr`** *(optional)* — Spatial correlation of each path between the arrays (Notes), `[n_pair, n_pair, n_path]`,
-  `n_pair = n_rx · n_tx`: R(a, b) = E[h_a · conj(h_b)] over the path power, for the port pairs a = `i_rx + n_rx · i_tx`
-  (0-based) of the downlink, also with `"uplink"`; the input `corr` of [[get_channels_tdl]]; omitted = not computed
+- **`corr`** *(optional)* — Spatial correlation of each path between the antenna arrays (Notes),
+  `[n_pair, n_pair, n_path]`, `n_pair = n_rx · n_tx`: $R(a, b) = \mathrm{E}[h_a h_b^*]$ over the path power, for the
+  port pairs a = `i_rx + n_rx · i_tx` (0-based) of the downlink, also with `"uplink"`; the input `corr` of
+  [[get_channels_tdl]]; omitted = not computed
 
 ## Returns:
 - One [[channel]] per realization, `[n_drop]`, named `"CDL-A_0"`, `"CDL-A_1"`, …:

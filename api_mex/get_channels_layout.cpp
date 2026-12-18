@@ -32,7 +32,7 @@ Compute the channels of a layout in one call
   `'nolinkgain'`, `'all'`; a char array or a cell array of char arrays; default: none
 - **`i_tx_node`** — Serving Tx node of each Rx terminal, as in [[get_channels_from_rays]]; `[]` = all Tx nodes;
   default: `[]`; `[n_rx_terminal]`
-- **`times`** — Times in [s] at which all nodes are sampled, see [[sample_track]]; `[]` = each row of a node is one
+- **`times`** — Times in s at which all nodes are sampled, see [[sample_track]]; `[]` = each row of a node is one
   snapshot; default: `[]`; `[n_snap]`
 - **`overlap`** — Length of the cross-fade between consecutive segments, as in [[get_channels_from_rays]]; default:
   0.5

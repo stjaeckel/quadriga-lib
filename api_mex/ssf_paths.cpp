@@ -37,19 +37,19 @@ Antenna-free paths of one link at one position
   - `'drift'`: path model with spherical waves, needs rays with scatterers ([[ssf_scatterers]]); the default for
     `'quadriga'`; not together with `'phase'`
   - `'oxygen'`: oxygen absorption of each path over its length, TR 38.901 clause 7.6.1 (see [[ssf_models]])
-- **`link_gain_dB`** — Link gain $G$ in [dB] at the position, per frequency, finite: the link gain of [[lsf_models]]
+- **`link_gain_dB`** — Link gain $G$ in dB at the position, per frequency: the link gain of [[lsf_models]]
   (from [[path_loss]], [[o2i_loss]] and [[lsp_generate]]); `[n_freq]`; default: 0 dB, which suits rays from path data
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx position in [m]; `[3]`; default: the positions of `rays`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m; 3 elements; default: the positions of `rays`
 - **`kf_ratio`** — KF(position) / KF(drop), >= 0, per frequency (from [[lsp_generate]], slice 2 of `lsp`, at the
   position); `[n_freq]`; default: 1, the K-factor of the rays
 
 ## Outputs:
 - **`path_gain`** — Path gains (linear); `[n_path, n_freq]`
-- **`path_length`** — Path lengths in [m]; `[n_path, 1]`
+- **`path_length`** — Path lengths in m; `[n_path, 1]`
 - **`polmat`** — Polarization transfer matrices, layout as in [[gbsm_rays]]; `[8, n_path, n_freq]`
-- **`aod`**, **`eod`** — Azimuth and elevation of departure in [rad], GCS; `[n_path, 1]`
-- **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in [rad], GCS (used by [[screen_loss]]); `[n_path, 1]`
-- **`fbs_pos`**, **`lbs_pos`** — Scatterer positions in [m], `lbs_pos` used by [[screen_loss]]; `[3, n_path]`, `[3, 0]`
+- **`aod`**, **`eod`** — Azimuth and elevation of departure in rad, GCS; `[n_path, 1]`
+- **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in rad, GCS (used by [[screen_loss]]); `[n_path, 1]`
+- **`fbs_pos`**, **`lbs_pos`** — Scatterer positions in m, `lbs_pos` used by [[screen_loss]]; `[3, n_path]`, `[3, 0]`
   in `'phase'`
 - **`path_type`** — Path type, 0 = LOS, 1 = GR, 2 = NLOS; uint32; `[n_path, 1]`
 - **`ray_ind`** — Index of the ray in `rays`, 1-based, e.g. for `rays.tap(ray_ind)` or to place the rows of

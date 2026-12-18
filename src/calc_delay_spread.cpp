@@ -42,7 +42,7 @@ arma::Col<dtype> quadriga_lib::calc_delay_spread(
   `n_path` may differ between the snapshots
 - **`powers`** — Path powers, linear; `[n_snap]` vectors `[n_path]`
 - **`threshold_dB`** *(optional)* — Power range in dB below the strongest path that is kept, > 0; Inf: all paths
-- **`granularity`** *(optional)* — Spacing of the delay grid in s, finite and >= 0; 0 = no grid; with a grid, all
+- **`granularity`** *(optional)* — Spacing of the delay grid in s, >= 0; 0 = no grid; with a grid, all
   delays must be finite and their span must be below $2^{53}$ grid steps
 
 ## Output:

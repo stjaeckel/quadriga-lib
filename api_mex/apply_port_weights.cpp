@@ -17,23 +17,15 @@ for radio channel simulations").<br><br>
 
 **Terms**:
 
-- **Element**: one radiator or sensor (antenna element, loudspeaker driver, microphone capsule) with a pattern, a
-  position and one row of the port weights
-- **Grid**: azimuth $\phi$ in $[-\pi, \pi]$, measured from +x toward +y, and elevation $\theta$ in $[-\pi/2, \pi/2]$,
-  measured from the x-y plane (TR 38.901 uses the zenith angle $90° - \theta$), both in rad and strictly increasing.
-  Boresight is +x
-- **Pattern**: the direction-dependent far field of an element: $F_\theta$ (`e_theta`) along
-  $\hat\theta = (\sin\theta\cos\phi, \sin\theta\sin\phi, -\cos\theta)$, the zenith-angle unit vector of TR 38.901, which
-  points toward decreasing elevation, and $F_\phi$ (`e_phi`) along $\hat\phi = (-\sin\phi, \cos\phi, 0)$. For an
-  antenna, $\lvert F_\theta \rvert^2 + \lvert F_\phi \rvert^2$ is the linear gain over an isotropic radiator, for a port
-  if its weights have unit power. Ports add isolated element patterns without mutual coupling, so this value can exceed
-  the directivity
-- **Port**: one signal of the array, one column of the port weights
-- **Port weights**: the fixed complex feed network $w_{i,p}$ from element $i$ to port $p$, `[n_elements, n_ports]`. It
-  is not the mutual coupling between elements. Empty means identity (one port per element)
-- **Element position**: local Cartesian coordinates in m, `[3, n_elements]`; empty means all at the origin
-- **Multi-frequency array**: a 1xN struct array, one entry per `center_freq`, with equal grids, element positions and
-  port weight sizes. [[interpolate_pattern]] and [[apply_port_weights]] interpolate over frequency between the entries
+| Term | Meaning |
+| --- | --- |
+| Element | One radiator or sensor (antenna element, loudspeaker driver, microphone capsule) with a pattern, a position and one row of the port weights. |
+| Grid | The azimuth angles $\phi$ in $[-\pi, \pi]$, measured from +x toward +y, and the elevation angles $\theta$ in $[-\pi/2, \pi/2]$, measured from the x-y plane, both in rad and strictly increasing. TR 38.901 uses the zenith angle $90° - \theta$. Boresight is +x. |
+| Pattern | The direction-dependent far field of an element: $F_\theta$ (`e_theta`) along $\hat\theta = (\sin\theta\cos\phi, \sin\theta\sin\phi, -\cos\theta)$, the zenith-angle unit vector of TR 38.901, which points toward decreasing elevation, and $F_\phi$ (`e_phi`) along $\hat\phi = (-\sin\phi, \cos\phi, 0)$. For an antenna, $\lvert F_\theta \rvert^2 + \lvert F_\phi \rvert^2$ is the linear gain over an isotropic radiator, for a port if its weights have unit power. Ports add isolated element patterns without mutual coupling, so this value can exceed the directivity. |
+| Port | One signal of the antenna array: one column of the port weights. |
+| Port weights | The fixed complex feed network $w_{i,p}$ from element $i$ to port $p$, `[n_elements, n_ports]`. It is not the mutual coupling between elements. Empty means identity, one port per element. |
+| Element position | The local Cartesian coordinates of the elements in m, `[3, n_elements]`. Empty means all elements at the origin. |
+| Multi-frequency antenna array | A 1xN struct array, one entry per `center_freq`, with equal grids, element positions and port weight sizes. [[interpolate_pattern]] and [[apply_port_weights]] interpolate over frequency between the entries. |
 
 The field of port $p$ in a direction is the weighted sum of the element fields, each with the phase of its position,
 
@@ -43,7 +35,7 @@ where $d_i = -\hat{r} \cdot x_i$ is the distance of element $i$ at position $x_i
 origin, negative for elements closer to the source, $\hat{r}$ the unit vector toward the source, $f$ the frequency and
 $c$ the propagation speed.<br><br>
 
-**Functions by task:**
+**Functions by task**:
 
 | Task | Functions |
 | ---- | --------- |
@@ -53,7 +45,9 @@ $c$ the propagation speed.<br><br>
 | Edit and combine | [[join_arrays]], [[copy_element]] |
 | Store, show | [[qdant_write]], [[export_pattern_obj]] |
 
-Arrays are stored in the [QDANT file format](formats.html#qdant).
+**Conventions**:
+
+- **File format**: Antenna arrays are stored in the [QDANT file format](formats.html#qdant).
 SECTION_DESC!*/
 
 /*!SECTION_DESC
@@ -64,7 +58,7 @@ Arrayant struct
   and the port weights (see **Terms** above)
 - Created by [[generate_antenna]], [[generate_irs]], [[generate_speaker]] and [[qdant_read]]; the other functions of
   this section and the channel functions take it
-- A multi-frequency array is a 1xN struct array of such structs (see **Multi-frequency array** above)
+- A multi-frequency antenna array is a 1xN struct array of such structs (see **Multi-frequency antenna array** above)
 
 | Field | Size | Description |
 | --- | --- | --- |
@@ -74,7 +68,7 @@ Arrayant struct
 | `elevation_grid` | `[1, n_elevation]` | Elevation angles in rad, in $[-\pi/2, \pi/2]$, strictly increasing |
 | `element_pos` | `[3, n_elements]` or empty | Element (x, y, z) positions relative to the phase center, in m |
 | `port_weights` | `[n_elements, n_ports]` or empty | Port weights, complex |
-| `center_freq` | scalar | Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no phase between the elements |
+| `center_freq` | scalar | Center frequency in Hz, >= 0, or NaN; 0 or NaN: no phase between the elements |
 | `name` | char | Name of the antenna array object |
 
 - **Inputs**: `e_theta`, `e_phi`, `azimuth_grid` and `elevation_grid` are mandatory; the others are optional (defaults:
@@ -101,14 +95,14 @@ arrayant_out = quadriga_lib.apply_port_weights( arrayant_in, freq_new, azimuth_g
 ```
 
 ## Inputs:
-- **`arrayant_in`** — [[arrayant]], or 1xN struct array for a multi-frequency array; with more than
-  one entry, each `center_freq` > 0
-- **`freq_new`** — Output frequencies in Hz, positive and finite; for a 1x1 struct (one pattern, so that only the phase
+- **`arrayant_in`** — Antenna array ([[arrayant]]), or 1xN struct array for a multi-frequency antenna array; with more
+  than one entry, each `center_freq` > 0
+- **`freq_new`** — Output frequencies in Hz, positive; for a 1x1 struct (one pattern, so that only the phase
   of the element positions follows `freq_new`) a single value may also be 0 or NaN (no phase) and is stored as its
   `center_freq`; `[n_freq_new]`; default: the `center_freq` of the entries, one output per entry
 - **`azimuth_grid_new`** — Output azimuth grid in rad; default: the input grid (of the first entry)
 - **`elevation_grid_new`** — Output elevation grid in rad; default: the input grid (of the first entry)
-- **`propagation_speed`** — Wave propagation speed $c$ in m/s, positive and finite; 299792458 is the speed of light for
+- **`propagation_speed`** — Wave propagation speed $c$ in m/s, positive; 299792458 is the speed of light for
   radio waves, use about 343 for acoustic arrays (e.g. from [[generate_speaker]]); default: 299792458
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none

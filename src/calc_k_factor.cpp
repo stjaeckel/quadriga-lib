@@ -39,12 +39,12 @@ arma::Col<dtype> quadriga_lib::calc_k_factor(
 ## Inputs:
 - **`powers`** — Path powers, linear; `[n_snap]` vectors `[n_path]`, at least one snapshot; `n_path` may differ
   between the snapshots
-- **`path_length`** — Path lengths in [m]; `[n_snap]` vectors `[n_path]`
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in [m]; `[3, n_snap]`, `[3, 1]` or `[1, 3]`
+- **`path_length`** — Path lengths in m; `[n_snap]` vectors `[n_path]`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `[3, n_snap]`, or `[3, 1]` or `[1, 3]` for all snapshots
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)), at most one; default: none
   - `"strongest"`: only the strongest path in the LOS window is LOS
   - `"first"`: only the first path (lowest index) in the LOS window is LOS
-- **`window_size`** *(optional)* — LOS window in [m], >= 0
+- **`window_size`** *(optional)* — LOS window in m, >= 0
 
 ## Output:
 - **`pg`** *(optional)* — Sum of all path powers, linear; `[n_snap]`

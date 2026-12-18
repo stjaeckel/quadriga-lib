@@ -59,22 +59,22 @@ void quadriga_lib::ssf_paths(
   - `"drift"`: path model with spherical waves, needs rays with scatterers ([[ssf_scatterers]]); the default for
     `"quadriga"`; not together with `"phase"`
   - `"oxygen"`: oxygen absorption of each path over its length, TR 38.901 clause 7.6.1 (see [[ssf_models]])
-- **`link_gain_dB`** *(optional)* — Link gain $G$ in [dB] at the position, per frequency, finite: the link gain of
+- **`link_gain_dB`** *(optional)* — Link gain $G$ in dB at the position, per frequency: the link gain of
   [[lsf_models]] (from [[path_loss]], [[o2i_loss]] and [[lsp_generate]]); omitted: 0 dB, which suits rays from path
   data; `[n_freq]`
-- **`tx_pos`**, **`rx_pos`** *(optional)* — Tx and Rx position in [m]; omitted: the positions of `rays`; `[3, 1]` or
+- **`tx_pos`**, **`rx_pos`** *(optional)* — Tx and Rx position in m; omitted: the positions of `rays`; `[3, 1]` or
   `[1, 3]`
 - **`kf_ratio`** *(optional)* — KF(position) / KF(drop), >= 0, per frequency (from [[lsp_generate]], slice 1 of `lsp`,
   at the position); omitted: 1, the K-factor of the rays; `[n_freq]`
 
 ## Outputs:
 - **`path_gain`** — Path gains (linear); `[n_path, n_freq]`
-- **`path_length`** — Path lengths in [m]; `[n_path]`
+- **`path_length`** — Path lengths in m; `[n_path]`
 - **`polmat`** — Polarization transfer matrices, layout as in [[gbsm_rays]]; `[8, n_path, n_freq]`
-- **`aod`**, **`eod`** *(optional)* — Azimuth and elevation of departure in [rad], GCS; `[n_path]`
-- **`aoa`**, **`eoa`** *(optional)* — Azimuth and elevation of arrival in [rad], GCS (used by [[screen_loss]]);
+- **`aod`**, **`eod`** *(optional)* — Azimuth and elevation of departure in rad, GCS; `[n_path]`
+- **`aoa`**, **`eoa`** *(optional)* — Azimuth and elevation of arrival in rad, GCS (used by [[screen_loss]]);
   `[n_path]`
-- **`fbs_pos`**, **`lbs_pos`** *(optional)* — Scatterer positions in [m], `lbs_pos` used by [[screen_loss]];
+- **`fbs_pos`**, **`lbs_pos`** *(optional)* — Scatterer positions in m, `lbs_pos` used by [[screen_loss]];
   `[3, n_path]`, `[3, 0]` in `"phase"`
 - **`path_type`** *(optional)* — Path type, 0 = LOS, 1 = GR, 2 = NLOS; `[n_path]`
 - **`ray_ind`** *(optional)* — Index of the ray in `rays`, 0-based, e.g. for `rays.tap(ray_ind)` or to place the rows of

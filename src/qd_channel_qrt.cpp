@@ -372,9 +372,9 @@ void quadriga_lib::qrt_init(
 
 ## Inputs:
 - **`fn`** — File name; an existing file is overwritten
-- **`center_freq`** — Frequencies in Hz, finite and > 0, at least 1 kHz for an EM file; `[n_freq]`, 1 to 127 entries
+- **`center_freq`** — Center frequencies in Hz, > 0, at least 1 kHz for an EM file; `[n_freq]`, 1 to 127 entries
 - **`cir_pos`** — CIR positions in m, one row per CIR; `[n_cir, 3]`, `n_cir = 0` allowed
-- **`cir_orientation`** — CIR orientations (bank, tilt, heading) in rad; `[n_cir, 3]`; empty = zeros
+- **`cir_orientation`** — CIR orientations (bank, tilt, heading) in rad; `[n_cir, 3]`; empty: (0, 0, 0)
 - **`dest_names`** *(optional)* — Destination names, at most 255 characters each; `[n_dest]`; omitted: one destination
   `RX` with `cir_offset` `{0}`
 - **`cir_offset`** *(optional)* — Number of CIRs before each destination, i.e. the 0-based index of its first CIR; the
@@ -536,9 +536,9 @@ size_t quadriga_lib::qrt_append(
 - **`fn`** — File name of a QRT file of version 5 or 6
 - **`path_data`** — Paths of the origin; `i_cir` below `n_cir` of the file, `n_freq()` and the mode
   (`is_scalar()`) as in the file
-- **`orig_pos`** — Origin position in m, finite; `[3, 1]` or `[1, 3]`
-- **`orig_orientation`** *(optional)* — Origin orientation (bank, tilt, heading) in rad, finite; `[3, 1]` or
-  `[1, 3]`; empty = zeros
+- **`orig_pos`** — Origin position in m; `[3, 1]` or `[1, 3]`
+- **`orig_orientation`** *(optional)* — Origin orientation (bank, tilt, heading) in rad; `[3, 1]` or
+  `[1, 3]`; empty: (0, 0, 0)
 - **`orig_name`** *(optional)* — Origin name, at most 255 characters
 
 ## Returns:
@@ -811,7 +811,7 @@ void quadriga_lib::qrt_parse(
 - **`orig_names`** *(optional)* — Origin names, empty for a slot not written yet; `[n_orig]`
 - **`dest_names`** *(optional)* — Destination names; `[n_dest]`
 - **`version`** *(optional)* — File version: 5 (EM) or 6 (scalar)
-- **`center_freq`** *(optional)* — Frequencies in Hz; `[n_freq]`
+- **`center_freq`** *(optional)* — Center frequencies in Hz; `[n_freq]`
 - **`cir_pos`** *(optional)* — CIR positions in m; `[n_cir, 3]`
 - **`cir_orientation`** *(optional)* — CIR orientations (bank, tilt, heading) in rad; `[n_cir, 3]`
 - **`orig_pos`** *(optional)* — Origin positions in m, zeros for a slot not written yet; `[n_orig, 3]`
@@ -1604,7 +1604,7 @@ void quadriga_lib::qrt_read(
 - **`cache`** *(optional)* — Metadata of the file from [[qrt_read_cache_init]]
 
 ## Outputs:
-- **`center_freq`** *(optional)* — Frequencies in Hz; `[n_freq]`
+- **`center_freq`** *(optional)* — Center frequencies in Hz; `[n_freq]`
 - **`tx_pos`**, **`rx_pos`** *(optional)* — Tx and Rx positions in m; `[3, n_out]`
 - **`tx_orientation`**, **`rx_orientation`** *(optional)* — Tx and Rx orientations (bank, tilt, heading) in rad;
   `[3, n_out]`
@@ -1615,8 +1615,8 @@ void quadriga_lib::qrt_read(
   `[n_out]` of `[n_path]`
 - **`polmat`** *(optional)* — Polarization transfer matrix, `[n_out]` of `[8, n_path, n_freq]`; version 6: the
   complex scalar coefficient, `[n_out]` of `[2, n_path, n_freq]`
-- **`aod`**, **`eod`**, **`aoa`**, **`eoa`** *(optional)* — Azimuth and elevation of departure (at the Tx) and
-  arrival (at the Rx) in rad; `[n_out]` of `[n_path]`
+- **`aod`**, **`eod`** *(optional)* — Azimuth and elevation of departure at the Tx in rad; `[n_out]` of `[n_path]`
+- **`aoa`**, **`eoa`** *(optional)* — Azimuth and elevation of arrival at the Rx in rad; `[n_out]` of `[n_path]`
 - **`path_coord`** *(optional)* — Points of each path from the Tx through the interaction points to the Rx;
   `[n_out]` of `[n_path]` of `[3, n_interact + 2]`
 - **`n_interact`** *(optional)* — Number of interaction points of each path, 0 = LOS; `[n_out]` of `[n_path]`
@@ -1957,13 +1957,13 @@ std::vector<quadriga_lib::path> quadriga_lib::qrt_paths_from_scatterers(
 ```
 
 ## Inputs:
-- **`center_freq`** — Frequencies in Hz, finite and > 0, 1 to 127 entries; `[n_freq]`
-- **`tx_pos`** — Tx (origin) position in m, finite; `[3, 1]` or `[1, 3]`
-- **`rx_pos`** — Rx position of the CIR in m, finite; `[3, 1]` or `[1, 3]`
-- **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in m, finite (GR: `lbs_pos`);
+- **`center_freq`** — Center frequencies in Hz, > 0, 1 to 127 entries; `[n_freq]`
+- **`tx_pos`** — Tx (origin) position in m; `[3, 1]` or `[1, 3]`
+- **`rx_pos`** — Rx position of the CIR in m; `[3, 1]` or `[1, 3]`
+- **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in m (GR: `lbs_pos`);
   `[3, n_path]`
-- **`path_gain`** — Path gains, linear, finite and >= 0; `[n_path, n_freq]`
-- **`polmat`** — Polarization transfer matrices, finite; `[8, n_path, n_freq]`
+- **`path_gain`** — Path gains, linear, >= 0; `[n_path, n_freq]`
+- **`polmat`** — Polarization transfer matrices; `[8, n_path, n_freq]`
 - **`path_type`** — Path type, 0 = LOS, 1 = GR, 2 = NLOS, at most one LOS and one GR; `[n_path]`
 - **`i_cir`** *(optional)* — CIR index, 0-based, stored in `path::i_cir`, < 2^32
 

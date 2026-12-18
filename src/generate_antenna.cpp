@@ -721,7 +721,7 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
 - **`res`** *(optional)* — Antenna pattern sampling grid resolution in degrees; 0.1 to 90; the grid has
   `floor(360 / res)` azimuth and `floor(180 / res)` elevation steps; NaN or <= 0: 10° for `iso` and `xpol`, 1°
   otherwise; ignored if `pattern` is given
-- **`center_freq`** *(optional)* — Center frequency in Hz; positive and finite; NaN: 299792458 (wavelength 1 m)
+- **`center_freq`** *(optional)* — Center frequency in Hz; positive; NaN: 299792458 (wavelength 1 m)
 - **`element`** *(optional)* — Element parameters per type:
   - `custom` `[az_3dB, el_3dB, floor_dB]`: half-power beamwidths in degrees (> 0, Inf: no taper); floor of the power
     pattern as a positive attenuation in dB below the peak (10: 10 dB below the peak; Inf: no floor); default
@@ -735,7 +735,7 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
   row; default 1; at most 1e7 elements per polarization (`ula`: `panel = 8` is a vertical column, `[1, 8]` a horizontal
   row)
 - **`spacing`** *(optional)* — `[d_V, d_H, d_gV, d_gH]` in wavelengths: vertical and horizontal element spacing,
-  vertical and horizontal panel spacing; finite and >= 0 (0 places elements or panels at the same position); default
+  vertical and horizontal panel spacing; >= 0 (0 places elements or panels at the same position); default
   `[0.5, d_V, M·d_V, N·d_H]`
 - **`pol`** *(optional)* — `[polarization, model]`. Polarization: 1 = one element (ζ = 0°, vertical), 2 = two elements
   (ζ = 0° and 90°), 3 = two elements (ζ = +45° and -45°). Model of TR 38.901 clause 7.3.2: 1 = the element pattern is
@@ -1013,10 +1013,12 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_irs(
   the peak gain is limited by the cell area (Notes)
 - **`center_freq`**, **`panel`**, **`spacing`**, **`pol`** *(optional)* — As for type `3GPP` of [[generate_antenna]], but
   `d_V` and `d_H` must be > 0
-- **`tx_pos`**, **`rx_pos`** *(optional)* — Tx and Rx positions in m, finite; `[3, n_codebook]`, `[3, 1]` or `[1, 3]`; for an
-  NLOS path the bounce next to the IRS (Notes)
-- **`irs_pos`**, **`irs_orientation`** *(optional)* — IRS position in m and orientation, Euler angles (bank, tilt, heading)
-  in rad; finite; `[3, 1]` or `[1, 3]`; required with `tx_pos` or `rx_pos`, otherwise not allowed
+- **`tx_pos`**, **`rx_pos`** *(optional)* — Tx and Rx positions in m; `[3, n_codebook]`, or `[3, 1]` or `[1, 3]` for all
+  codebook entries; for an NLOS path the bounce next to the IRS (Notes)
+- **`irs_pos`** *(optional)* — IRS position in m; `[3, 1]` or `[1, 3]`; required with `tx_pos` or `rx_pos`, otherwise
+  not allowed
+- **`irs_orientation`** *(optional)* — IRS orientation (bank, tilt, heading) in rad; `[3, 1]` or `[1, 3]`; required with
+  `tx_pos` or `rx_pos`, otherwise not allowed
 - **`gain`** *(optional)* — Reflection gain in dB, -300 to 300, applied once per reflection; negative: loss; one value or
   `[n_codebook]`; empty: 0
 - **`steer_tx`**, **`steer_rx`** *(optional)* — Directions toward the Tx and the Rx instead of their positions,

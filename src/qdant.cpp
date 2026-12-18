@@ -1063,9 +1063,9 @@ void quadriga_lib::qdant_write(
 ## Inputs:
 - **`fn`** — Output QDANT file name, must not be empty; an existing file is updated; vector form: must not exist (throws
   `std::runtime_error` and leaves the file unchanged)
-- **`ant`** — Valid arrayant
-- **`arrayant_vec`** — Vector form: non-empty vector of valid arrayant objects, written with the sequential IDs
-  `1, 2, ..., n_entries` and a `[n_entries, 1]` layout of these IDs
+- **`ant`** — Antenna array ([[arrayant]])
+- **`arrayant_vec`** — Vector form: non-empty vector of antenna arrays (arrayant objects), written with the sequential
+  IDs `1, 2, ..., n_entries` and a `[n_entries, 1]` layout of these IDs
 - **`id`** *(optional)* — Target ID in the file; an entry with this ID is replaced; `0` appends with
   `max_existing_id + 1` (an error when the file holds ID 4294967295), or 1 in a new file
 - **`layout`** *(optional)* — Matrix of entry IDs that arranges the file; every value must be an ID in the file (0 is

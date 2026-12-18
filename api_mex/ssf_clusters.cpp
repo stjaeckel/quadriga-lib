@@ -30,8 +30,8 @@ Cluster delays, powers and angles of a set of links
 ## Inputs:
 - **`scenpar`** — Scenario parameters (from [[conf_file_read]]); used: `NumClusters`, `NumClusters_min`, `KF_mu`,
   `absTOA_mu`, `r_DS`, `LNS_ksi`, `GR_enabled`
-- **`tx_pos`** — Tx positions in [m]; z >= 0 with ground reflection; `[3, 1]`, `[1, 3]` or `[3, n_link]`
-- **`rx_pos`** — Rx positions in [m]; z >= 0 with ground reflection; `[3, n_link]`
+- **`tx_pos`** — Tx positions in m; z >= 0 with ground reflection; `[3, n_link]`, or 3 elements for all links
+- **`rx_pos`** — Rx positions in m; z >= 0 with ground reflection; `[3, n_link]`
 - **`lsp`** — LSPs (from [[lsp_generate]]); DS, ASD, ASA, ESD, ESA (slices 1, 4 to 7) > 0, KF (slice 2) >= 0;
   `'38.901'`: one frequency, call once per frequency; `[n_link, n_freq, 8]`
 - **`rnd`** — The `'cluster'` set (from [[gbsm_draw]]), `[n_link, 14·N + 5]`. Only its first 9·N columns are used
@@ -44,9 +44,9 @@ Cluster delays, powers and angles of a set of links
   required by the TR methods; `[n_link, N, n_freq]`
 - **`lsp_anchor`** *(optional)* — LSPs at the anchor frequency, e.g. 2 GHz (from [[lsp_generate]]); required by
   `'38.901_MF'`; `[n_link, 1, 8]`
-- **`eod_offset_deg`** — EoD offset in [deg] (from [[lsp_generate]]); used by `'38.901'` and `'quadriga'` in NLOS
+- **`eod_offset_deg`** — EoD offset in deg (from [[lsp_generate]]); used by `'38.901'` and `'quadriga'` in NLOS
   scenarios; `[n_link, n_freq]`; default: 0
-- **`abs_toa`** — Absolute TOA offset in [s], >= 0 (from [[lsp_generate]]); required by `'quadriga'` in NLOS
+- **`abs_toa`** — Absolute TOA offset in s, >= 0 (from [[lsp_generate]]); required by `'quadriga'` in NLOS
   scenarios with `absTOA_mu > -30`; `[n_link]`; default: no offset
 - **`gr_eps`** *(optional)* — Complex relative permittivity of the ground, real part >= 1, imaginary part <= 0 (from
   [[lsp_generate]]); required if `GR_enabled > 0`; `[n_link, n_freq]`
@@ -56,13 +56,13 @@ Cluster delays, powers and angles of a set of links
   default: N
 
 ## Outputs:
-- **`delay`** — Delays in [s] (used by [[ssf_rays]]); `[n_link, n_slot, n_freq]` for `'38.901_MF'`, else
+- **`delay`** — Delays in s (used by [[ssf_rays]]); `[n_link, n_slot, n_freq]` for `'38.901_MF'`, else
   `[n_link, n_slot, 1]`
 - **`power`** — Coefficient powers, linear (used by [[ssf_rays]]); `[n_link, n_slot, n_freq]`
-- **`aod`**, **`eod`** — Azimuth in [-π, π) and elevation in [-π/2, π/2] of departure in [rad] (used by [[ssf_rays]]);
-  sizes as `delay`
-- **`aoa`**, **`eoa`** — Azimuth in [-π, π) and elevation in [-π/2, π/2] of arrival in [rad] (used by [[ssf_rays]]);
-  sizes as `delay`
+- **`aod`**, **`eod`** — Azimuth in $[-\pi, \pi)$ and elevation in $[-\pi/2, \pi/2]$ of departure in rad (used by
+  [[ssf_rays]]); sizes as `delay`
+- **`aoa`**, **`eoa`** — Azimuth in $[-\pi, \pi)$ and elevation in $[-\pi/2, \pi/2]$ of arrival in rad (used by
+  [[ssf_rays]]); sizes as `delay`
 - **`n_active`** — Number of NLOS clusters with power > 0; uint32; `[n_link, 1]`
 
 ## Notes:

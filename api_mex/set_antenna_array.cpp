@@ -12,11 +12,11 @@ SECTION!*/
 
 /*!MD
 # SET_ANTENNA_ARRAY
-Set the antenna of layout nodes from an array
+Set the antenna of layout nodes from an antenna array
 
-- Sets the antenna of Tx nodes or Rx nodes from an array, e.g. a measured pattern from [[qdant_read]].
+- Sets the antenna of Tx nodes or Rx nodes from an antenna array, e.g. a measured pattern from [[qdant_read]].
 - An antenna can apply to all bands of the layout or to one band.
-- The function stores the array, which [[layout_csv_write]] exports to a QDANT file.
+- The function stores the antenna array, which [[layout_csv_write]] exports to a QDANT file.
 
 ## Usage:
 ```
@@ -30,8 +30,8 @@ layout_out = quadriga_lib.set_antenna_array( layout_in, array, flags, i_node, ce
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'rx'`: set the antenna of Rx nodes; without it, of Tx nodes
 - **`i_node`** — Indices of the nodes, 1-based; `[]` = all; default: `[]`
-- **`center_freq`** — Band in [Hz] that the antenna is set for; a new frequency is added to the layout; NaN = all
-  bands; default: NaN
+- **`center_freq`** — Center frequency in Hz of the band that the antenna is set for; a new frequency is added to the
+  layout; NaN = all bands; default: NaN
 
 ## Outputs:
 - **`layout_out`** — The layout with the new antenna lists and `i_antenna`

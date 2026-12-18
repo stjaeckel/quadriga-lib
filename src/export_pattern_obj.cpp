@@ -45,11 +45,12 @@ void quadriga_lib::export_pattern_obj(
 ## Inputs:
 - **`fn`** — Output OBJ file name, must end in `.obj`; the colormap is written to a `.mtl` file of the same name;
   existing files are overwritten
-- **`ant`** — Valid arrayant; the exported elements must have finite field values and must not be zero in all directions
-- **`directivity_range_dB`** *(optional)* — Range of the plot below the peak in dB, finite and not 0; the sign is
+- **`ant`** — Antenna array ([[arrayant]]); the exported elements must have finite field values and must not be zero in
+  all directions
+- **`directivity_range_dB`** *(optional)* — Range of the plot below the peak in dB, not 0; the sign is
   ignored
 - **`colormap`** *(optional)* — Colormap name; see [[colormap]] for the supported maps
-- **`object_radius`** *(optional)* — Radius of the surface at the peak in m, positive and finite
+- **`object_radius`** *(optional)* — Radius of the surface at the peak in m, positive
 - **`icosphere_n_div`** *(optional)* — Subdivisions of the [[icosphere]] that carries the surface; higher = finer mesh
   with $20 n^2$ faces
 - **`i_element`** *(optional)* — Element indices to export, 0-based; empty: all elements

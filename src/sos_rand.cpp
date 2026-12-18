@@ -168,16 +168,16 @@ void quadriga_lib::sos_randn(
 ```
 
 ## Inputs:
-- **`dist_decorr`** — Decorrelation distances in [m], one generator per entry; must be >= 0, and 0 is replaced by 0.1
+- **`dist_decorr`** — Decorrelation distances in m, one generator per entry; must be >= 0, and 0 is replaced by 0.1
   m; `[n_gen]`
-- **`pos`** — Positions of the first device in [m]; `[n_pos, 1]`, `[n_pos, 2]` or `[n_pos, 3]`
-- **`pos_b`** *(optional)* — Positions of the second device in [m]; omitted or empty means one device; the number of
-  columns may differ from `pos`; `[n_pos, 1]`, `[n_pos, 2]` or `[n_pos, 3]`
-- **`dist_decorr_b`** *(optional)* — Decorrelation distances of the second device in [m]; requires `pos_b`; must be >=
+- **`pos`** — Positions of the first device in m, one row per position; `[n_pos, 1]`, `[n_pos, 2]` or `[n_pos, 3]`
+- **`pos_b`** *(optional)* — Positions of the second device in m, one row per position; omitted or empty means one
+  device; the number of columns may differ from `pos`; `[n_pos, 1]`, `[n_pos, 2]` or `[n_pos, 3]`
+- **`dist_decorr_b`** *(optional)* — Decorrelation distances of the second device in m; requires `pos_b`; must be >=
   0; omitted or empty means the same as `dist_decorr`; `[n_gen]`
 - **`preset`** *(optional)* — Name of the preset, see [[sos_preset]]
-- **`seed`** *(optional)* — Seed of the SOS phases and the rotation; must be >= -1; -1 seeds from the system random
-  device and gives a new realization on each call
+- **`seed`** *(optional)* — Seed of the SOS phases and the rotation, >= 0; -1: drawn from the system random device, a
+  new realization on each call
 
 ## Output:
 - **`val`** — Values, approximately Normal distributed with zero mean and unit variance; one row per position, one
@@ -233,16 +233,16 @@ void quadriga_lib::sos_rand(
 ```
 
 ## Inputs:
-- **`dist_decorr`** — Decorrelation distances in [m], one generator per entry; must be >= 0, and 0 is replaced by 0.1
+- **`dist_decorr`** — Decorrelation distances in m, one generator per entry; must be >= 0, and 0 is replaced by 0.1
   m; `[n_gen]`
-- **`pos`** — Positions of the first device in [m]; `[n_pos, 1]`, `[n_pos, 2]` or `[n_pos, 3]`
-- **`pos_b`** *(optional)* — Positions of the second device in [m]; omitted or empty means one device; the number of
-  columns may differ from `pos`; `[n_pos, 1]`, `[n_pos, 2]` or `[n_pos, 3]`
-- **`dist_decorr_b`** *(optional)* — Decorrelation distances of the second device in [m]; requires `pos_b`; must be >=
+- **`pos`** — Positions of the first device in m, one row per position; `[n_pos, 1]`, `[n_pos, 2]` or `[n_pos, 3]`
+- **`pos_b`** *(optional)* — Positions of the second device in m, one row per position; omitted or empty means one
+  device; the number of columns may differ from `pos`; `[n_pos, 1]`, `[n_pos, 2]` or `[n_pos, 3]`
+- **`dist_decorr_b`** *(optional)* — Decorrelation distances of the second device in m; requires `pos_b`; must be >=
   0; omitted or empty means the same as `dist_decorr`; `[n_gen]`
 - **`preset`** *(optional)* — Name of the preset, see [[sos_preset]]
-- **`seed`** *(optional)* — Seed of the SOS phases and the rotation; must be >= -1; -1 seeds from the system random
-  device and gives a new realization on each call
+- **`seed`** *(optional)* — Seed of the SOS phases and the rotation, >= 0; -1: drawn from the system random device, a
+  new realization on each call
 
 ## Output:
 - **`val`** — Values, approximately Uniform distributed between 0 and 1; one row per position, one column per
@@ -299,17 +299,17 @@ void quadriga_lib::sos_randi(
 ```
 
 ## Inputs:
-- **`dist_decorr`** — Decorrelation distances in [m], one generator per entry; must be >= 0, and 0 is replaced by 0.1
+- **`dist_decorr`** — Decorrelation distances in m, one generator per entry; must be >= 0, and 0 is replaced by 0.1
   m; `[n_gen]`
-- **`pos`** — Positions of the first device in [m]; `[n_pos, 1]`, `[n_pos, 2]` or `[n_pos, 3]`
+- **`pos`** — Positions of the first device in m, one row per position; `[n_pos, 1]`, `[n_pos, 2]` or `[n_pos, 3]`
 - **`imax`** — Largest value; must be > 0
-- **`pos_b`** *(optional)* — Positions of the second device in [m]; omitted or empty means one device; the number of
-  columns may differ from `pos`; `[n_pos, 1]`, `[n_pos, 2]` or `[n_pos, 3]`
-- **`dist_decorr_b`** *(optional)* — Decorrelation distances of the second device in [m]; requires `pos_b`; must be >=
+- **`pos_b`** *(optional)* — Positions of the second device in m, one row per position; omitted or empty means one
+  device; the number of columns may differ from `pos`; `[n_pos, 1]`, `[n_pos, 2]` or `[n_pos, 3]`
+- **`dist_decorr_b`** *(optional)* — Decorrelation distances of the second device in m; requires `pos_b`; must be >=
   0; omitted or empty means the same as `dist_decorr`; `[n_gen]`
 - **`preset`** *(optional)* — Name of the preset, see [[sos_preset]]
-- **`seed`** *(optional)* — Seed of the SOS phases and the rotation; must be >= -1; -1 seeds from the system random
-  device and gives a new realization on each call
+- **`seed`** *(optional)* — Seed of the SOS phases and the rotation, >= 0; -1: drawn from the system random device, a
+  new realization on each call
 
 ## Output:
 - **`val`** — Integer values from 1 to `imax`, each with approximately the same probability; one row per position, one

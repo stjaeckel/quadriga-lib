@@ -42,11 +42,11 @@ Write a triangle mesh with its objects and materials as a Wavefront OBJ file
   blank, no line break; default: `{}`
 - **`mtl_names`** — Names of the visual materials, a cell array of strings, at least `max(mtl_ind)` entries; no line
   break; default: `{}`
-- **`vert_list`** — Vertices in [m]; together with `face_ind`; `[n_vert, 3]`; default: `[]`
+- **`vert_list`** — Vertices in m; together with `face_ind`; `[n_vert, 3]`; default: `[]`
 - **`face_ind`** — Corners of each face as 1-based rows of `vert_list`; `[n_mesh, 3]`; default: `[]`
 - **`bsdf`** — Principled BSDF values of the visual materials, columns as the `bsdf` output of [[obj_read]];
   `[n_mtl, 17]`; default: `[]`, gray
-- **`threshold`** — Distance in [m] below which the corners of one object become one vertex; default: 0.001
+- **`threshold`** — Distance in m below which the corners of one object become one vertex; default: 0.001
 - **`csv_ind`** — Table material of each face, 1-based, 0 = none (see Notes); `[n_mesh]`; default: `[]`
 - **`csv_names`** — Names of all materials of the table, a cell array of strings; unique, not empty, without comma,
   line break or leading `#` or `"`; needed for the CSV file; default: `{}`
@@ -54,7 +54,7 @@ Write a triangle mesh with its objects and materials as a Wavefront OBJ file
   entry; default: `[]`
 
 ## Outputs:
-- **`vert_list_out`** — With `mesh`: the merged vertices as written in [m]; with `vert_list`: a copy of `vert_list`;
+- **`vert_list_out`** — With `mesh`: the merged vertices as written in m; with `vert_list`: a copy of `vert_list`;
   `[n_vert, 3]`
 - **`face_ind_out`** — Corners of each face as 1-based rows of `vert_list_out`; with `vert_list`: a copy of
   `face_ind`; uint64; `[n_mesh, 3]`

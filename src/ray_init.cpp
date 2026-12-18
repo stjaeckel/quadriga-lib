@@ -64,8 +64,8 @@ arma::uword ray_init(
 - **`n_ray_target`** — Desired ray count; quantized to the nearest icosphere grid (see above)
 - **`n_freq`** — Number of frequency bins allocated per path in `paths`; must be ≥ 1, and at most 127 when `paths`
   is requested (the [[path]] layout)
-- **`orig_pos`** — Point-source (transmitter) position in GCS [m]; `[3, 1]` or `[1, 3]`
-- **`max_path_length`** — Maximum ray length [m]; sets `dest` and bounds the launch-sphere probe (floored at 0.01 m)
+- **`orig_pos`** — Point-source (transmitter) position in m, GCS; `[3, 1]` or `[1, 3]`
+- **`max_path_length`** — Maximum ray length in m; sets `dest` and bounds the launch-sphere probe (floored at 0.01 m)
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"scalar"`: path storage layout passed to `paths` is SCALAR (acoustic, one pressure coefficient per frequency);
     without it, EM (2×2 Jones matrix per frequency)

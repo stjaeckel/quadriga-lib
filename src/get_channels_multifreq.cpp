@@ -96,9 +96,9 @@ SECTION!*/
 # get_channels_multifreq
 Calculate MIMO channel coefficients and delays for spherical wave propagation at several frequencies
 
-- As [[get_channels_spherical]], at the output frequencies `freq_new`, with multi-frequency arrays (frequency-dependent
-  patterns and port weights), path gains and Jones matrices; for radio waves and, with `propagation_speed` = 343 m/s and
-  scalar `polmat`, for sound
+- As [[get_channels_spherical]], at the output frequencies `freq_new`, with multi-frequency antenna arrays
+  (frequency-dependent patterns and port weights), path gains and Jones matrices; for radio waves and, with
+  `propagation_speed` = 343 m/s and scalar `polmat`, for sound
 - The geometry (element-pair path lengths, angles, LOS path) is computed once; at each output frequency, the patterns
   and port weights of the arrays and `path_gain` and `polmat` are interpolated between their two neighboring entries
 - The coefficients follow the formula of [[get_channels_spherical]] with $f_c$ = `freq_new[k]` and $c$ =
@@ -128,13 +128,12 @@ void quadriga_lib::get_channels_multifreq(
 ```
 
 ## Inputs:
-- **`tx_array`**, **`rx_array`** — Tx and Rx multi-frequency array, valid ([[is_valid]]), at least one entry, in any
-  frequency order; with more than one entry, each `center_freq` > 0; `n_tx` and `n_rx` ports
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; `[3, 1]` or `[1, 3]`
-- **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation, Euler angles (bank, tilt, heading) in rad,
-  finite; `[3, 1]` or `[1, 3]`
+- **`tx_array`**, **`rx_array`** — Tx and Rx multi-frequency antenna array ([[arrayant]], [[is_valid]]), at least one
+  entry, in any frequency order; with more than one entry, each `center_freq` > 0; `n_tx` and `n_rx` ports
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m; `[3, 1]` or `[1, 3]`
+- **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation (bank, tilt, heading) in rad; `[3, 1]` or `[1, 3]`
 - **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in m; `[3, n_path]`
-- **`path_gain`** — Path gains at the frequencies `freq`, linear power, finite and >= 0; `[n_path, n_freq]`
+- **`path_gain`** — Path gains at the frequencies `freq`, linear power, >= 0; `[n_path, n_freq]`
 - **`path_length`** — Path lengths in m between the Tx and Rx phase centers, as in [[get_channels_spherical]];
   `[n_path]`
 - **`polmat`** — Jones matrices at the frequencies `freq` (section overview, "Terms"):
@@ -145,8 +144,8 @@ void quadriga_lib::get_channels_multifreq(
   - `"absolute"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it
   - `"losfirst"`: put the LOS path into an added slot 0, with zero power if there is none
 - **`propagation_speed`** *(optional)* — Wave speed in m/s, > 0
-- **`use_kernel`** *(optional)* — Kernel of the antenna interpolation: 0 = auto (AVX2 if available), 1 = GENERIC,
-  2 = AVX2 (single-precision arithmetic, also for `double`; throws if unavailable)
+- **`use_kernel`** *(optional)* — Kernel of the antenna interpolation
+  ([usage notes](cpp_api.html#sec-general-usage-notes)); 0 = auto; AVX2 computes in single precision, also for `double`
 
 ## Outputs:
 - **`coeff`** — Channel coefficients; `[n_freq_new]` cubes `[n_rx, n_tx, n_out]`, `n_out = n_path`, or `n_path + 1`
@@ -167,7 +166,7 @@ void quadriga_lib::get_channels_multifreq(
 ## See also:
 - [[get_channels_spherical]] (one frequency)
 - [[freq_response_mf]] (frequency response of a multi-frequency channel)
-- [[join_arrays]] (multi-frequency arrays)
+- [[join_arrays]] (multi-frequency antenna arrays)
 - [[generate_speaker]] (loudspeaker arrays)
 MD!*/
 

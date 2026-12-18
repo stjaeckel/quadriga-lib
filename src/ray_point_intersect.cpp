@@ -44,14 +44,15 @@ void quadriga_lib::ray_point_intersect(
 ```
 
 ## Inputs:
-- **`points`** — Points in [m]; `[n_points, 3]`
-- **`orig`** — Ray origins in [m]; `[n_ray, 3]`
-- **`trivec`** — Corners of the wavefront relative to the origin, {x1, y1, z1, ..., z3} in [m]; `[n_ray, 9]`
+- **`points`** — Points in m; `[n_points, 3]`
+- **`orig`** — Ray origins in m; `[n_ray, 3]`
+- **`trivec`** — Corners of the wavefront relative to the origin, {x1, y1, z1, ..., z3} in m; `[n_ray, 9]`
 - **`tridir`** — Directions of the three corner rays, Cartesian, need not be normalized; `[n_ray, 9]`
 - **`sub_cloud_ind`** *(optional)* — First row of each sub-cloud, 0-based (from [[point_cloud_segmentation]]);
   `[n_sub]`
-- **`use_kernel`** *(optional)* — Kernel (section intro); 0 selects CUDA for large problems (`n_points` ≥ 1e4 and
-  `n_points·n_ray` ≥ 1e8) if available, else AVX2, else the generic code; CUDA takes at most 65535 sub-clouds
+- **`use_kernel`** *(optional)* — Kernel ([usage notes](cpp_api.html#sec-general-usage-notes)); 0 selects CUDA for large
+  problems (`n_points` ≥ 1e4 and `n_points·n_ray` ≥ 1e8) if available, else AVX2, else the generic code; CUDA takes at
+  most 65535 sub-clouds
 - **`gpu_id`** *(optional)* — CUDA device
 
 ## Outputs:

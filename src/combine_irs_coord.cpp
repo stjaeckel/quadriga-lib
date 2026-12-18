@@ -36,11 +36,11 @@ void quadriga_lib::combine_irs_coord(
 ```
 
 ## Inputs:
-- **`irs_pos`** — IRS position in [m]; `[3, 1]` or `[1, 3]`
+- **`irs_pos`** — IRS position in m; `[3, 1]` or `[1, 3]`
 - **`n_interact_1`** — Number of interaction points of each path from Tx to the IRS; `[n_path_1]`
-- **`interact_coord_1`** — Their interaction points in [m], path after path; `[3, sum(n_interact_1)]`
+- **`interact_coord_1`** — Their interaction points in m, path after path; `[3, sum(n_interact_1)]`
 - **`n_interact_2`** — Number of interaction points of each path from the IRS to Rx; `[n_path_2]`
-- **`interact_coord_2`** — Their interaction points in [m], path after path; `[3, sum(n_interact_2)]`
+- **`interact_coord_2`** — Their interaction points in m, path after path; `[3, sum(n_interact_2)]`
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"reverse1"`: reverses the order of the points of each path of the first half
   - `"reverse2"`: reverses the order of the points of each path of the second half
@@ -50,7 +50,7 @@ void quadriga_lib::combine_irs_coord(
 ## Outputs:
 - **`n_interact`** — Number of interaction points of each combined path; `[n_path_irs]` with `n_path_irs` the number
   of kept combinations
-- **`interact_coord`** — Their interaction points in [m], path after path; `[3, sum(n_interact)]`
+- **`interact_coord`** — Their interaction points in m, path after path; `[3, sum(n_interact)]`
 MD!*/
 
 // Combine path interaction coordinates for Intelligent Reflective Surfaces (IRS)

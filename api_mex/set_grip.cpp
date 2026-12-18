@@ -35,7 +35,8 @@ Draw a grip for each terminal of a layout and set its handheld antenna and orien
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'fixed'`: keep the orientations; without it, the tilt and bank of the grip are set on all rows
-- **`seed`** — Seed >= 0; -1 = `layout_in.seed` if it is set, else a random seed; default: -1
+- **`seed`** — Seed of the random numbers, >= 0; -1: `layout_in.seed` if it is set, else drawn from the system random
+  device; default: -1
 
 ## Outputs:
 - **`layout_out`** — The layout with the new antennas and orientations

@@ -22,7 +22,7 @@ O2I building or car penetration loss of a set of UTs
 
 - A UT inside a building or a car receives the signal through walls, windows or the car body, which costs power. This
   function draws for each UT one of the given penetration-loss models (TR 38.901 clause 7.4.3) and evaluates its loss at
-  each carrier frequency, and on request the indoor distance of the UT from the wall
+  each frequency, and on request the indoor distance of the UT from the wall
 - Add `loss_dB` to the path loss of the UT (link gain in [[lsf_models]]); pass the 2D outdoor distance `d2d_out`,
   $d_\mathrm{2D,out} = \max(d_\mathrm{2D} - d_\mathrm{2D,in}, 0)$ with $d_\mathrm{2D,in}$ = `d2d_in`, to
   [[los_probability]]
@@ -41,9 +41,9 @@ arma::mat quadriga_lib::o2i_loss(
 ```
 
 ## Inputs:
-- **`center_freq`** — Carrier frequencies in [Hz], finite and > 0; `[n_freq]`
+- **`center_freq`** — Center frequencies in Hz, > 0; `[n_freq]`
 - **`rnd`** — Random values per UT: columns 0 to 2 Uniform(0,1) from [[sos_rand]] (model choice, two indoor distances),
-  column 3 Normal(0,1) from [[sos_randn]] (deviation `sigma_P`, car loss), spatially correlated (Notes); finite;
+  column 3 Normal(0,1) from [[sos_randn]] (deviation `sigma_P`, car loss), spatially correlated (Notes);
   `[n_ut, 4]`, `n_ut = 0` allowed
 - **`models`** — Models to mix, of TR 38.901 v19.5.0; `n_model` entries:
   - `low`: low-loss building (standard glass and concrete), Table 7.4.3-2 with the materials of Table 7.4.3-1
@@ -54,18 +54,18 @@ arma::mat quadriga_lib::o2i_loss(
   - `car`: car penetration loss, clause 7.4.3.2
   - `car_metal`: car with metallized windows, clause 7.4.3.2
 - **`weights`** — Share of the UTs per model, the probability that a UT gets it; a choice of the user (TR 38.901 clause
-  7.4.3.1), e.g. `{0.5, 0.5}` for `low` and `high` as in the TR calibration of UMa and UMi; finite and >= 0, sum 1
+  7.4.3.1), e.g. `{0.5, 0.5}` for `low` and `high` as in the TR calibration of UMa and UMi; >= 0, sum 1
   within 1e-6; `[n_model]`
-- **`d2d_in_max`** *(optional)* — Maximum indoor 2D distance in [m], finite and >= 0 (key `O2I_d2D_in_max`; TR: 25 m for
+- **`d2d_in_max`** *(optional)* — Maximum indoor 2D distance in m, >= 0 (key `O2I_d2D_in_max`; TR: 25 m for
   UMa, UMi and SMa commercial buildings, 10 m for RMa and SMa residential buildings)
 
 ## Outputs:
-- **`d2d_in`** *(optional)* — Indoor 2D distance in [m], 0 for the car models (used by [[path_loss]] and, through
+- **`d2d_in`** *(optional)* — Indoor 2D distance in m, 0 for the car models (used by [[path_loss]] and, through
   `d2d_out`, by [[los_probability]]); `[n_ut]`
 - **`model_ind`** *(optional)* — Chosen model per UT, 0-based index into `models`; `[n_ut]`
 
 ## Returns:
-- Penetration loss `loss_dB` in [dB] (used by [[gbsm_channel]] and [[ssf_paths]] in `link_gain_dB`); `[n_ut, n_freq]`
+- Penetration loss `loss_dB` in dB (used by [[gbsm_channel]] and [[ssf_paths]] in `link_gain_dB`); `[n_ut, n_freq]`
 
 ## Notes:
 - **Model choice**: UT `u` gets the smallest `j` with `rnd(u, 0) < w_0 + ... + w_j`, else the last model with a weight >

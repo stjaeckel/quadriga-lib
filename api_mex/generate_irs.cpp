@@ -39,10 +39,12 @@ irs = quadriga_lib.generate_irs( res, center_freq, element, panel, spacing, pol,
   the peak gain is limited by the cell area (Notes)
 - **`center_freq`**, **`panel`**, **`spacing`**, **`pol`** — As for type `3GPP` of [[generate_antenna]], but `d_V` and
   `d_H` must be > 0
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m, finite; `[3, n_codebook]`, `[3, 1]` or `[1, 3]`; for an NLOS path
-  the bounce next to the IRS (Notes); default: `[]`
-- **`irs_pos`**, **`irs_orientation`** — IRS position in m and orientation, Euler angles (bank, tilt, heading) in rad;
-  finite; `[3, 1]` or `[1, 3]`; required with `tx_pos` or `rx_pos`, otherwise not allowed; default: `[]`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `[3, n_codebook]`, or 3 elements for all codebook entries; for
+  an NLOS path the bounce next to the IRS (Notes); default: `[]`
+- **`irs_pos`** — IRS position in m; 3 elements; required with `tx_pos` or `rx_pos`, otherwise not allowed;
+  default: `[]`
+- **`irs_orientation`** — IRS orientation (bank, tilt, heading) in rad; 3 elements; required with `tx_pos` or
+  `rx_pos`, otherwise not allowed; default: `[]`
 - **`gain`** — Reflection gain in dB, -300 to 300, applied once per reflection; negative: loss; scalar or
   `[n_codebook]`; default: 0
 - **`steer_tx`**, **`steer_rx`** — Directions toward the Tx and the Rx instead of their positions, `[tilt, pan]` per row as
@@ -50,7 +52,7 @@ irs = quadriga_lib.generate_irs( res, center_freq, element, panel, spacing, pol,
   `[1, 2]`; one column: pan 0; default: `[]`
 
 ## Output:
-- **`irs`** — [[arrayant]] with `P·M·N·Mg·Ng` elements and port weights
+- **`irs`** — Antenna array ([[arrayant]]) with `P·M·N·Mg·Ng` elements and port weights
   `[n_elements, n_codebook]`; the polarizations at a position have the same weight
 
 ## Example:

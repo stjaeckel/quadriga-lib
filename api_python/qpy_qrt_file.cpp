@@ -37,7 +37,7 @@ n_cir, n_orig, n_dest, n_freq, cir_offset, orig_names, dest_names, version, cent
 - **`orig_names`** — Origin names, empty for a slot not written yet; list of str of length `n_orig`
 - **`dest_names`** — Destination names; list of str of length `n_dest`
 - **`version`** — File version: 5 (EM) or 6 (scalar); int
-- **`center_freq`** — Frequencies in Hz; float32; `(n_freq,)`
+- **`center_freq`** — Center frequencies in Hz; float32; `(n_freq,)`
 - **`cir_pos`** — CIR positions in m; float32; `(n_cir, 3)`
 - **`cir_orientation`** — CIR orientations (bank, tilt, heading) in rad; float32; `(n_cir, 3)`
 - **`orig_pos`** — Origin positions in m, zeros for a slot not written yet; float32; `(n_orig, 3)`
@@ -97,14 +97,14 @@ center_freq, tx_pos, tx_orientation, rx_pos, rx_orientation, fbs_pos, lbs_pos, p
 - **`fn`** — File name, str or path-like
 - **`i_cir`** — CIR indices, 0-based, below `n_cir`; `(n_out,)`; default: `None` (all CIRs of the file)
 - **`i_orig`** — Origin index, 0-based, below `n_orig`; int; default: 0
-- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
-  default: none
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  none
   - `"uplink"`: origin = Rx, destination = Tx; without it, origin = Tx, destination = Rx (Notes)
   - `"raw"`: `polmat` as stored and only the propagation loss in `path_gain`; without it, `polmat` scaled to a
     largest column power of 1 (uplink: row power), its power moved to `path_gain` (Notes)
 
 ## Outputs:
-- **`center_freq`** — Frequencies in Hz; `(n_freq,)`
+- **`center_freq`** — Center frequencies in Hz; `(n_freq,)`
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `(3, n_out)`
 - **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientations (bank, tilt, heading) in rad; `(3, n_out)`
 - **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in m: the first and the last interaction
@@ -114,8 +114,8 @@ center_freq, tx_pos, tx_orientation, rx_pos, rx_orientation, fbs_pos, lbs_pos, p
   `n_out` arrays `(n_path,)`
 - **`polmat`** — Polarization transfer matrix; list of `n_out` arrays `(8, n_path, n_freq)`; version 6: the
   complex scalar coefficient, `(2, n_path, n_freq)`
-- **`aod`**, **`eod`**, **`aoa`**, **`eoa`** — Azimuth and elevation of departure (at the Tx) and arrival (at the
-  Rx) in rad; list of `n_out` arrays `(n_path,)`
+- **`aod`**, **`eod`** — Azimuth and elevation of departure at the Tx in rad; list of `n_out` arrays `(n_path,)`
+- **`aoa`**, **`eoa`** — Azimuth and elevation of arrival at the Rx in rad; list of `n_out` arrays `(n_path,)`
 - **`path_coord`** — Points of each path from the Tx through the interaction points to the Rx; list of `n_out` lists
   of `n_path` arrays `(3, n_interact + 2)`
 - **`n_interact`** — Number of interaction points of each path, 0 = LOS; list of `n_out` int64 arrays `(n_path,)`

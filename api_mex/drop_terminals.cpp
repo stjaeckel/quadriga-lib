@@ -30,16 +30,17 @@ layout_out = quadriga_lib.drop_terminals( layout_in, n_ut, seed, flags, bounds, 
 ## Inputs:
 - **`layout_in`** — Layout, see [[layout]]
 - **`n_ut`** — UTs per cell, or in total with the flag `'global'`, at most 1e7 in total; 0 = no random UTs
-- **`seed`** — Seed >= 0; -1 = `layout_in.seed` if it is set, else a random seed; default: -1
+- **`seed`** — Seed of the random numbers, >= 0; -1: `layout_in.seed` if it is set, else drawn from the system random
+  device; default: -1
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'global'`: `n_ut` UTs in total, uniform over all cells; without it, `n_ut` UTs in each cell
-- **`bounds`** — Drop area `[x_min, x_max, y_min, y_max]` in [m]; required unless `layout_in.wrap` has two vectors
+- **`bounds`** — Drop area `[x_min, x_max, y_min, y_max]` in m; required unless `layout_in.wrap` has two vectors
   or `n_ut` is 0; default: `[]`
 - **`ut`** — `[height, min_distance, speed, bank, tilt, heading, direction]` of the UTs, as in [[generate_layout]];
   NaN or omitted = the rule of the scenario family of each site; default: `[]`
 - **`indoor`** — `[indoor_ratio, min_floors, max_floors, floor_height]`, as in [[generate_layout]]; default: `[]`
-- **`ut_pos`** — UTs at given positions in [m], placed before the random UTs; a NaN z gets the usual UT height;
+- **`ut_pos`** — UTs at given positions in m, placed before the random UTs; a NaN z gets the usual UT height;
   `[3, n_pos]`; default: `[]`
 - **`options`** — Struct with the field `p_residential` (SMa): share of residential buildings, 0 to 1, as in
   [[generate_layout]]; default: `[]`

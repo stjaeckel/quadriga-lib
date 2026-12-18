@@ -47,15 +47,15 @@ void quadriga_lib::export_channel_obj(
 ## Inputs:
 - **`fn`** — Path of the OBJ file, ending in `.obj`
 - **`chan`** — Channel, valid and not empty (see [[channel]]), with `center_freq`, `n_interact`, `interact_coord` and
-  `coeff` or `polmat`; without `coeff` and `path_gain`, `center_freq` must be positive and finite
+  `coeff` or `polmat`; without `coeff` and `path_gain`, `center_freq` must be positive
 - **`max_paths`** *(optional)* — Number of the strongest paths per snapshot to export; 0 = all
-- **`gain_max_dB`** *(optional)* — Gain in dB of the largest radius and the last color, finite
-- **`gain_min_dB`** *(optional)* — Gain in dB of the first color, finite and below `gain_max_dB`; weaker paths are
+- **`gain_max_dB`** *(optional)* — Gain in dB of the largest radius and the last color
+- **`gain_min_dB`** *(optional)* — Gain in dB of the first color, below `gain_max_dB`; weaker paths are
   left out
 - **`colormap`** *(optional)* — Name of the colormap, see [[colormap]]
 - **`i_snap`** *(optional)* — 0-based indices of the snapshots to export, each below `n_snap`; omitted = all
-- **`radius_max`** *(optional)* — Tube radius in m at `gain_max_dB`, finite, >= 0
-- **`radius_min`** *(optional)* — Smallest tube radius in m, finite, >= 0; at most `radius_max` (a larger value is
+- **`radius_max`** *(optional)* — Tube radius in m at `gain_max_dB`, >= 0
+- **`radius_min`** *(optional)* — Smallest tube radius in m, >= 0; at most `radius_max` (a larger value is
   reduced to it)
 - **`n_edges`** *(optional)* — Vertices of the tube cross-section, >= 3
 

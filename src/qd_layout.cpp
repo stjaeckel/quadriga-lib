@@ -33,16 +33,33 @@ A **layout** describes a radio network for channel simulation: the transmitters 
 and how they move, which antenna each one has and which scenario family or scenario applies. The functions of this
 section create layouts, store them in files, move the nodes along tracks and compute the channels of all Tx-Rx pairs.
 
-**What a layout holds** ([[layout]]):
+A layout ([[layout]]) contains:
 
 - The **Tx nodes** in `layout.tx` (base stations, access points) and the **Rx nodes** in `layout.rx` (user terminals,
   stations), each a [[layout_nodes]] table. A node has a name, a sector number, an antenna and one or more rows:
   positions with orientation, scenario family or scenario, and indoor state
-- The **antennas** of the nodes and the simulation frequencies `layout.center_freq`
+- The **antennas** of the nodes and the center frequencies `layout.center_freq`
 - The **link states** `layout.links` of one realization: LOS and indoor state, scenario and seeds of each Tx-Rx pair
   ([[layout_links]])
 
-**Typical workflow** (for the channels of a TR 38.901 scenario family in one call, see [[get_channels_tr38901]]):
+**Terms**:
+
+| Term | Meaning |
+| --- | --- |
+| Node | One transmitter (Tx node, `layout.tx`) or receiver (Rx node, `layout.rx`), identified by `name` and `sector`, with one antenna and one track. |
+| Site | The Tx nodes of one name, e.g. the three sectors of a base station. They share their position and `scenario` value. |
+| Terminal | The Rx nodes of one name, e.g. the antenna panels of one device. They share their positions. |
+| Row | One position and orientation of a node, with the values that apply from there on (speed, `scenario`, indoor state). |
+| Point drop, track | A point drop is a node with one row: it stays, or moves along its direction with its speed. A track is a node with several rows: it moves along them. |
+| Snapshot | One sample of the channel in time ([Channel data and processing](cpp_api.html#sec-channel-data-and-processing)). Without snapshot times, each row is one snapshot. |
+| Segment | A segment of the ray data as in [Geometry-based stochastic model](cpp_api.html#sec-geometry-based-stochastic-model). In a layout, a new segment starts at each row whose `scenario` value or indoor state differs from the row before. Longer segments must be split by the user (see [[get_channels_from_rays]]). |
+| Propagation link | One site, one terminal and one segment, with its own LOS and indoor state, LSPs and rays. |
+| Channel link | One Tx node and one Rx node. It applies their antennas to the rays of its propagation link, which the sectors of a site share. |
+| Scenario, family | A scenario is one conf file (e.g. `UMa_NLOS`), as in [Geometry-based stochastic model](cpp_api.html#sec-geometry-based-stochastic-model). A scenario family (e.g. `UMa`) holds the scenarios of one environment for the LOS and indoor states. The `scenario` value of a row is a family, which draws the states of each link, or a scenario, which fixes them. |
+| Wrap-around | Copies (images) of the sites, displaced by `layout.wrap`, so that a cluster of cells tiles the plane, see [[layout]]. |
+| Screen | A rectangle on the map that stands for a blocker, such as a person or a vehicle, and attenuates the rays of nearby terminals (TR 38.901 blockage model B), see [[layout_screens]]. |
+
+**Workflow** (for the channels of a TR 38.901 scenario family in one call, see [[get_channels_tr38901]]):
 
 1. Create a layout: [[generate_layout]] from a preset of 3GPP TR 38.901, ITU-R M.2412 or 3GPP TR 37.885, or
    [[layout_csv_read]] from two CSV files; [[drop_terminals]] drops new UTs into the cells of the Tx nodes
@@ -64,33 +81,20 @@ Between the stages, link states and rays can be inspected or edited. [[attach_te
 of each terminal, [[export_rays_qrt]] stores the rays in a [QRT path file](formats.html#qrt), and [[get_link_lsp]]
 gives the large-scale parameters of the links.
 
-**Antennas.** Each node has one antenna. [[set_antenna]] sets it from the arguments of [[generate_antenna]], from an
-entry of a QDANT file, from an array or by the index of an antenna that the layout already has; in the CSV files,
-antenna columns describe it. `layout.eval_antennas()` generates the arrays from these descriptions. A node has one
-antenna for all bands or one per band. A node without an antenna uses the generic antenna: two co-located isotropic
-elements with vertical and horizontal polarization.
+**Antennas**: Each node has one antenna. [[set_antenna]] sets it from the arguments of [[generate_antenna]], from an
+entry of a QDANT file, from an antenna array or by the index of an antenna that the layout already has; in the CSV
+files, antenna columns describe it. `layout.eval_antennas()` generates the antenna arrays from these descriptions. A
+node has one antenna for all bands or one per band. A node without an antenna uses the generic antenna: two co-located
+isotropic elements with vertical and horizontal polarization.
 
-**Terms**:
+**Conventions**:
 
-| Term | Meaning |
-| --- | --- |
-| Node | one transmitter (Tx node, `layout.tx`) or receiver (Rx node, `layout.rx`), identified by `name` and `sector`, with one antenna and one track |
-| Site | the Tx nodes of one name, e.g. the three sectors of a base station; they share position and `scenario` value |
-| Terminal | the Rx nodes of one name, e.g. the antenna panels of one device; they share their positions |
-| Row | one position and orientation of a node, with the values that apply from there on (speed, `scenario`, indoor state) |
-| Point drop, track | a node with one row (it stays, or moves along its direction with its speed) or with several rows (it moves along them) |
-| Snapshot | one sample of the channel in time; without snapshot times, each row is one snapshot |
-| Segment | the part of a track with one `scenario` value and indoor state; long segments must be split by the user (see [[get_channels_from_rays]]) |
-| Propagation link | one site, one terminal and one segment, with its own LOS and indoor state, LSPs and rays |
-| Channel link | one Tx node and one Rx node; it applies their antennas to the rays of its propagation link, which the sectors of a site share |
-| Scenario, family | a scenario is one conf file (e.g. `UMa_NLOS`), as in [Geometry-based stochastic model](cpp_api.html#sec-geometry-based-stochastic-model); a scenario family (e.g. `UMa`) holds the scenarios of one environment for the LOS and indoor states. The `scenario` value of a row is a family, which draws the states of each link, or a scenario, which fixes them |
-| Wrap-around | copies (images) of the sites, displaced by `layout.wrap`, so that a cluster of cells tiles the plane; see [[layout]] |
-| Screen | a rectangle on the map that stands for a blocker (a person, a vehicle) and attenuates the rays of nearby terminals (TR 38.901 blockage model B), see [[layout_screens]] |
-
-**Conventions.** Angles are in radians in the classes and in degrees in the CSV files. Indices are 0-based, except
-`i_antenna`, the antenna of a node, where 0 is the generic antenna and 1 the first antenna of the layout. Random values
-follow from the seeds and the positions, not from the order of evaluation, the batches or the number of threads. The
-file format is described in [Layout CSV files](formats.html#layout_csv).
+- **Angles**: Radians in the classes, degrees in the CSV files.
+- **Indices**: 0-based, except `i_antenna`, the antenna of a node, where 0 is the generic antenna and 1 the first
+  antenna of the layout.
+- **Random values**: They follow from the seeds and the positions, not from the order of evaluation, the batches or the
+  number of threads.
+- **File format**: Described in [Layout CSV files](formats.html#layout_csv).
 SECTION_DESC!*/
 
 /*!MD
@@ -109,15 +113,15 @@ The Tx nodes or the Rx nodes of a layout, as a table of flat arrays
 | `arma::u32_vec sector` | `[n_node]` | Sector number; (`name`, `sector`) is unique |
 | `arma::u32_vec i_antenna` | `[n_node]` | Antenna: 1-based index into the antenna lists of the layout, 0 = generic antenna |
 | `arma::uvec offset` | `[n_node]` | First row of each node, 0-based |
-| `arma::mat pos` | `[3, n_row]` | Positions in [m] |
-| `arma::mat orientation` | `[3, n_row]` | Bank, tilt, heading in [rad] |
-| `arma::mat direction` | `[2, n_row]` | Azimuth, elevation of travel in [rad]; NaN azimuth = along the orientation; NaN on all rows of a track; empty = all NaN |
-| `arma::vec speed` | `[n_row]` | Speed in [m/s] from this row on; empty = 0 |
-| `arma::vec time` | `[n_row]` | Time in [s]; NaN on all rows of a node = not given; empty = none |
+| `arma::mat pos` | `[3, n_row]` | Positions in m |
+| `arma::mat orientation` | `[3, n_row]` | Bank, tilt, heading in rad |
+| `arma::mat direction` | `[2, n_row]` | Azimuth, elevation of travel in rad; NaN azimuth = along the orientation; NaN on all rows of a track; empty = all NaN |
+| `arma::vec speed` | `[n_row]` | Speed in m/s from this row on; empty = 0 |
+| `arma::vec time` | `[n_row]` | Time in s; NaN on all rows of a node = not given; empty = none |
 | `std::vector<std::string> scenario` | `[n_row]` | Scenario family or conf name, "" = none; empty = none |
 | `arma::s32_vec indoor` | `[n_row]` | -1 = draw, 0 outdoor, 1 building, 2 car, 3 residential building; empty = all -1 |
 | `arma::s32_vec floor` | `[n_row]` | Floor number from 1, -1 = from the height z (3 m per floor); empty = all -1 |
-| `arma::vec d2d_in` | `[n_row]` | Indoor 2D distance in [m], NaN = draw; empty = all NaN |
+| `arma::vec d2d_in` | `[n_row]` | Indoor 2D distance in m, NaN = draw; empty = all NaN |
 | `arma::mat clutter` | `[3, n_node]` | `d_clutter`, `r_clutter` and `h_clutter`, NaN = model default; empty = all NaN |
 | `std::unordered_map<std::string, arma::vec> scenpar_override` | each `[n_node]` | Overrides of scenario parameters by key, NaN = none; `NumClusters` may be below the `NumClusters_min` of the conf |
 | `arma::s64_vec seed` | `[n_node]` | Seed of the site, -1 = derived from the seed of the layout; empty = all -1 |
@@ -307,11 +311,11 @@ Rectangular screens on the map that block rays at the terminals
 ## Attributes:<br>
 | Attribute | Size | Description |
 | --------- | ---- | ----------- |
-| `arma::mat pos` | `[3, n_screen]` | Centers at time 0 in [m] |
-| `arma::mat size` | `[2, n_screen]` | Width, height in [m], > 0 |
-| `arma::vec speed` | `[n_screen]` | Speed in [m/s], >= 0; empty = 0 |
-| `arma::vec direction` | `[n_screen]` | Azimuth of travel in [rad]; empty = 0 |
-| `arma::vec range` | `[n_screen]` | Range in [m], > 0 (Notes); empty = Inf |
+| `arma::mat pos` | `[3, n_screen]` | Centers at time 0 in m |
+| `arma::mat size` | `[2, n_screen]` | Width, height in m, > 0 |
+| `arma::vec speed` | `[n_screen]` | Speed in m/s, >= 0; empty = 0 |
+| `arma::vec direction` | `[n_screen]` | Azimuth of travel in rad; empty = 0 |
+| `arma::vec range` | `[n_screen]` | Range in m, > 0 (Notes); empty = Inf |
 
 ## Member functions:<br>
 | Function | Description |
@@ -377,11 +381,11 @@ Class for a network layout: Tx and Rx nodes, antennas, frequencies and link stat
 | `layout_nodes tx`, `layout_nodes rx` | | Tx nodes (BS, AP) and Rx nodes (UT, STA) |
 | `layout_links links` | | Link states of the current realization, see [[layout_links]] |
 | `arma::sword seed` | scalar | Seed of the layout, -1 = not set |
-| `arma::vec center_freq` | `[n_freq]` | Simulation frequencies (bands) in [Hz], strictly ascending |
-| `std::vector<std::vector<arrayant<double>>> antenna` | `[n_antenna][0, 1 or n_freq]` | Evaluated arrays, one for all bands or one per band; empty = not evaluated |
+| `arma::vec center_freq` | `[n_freq]` | Center frequencies (bands) in Hz, strictly ascending |
+| `std::vector<std::vector<arrayant<double>>> antenna` | `[n_antenna][0, 1 or n_freq]` | Evaluated antenna arrays, one for all bands or one per band; empty = not evaluated |
 | `std::vector<std::string> antenna_cols` | `[n_col]` | Names of the antenna columns of the lines in `antenna_args` |
 | `std::vector<std::vector<std::string>> antenna_args` | `[n_antenna][0, 1 or n_freq]` | Antenna descriptions, one line for all bands or one per band (see Notes) |
-| `arma::mat wrap` | `[2, 1]` or `[2, 2]` | Lattice vectors of the wrap-around in [m], one per column (see Notes); empty = none |
+| `arma::mat wrap` | `[2, 1]` or `[2, 2]` | Lattice vectors of the wrap-around in m, one per column (see Notes); empty = none |
 | `arma::umat pairing` | `[2, n_pair]` | Site index and terminal index of the linked pairs, 0-based; empty = all pairs |
 | `layout_screens screens` | | Blockage screens near the terminals, see [[layout_screens]]; empty = none |
 
@@ -389,7 +393,7 @@ Class for a network layout: Tx and Rx nodes, antennas, frequencies and link stat
 | Function | Description |
 | -------- | ----------- |
 | `.n_antenna()` | Number of antennas: length of `antenna_args`, or of `antenna` if there are no descriptions |
-| `.eval_antennas(center_freq)` | Generates the arrays of `antenna` that are not evaluated yet; a frequency list in [Hz] (optional; finite, positive, strictly ascending) replaces `center_freq` and regenerates all (see Notes) |
+| `.eval_antennas(center_freq)` | Generates the arrays of `antenna` that are not evaluated yet; a frequency list in Hz (optional; positive, strictly ascending) replaces `center_freq` and regenerates all (see Notes) |
 | `.is_valid()` | `std::string`: empty if the object is valid, else an error message |
 
 ## Notes:
@@ -1297,8 +1301,8 @@ void quadriga_lib::layout::eval_antennas(const double_list &center_freq_new)
 Set the antenna of layout nodes
 
 - Sets the antenna of Tx nodes or Rx nodes in three forms: from the arguments of [[generate_antenna]] or an entry of a
-  QDANT file, from an array (e.g. a measured pattern from [[qdant_read]]), or by the index of an antenna that the
-  layout already has.
+  QDANT file, from an antenna array (e.g. a measured pattern from [[qdant_read]]), or by the index of an antenna that
+  the layout already has.
 - An antenna can apply to all bands of the layout or to one band.
 - The first form stores a description, which [[layout_csv_write]] writes as antenna columns; the second form stores
   the array, which the writer exports to a QDANT file.
@@ -1342,8 +1346,8 @@ void quadriga_lib::set_antenna(
   - `"noeval"`: do not generate the antenna now; until `layout.eval_antennas()` is called, its nodes use the generic
     antenna (see Evaluation in [[layout]])
 - **`i_node`** *(optional)* — Indices of the nodes, 0-based; omitted = all
-- **`center_freq`** *(optional)* — Band in [Hz] that the antenna is set for; a new frequency is added to the layout;
-  NaN = all bands
+- **`center_freq`** *(optional)* — Center frequency in Hz of the band that the antenna is set for; a new frequency is
+  added to the layout; NaN = all bands
 
 ## Example:
 ```
@@ -1546,7 +1550,8 @@ arma::uvec quadriga_lib::set_grip(
   0.522, 0.261, 0.117 (TR 38.901 Table 7.6.14.2-1)
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"fixed"`: keep the orientations; without it, the tilt and bank of the grip are set on all rows
-- **`seed`** *(optional)* — Seed >= 0; -1 = `layout.seed` if it is set, else a random seed
+- **`seed`** *(optional)* — Seed of the random numbers, >= 0; -1: `layout.seed` if it is set, else drawn from the system
+  random device
 
 ## Returns:
 - Grip of each Rx node, 0 = none, 1 = one hand, 2 = dual hand, 3 = head and one hand; nodes that the call does not set

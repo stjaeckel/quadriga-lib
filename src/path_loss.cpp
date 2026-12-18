@@ -98,7 +98,7 @@ Path loss and shadow-fading standard deviation of a set of links
 
 - The path loss is the mean power lost between BS and UT over distance, without the slow random variation of the shadow
   fading. This function evaluates the [path-loss model](formats.html#conf-path-loss) of a conf file (from
-  [[conf_file_read]]) for every link and carrier frequency, and on request the standard deviation of the shadow fading,
+  [[conf_file_read]]) for every link and frequency, and on request the standard deviation of the shadow fading,
   which [[lsp_generate]] takes
 - The O2I penetration loss is not included (see [[o2i_loss]]). The models are evaluated as written for any positive
   frequency, also outside their validity range
@@ -121,21 +121,21 @@ arma::mat quadriga_lib::path_loss(
 - **`pl_model`** — Path-loss model, value of `PL_model` (from [[conf_file_read]]); empty = zero loss
 - **`plpar`** — Path-loss parameters, keys without "PL_" (from [[conf_file_read]]); keys not read are ignored
 - **`scenpar`** — Scenario parameters (from [[conf_file_read]]); used: the SF std terms and `LSP_fc_min`
-- **`center_freq`** — Carrier frequencies in [Hz], finite and > 0; `[n_freq]`
-- **`tx_pos`** — Tx positions in [m]; `[3, 1]`, `[1, 3]` or `[3, n_link]`
-- **`rx_pos`** — Rx positions in [m]; `[3, n_link]`
-- **`d2d_in`** *(optional)* — Indoor 2D distance in [m] of the UT of each link (from [[o2i_loss]]), finite
-  and >= 0, for the outdoor part of the distances (Notes); 0 = outdoor link; omitted for TR 38.901, which uses the
+- **`center_freq`** — Center frequencies in Hz, > 0; `[n_freq]`
+- **`tx_pos`** — Tx positions in m; `[3, n_link]`, or `[3, 1]` or `[1, 3]` for all links
+- **`rx_pos`** — Rx positions in m; `[3, n_link]`
+- **`d2d_in`** *(optional)* — Indoor 2D distance in m of the UT of each link (from [[o2i_loss]]), >= 0,
+  for the outdoor part of the distances (Notes); 0 = outdoor link; omitted for TR 38.901, which uses the
   geometric distances; `[n_link]`
 - **`rnd_he`** *(optional)* — Uniform(0,1) value per link for the random environment height, column 10 of the `"lsf"`
   set (from [[gbsm_draw]]); empty = fixed `hE`; `[n_link]`
 
 ## Output:
-- **`sf_sigma_dB`** *(optional)* — Shadow-fading standard deviation in [dB] (used by [[lsp_generate]]);
+- **`sf_sigma_dB`** *(optional)* — Shadow-fading standard deviation in dB (used by [[lsp_generate]]);
   `[n_link, n_freq]`
 
 ## Returns:
-- Path loss `pl_dB` in [dB] (used by [[gbsm_channel]] and [[ssf_paths]] in `link_gain_dB`); `[n_link, n_freq]`
+- Path loss `pl_dB` in dB (used by [[gbsm_channel]] and [[ssf_paths]] in `link_gain_dB`); `[n_link, n_freq]`
 
 ## Example:
 ```

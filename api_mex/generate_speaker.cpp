@@ -37,7 +37,7 @@ arrayant = quadriga_lib.generate_speaker( driver_type, radius, lower_cutoff, upp
 - **`lower_rolloff_slope_dB`** — Low-frequency rolloff in dB per octave, > 0; 12 is a second-order Butterworth filter;
   default: 12
 - **`upper_rolloff_slope_dB`** — High-frequency rolloff in dB per octave, > 0; default: 12
-- **`sensitivity_dB`** — On-axis sensitivity in dB SPL at 1 W and 1 m, finite; 85 dB gives unity amplitude; default: 85
+- **`sensitivity_dB`** — On-axis sensitivity in dB SPL at 1 W and 1 m; 85 dB gives unity amplitude; default: 85
 - **`radiation_type`** — Enclosure radiation model: `monopole` (no change), `hemisphere` (sealed box with baffle-step
   transition), `dipole` (figure-8, rear hemisphere inverted) or `cardioid`; default: `hemisphere`
 - **`hor_coverage_deg`** — `horn`: horizontal coverage in degrees, below 180, between the -6 dB points at full pattern
@@ -47,14 +47,14 @@ arrayant = quadriga_lib.generate_speaker( driver_type, radius, lower_cutoff, upp
   $c / (2\pi a)$ with the speed of sound $c$ and $a$ = `radius`; default: NaN
 - **`baffle_width`** — Baffle width in m, > 0; used by `hemisphere`; default: 0.15
 - **`baffle_height`** — Baffle height in m, > 0; used by `hemisphere`; default: 0.25
-- **`center_freq`** — Frequency samples in Hz, positive and finite; `[n_freq]`; default: third-octave bands
+- **`center_freq`** — Center frequencies in Hz of the patterns, positive; `[n_freq]`; default: third-octave bands
   `1000 · 2^(n/3)` Hz, those enclosing the cutoffs plus one more on each side, limited to 20 to 20000 Hz
 - **`angular_resolution_deg`** — Resolution of the azimuth and elevation grid in degrees; 0.1 to 90; a value r gives
   `floor(360 / r)` azimuth and `floor(180 / r)` elevation steps; default: 5
 
 ## Output:
-- **`arrayant`** — Struct array with one arrayant per frequency, with `center_freq` set to that frequency; see
-  [[arrayant]]; `[1, n_freq]`
+- **`arrayant`** — Antenna array ([[arrayant]]), a struct array with one entry per frequency, with `center_freq` set to
+  that frequency; see [[arrayant]]; `[1, n_freq]`
 
 ## Notes:
 - **Frequency response**: a Butterworth-style bandpass, -3 dB at the cutoffs, scaled by the sensitivity $S$ =
@@ -67,7 +67,7 @@ arrayant = quadriga_lib.generate_speaker( driver_type, radius, lower_cutoff, upp
   wavenumber $k = 2\pi f / c$, the speed of sound $c$ = 343 m/s and $a$ = `radius`:
   - `piston`: $D = 2 J_1(x) / x$ with $x = k a \sin\alpha$, rotationally symmetric about +x
   - `horn`: $D = 1 - b + b \cos^{m_h}\phi \, \cos^{m_v}\theta$ in the front half ($\lvert\phi\rvert < 90°$) and
-    $D = 1 - b$ behind it, with $b = f^2 / (f^2 + f_c^2)$ and $f_c$ = `horn_control_freq`. The exponents follow from the
+    $D = 1 - b$ behind it, with $b = f^2 / (f^2 + f_\mathrm{h}^2)$ and $f_\mathrm{h}$ = `horn_control_freq`. The exponents follow from the
     coverage angle $\Theta$ by $\cos^m(\Theta / 2) = 1/2$
   - `omni`: $D = 1$
 - **Enclosure radiation** $R$:

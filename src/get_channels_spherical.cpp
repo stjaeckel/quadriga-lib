@@ -48,50 +48,40 @@ Channel generators
 SECTION!*/
 
 /*!SECTION_DESC
-The functions of this section compute the channel coefficients of a link from its propagation paths and the antenna
+The functions of this section compute the channel coefficients of a link from its paths or rays and the antenna
 arrays at both ends. They apply the antenna patterns, the polarization and the motion of the antennas, and return the
 coefficients and delays that the functions of section "Channel data and processing" work with. The coefficients are
-given per port pair: `n_tx` and `n_rx` count the ports of the arrays, after their port weights.<br><br>
+given per port pair: `n_tx` and `n_rx` count the ports of the antenna arrays, after their port weights.<br><br>
 
-**Generators:**
-
-- [[get_channels_spherical]]: paths given by their first- and last-bounce scatterers; each antenna element sees the path
-  from its own position (spherical wavefronts), so it covers large arrays and short distances
-- [[get_channels_planar]]: paths given by their departure and arrival angles; all elements of an array see the same
-  direction (planar wavefronts)
-- [[get_channels_multifreq]]: as [[get_channels_spherical]], at several frequencies with frequency-dependent antennas,
-  path gains and polarization, for radio and acoustic waves
-- [[get_channels_irs]]: paths over an intelligent reflecting surface (IRS), from two path sets that meet at the IRS array
-- [[get_channels_ieee_indoor]]: complete channels of the IEEE TGn, TGac, TGah and TGax indoor models
-- [[get_channels_tr38901]]: complete channels of a 3GPP TR 38.901 scenario (UMa, UMi, RMa, SMa, InH, InF) in one call
-- [[get_channels_cdl]]: channels of the CDL models of 3GPP TR 38.901 and the NTN models of TR 38.811 for link-level
-  simulations, with real antenna arrays
-- [[get_channels_tdl]]: channels of the TDL models of 3GPP TR 38.901 and the NTN models of TR 38.811, and the test
-  profiles of TS 38.101-4, TS 36.101 and TS 38.101-5 for link-level simulations, with fading per port pair, optionally
-  correlated with a matrix from [[spatial_correlation]]
-
-The paths come from a ray tracer (e.g. [[qrt_read]]), from the geometry-based stochastic model, or from the user.
-For complete channels of a network layout, see [[get_channels_layout]]. The [tutorials](tutorials.html) explain the
-channel models step by step (series "Introduction to wireless channel modeling").<br><br>
+Paths come from a ray tracer (e.g. [[qrt_read]]), rays from the geometry-based stochastic model, both also from the
+user. For complete channels of a network layout, see [[get_channels_layout]]. The [tutorials](tutorials.html) introduce
+the channel models (series "Introduction to wireless channel modeling").<br><br>
 
 **Terms**:
 
-- **Path**: one entry of the dimension `n_path`: a path of a ray tracer, or a ray, cluster or tap of a statistical
-  model; a tap is the sum of rays with nearly the same delay. Terms of the models:
-  [GBSM](cpp_api.html#sec-geometry-based-stochastic-model)
-- **Path gain**: the linear power gain of a path without antennas, `[n_path]`
-- **Path length**: the length of a path from the Tx to the Rx phase center in m, which sets its delay
-- **Polarization transfer matrix** `polmat`: the Jones matrix of each path, `[8, n_path]` with interleaved real and
-  imaginary parts, rows 0-1 (rx V, tx V), 2-3 (rx H, tx V), 4-5 (rx V, tx H), 6-7 (rx H, tx H); `[2, n_path]` in scalar
-  (acoustic) mode, the real and imaginary part of one coefficient
-- **Absolute delays**: the flag `"absolute"` keeps the LOS delay in all paths; otherwise the delays are
-  relative to the LOS path
-- **Vector form**: [[get_channels_planar]] and [[get_channels_spherical]] have same-name overloads that compute
-  several snapshots at once, one entry per snapshot
-- **Model table**: the fixed clusters (CDL) or taps (TDL) of a link-level model with their delays, powers and angles;
-  a call scales it and returns one path per row, the LOS path first where the model has one. The test profiles of
-  TS 38.101-4, TS 36.101 and TS 38.101-5 have no angles and are not scaled
-- **Port pair**: one Tx and one Rx port of a CDL or TDL channel, in the order of the elements of one `coeff` slice
+| Term | Meaning |
+| --- | --- |
+| Path dimension | The dimension `n_path` holds the paths of a ray tracer or the rays, clusters or taps of a channel model, as defined in [Channel data and processing](cpp_api.html#sec-channel-data-and-processing). A tap is the sum of rays with nearly the same delay. |
+| Path gain | The linear power gain of a path without antennas, `[n_path]`. |
+| Path length | The length of a path from the Tx to the Rx phase center in m, which sets its delay. |
+| Polarization transfer matrix (`polmat`) | The Jones matrix of each path, `[8, n_path]` with interleaved real and imaginary parts, rows 0-1 (rx V, tx V), 2-3 (rx H, tx V), 4-5 (rx V, tx H), 6-7 (rx H, tx H). In scalar (acoustic) mode it is `[2, n_path]`, the real and imaginary part of one coefficient. |
+| Absolute delays | The flag `"absolute"` keeps the LOS delay in all paths. Without it, the delays are relative to the LOS path. |
+| Vector form | [[get_channels_planar]] and [[get_channels_spherical]] have same-name overloads that compute several snapshots at once, one entry per snapshot. |
+| Model table | The fixed clusters (CDL) or taps (TDL) of a link-level model with their delays, powers and angles. A call scales it and returns one path per row, the LOS path first where the model has one. The test profiles of TS 38.101-4, TS 36.101 and TS 38.101-5 have no angles and are not scaled. |
+| Port pair | One Tx and one Rx port of a CDL or TDL channel, in the order of the elements of one `coeff` slice. |
+
+**Functions by task**:
+
+| Task | Functions |
+| --- | --- |
+| Channels from paths given by their scatterers; every element sees each path from its own position (spherical wavefronts), for large antenna arrays and short distances | [[get_channels_spherical]] |
+| Channels from paths given by their departure and arrival angles; all elements see the same direction (planar wavefronts) | [[get_channels_planar]] |
+| As [[get_channels_spherical]], at several frequencies with frequency-dependent antennas, path gains and polarization, for radio and acoustic waves | [[get_channels_multifreq]] |
+| Channels over an intelligent reflecting surface (IRS), from two path sets that meet at the IRS | [[get_channels_irs]] |
+| Complete channels of a 3GPP TR 38.901 scenario (UMa, UMi, RMa, SMa, InH, InF) in one call | [[get_channels_tr38901]] |
+| Complete channels of the IEEE TGn, TGac, TGah and TGax indoor models | [[get_channels_ieee_indoor]] |
+| Link-level channels of the CDL models of TR 38.901 and the NTN models of TR 38.811, with real antenna arrays | [[get_channels_cdl]] |
+| Link-level channels of the TDL models of TR 38.901 and TR 38.811 and the test profiles of TS 38.101-4, TS 36.101 and TS 38.101-5, with fading per port pair, optionally correlated with a matrix from [[spatial_correlation]] | [[get_channels_tdl]] |
 SECTION_DESC!*/
 
 /*!MD
@@ -161,33 +151,32 @@ void quadriga_lib::get_channels_spherical(
 ```
 
 ## Inputs:
-- **`tx_array`**, **`rx_array`** — Tx and Rx array, valid ([[arrayant]]); `n_tx` and `n_rx` ports
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; `[3, 1]` or `[1, 3]` (vector form: for all
-  snapshots) or, vector form, `[3, n_snap]`
-- **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation, Euler angles (bank, tilt, heading) in rad,
-  finite; sizes as `tx_pos`
+- **`tx_array`**, **`rx_array`** — Tx and Rx antenna array ([[arrayant]]) with `n_tx` and `n_rx` ports
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m; `[3, 1]` or `[1, 3]`; vector form: `[3, n_snap]`, or `[3, 1]` or
+  `[1, 3]` for all snapshots
+- **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation (bank, tilt, heading) in rad; sizes as `tx_pos`
 - **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in m; `[3, n_path]`
-- **`path_gain`** — Path gains, linear power, finite and >= 0; `[n_path]`
+- **`path_gain`** — Path gains, linear power, >= 0; `[n_path]`
 - **`path_length`** — Path lengths in m between the Tx and Rx phase centers; a value below the Tx-FBS-LBS-Rx polyline
   (e.g. 0) gives the polyline length (Notes); `[n_path]`
 - **`polmat`** — Jones matrices, real and imaginary parts interleaved (section overview, "Terms"); `[8, n_path]`
-- **`center_freq`** *(optional)* — Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no delay phase (Notes)
+- **`center_freq`** *(optional)* — Center frequency in Hz, >= 0, or NaN; 0 or NaN: no delay phase (Notes)
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"absolute"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it (Notes)
   - `"losfirst"`: put the LOS path into an added slot 0, with zero power if there is none (Notes)
 - **`tx_element_gain`** *(optional)* — Complex gain of each Tx element for each input path, a factor on the
   coefficients of its element pairs before the port weights (e.g. the visibility regions of
-  [[gbsm_channel]]); finite; omitted or empty: 1 (Notes); `[n_tx_elements, n_path]`; vector form: one
+  [[gbsm_channel]]); omitted or empty: 1 (Notes); `[n_tx_elements, n_path]`; vector form: one
   matrix for all snapshots
-- **`use_kernel`** *(optional)* — Kernel of the antenna interpolation and of the coefficient computation: 0 = auto
-  (AVX2 if available), 1 = GENERIC, 2 = AVX2 (single-precision arithmetic, also for `double`; throws if unavailable)
+- **`use_kernel`** *(optional)* — Kernel of the antenna interpolation and of the coefficient computation
+  ([usage notes](cpp_api.html#sec-general-usage-notes)); 0 = auto; AVX2 computes in single precision, also for `double`
 
 ## Outputs:
 - **`coeff`** — Channel coefficients; `[n_rx, n_tx, n_out]` with
   `n_out = n_path`, or `n_path + 1` with `"losfirst"`
 - **`delay`** — Delays in s; `[n_rx, n_tx, n_out]`
-- **`aod`**, **`eod`**, **`aoa`**, **`eoa`** *(optional)* — Azimuth and elevation of departure and arrival in rad, GCS;
-  `[n_rx, n_tx, n_out]`
+- **`aod`**, **`eod`** *(optional)* — Azimuth and elevation of departure in rad, GCS; `[n_rx, n_tx, n_out]`
+- **`aoa`**, **`eoa`** *(optional)* — Azimuth and elevation of arrival in rad, GCS; `[n_rx, n_tx, n_out]`
 
 ## Notes:
 - **NLOS path length**: the length between the phase centers is $\max(\ell, d_\mathrm{poly})$ with `path_length`

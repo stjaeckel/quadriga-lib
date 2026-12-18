@@ -32,22 +32,22 @@ nodes_out = quadriga_lib.layout.generate_track( nodes_in, i_node, type, *, start
   - `linear`: a straight track of `length` (default 1 m)
   - `circular`: a closed circle of circumference `length` (default 20π m, radius 10 m)
   - `street`: the route of a car through a city grid of `length` (default 1000 m), see Notes
-- **`start`** — Start positions in [m], one for all nodes or one per node; `None` = the first position of each node
+- **`start`** — Start positions in m, one for all nodes or one per node; `None` = the first position of each node
   (appended nodes: the origin); `(3, n)`; default: `None`
-- **`length`** — Track length in [m], one value or one per node; NaN or 0 = the default of the type; default: `None`
-- **`spacing`** — Point spacing in [m], one value or one per node; NaN = 2 points (`linear`), 129 points
+- **`length`** — Track length in m, one value or one per node; NaN or 0 = the default of the type; default: `None`
+- **`spacing`** — Point spacing in m, one value or one per node; NaN = 2 points (`linear`), 129 points
   (`circular`), 1 m (`street`); default: `None`
-- **`speed`** — Speed in [m/s], one value or one per node; NaN = the current speed of the node; default: `None`
-- **`direction`** — Start direction (azimuth) in [rad], one value or one per node; `None` = random; default: `None`
+- **`speed`** — Speed in m/s, one value or one per node; NaN = the current speed of the node; default: `None`
+- **`direction`** — Start direction (azimuth) in rad, one value or one per node; `None` = random; default: `None`
 - **`street`** — Parameters of the `street` type; NaN or missing = default;
   `[street_length_min, street_length_mu, street_length_std, curve_radius, turn_probability]`; default: `None`:
-  - `street_length_min`, `street_length_mu`, `street_length_std`: length of the straight streets in [m]; default: at
+  - `street_length_min`, `street_length_mu`, `street_length_std`: length of the straight streets in m; default: at
     least 50, normal with mean 187 and standard deviation 83
-  - `curve_radius`: radius of the turns in [m]; default: 10
+  - `curve_radius`: radius of the turns in m; default: 10
   - `turn_probability`: probability of a turn at a crossing; default: 0.5
 - **`name`** — New name of the nodes; several terminals get a running number (`name1`, `name2`, ...); `""` = the names
   stay, appended nodes get the next free name; default: `""`
-- **`seed`** — Seed >= 0; -1 = a random seed; default: -1
+- **`seed`** — Seed of the random numbers, >= 0; -1: drawn from the system random device; default: -1
 - **`strict`** — `True` / `False`: reject / ignore unknown keys of `nodes_in`; `None`: the key `strict` of each dict
   decides (missing: reject); default: `None`
 
@@ -116,13 +116,13 @@ pos, orientation, i_row = quadriga_lib.layout.sample_track( nodes, i_node, times
 ## Inputs:
 - **`nodes`** — The Tx nodes or the Rx nodes of a layout (`layout["tx"]` or `layout["rx"]`), see [[layout]]
 - **`i_node`** — Node index, 0-based; int
-- **`times`** — Snapshot times in [s]; empty = one snapshot per row; `(n_snap,)`
+- **`times`** — Snapshot times in s; empty = one snapshot per row; `(n_snap,)`
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 
 ## Outputs:
-- **`pos`** — Positions in [m]; `(3, n_snap)`
-- **`orientation`** — Orientations (bank, tilt, heading) in [rad]; `(3, n_snap)`
+- **`pos`** — Positions in m; `(3, n_snap)`
+- **`orientation`** — Orientations (bank, tilt, heading) in rad; `(3, n_snap)`
 - **`i_row`** — Row at or before each snapshot, 0-based index into all rows of `nodes`, not into the rows of node
   `i_node`; int64; `(n_snap,)`
 
@@ -175,10 +175,10 @@ nodes_out = quadriga_lib.layout.set_orientation( nodes_in, *, orientation, i_nod
 
 ## Inputs:
 - **`nodes_in`** — The Tx nodes or the Rx nodes of a layout (`layout["tx"]` or `layout["rx"]`), see [[layout]]
-- **`orientation`** — Bank, tilt and heading in [rad]; `(3,)`; `None` = 0; default: None
+- **`orientation`** — Orientation (bank, tilt, heading) in rad; `(3,)`; `None` = (0, 0, 0); default: None
 - **`i_node`** — Node indices, 0-based; int or `(n,)`; `None` = all nodes; default: None
-- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
-  default: none
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  none
   - `"force"`: set `orientation` on all rows, without the motion
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`

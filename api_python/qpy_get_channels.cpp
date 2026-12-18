@@ -114,31 +114,14 @@ Channel generators
 SECTION!*/
 
 /*!SECTION_DESC
-The functions of this section compute the channel coefficients of a link from its propagation paths and the antenna
+The functions of this section compute the channel coefficients of a link from its paths or rays and the antenna
 arrays at both ends. They apply the antenna patterns, the polarization and the motion of the antennas, and return the
 coefficients and delays that the functions of section "Channel data and processing" work with. The coefficients are
-given per port pair: `n_tx` and `n_rx` count the ports of the arrays, after their port weights.<br><br>
+given per port pair: `n_tx` and `n_rx` count the ports of the antenna arrays, after their port weights.<br><br>
 
-**Generators:**
-
-- [[channel.spherical]]: paths given by their first- and last-bounce scatterers; each antenna element sees the path
-  from its own position (spherical wavefronts), so it covers large arrays and short distances
-- [[channel.planar]]: paths given by their departure and arrival angles; all elements of an array see the same
-  direction (planar wavefronts)
-- [[channel.multifreq]]: as [[channel.spherical]], at several frequencies with frequency-dependent antennas, path gains
-  and polarization, for radio and acoustic waves
-- [[channel.irs]]: paths over an intelligent reflecting surface (IRS), from two path sets that meet at the IRS array
-- [[channel.ieee_indoor]]: complete channels of the IEEE TGn, TGac, TGah and TGax indoor models
-- [[channel.tr38901]]: complete channels of a 3GPP TR 38.901 scenario (UMa, UMi, RMa, SMa, InH, InF) in one call
-- [[channel.cdl]]: channels of the CDL models of 3GPP TR 38.901 and the NTN models of TR 38.811 for link-level
-  simulations, with real antenna arrays
-- [[channel.tdl]]: channels of the TDL models of 3GPP TR 38.901 and the NTN models of TR 38.811, and the test profiles
-  of TS 38.101-4, TS 36.101 and TS 38.101-5 for link-level simulations, with fading per port pair, optionally correlated
-  with a matrix from [[channel.spatial_correlation]]
-
-The paths come from a ray tracer (e.g. [[qrt_read]]), from the geometry-based stochastic model, or from the user.
-For complete channels of a network layout, see [[get_channels_layout]]. The [tutorials](tutorials.html) explain the
-channel models step by step (series "Introduction to wireless channel modeling").<br><br>
+Paths come from a ray tracer (e.g. [[qrt_read]]), rays from the geometry-based stochastic model, both also from the
+user. For complete channels of a network layout, see [[get_channels_layout]]. The [tutorials](tutorials.html) introduce
+the channel models (series "Introduction to wireless channel modeling").<br><br>
 
 All functions of this section are in the submodule `quadriga_lib.channel`, without the prefix `get_channels_` of their
 C++ and MATLAB names: `get_channels_spherical` is called as `quadriga_lib.channel.spherical`. The arrays are
@@ -146,21 +129,29 @@ as in [[arrayant]]; the coefficients are returned as complex arrays.<br><br>
 
 **Terms**:
 
-- **Path**: one entry of the dimension `n_path`: a path of a ray tracer, or a ray, cluster or tap of a statistical
-  model; a tap is the sum of rays with nearly the same delay. Terms of the models:
-  [GBSM](python_api.html#sec-geometry-based-stochastic-model)
-- **Path gain**: the linear power gain of a path without antennas, `(n_path,)`
-- **Path length**: the length of a path from the Tx to the Rx phase center in m, which sets its delay
-- **Polarization transfer matrix** `polmat`: the Jones matrix of each path, `(8, n_path)` with interleaved real and
-  imaginary parts, rows 0-1 (rx V, tx V), 2-3 (rx H, tx V), 4-5 (rx V, tx H), 6-7 (rx H, tx H)
-- **Absolute delays**: the flag `"absolute"` keeps the LOS delay in all paths; otherwise the delays are
-  relative to the LOS path
-- **Vector form**: [[channel.planar]] and [[channel.spherical]] take the path inputs of several snapshots as lists of
-  arrays, one per snapshot, and return lists
-- **Model table**: the fixed clusters (CDL) or taps (TDL) of a link-level model with their delays, powers and angles;
-  a call scales it and returns one path per row, the LOS path first where the model has one. The test profiles of
-  TS 38.101-4, TS 36.101 and TS 38.101-5 have no angles and are not scaled
-- **Port pair**: one Tx and one Rx port of a CDL or TDL channel, in the order of the elements of one `coeff` slice
+| Term | Meaning |
+| --- | --- |
+| Path dimension | The dimension `n_path` holds the paths of a ray tracer or the rays, clusters or taps of a channel model, as defined in [Channel data and processing](python_api.html#sec-channel-data-and-processing). A tap is the sum of rays with nearly the same delay. |
+| Path gain | The linear power gain of a path without antennas, `(n_path,)`. |
+| Path length | The length of a path from the Tx to the Rx phase center in m, which sets its delay. |
+| Polarization transfer matrix (`polmat`) | The Jones matrix of each path, `(8, n_path)` with interleaved real and imaginary parts, rows 0-1 (rx V, tx V), 2-3 (rx H, tx V), 4-5 (rx V, tx H), 6-7 (rx H, tx H). |
+| Absolute delays | The flag `"absolute"` keeps the LOS delay in all paths. Without it, the delays are relative to the LOS path. |
+| Vector form | [[channel.planar]] and [[channel.spherical]] take the path inputs of several snapshots as lists of arrays, one per snapshot, and return lists. |
+| Model table | The fixed clusters (CDL) or taps (TDL) of a link-level model with their delays, powers and angles. A call scales it and returns one path per row, the LOS path first where the model has one. The test profiles of TS 38.101-4, TS 36.101 and TS 38.101-5 have no angles and are not scaled. |
+| Port pair | One Tx and one Rx port of a CDL or TDL channel, in the order of the elements of one `coeff` slice. |
+
+**Functions by task**:
+
+| Task | Functions |
+| --- | --- |
+| Channels from paths given by their scatterers; every element sees each path from its own position (spherical wavefronts), for large antenna arrays and short distances | [[channel.spherical]] |
+| Channels from paths given by their departure and arrival angles; all elements see the same direction (planar wavefronts) | [[channel.planar]] |
+| As [[channel.spherical]], at several frequencies with frequency-dependent antennas, path gains and polarization, for radio and acoustic waves | [[channel.multifreq]] |
+| Channels over an intelligent reflecting surface (IRS), from two path sets that meet at the IRS | [[channel.irs]] |
+| Complete channels of a 3GPP TR 38.901 scenario (UMa, UMi, RMa, SMa, InH, InF) in one call | [[channel.tr38901]] |
+| Complete channels of the IEEE TGn, TGac, TGah and TGax indoor models | [[channel.ieee_indoor]] |
+| Link-level channels of the CDL models of TR 38.901 and the NTN models of TR 38.811, with real antenna arrays | [[channel.cdl]] |
+| Link-level channels of the TDL models of TR 38.901 and TR 38.811 and the test profiles of TS 38.101-4, TS 36.101 and TS 38.101-5, with fading per port pair, optionally correlated with a matrix from [[channel.spatial_correlation]] | [[channel.tdl]] |
 SECTION_DESC!*/
 
 /*!MD
@@ -191,31 +182,30 @@ coeff, delay, rx_Doppler = quadriga_lib.channel.planar( tx_array, rx_array, tx_p
 ```
 
 ## Inputs:
-- **`tx_array`**, **`rx_array`** — Tx and Rx array with 3D patterns, see [[arrayant]];
-  `n_tx` and `n_rx` ports; a 4D (multi-frequency) dict raises `ValueError` (use [[channel.multifreq]])
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; `(3,)`; vector form: `(3,)` or `(3, 1)` (all
-  snapshots) or `(3, n_snap)`
-- **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation, Euler angles (bank, tilt, heading) in rad,
-  finite; shapes as `tx_pos`
+- **`tx_array`**, **`rx_array`** — Tx and Rx antenna array ([[arrayant]]) with 3D patterns and `n_tx` and `n_rx` ports;
+  a 4D (multi-frequency) dict raises `ValueError` (use [[channel.multifreq]])
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m; `(3,)`; vector form: `(3, n_snap)`, or `(3,)` or `(3, 1)` for
+  all snapshots
+- **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation (bank, tilt, heading) in rad; shapes as `tx_pos`
 - **`aod`**, **`eod`** — Azimuth and elevation of departure in rad, GCS; `(n_path,)`; vector form: lists with `n_snap`
   entries
 - **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in rad, GCS (the direction from the Rx toward the incoming
   path); `(n_path,)`; vector form: lists
-- **`path_gain`** — Path gains, linear power, finite and >= 0; `(n_path,)` or `(n_path, n_freq)`; vector form: list
+- **`path_gain`** — Path gains, linear power, >= 0; `(n_path,)` or `(n_path, n_freq)`; vector form: list
 - **`path_length`** — Path lengths in m between the Tx and Rx phase centers; `(n_path,)`; vector form: list
 - **`polmat`** — Jones matrices, real and imaginary parts interleaved (section description); `(8, n_path)` or
   `(8, n_path, n_freq)`; vector form: list
-- **`center_freq`** — Center frequency in Hz, finite and >= 0, or NaN, `(n_freq,)`; 0, NaN or `None`: no delay phase
+- **`center_freq`** — Center frequency in Hz, >= 0, or NaN, `(n_freq,)`; 0, NaN or `None`: no delay phase
   (Notes); default: `None`
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
   `None` = none
   - `"absolute"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it (Notes)
   - `"losfirst"`: put the LOS path into an added slot 0, with zero power if there is none (Notes)
 - **`tx_element_gain`** — Complex gain of each Tx element for each input path, a factor on the coefficients of its
-  element pairs before the port weights (e.g. the visibility regions of [[gbsm.channel]]); finite (Notes);
+  element pairs before the port weights (e.g. the visibility regions of [[gbsm.channel]]) (Notes);
   `(n_tx_elements, n_path)`; vector form: the same for all snapshots; default: `None` = 1
-- **`use_kernel`** — Kernel of the antenna interpolation: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2
-  (single-precision arithmetic; raises if unavailable); `int`; default: 0
+- **`use_kernel`** — Kernel of the antenna interpolation ([usage notes](python_api.html#sec-general-usage-notes)); 0 =
+  auto; AVX2 computes in single precision; `int`; default: 0
 - **`i_freq`** — 0-based frequency index into `path_gain`, `polmat` and `center_freq`, below `n_freq`; default: 0
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
@@ -376,32 +366,32 @@ coeff, delay, aod, eod, aoa, eoa = quadriga_lib.channel.spherical( ..., angles=T
 ```
 
 ## Inputs:
-- **`tx_array`**, **`rx_array`** — Tx and Rx array with 3D patterns, see [[arrayant]];
-  `n_tx` and `n_rx` ports; a 4D (multi-frequency) dict raises `ValueError` (use [[channel.multifreq]])
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; `(3,)`; vector form: `(3,)` or `(3, 1)` (all
-  snapshots) or `(3, n_snap)`
-- **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation, Euler angles (bank, tilt, heading) in rad,
-  finite; shapes as `tx_pos`
+- **`tx_array`**, **`rx_array`** — Tx and Rx antenna array ([[arrayant]]) with 3D patterns and `n_tx` and `n_rx` ports;
+  a 4D (multi-frequency) dict raises `ValueError` (use [[channel.multifreq]])
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m; `(3,)`; vector form: `(3, n_snap)`, or `(3,)` or `(3, 1)` for
+  all snapshots
+- **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation (bank, tilt, heading) in rad; shapes as `tx_pos`
 - **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in m; `(3, n_path)`; vector form: lists with
   `n_snap` entries, as [[qrt_read]] returns them
-- **`path_gain`** — Path gains, linear power, finite and >= 0; `(n_path,)` or `(n_path, n_freq)`; vector form: list
+- **`path_gain`** — Path gains, linear power, >= 0; `(n_path,)` or `(n_path, n_freq)`; vector form: list
 - **`path_length`** — Path lengths in m between the Tx and Rx phase centers; a value below the Tx-FBS-LBS-Rx polyline
   (e.g. 0) gives the polyline length (Notes); `(n_path,)`; vector form: list
 - **`polmat`** — Jones matrices, real and imaginary parts interleaved (section description); `(8, n_path)` or
   `(8, n_path, n_freq)`; vector form: list
-- **`center_freq`** — Center frequency in Hz, finite and >= 0, or NaN, `(n_freq,)`; 0, NaN or `None`: no delay phase
+- **`center_freq`** — Center frequency in Hz, >= 0, or NaN, `(n_freq,)`; 0, NaN or `None`: no delay phase
   (Notes); default: `None`
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
   `None` = none
   - `"absolute"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it (Notes)
   - `"losfirst"`: put the LOS path into an added slot 0, with zero power if there is none (Notes)
 - **`tx_element_gain`** — Complex gain of each Tx element for each input path, a factor on the coefficients of its
-  element pairs before the port weights (e.g. the visibility regions of [[gbsm.channel]]); finite (Notes);
+  element pairs before the port weights (e.g. the visibility regions of [[gbsm.channel]]) (Notes);
   `(n_tx_elements, n_path)`; vector form: the same for all snapshots; default: `None` = 1
 - **`angles`** — Also return the angles; `False` saves their memory and, with port weights, the time to compute them for
   the ports; default: `False`
-- **`use_kernel`** — Kernel of the antenna interpolation and of the coefficient computation: 0 = auto (AVX2 if
-  available), 1 = GENERIC, 2 = AVX2 (single-precision arithmetic; raises if unavailable); `int`; default: 0
+- **`use_kernel`** — Kernel of the antenna interpolation and of the coefficient computation
+  ([usage notes](python_api.html#sec-general-usage-notes)); 0 = auto; AVX2 computes in single precision; `int`; default:
+  0
 - **`i_freq`** — 0-based frequency index into `path_gain`, `polmat` and `center_freq`, below `n_freq`; default: 0
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
@@ -410,8 +400,8 @@ coeff, delay, aod, eod, aoa, eoa = quadriga_lib.channel.spherical( ..., angles=T
 - **`coeff`** — Coefficients, complex; `(n_rx, n_tx, n_out)` with `n_out = n_path`, or `n_path + 1` with
   `"losfirst"`; vector form: lists of `n_snap` such arrays, as all outputs
 - **`delay`** — Delays in s; `(n_rx, n_tx, n_out)`
-- **`aod`**, **`eod`**, **`aoa`**, **`eoa`** — Azimuth and elevation of departure and arrival in rad, GCS;
-  `(n_rx, n_tx, n_out)`; only with `angles=True`
+- **`aod`**, **`eod`** — Azimuth and elevation of departure in rad, GCS; `(n_rx, n_tx, n_out)`; only with `angles=True`
+- **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in rad, GCS; `(n_rx, n_tx, n_out)`; only with `angles=True`
 
 ## Notes:
 - **NLOS path length**: the length between the phase centers is $\max(\ell, d_\mathrm{poly})$ with `path_length`
@@ -555,9 +545,9 @@ py::tuple get_channels_spherical(const py::dict &tx_array,
 # channel.multifreq
 Calculate MIMO channel coefficients and delays for spherical wave propagation at several frequencies
 
-- As [[channel.spherical]], at the output frequencies `freq_new`, with multi-frequency arrays (frequency-dependent
-  patterns and port weights), path gains and Jones matrices; for radio waves and, with `propagation_speed` = 343 m/s
-  and scalar `polmat`, for sound
+- As [[channel.spherical]], at the output frequencies `freq_new`, with multi-frequency antenna arrays
+  (frequency-dependent patterns and port weights), path gains and Jones matrices; for radio waves and, with
+  `propagation_speed` = 343 m/s and scalar `polmat`, for sound
 - The geometry (element-pair path lengths, angles, LOS path) is computed once; at each output frequency, the patterns
   and port weights of the arrays and `path_gain` and `polmat` are interpolated between their two neighboring entries
 - The coefficients follow the formula of [[channel.spherical]] with $f_c$ = `freq_new[k]` and $c$ =
@@ -571,15 +561,14 @@ coeff, delay = quadriga_lib.channel.multifreq( tx_array, rx_array, tx_pos, tx_or
 ```
 
 ## Inputs:
-- **`tx_array`**, **`rx_array`** — Tx and Rx multi-frequency array, [[arrayant]]: 4D
+- **`tx_array`**, **`rx_array`** — Tx and Rx multi-frequency antenna array ([[arrayant]]): 4D
   patterns with the frequency on the last axis and `center_freq` `(n,)`, or 3D patterns for one frequency; port
   weights 2D (all frequencies) or 3D `(n_elements, n_ports, n)`; frequencies in any order; with more than one entry,
   each `center_freq` > 0; `n_tx` and `n_rx` ports
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; `(3,)`
-- **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation, Euler angles (bank, tilt, heading) in rad,
-  finite; `(3,)`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m; `(3,)`
+- **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation (bank, tilt, heading) in rad; `(3,)`
 - **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in m; `(3, n_path)`
-- **`path_gain`** — Path gains at the frequencies `freq`, linear power, finite and >= 0; `(n_path, n_freq)`
+- **`path_gain`** — Path gains at the frequencies `freq`, linear power, >= 0; `(n_path, n_freq)`
 - **`path_length`** — Path lengths in m between the Tx and Rx phase centers, as in [[channel.spherical]]; `(n_path,)`
 - **`polmat`** — Jones matrices at the frequencies `freq` (section description): `(8, n_path, n_freq)`, or
   `(2, n_path, n_freq)` for a scalar coefficient (real and imaginary part, sound)
@@ -590,8 +579,8 @@ coeff, delay = quadriga_lib.channel.multifreq( tx_array, rx_array, tx_pos, tx_or
   - `"absolute"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it
   - `"losfirst"`: put the LOS path into an added slot 0, with zero power if there is none
 - **`propagation_speed`** — Wave speed in m/s, > 0; default: 299792458.0
-- **`use_kernel`** — Kernel of the antenna interpolation: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2
-  (single-precision arithmetic; raises if unavailable); `int`; default: 0
+- **`use_kernel`** — Kernel of the antenna interpolation ([usage notes](python_api.html#sec-general-usage-notes)); 0 =
+  auto; AVX2 computes in single precision; `int`; default: 0
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 
@@ -614,7 +603,7 @@ coeff, delay = quadriga_lib.channel.multifreq( tx_array, rx_array, tx_pos, tx_or
 ## See also:
 - [[channel.spherical]] (one frequency)
 - [[freq_response_mf]] (frequency response of a multi-frequency channel)
-- [[join_arrays]] (multi-frequency arrays)
+- [[join_arrays]] (multi-frequency antenna arrays)
 - [[generate_speaker]] (loudspeaker arrays)
 MD!*/
 
@@ -684,8 +673,9 @@ Calculate MIMO channel coefficients and delays for paths over an intelligent ref
 - Each IRS element $k$ reflects once with its weight $w_k$, column `i_irs` of the IRS port weights (a codebook entry):
   per path pair, $\mathbf{H} = \mathbf{B} \, \mathrm{diag}(\mathbf{w}) \, \mathbf{A}$ with the element channels
   $\mathbf{A}$ of segment 1 `(n_irs, n_tx)` and $\mathbf{B}$ of segment 2 `(n_rx, n_irs)`
-- The delay of a pair is the sum of its segment delays, each the $|w_k|^2$-weighted mean over the IRS elements; the
-  departure angles come from segment 1, the arrival angles from segment 2, as $|w_k|^2$-weighted mean directions
+- The delay of a pair is the sum of its segment delays, each the $\lvert w_k \rvert^2$-weighted mean over the IRS
+  elements; the departure angles come from segment 1, the arrival angles from segment 2, as
+  $\lvert w_k \rvert^2$-weighted mean directions
 - Kept are the path pairs whose strongest coefficient has a power above `threshold_dB`, or those set in `active_path`;
   the pair of segment-1 path $i_1$ and segment-2 path $i_2$ has the index $i_1 n_{\mathrm{path},2} + i_2$ in
   `active_path` and `active_path_out`, and the output keeps this order
@@ -705,21 +695,26 @@ coeff, delay, active_path_out, aod, eod, aoa, eoa = quadriga_lib.channel.irs( ..
 ```
 
 ## Inputs:
-- **`tx_array`**, **`rx_array`** — Tx and Rx array, [[arrayant]]; `n_tx` and `n_rx` ports
+- **`tx_array`**, **`rx_array`** — Tx and Rx antenna array ([[arrayant]]) with `n_tx` and `n_rx` ports
 - **`irs_array`** — IRS array with `n_irs` elements, arrayant dict, valid, with port weights `(n_irs, n_codebook)` that
   hold the reflection weights; its patterns serve both segments unless `irs_array_2` is given
-- **`tx_pos`**, **`rx_pos`**, **`irs_pos`** — Tx, Rx and IRS position in m, finite; `(3,)`
-- **`tx_orientation`**, **`rx_orientation`**, **`irs_orientation`** — Orientations, Euler angles (bank, tilt, heading)
-  in rad, finite; `(3,)`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m; `(3,)`
+- **`irs_pos`** — IRS position in m; `(3,)`
+- **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation (bank, tilt, heading) in rad; `(3,)`
+- **`irs_orientation`** — IRS orientation (bank, tilt, heading) in rad; `(3,)`
 - **`fbs_pos_1`**, **`lbs_pos_1`** — First- and last-bounce scatterer positions of the segment-1 paths in m;
   `(3, n_path_1)`
-- **`path_gain_1`** — Path gains of segment 1, linear power, finite and >= 0; `(n_path_1,)`
+- **`path_gain_1`** — Path gains of segment 1, linear power, >= 0; `(n_path_1,)`
 - **`path_length_1`** — Path lengths of segment 1 in m between the Tx and IRS phase centers, as in
   [[channel.spherical]]; `(n_path_1,)`
 - **`polmat_1`** — Jones matrices of segment 1, the IRS receiving (section description); `(8, n_path_1)`
-- **`fbs_pos_2`**, **`lbs_pos_2`**, **`path_gain_2`**, **`path_length_2`**, **`polmat_2`** — The same for segment 2
-  from the IRS to the Rx, the IRS transmitting; `n_path_2` paths
-- **`center_freq`** — Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no delay phase, as in
+- **`fbs_pos_2`**, **`lbs_pos_2`** — First- and last-bounce scatterer positions of the segment-2 paths in m, from the
+  IRS to the Rx; `(3, n_path_2)`
+- **`path_gain_2`** — Path gains of segment 2, linear power, >= 0; `(n_path_2,)`
+- **`path_length_2`** — Path lengths of segment 2 in m between the IRS and Rx phase centers, as in
+  [[channel.spherical]]; `(n_path_2,)`
+- **`polmat_2`** — Jones matrices of segment 2, the IRS transmitting (section overview, "Terms"); `(8, n_path_2)`
+- **`center_freq`** — Center frequency in Hz, >= 0, or NaN; 0 or NaN: no delay phase, as in
   [[channel.spherical]]; default: 0.0
 - **`i_irs`** — Codebook entry, 0-based column of the IRS port weights, below `n_codebook`; default: 0
 - **`threshold_dB`** — Minimum power in dB of the strongest coefficient of a kept path pair; not used with
@@ -740,8 +735,10 @@ coeff, delay, active_path_out, aod, eod, aoa, eoa = quadriga_lib.channel.irs( ..
 - **`coeff`** — Coefficients, complex; `(n_rx, n_tx, n_path_irs)` with the number of kept path pairs `n_path_irs`
 - **`delay`** — Delays in s; `(n_rx, n_tx, n_path_irs)`
 - **`active_path_out`** — Kept path pairs, for `active_path` of a later call; bool; `(n_path_1 * n_path_2,)`
-- **`aod`**, **`eod`**, **`aoa`**, **`eoa`** — Azimuth and elevation of departure and arrival in rad, GCS;
-  `(n_rx, n_tx, n_path_irs)`; only with `angles=True`
+- **`aod`**, **`eod`** — Azimuth and elevation of departure in rad, GCS; `(n_rx, n_tx, n_path_irs)`; only with
+  `angles=True`
+- **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in rad, GCS; `(n_rx, n_tx, n_path_irs)`; only with
+  `angles=True`
 
 ## Notes:
 - **IRS port weights**: an `irs_array` without `port_weights` raises here, unlike in the other
@@ -878,18 +875,17 @@ chan, gain_dB, chan_ind = quadriga_lib.channel.ieee_indoor( ap_array, sta_array,
 ```
 
 ## Inputs:
-- **`ap_array`** — AP antenna array, [[arrayant]]; all APs use it
-- **`sta_array`** — STA antenna array, arrayant dict
+- **`ap_array`** — AP antenna array ([[arrayant]]); all APs use it
+- **`sta_array`** — STA antenna array ([[arrayant]])
 - **`channel_type`** — TGn model and its environment: `"A"` flat fading, one tap, for stress tests only;
   `"B"` residential, 15 ns rms delay spread; `"C"` residential or small office, 30 ns; `"D"` typical
   office, 50 ns; `"E"` large office, 100 ns; `"F"` large space, indoors and outdoors, 150 ns
-- **`center_freq`** — Carrier frequency in Hz, finite, above 100 MHz; below 1 GHz the TGah values apply;
-  default: 5.25e9
+- **`center_freq`** — Center frequency in Hz, above 100 MHz; below 1 GHz the TGah values apply; default: 5.25e9
 - **`n_sta`** — STAs placed at each AP (Notes), after those of `sta_pos`; 0 = only those of `sta_pos`; default: 1
-- **`seed`** — Seed of the random numbers; the same seed gives the same channels on all platforms;
-  -1 = the system random device; default: -1
-- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
-  default: none
+- **`seed`** — Seed of the random numbers, >= 0; -1: drawn from the system random device; the same seed gives the same
+  channels on all platforms; default: -1
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  none
   - `"all"`: the channels to all APs, not only to the serving AP
   - `"uplink"`: the uplink, with the STA as Tx (Notes)
   - `"los"`, `"nlos"`: all links LOS (also beyond the breakpoint and on other floors) or NLOS; not both
@@ -1107,17 +1103,17 @@ chan, gain_dB, layout, chan_ind = quadriga_lib.channel.tr38901( bs_array, ut_arr
 ```
 
 ## Inputs:
-- **`bs_array`** — BS antenna array, [[arrayant]], or a list of them with one per frequency;
+- **`bs_array`** — BS antenna array ([[arrayant]]), or a list of them with one per frequency;
   every sector uses it, turned to the sector heading
-- **`ut_array`** — UT antenna array, arrayant dict, or a list of them with one per frequency
+- **`ut_array`** — UT antenna array ([[arrayant]]), or a list of them with one per frequency
 - **`scenario`** — `"UMa"`, `"UMi"`, `"RMa"`, `"SMa"`, `"InH_Open"`, `"InH_Mixed"`, `"InF_SL"`, `"InF_DL"`,
   `"InF_SH"`, `"InF_DH"` or `"InF_HH"`
-- **`center_freq`** — Carrier frequencies in Hz, strictly ascending; one set of channels per frequency; default: 3.5e9;
+- **`center_freq`** — Center frequencies in Hz, strictly ascending; one set of channels per frequency; default: 3.5e9;
   `(n_freq,)`
 - **`n_ut`** — UTs per cell (per BS sector), or in total with the flag `"global"`; 0 = only the UTs of `ut_pos`, which
   are then required; default: 1
-- **`seed`** — Seed of the random numbers: the same seed gives the same drop and channels; -1 = a random seed,
-  which `layout["seed"]` returns; default: -1
+- **`seed`** — Seed of the random numbers, >= 0; -1: drawn from the system random device, returned in `layout["seed"]`;
+  the same seed gives the same drop and channels; default: -1
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)), see
   **Flags** under Notes; default: none
 

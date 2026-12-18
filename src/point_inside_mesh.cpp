@@ -39,10 +39,10 @@ arma::uvec quadriga_lib::point_inside_mesh(
 ```
 
 ## Inputs:
-- **`points`** — Points in [m]; `[n_points, 3]`
+- **`points`** — Points in m; `[n_points, 3]`
 - **`mesh`** — Triangle mesh; `[n_mesh, 9]`
 - **`obj_ind`** *(optional)* — Object of each face, 0-based (e.g. from [[obj_read]]); `[n_mesh]`
-- **`distance`** *(optional)* — Distance to a face in [m] below which a point counts as inside, 0 to 20
+- **`distance`** *(optional)* — Distance to a face in m below which a point counts as inside, 0 to 20
 
 ## Returns:
 - 0 for a point outside; for a point inside 1, or with `obj_ind` the object index plus 1; `[n_points]`

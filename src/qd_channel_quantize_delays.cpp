@@ -191,8 +191,8 @@ void quadriga_lib::quantize_delays(
 - **`coeff`** — Channel coefficients; `[n_snap]` cubes
   `[n_rx, n_tx, n_path_s]`, at least one; `n_path_s` may differ between the snapshots, `n_rx` and `n_tx` (>= 1) not
 - **`delay`** — Delays in s; `[n_snap]` cubes `[n_rx, n_tx, n_path_s]` or `[1, 1, n_path_s]`, one of the two forms for
-  all snapshots; finite, above `-tap_spacing / 2` and below `2^31` · `tap_spacing`
-- **`tap_spacing`** *(optional)* — Tap spacing in s, > 0 and finite; 5 ns is a sampling rate of 200 MHz
+  all snapshots; above `-tap_spacing / 2` and below `2^31` · `tap_spacing`
+- **`tap_spacing`** *(optional)* — Tap spacing in s, > 0; 5 ns is a sampling rate of 200 MHz
 - **`max_taps`** *(optional)* — Largest number of taps of a grid; 0 = unlimited
 - **`power_exponent`** *(optional)* — Interpolation exponent $\alpha$, > 0
 - **`fix_taps`** *(optional)* — Which coefficients share a grid:

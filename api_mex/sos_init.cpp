@@ -30,11 +30,11 @@ Draw random phases and a random rotation for a set of sum-of-sinusoids generator
 ## Inputs:
 - **`n_sin`** — Number of sinusoids per generator (the rows of the spatial frequencies); must be > 0
 - **`n_gen`** — Number of generators; must be > 0
-- **`seed`** — Seed of the SOS phases and the rotation; integer from -1 to 2^63-1; -1 seeds from the system random
-  device and gives new values on each call; default: -1
+- **`seed`** — Seed of the SOS phases and the rotation, >= 0 (at most 2^63-1); -1: drawn from the system random device,
+  new values on each call; default: -1
 
 ## Outputs:
-- **`sos_phase`** — SOS phases in [rad] (used by [[sos_val]], [[sos_map]], [[sos_remove_bias]]); `[n_sin, n_gen]`
+- **`sos_phase`** — SOS phases in rad (used by [[sos_val]], [[sos_map]], [[sos_remove_bias]]); `[n_sin, n_gen]`
 - **`sos_rotation`** — Rotation matrix of the spatial frequencies (used by [[sos_val]], [[sos_map]],
   [[sos_remove_bias]]); `[3, 3]`
 

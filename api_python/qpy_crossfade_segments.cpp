@@ -26,8 +26,8 @@ channel = quadriga_lib.channel.crossfade_segments( segments, *, flags, n_overlap
 - **`segments`** — Channels of one link in track order, valid, with coefficients and path gains (`"rays"`), the same
   number of paths in every snapshot, equal `n_rx`, `n_tx` and `center_freq` (at most one value); a list, see
   [[channel]]
-- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
-  default: none
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  none
   - `"rays"`: the weighted paths, one per path of the segments; without it, the paths summed per tap index (Notes)
 - **`n_overlap`** — Number of snapshots at the start of each segment that are also the last snapshots of the preceding
   segment (computed at the same positions); they form the ramp. The first entry is 0, at most the snapshots of the

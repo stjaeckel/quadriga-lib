@@ -32,7 +32,7 @@ shift = quadriga_lib.export_rays_qrt( fn, layout, rays );
   generated; cell array `[n_link, 1]` of 1x1 structs; default: `{}`
 
 ## Outputs:
-- **`shift`** — Shift of the local coordinates in x and y in [m]; add it to the positions read back; `[2, 1]`
+- **`shift`** — Shift of the local coordinates in x and y in m; add it to the positions read back; `[2, 1]`
 
 ## Notes:
 - **Content**: the paths of each CIR hold the rays of the segment at that row, the link gain, and the loss of screens

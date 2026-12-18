@@ -28,7 +28,7 @@ void quadriga_lib::calc_rotation_matrix(
 ```
 
 ## Inputs:
-- **`orientation`** — Orientations (bank, tilt, heading) in [rad]; `[3, n_row, n_col]`
+- **`orientation`** — Orientations (bank, tilt, heading) in rad; `[3, n_row, n_col]`
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"transpose"`: return the transpose of the rotation matrix
 

@@ -37,7 +37,8 @@ delay, power, aod, eod, aoa, eoa, n_active = quadriga_lib.gbsm.ssf_clusters( sce
 ## Inputs:
 - **`scenpar`** — Scenario parameters (from [[conf_file_read]]); used: `NumClusters`, `NumClusters_min`, `KF_mu`,
   `absTOA_mu`, `r_DS`, `LNS_ksi`, `GR_enabled`
-- **`tx_pos`** — Tx positions in m; z >= 0 with ground reflection; `(3,)`, `(3, 1)`, `(1, 3)` or `(3, n_link)`
+- **`tx_pos`** — Tx positions in m; z >= 0 with ground reflection; `(3, n_link)`, or `(3,)`, `(3, 1)` or `(1, 3)` for
+  all links
 - **`rx_pos`** — Rx positions in m; z >= 0 with ground reflection; `(3, n_link)`
 - **`lsp`** — LSPs (from [[lsp_generate]]); DS, ASD, ASA, ESD, ESA (slices 0, 3 to 6) > 0, KF (slice 1) >= 0;
   `"38.901"`: one frequency, call once per frequency; `(n_link, n_freq, 8)`
@@ -66,10 +67,10 @@ delay, power, aod, eod, aoa, eoa, n_active = quadriga_lib.gbsm.ssf_clusters( sce
 - **`delay`** — Delays in s (used by [[ssf_rays]]); `(n_link, n_slot, n_freq)` for `"38.901_MF"`, else
   `(n_link, n_slot, 1)`
 - **`power`** — Coefficient powers, linear (used by [[ssf_rays]]); `(n_link, n_slot, n_freq)`
-- **`aod`**, **`eod`** — Azimuth in [-π, π) and elevation in [-π/2, π/2] of departure in rad (used by [[ssf_rays]]);
-  shapes as `delay`
-- **`aoa`**, **`eoa`** — Azimuth in [-π, π) and elevation in [-π/2, π/2] of arrival in rad (used by [[ssf_rays]]);
-  shapes as `delay`
+- **`aod`**, **`eod`** — Azimuth in $[-\pi, \pi)$ and elevation in $[-\pi/2, \pi/2]$ of departure in rad (used by
+  [[ssf_rays]]); shapes as `delay`
+- **`aoa`**, **`eoa`** — Azimuth in $[-\pi, \pi)$ and elevation in $[-\pi/2, \pi/2]$ of arrival in rad (used by
+  [[ssf_rays]]); shapes as `delay`
 - **`n_active`** — Number of NLOS clusters with power > 0; uint32; `(n_link,)`
 
 ## Notes:
@@ -180,14 +181,19 @@ rays = quadriga_lib.gbsm.ssf_rays( scenpar, tx_pos, rx_pos, center_freq, lsp, ls
 ## Inputs:
 - **`scenpar`** — Scenario parameters (from [[conf_file_read]]); used: `NumClusters`, `NumSubPaths`, the
   `PerCluster*` keys, `GR_enabled`, `PolVar_sigma`, the `SNS_*` keys with `"sns"`, the `NF_*` keys with `"nearfield"`
-- **`tx_pos`** — Tx positions in m; `(3,)`, `(3, 1)`, `(1, 3)` or `(3, n_link)`
+- **`tx_pos`** — Tx positions in m; `(3, n_link)`, or `(3,)`, `(3, 1)` or `(1, 3)` for all links
 - **`rx_pos`** — Rx positions in m; `(3, n_link)`
-- **`center_freq`** — Carrier frequencies in Hz, finite and > 0; `(n_freq,)`
-- **`lsp`**, **`lsp_mu`**, **`lsp_sigma`** — LSPs and their log-domain means and std (from [[lsp_generate]]); used:
-  the ESD mean, the XPR mean and std, and for `"quadriga"` the XPR LSP; `(n_link, n_freq, 8)`
-- **`delay`**, **`power`**, **`aod`**, **`eod`**, **`aoa`**, **`eoa`** — Cluster delays, powers and angles, the first
-  six outputs of [[ssf_clusters]] in this order; `power` `(n_link, n_slot, n_freq)`, the others
+- **`center_freq`** — Center frequencies in Hz, > 0; `(n_freq,)`
+- **`lsp`** — LSPs (from [[lsp_generate]]); only the XPR LSP is used, by `"quadriga"`; `(n_link, n_freq, 8)`
+- **`lsp_mu`** — Log-domain means of the LSPs (from [[lsp_generate]]); the ESD and XPR means are used;
+  `(n_link, n_freq, 8)`
+- **`lsp_sigma`** — Log-domain standard deviations of the LSPs (from [[lsp_generate]]); the XPR value is used;
+  `(n_link, n_freq, 8)`
+- **`delay`** — Cluster delays in s (from [[ssf_clusters]]; `delay` to `eoa` are its first six outputs in this order);
   `(n_link, n_slot, n_freq)` for `"38.901_MF"` and `"38.901_MF_LB"`, else `(n_link, n_slot, 1)`
+- **`power`** — Cluster powers (from [[ssf_clusters]]); `(n_link, n_slot, n_freq)`
+- **`aod`**, **`eod`** — Cluster azimuth and elevation of departure in rad (from [[ssf_clusters]]); sizes as `delay`
+- **`aoa`**, **`eoa`** — Cluster azimuth and elevation of arrival in rad (from [[ssf_clusters]]); sizes as `delay`
 - **`rnd_ray`** — `"ray"` sets (from [[gbsm.draw]]) with `n_gen` columns; TR methods: slice `k` is the set with
   `i_freq=k`, `(n_link, n_gen, n_freq)`, or only the set of `i_freq`, `(n_link, n_gen)` or `(n_link, n_gen, 1)`;
   `"quadriga"`: the set with `i_freq=-1`, `(n_link, n_gen)` or `(n_link, n_gen, 1)`
@@ -304,7 +310,7 @@ path_gain, path_length, polmat, aod, eod, aoa, eoa, fbs_pos, lbs_pos, path_type,
   - `"drift"`: path model with spherical waves, needs rays with scatterers ([[ssf_scatterers]]); the default for
     `"quadriga"`; not together with `"phase"`
   - `"oxygen"`: oxygen absorption of each path over its length, TR 38.901 clause 7.6.1 (see [[ssf_models]])
-- **`link_gain_dB`** — Link gain $G$ in dB at the position, per frequency, finite: the link gain of [[lsf_models]] (from
+- **`link_gain_dB`** — Link gain $G$ in dB at the position, per frequency: the link gain of [[lsf_models]] (from
   [[path_loss]], [[o2i_loss]] and [[lsp_generate]]); `None`: 0 dB, which suits rays from path data; `(n_freq,)`;
   default: None
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m; `None`: the positions of `rays`; `(3,)`; default: None
@@ -409,7 +415,7 @@ rays_out, b_med, b_eff = quadriga_lib.gbsm.ssf_scatterers( rays, *, d_min, stric
 
 ## Inputs:
 - **`rays`** — Ray data of one link (from [[ssf_rays]] or [[generate_rays]]), see [[gbsm_rays]]; dict
-- **`d_min`** — Minimum distance of the scatterers to both ends in m, finite and > 0; default: 2.0
+- **`d_min`** — Minimum distance of the scatterers to both ends in m, > 0; default: 2.0
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 
@@ -420,11 +426,11 @@ rays_out, b_med, b_eff = quadriga_lib.gbsm.ssf_scatterers( rays, *, d_min, stric
 
 ## Notes:
 - **How far an end can move**: `b_med` and `b_eff` per frequency give the distance an end can move from the ray-data
-  position before the path model gets inaccurate: about `0.2 · b_med` in `"drift"` and about `sqrt(λ · b_eff / 8)`
-  in `"phase"` (see [[ssf_models]]). `b_med` is the lower power-weighted median of the distances Tx to FBS and Rx to LBS
-  over the NLOS rays with power > 0, fallback rays included; NaN without NLOS power. `b_eff` is `sqrt(ΣP / Σ(P / b²))`
-  over the rays with power `P > 0`, with `b` the distance to the scatterer (NLOS), to the other end (LOS) or the length
-  of the GR path
+  position before the path model gets inaccurate: about `0.2 · b_med` in `"drift"` and about
+  $\sqrt{\lambda\, b_\mathrm{eff} / 8}$ in `"phase"` (see [[ssf_models]]). `b_med` is the lower power-weighted median of
+  the distances Tx to FBS and Rx to LBS over the NLOS rays with power > 0, fallback rays included; NaN without NLOS
+  power. `b_eff` is $\sqrt{\sum P / \sum (P / b^2)}$ over the rays with power `P > 0`, with `b` the distance to the
+  scatterer (NLOS), to the other end (LOS) or the length of the GR path
 - **No exact solution**: where no scatterer pair at least `d_min` from both ends fits the delay, both scatterers are
   placed at `d_min` in the ray's own directions and `fallback` is 1: the path is longer than the ray, `delay` keeps its
   value. With `d_min` = 2 m this applies to up to about 23 % of the rays (most in the TR methods without absolute TOA)

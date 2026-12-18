@@ -26,7 +26,7 @@ rotation = quadriga_lib.calc_rotation_matrix( orientation, flags );
 ```
 
 ## Inputs:
-- **`orientation`** — Orientations (bank, tilt, heading) in [rad]; `[3, n_row, n_col]`, `[3, n]` or `[3, 1]`
+- **`orientation`** — Orientations (bank, tilt, heading) in rad; `[3, n_row, n_col]`, `[3, n]` or `[3, 1]`
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'transpose'`: return the transpose of the rotation matrix

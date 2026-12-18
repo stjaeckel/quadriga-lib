@@ -34,24 +34,25 @@ rnd = quadriga_lib.gbsm_draw( scenpar, set_type, sos_phase, tx_pos, rx_pos, flag
   `PerClusterAS_A` and `PerClusterAS_D`
 - **`set_type`** — Random set: `'lsf'`, `'cluster'`, `'clsf'` or `'ray'`; the one used for [[gbsm_init]];
   string
-- **`sos_phase`** — SOS phases (from [[gbsm_init]]), finite; `n_sin` sinusoids (set by `preset`) for each of the
+- **`sos_phase`** — SOS phases (from [[gbsm_init]]); `n_sin` sinusoids (set by `preset`) for each of the
   `n_gen` columns of the set; `[n_sin, n_gen, 2]`
-- **`tx_pos`** — Tx positions in [m]; used only with `'dual'`, else it may be `[]`; `[3, 1]`, `[1, 3]` or `[3, n_link]`
-- **`rx_pos`** — Rx positions in [m]; empty = no links; `[3, n_link]`
+- **`tx_pos`** — Tx positions in m; used only with `'dual'`, else it may be `[]`; `[3, n_link]`, or 3 elements for all
+  links
+- **`rx_pos`** — Rx positions in m; empty = no links; `[3, n_link]`
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'dual'`: Tx and Rx both move (Notes, **Both ends move**)
   - `'3d'`: 3D mode; without it, 2D mode (TR); `'3D'` is accepted too
-- **`i_freq`** — Carrier-frequency index of the set, as for [[gbsm_init]]; not used by `'lsf'` and `'cluster'`;
+- **`i_freq`** — Frequency index of the set, as for [[gbsm_init]]; not used by `'lsf'` and `'cluster'`;
   default: 0
 - **`sos_rotation`** — Rotation of the spatial frequencies (from [[gbsm_init]], second output), orthogonal within 1e-6;
   empty = no rotation; `[3, 3]`; default: `[]`
 - **`preset`** — Preset of [[gbsm_init]]; default: `'Exp256'`
 - **`floor_id`** — Floor number of the UT per link, ground floor 0 (a label, not shifted; `n_fl - 1` for the UT heights
   of TR 38.901 Table 7.2-1, 0 for outdoor UTs); 2D mode only; `[n_link]`; default: all 0
-- **`center_freq`** *(optional)* — Carrier frequencies in [Hz], finite and > 0; required by the `'ray'` sets, whose
-  block 14 uses the c_DS of frequency `i_freq` or, for `i_freq = 0`, their mean c_DS: pass the list of the simulation
-  (for 0 the same list as to [[ssf_rays]]); not used by the other sets; `[n_freq]`
+- **`center_freq`** *(optional)* — Center frequencies in Hz, > 0; required by the `'ray'` sets, whose block 14 uses the
+  c_DS of frequency `i_freq` or, for `i_freq = 0`, their mean c_DS: pass the list of the simulation (for 0 the same list
+  as to [[ssf_rays]]); not used by the other sets; `[n_freq]`
 
 ## Output:
 - **`rnd`** — Random values (used by [[lsp_generate]], [[path_loss]], [[ssf_clusters]], [[ssf_rays]]); `[n_link, n_gen]`
@@ -65,11 +66,11 @@ rnd = quadriga_lib.gbsm_draw( scenpar, set_type, sos_phase, tx_pos, rx_pos, flag
 - **Floors in 2D mode**: links with equal `floor_id` share one field, fields of different floors are uncorrelated at
   equal horizontal positions (TR 38.901 Table 7.5-6 note 3 and clause 7.6.3.3): exactly for IDs in the same group of
   `n_sin` consecutive IDs (0 to `n_sin - 1`, ...), otherwise up to a random residual of standard deviation
-  `1/sqrt(2·n_sin)`. With `'dual'`, both devices of a link are on the link's floor
+  $1/\sqrt{2\, n_\mathrm{sin}}$. With `'dual'`, both devices of a link are on the link's floor
 - **3D mode**: the height separates the floors, so UTs on different floors are correlated by the ACF of their height
   difference. The per-link statistics are the same in both modes
-- **Precision**: the values are within `4e-7 · sqrt(2·n_sin)` of a double-precision evaluation (`n_sin` sinusoids
-  per generator); the self-mirrored columns with `'dual'` within about 1.7 times that
+- **Precision**: the values are within $4 \cdot 10^{-7} \sqrt{2\, n_\mathrm{sin}}$ of a double-precision evaluation
+  (`n_sin` sinusoids per generator); the self-mirrored columns with `'dual'` within about 1.7 times that
 - **Empty sets**: with `NumClusters = 1`, the sets `'clsf'` and `'ray'` are empty, give `[n_link, 0]` and accept any empty
   `sos_phase`; `'cluster'` keeps the 5 columns of the LOS visibility region
 - **Mismatches not detected**: the SOS phases of another set or preset of the same size are not detected

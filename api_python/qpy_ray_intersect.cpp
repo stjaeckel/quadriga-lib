@@ -24,15 +24,15 @@ hit_count, hit_ind, hit_offset = quadriga_lib.RTtools.ray_point_intersect( point
 ```
 
 ## Inputs:
-- **`points`** — Points in [m]; `(n_points, 3)`
-- **`orig`** — Ray origins in [m]; `(n_ray, 3)`
-- **`trivec`** — Corners of the wavefront relative to the origin, [x1, y1, z1, ..., z3] in [m]; `(n_ray, 9)`
+- **`points`** — Points in m; `(n_points, 3)`
+- **`orig`** — Ray origins in m; `(n_ray, 3)`
+- **`trivec`** — Corners of the wavefront relative to the origin, [x1, y1, z1, ..., z3] in m; `(n_ray, 9)`
 - **`tridir`** — Directions of the three corner rays, Cartesian, need not be normalized; `(n_ray, 9)`
 - **`sub_cloud_ind`** — First row of each sub-cloud, 0-based (from [[point_cloud_segmentation]]); `(n_sub,)`;
   default: `None`, no sub-clouds
-- **`use_kernel`** — Kernel (section intro); 0 selects CUDA for large problems (`n_points` ≥ 1e4 and
-  `n_points·n_ray` ≥ 1e8) if available, else AVX2, else the generic code; CUDA takes at most 65535 sub-clouds;
-  default: 0
+- **`use_kernel`** — Kernel ([usage notes](python_api.html#sec-general-usage-notes)); 0 selects CUDA for large problems
+  (`n_points` ≥ 1e4 and `n_points·n_ray` ≥ 1e8) if available, else AVX2, else the generic code; CUDA takes at most 65535
+  sub-clouds; default: 0
 - **`gpu_id`** — CUDA device; default: 0
 
 ## Outputs:
@@ -112,21 +112,21 @@ fbs, sbs, n_interact, fbs_ind, sbs_ind = quadriga_lib.RTtools.ray_triangle_inter
 ```
 
 ## Inputs:
-- **`orig`** — Ray origins in [m]; `(n_ray, 3)`
-- **`dest`** — Ray destinations in [m]; `(n_ray, 3)`
+- **`orig`** — Ray origins in m; `(n_ray, 3)`
+- **`dest`** — Ray destinations in m; `(n_ray, 3)`
 - **`mesh`** — Triangle mesh; further columns are ignored; `(n_mesh, 9)`
 - **`sub_mesh_ind`** — First row of each sub-mesh, 0-based (from [[triangle_mesh_segmentation]]); `(n_sub,)`;
   default: `None`, no sub-meshes
 - **`aabb`** — Bounding boxes of the sub-meshes (from [[triangle_mesh_aabb]]); `(n_sub, 6)`; default: `None`,
   computed here
-- **`use_kernel`** — Kernel (section intro); 0 selects CUDA for large problems (`n_mesh` ≥ 1e4 and
-  `n_ray·n_mesh` ≥ 2e9) if available, else AVX2, else the generic code; CUDA takes at most 65535 sub-meshes;
-  default: 0
+- **`use_kernel`** — Kernel ([usage notes](python_api.html#sec-general-usage-notes)); 0 selects CUDA for large problems
+  (`n_mesh` ≥ 1e4 and `n_ray·n_mesh` ≥ 2e9) if available, else AVX2, else the generic code; CUDA takes at most 65535
+  sub-meshes; default: 0
 - **`gpu_id`** — CUDA device; default: 0
 
 ## Outputs:
-- **`fbs`** — First hit in [m]; `(n_ray, 3)`
-- **`sbs`** — Second hit in [m]; `(n_ray, 3)`
+- **`fbs`** — First hit in m; `(n_ray, 3)`
+- **`sbs`** — Second hit in m; `(n_ray, 3)`
 - **`n_interact`** — Number of faces between `orig` and `dest`; uint32; `(n_ray,)`
 - **`fbs_ind`** — Face of the first hit, 1-based, 0 = no hit; uint32; `(n_ray,)`
 - **`sbs_ind`** — Face of the second hit, 1-based, 0 = none; uint32; `(n_ray,)`

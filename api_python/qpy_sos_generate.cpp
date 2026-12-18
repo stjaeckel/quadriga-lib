@@ -19,9 +19,9 @@ Spatial frequencies and ACF of a predefined sum-of-sinusoids generator
 - At the distance $D$, the target ACF is $e^{-D/d_c}$ for `Exp` and $e^{-(D/d_c)^2}$ for `Gauss`. `Comb` follows
   `Gauss` up to $D = d_c$ and `Exp` beyond. All three are $e^{-1}$ at $D = d_c$.
 - Each doubling of `n_sin` doubles the computing time and lowers the mean squared error of the ACF by 3 to 5 dB.
-  [[sos.calc_mse]] reports an $\text{MSE}_{dB}$ of -27, -31, -34 and -38 dB for `Exp128` to `Exp1024`, and -31, -36,
-  -40 and -42 dB for `Comb128` to `Comb1024`. `Comb256` is a good default; take a larger table if the shape of the ACF
-  matters, and a smaller one if speed does.
+  [[sos.calc_mse]] reports an $\mathrm{MSE}_\mathrm{dB}$ of -27, -31, -34 and -38 dB for `Exp128` to `Exp1024`, and -31,
+  -36, -40 and -42 dB for `Comb128` to `Comb1024`. `Comb256` is a good default; take a larger table if the shape of the
+  ACF matters, and a smaller one if speed does.
 
 ## Usage:
 ```
@@ -30,13 +30,13 @@ spatial_freq, acf, dist = quadriga_lib.sos.preset( name, dist_decorr )
 
 ## Inputs:
 - **`name`** — Name of the preset, e.g. `"Comb256"`; `str`
-- **`dist_decorr`** — Decorrelation distance $d_c$ in [m]; must be > 0; default: 10.0
+- **`dist_decorr`** — Decorrelation distance $d_c$ in m; must be > 0; default: 10.0
 
 ## Outputs:
-- **`spatial_freq`** — Spatial frequencies in [1/m] (used by [[sos.val]] and [[sos.map]] after the rotation of
+- **`spatial_freq`** — Spatial frequencies in 1/m (used by [[sos.val]] and [[sos.map]] after the rotation of
   [[sos.init]]); `(n_sin, 3)`
 - **`acf`** — Target ACF at the distances `dist` (used by [[sos.calc_mse]], [[sos.acf_interp]]); `(200,)`
-- **`dist`** — Distances of the target ACF in [m], from 0 to $4.975\, d_c$ in steps of $0.025\, d_c$; `(200,)`
+- **`dist`** — Distances of the target ACF in m, from 0 to $4.975\, d_c$ in steps of $0.025\, d_c$; `(200,)`
 
 ## Notes:
 - **Dimensions**: the tables are 3-dimensional and work with positions of 1, 2 or 3 columns.
@@ -93,12 +93,12 @@ sos_phase, sos_rotation = quadriga_lib.sos.init( n_sin, n_gen, *, seed, rotate=T
 ## Inputs:
 - **`n_sin`** — Number of sinusoids per generator (the rows of the spatial frequencies); `int`; must be > 0
 - **`n_gen`** — Number of generators; `int`; must be > 0
-- **`seed`** — Seed of the SOS phases and the rotation; `int`; must be >= -1; -1 seeds from the system random device
-  and gives new values on each call; default: -1
+- **`seed`** — Seed of the SOS phases and the rotation, >= 0; `int`; -1: drawn from the system random device, new values
+  on each call; default: -1
 - **`rotate`** — `True`: also return the rotation `sos_rotation`; default: False
 
 ## Outputs:
-- **`sos_phase`** — SOS phases in [rad] (used by [[sos.val]], [[sos.map]], [[sos.remove_bias]]); `(n_sin, n_gen)`
+- **`sos_phase`** — SOS phases in rad (used by [[sos.val]], [[sos.map]], [[sos.remove_bias]]); `(n_sin, n_gen)`
 - **`sos_rotation`** — Rotation matrix of the spatial frequencies (used by [[sos.val]], [[sos.map]],
   [[sos.remove_bias]]); only with `rotate = True`; `(3, 3)`
 
@@ -149,7 +149,7 @@ spatial_freq, mse_pass, test_dir = quadriga_lib.sos.generate( acf, dist, sizes, 
 
 ## Inputs:
 - **`acf`** — Target ACF at the distances `dist` (e.g. from [[sos.preset]]); at least 2 elements; `(n_acf,)`
-- **`dist`** — Distances of the target ACF in [m]; must start at 0, increase strictly and be finite; `(n_acf,)`
+- **`dist`** — Distances of the target ACF in m; must start at 0 and increase strictly; `(n_acf,)`
 - **`sizes`** — Sizes `[n_sin, n_dim, n_dir]`, a list or an `int`; 1 to 3 entries, and missing entries take their
   defaults
   - `n_sin`: number of sinusoids; must be > 0
@@ -157,26 +157,26 @@ spatial_freq, mse_pass, test_dir = quadriga_lib.sos.generate( acf, dist, sizes, 
   - `n_dir`: number of test directions; must be > 0; default 10; not used for `n_dim = 1`
 - **`fit`** — Fit settings `[spatial_freq_min, spatial_freq_max, tail_weight]`; at most 3 entries, and missing entries
   take their defaults; default: `None`
-  - `spatial_freq_min`: lower limit of the magnitude of the spatial frequencies in [1/m]; must be >= 0; default 0,
+  - `spatial_freq_min`: lower limit of the magnitude of the spatial frequencies in 1/m; must be >= 0; default 0,
     which means no limit
-  - `spatial_freq_max`: upper limit of the magnitude in [1/m]; must be finite or NaN; NaN or a value <= 0 selects
+  - `spatial_freq_max`: upper limit of the magnitude in 1/m; must be finite or NaN; NaN or a value <= 0 selects
     `15 / max(dist)`; the resulting limit must be larger than `spatial_freq_min`; default NaN
-  - `tail_weight`: weight of the tail term; must be finite and >= 0; 0 turns the tail term off; default 0.1; used only
+  - `tail_weight`: weight of the tail term; must be >= 0; 0 turns the tail term off; default 0.1; used only
     for `n_dim = 1`
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
   none
   - `"randdir"`: random directions of the sinusoids instead of regular ones
   - `"incremental"`: the first pass builds up the set sinusoid by sinusoid, instead of starting from random spatial
     frequencies
-- **`seed`** — Seed of the random directions, start values and signs; `int`; must be >= -1; -1 seeds from the system
-  random device; default: -1
+- **`seed`** — Seed of the random directions, start values and signs, >= 0; `int`; -1: drawn from the system random
+  device; default: -1
 
 ## Outputs:
-- **`spatial_freq`** — Spatial frequencies in [1/m] (used by [[sos.val]], [[sos.map]], [[sos.calc_mse]]);
+- **`spatial_freq`** — Spatial frequencies in 1/m (used by [[sos.val]], [[sos.map]], [[sos.calc_mse]]);
   `(n_sin, n_dim)`
 - **`mse_pass`** — Mean squared error of the ACF over the test directions after each pass, on a linear scale and
   without the tail term, so it may rise between passes when the tail term is used; `(n_pass,)`
-- **`test_dir`** — Test directions in [rad], the same as in [[sos.calc_mse]] for the same `n_dir`; `(n_dir, 2)` with
+- **`test_dir`** — Test directions in rad, the same as in [[sos.calc_mse]] for the same `n_dir`; `(n_dir, 2)` with
   the columns {azimuth, elevation} for `n_dim = 3`, `(n_dir, 1)` with the azimuth for `n_dim = 2`, and empty `(0, 0)`
   for `n_dim = 1`
 
@@ -237,14 +237,14 @@ Mean squared error of the ACF of a set of sinusoids
 - Compares the ACF $R$ of the sinusoids ([section intro](python_api.html#sec-sum-of-sinusoids-random-fields)) with the
   target ACF $R_t$ at $K$ test points $\Delta\mathbf{x}_k$. The result is the mean squared error (MSE), given in dB:
 
-  $$ \text{MSE} = \frac{1}{K} \sum_{k=1}^{K} \left( R(\Delta\mathbf{x}_k) - R_t(\lvert \Delta\mathbf{x}_k \rvert) \right)^2, \qquad \text{MSE}_{dB} = 10 \log_{10} \text{MSE} $$
+  $$ \mathrm{MSE} = \frac{1}{K} \sum_{k=1}^{K} \left( R(\Delta\mathbf{x}_k) - R_t(\lvert \Delta\mathbf{x}_k \rvert) \right)^2, \qquad \mathrm{MSE}_\mathrm{dB} = 10 \log_{10} \mathrm{MSE} $$
 
-- $\text{MSE}_{dB}$ is negative for an MSE below 1; smaller values mean a better approximation, and an exact match
-  gives -Inf. The three MSE results differ only in their test points.
+- $\mathrm{MSE}_\mathrm{dB}$ is negative for an MSE below 1; smaller values mean a better approximation, and an exact
+  match gives -Inf. The three MSE results differ only in their test points.
 - Test directions: for `n_dim = 1` the only direction is the axis. For `n_dim = 2` there are `n_dir` directions on the
-  half circle with the azimuth $\pi i / n_{dir}$. For `n_dim = 3` there are `n_dir` directions on a spiral (Fibonacci)
-  lattice on the upper hemisphere, with $\sin(\theta_i) = (i + 0.5) / n_{dir}$ and the azimuth $i \pi (3 - \sqrt{5})$
-  wrapped to $(-\pi, \pi]$, where $\theta$ is the elevation and $i$ = 0 ... `n_dir - 1`.
+  half circle with the azimuth $\pi i / n_\mathrm{dir}$. For `n_dim = 3` there are `n_dir` directions on a spiral
+  (Fibonacci) lattice on the upper hemisphere, with $\sin(\theta_i) = (i + 0.5) / n_\mathrm{dir}$ and the azimuth
+  $i \pi (3 - \sqrt{5})$ wrapped to $(-\pi, \pi]$, where $\theta$ is the elevation and $i$ = 0 ... `n_dir - 1`.
 
 ## Usage:
 ```
@@ -253,23 +253,23 @@ mse_dB, mse_core_dB, mse_all_dB, acf_tail, test_dir = quadriga_lib.sos.calc_mse(
 ```
 
 ## Inputs:
-- **`spatial_freq`** — Spatial frequencies in [1/m], one row per sinusoid (from [[sos.preset]] or [[sos.generate]]);
+- **`spatial_freq`** — Spatial frequencies in 1/m, one row per sinusoid (from [[sos.preset]] or [[sos.generate]]);
   `n_dim` = 1, 2 or 3; `(n_sin, n_dim)`
 - **`acf`** — Target ACF at the distances `dist` (e.g. from [[sos.preset]]); at least 2 elements; `(n_acf,)`
-- **`dist`** — Distances of the target ACF in [m]; must start at 0, be equally spaced and finite; `(n_acf,)`
+- **`dist`** — Distances of the target ACF in m; must start at 0 and be equally spaced; `(n_acf,)`
 - **`n_dir`** — Number of test directions; `int`; must be > 0; not used for `n_dim = 1`; default: 10
 
 ## Outputs:
-- **`mse_dB`** — $\text{MSE}_{dB}$ at the distances `dist` along the test directions; `float`
-- **`mse_core_dB`** — $\text{MSE}_{dB}$ on the grid of [[sos.acf_approx]] against [[sos.acf_2d]], within a radius of
-  `n_acf` grid steps around the center; for `n_dim = 3` averaged over the three planes; for `n_dim = 1` at the
+- **`mse_dB`** — $\mathrm{MSE}_\mathrm{dB}$ at the distances `dist` along the test directions; `float`
+- **`mse_core_dB`** — $\mathrm{MSE}_\mathrm{dB}$ on the grid of [[sos.acf_approx]] against [[sos.acf_2d]], within a
+  radius of `n_acf` grid steps around the center; for `n_dim = 3` averaged over the three planes; for `n_dim = 1` at the
   distances `dist`, where it equals the result along the test directions; `float`
-- **`mse_all_dB`** — $\text{MSE}_{dB}$ on the complete grid, which reaches to twice the last distance `max(dist)` and
-  has a target of 0 beyond it; for `n_dim = 1` on the whole axis; `float`
+- **`mse_all_dB`** — $\mathrm{MSE}_\mathrm{dB}$ on the complete grid, which reaches to twice the last distance
+  `max(dist)` and has a target of 0 beyond it; for `n_dim = 1` on the whole axis; `float`
 - **`acf_tail`** — ACF of the sinusoids, averaged over the test directions, at 2, 4, 10 and 20 times `max(dist)`,
   where the target is 0; `n_low` sinusoids near zero spatial frequency show up as a plateau of height `n_low / n_sin`;
   `(4,)`
-- **`test_dir`** — Test directions in [rad]; `(n_dir, 2)` with the columns {azimuth, elevation} for `n_dim = 3`,
+- **`test_dir`** — Test directions in rad; `(n_dir, 2)` with the columns {azimuth, elevation} for `n_dim = 3`,
   `(n_dir, 1)` with the azimuth for `n_dim = 2`, and empty `(0, 0)` for `n_dim = 1`
 
 ## See also:

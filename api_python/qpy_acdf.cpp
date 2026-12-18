@@ -12,22 +12,23 @@ SECTION!*/
 Helper functions for rotations and coordinates, fast trigonometry, interpolation and statistics. The library uses them
 internally; they are also useful in own code.
 
-- **Rotations and coordinates**: [[calc_rotation_matrix]] turns orientations into rotation matrices; [[fast_geo2cart]]
-  and [[fast_cart2geo]] convert between Cartesian vectors and azimuth, elevation and length.
-- **Fast trigonometry** for very large arrays: [[fast_sincos]].
-- **Interpolation**: [[interp]] interpolates several data sets on one grid at once, in 1D or 2D.
-- **Statistics**: [[acdf]] gives the empirical CDFs of several data sets and their average.
+**Functions by task**:
+
+| Task | Functions |
+| --- | --- |
+| Rotations and coordinates | [[calc_rotation_matrix]], [[fast_geo2cart]], [[fast_cart2geo]] |
+| Fast trigonometry | [[fast_sincos]] |
+| Interpolation | [[interp]] |
+| Statistics | [[acdf]] |
 
 **Conventions**:
 
-- Angles: azimuth in $[-\pi, \pi]$, counted from the x-axis toward the y-axis; elevation in $[-\pi/2, \pi/2]$,
-  counted from the x-y plane, $\pi/2$ points to the zenith.
-- Elementwise functions: all inputs have the same shape, the outputs too; empty inputs give empty outputs.
-- Fast functions (`fast_*`): each has an AVX2 kernel and a GENERIC kernel (plain C++), both within the error stated per
-  function; `use_kernel = 0` picks AVX2 where the CPU has it. [[fast_sincos]] computes in single precision and returns
-  float32 also for float64 input: it is meant for very large arrays, where a double output would double the memory;
-  double-precision callers use `numpy.sin` and `numpy.cos`. [[fast_geo2cart]] and [[fast_cart2geo]] return float64;
-  their GENERIC kernel computes in double, so `use_kernel = 1` gives full double precision.
+- **Elementwise functions**: All inputs have the same shape, the outputs too; empty inputs give empty outputs.
+- **Fast functions** (`fast_*`): Each has an AVX2 kernel and a GENERIC kernel (plain C++), both within the error stated
+  per function. [[fast_sincos]] computes in single precision and returns float32 also for float64 input: it is meant for
+  very large arrays, where a double output would double the memory; double-precision callers use `numpy.sin` and
+  `numpy.cos`. [[fast_geo2cart]] and [[fast_cart2geo]] return float64; their GENERIC kernel computes in double, so
+  `use_kernel = 1` gives full double precision.
 SECTION_DESC!*/
 
 /*!MD
@@ -48,7 +49,7 @@ cdf_per_set, bins_out, cdf_avg, mu, sig = quadriga_lib.tools.acdf( data, bins, *
 
 ## Inputs:
 - **`data`** — Data sets, one per column, magnitudes below about 1e18; `(n_samples, n_sets)`
-- **`bins`** — Bin centers, finite and strictly ascending; `(n_bins_in,)`; default: `None` (generated bins)
+- **`bins`** — Bin centers, strictly ascending; `(n_bins_in,)`; default: `None` (generated bins)
 - **`n_bins`** — Number of generated bins, >= 2; not used with `bins`; default: 201
 
 ## Outputs:

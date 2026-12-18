@@ -36,15 +36,15 @@ hmat = quadriga_lib.freq_response_mf( coeff, delay, freq, freq_new, flags, i_sna
   such array per snapshot
 - **`delay`** — Delays in s; `[n_rx, n_tx, n_path]` or `[1, 1, n_path]` (a 4th dimension of length `n_freq` is
   allowed, only the first frequency is used), or a cell array as `coeff`
-- **`freq`** — Input frequencies in Hz, finite, strictly ascending; `[n_freq, 1]`
-- **`freq_new`** — Output carrier frequencies in Hz, finite; `[n_carrier, 1]`
+- **`freq`** — Input frequencies in Hz, strictly ascending; `[n_freq, 1]`
+- **`freq_new`** — Output carrier frequencies in Hz; `[n_carrier, 1]`
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'dephased'`: the coefficients carry no delay phase, so none is removed before the interpolation; without it, the
     delay phase is removed, as needed for the coefficients of [[get_channels_multifreq]] and [[get_channels_spherical]]
 - **`i_snap`** — 1-based indices of the snapshots to compute; `[n_out, 1]`; default: `[]` (all snapshots)
-- **`use_kernel`** — Kernel of the sin / cos and SLERP evaluation: 0 = auto (AVX2 if available, else GENERIC),
-  1 = GENERIC, 2 = AVX2 (error if unavailable); default: 0
+- **`use_kernel`** — Kernel of the sin / cos and SLERP evaluation ([usage notes](mex_api.html#sec-general-usage-notes));
+  0 = auto; default: 0
 
 ## Outputs:
 - **`hmat`** — Complex frequency response; `[n_rx, n_tx, n_carrier, n_out]`; the selected snapshots must have equal

@@ -27,8 +27,9 @@ Calculate MIMO channel coefficients and delays for paths over an intelligent ref
 - Each IRS element $k$ reflects once with its weight $w_k$, column `i_irs` of the IRS port weights (a codebook entry):
   per path pair, $\mathbf{H} = \mathbf{B} \, \mathrm{diag}(\mathbf{w}) \, \mathbf{A}$ with the element channels
   $\mathbf{A}$ of segment 1 `[n_irs, n_tx]` and $\mathbf{B}$ of segment 2 `[n_rx, n_irs]`
-- The delay of a pair is the sum of its segment delays, each the $|w_k|^2$-weighted mean over the IRS elements; the
-  departure angles come from segment 1, the arrival angles from segment 2, as $|w_k|^2$-weighted mean directions
+- The delay of a pair is the sum of its segment delays, each the $\lvert w_k \rvert^2$-weighted mean over the IRS
+  elements; the departure angles come from segment 1, the arrival angles from segment 2, as
+  $\lvert w_k \rvert^2$-weighted mean directions
 - Kept are the path pairs whose strongest coefficient has a power above `threshold_dB`, or those set in `active_path`;
   the pair of segment-1 path $i_1$ and segment-2 path $i_2$ has the index $i_1 n_{\mathrm{path},2} + i_2$ in
   `active_path` and `active_path_out`, and the output keeps this order
@@ -72,30 +73,35 @@ void quadriga_lib::get_channels_irs(
 ```
 
 ## Inputs:
-- **`tx_array`**, **`rx_array`** — Tx and Rx array, valid ([[arrayant]]); `n_tx` and `n_rx` ports
-- **`irs_array`** — IRS array with `n_irs` elements, valid, with port weights `[n_irs, n_codebook]` that hold the
-  reflection weights; its patterns serve both segments unless `irs_array_2` is given
-- **`tx_pos`**, **`rx_pos`**, **`irs_pos`** — Tx, Rx and IRS position in m, finite; `[3, 1]` or `[1, 3]`
-- **`tx_orientation`**, **`rx_orientation`**, **`irs_orientation`** — Orientations, Euler angles (bank, tilt, heading)
-  in rad, finite; `[3, 1]` or `[1, 3]`
+- **`tx_array`**, **`rx_array`** — Tx and Rx antenna array ([[arrayant]]) with `n_tx` and `n_rx` ports
+- **`irs_array`** — IRS antenna array ([[arrayant]]) with `n_irs` elements, with port weights `[n_irs, n_codebook]` that
+  hold the reflection weights; its patterns serve both segments unless `irs_array_2` is given
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m; `[3, 1]` or `[1, 3]`
+- **`irs_pos`** — IRS position in m; `[3, 1]` or `[1, 3]`
+- **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation (bank, tilt, heading) in rad; `[3, 1]` or `[1, 3]`
+- **`irs_orientation`** — IRS orientation (bank, tilt, heading) in rad; `[3, 1]` or `[1, 3]`
 - **`fbs_pos_1`**, **`lbs_pos_1`** — First- and last-bounce scatterer positions of the segment-1 paths in m;
   `[3, n_path_1]`
-- **`path_gain_1`** — Path gains of segment 1, linear power, finite and >= 0; `[n_path_1]`
+- **`path_gain_1`** — Path gains of segment 1, linear power, >= 0; `[n_path_1]`
 - **`path_length_1`** — Path lengths of segment 1 in m between the Tx and IRS phase centers, as in
   [[get_channels_spherical]]; `[n_path_1]`
 - **`polmat_1`** — Jones matrices of segment 1, the IRS receiving (section overview, "Terms");
   `[8, n_path_1]`
-- **`fbs_pos_2`**, **`lbs_pos_2`**, **`path_gain_2`**, **`path_length_2`**, **`polmat_2`** — The same for segment 2
-  from the IRS to the Rx, the IRS transmitting; `n_path_2` paths
+- **`fbs_pos_2`**, **`lbs_pos_2`** — First- and last-bounce scatterer positions of the segment-2 paths in m, from the
+  IRS to the Rx; `[3, n_path_2]`
+- **`path_gain_2`** — Path gains of segment 2, linear power, >= 0; `[n_path_2]`
+- **`path_length_2`** — Path lengths of segment 2 in m between the IRS and Rx phase centers, as in
+  [[get_channels_spherical]]; `[n_path_2]`
+- **`polmat_2`** — Jones matrices of segment 2, the IRS transmitting (section overview, "Terms"); `[8, n_path_2]`
 - **`i_irs`** *(optional)* — Codebook entry, 0-based column of the IRS port weights, below `n_codebook`
 - **`threshold_dB`** *(optional)* — Minimum power in dB of the strongest coefficient of a kept path pair; not used with
   `active_path`
-- **`center_freq`** *(optional)* — Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no delay phase, as in
+- **`center_freq`** *(optional)* — Center frequency in Hz, >= 0, or NaN; 0 or NaN: no delay phase, as in
   [[get_channels_spherical]]
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"absolute"`: keep the delay of the direct Tx-Rx distance in all delays; else delays relative to it
     (Notes)
-- **`irs_array_2`** *(optional)* — Patterns of the IRS for segment 2 (asymmetric IRS), valid, `n_irs` elements; its
+- **`irs_array_2`** *(optional)* — Patterns of the IRS for segment 2 (asymmetric IRS), `n_irs` elements; its
   port weights and element positions are not used; empty: `irs_array`
 - **`active_path`** *(optional)* — Path pairs to keep, replacing `threshold_dB`; empty: `threshold_dB`;
   `[n_path_1 * n_path_2]`
@@ -104,8 +110,8 @@ void quadriga_lib::get_channels_irs(
 ## Outputs:
 - **`coeff`** — Channel coefficients; `[n_rx, n_tx, n_path_irs]` with the number of kept path pairs `n_path_irs`
 - **`delay`** — Delays in s; `[n_rx, n_tx, n_path_irs]`
-- **`aod`**, **`eod`**, **`aoa`**, **`eoa`** *(optional)* — Azimuth and elevation of departure and arrival in rad, GCS;
-  `[n_rx, n_tx, n_path_irs]`
+- **`aod`**, **`eod`** *(optional)* — Azimuth and elevation of departure in rad, GCS; `[n_rx, n_tx, n_path_irs]`
+- **`aoa`**, **`eoa`** *(optional)* — Azimuth and elevation of arrival in rad, GCS; `[n_rx, n_tx, n_path_irs]`
 - **`active_path_out`** *(optional)* — Kept path pairs, for `active_path` of a later call or [[combine_irs_coord]];
   `[n_path_1 * n_path_2]`
 

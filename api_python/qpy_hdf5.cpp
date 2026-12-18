@@ -10,12 +10,12 @@ SECTION!*/
 
 /*!SECTION_DESC
 A **channel** describes the propagation between a transmit and a receive antenna array: for each snapshot, a set of
-propagation paths, each with a complex coefficient per antenna pair and a delay. The functions of this section store
+paths or rays, each with a complex coefficient per antenna pair and a delay. The functions of this section store
 channels in files, turn them into frequency responses, prepare them for link-level simulation, compute their statistics
 and show the paths in 3D. The channels themselves come from the functions of section "Channel generators" or from
 [[get_channels_layout]].<br><br>
 
-**What a channel holds** ([[channel]]):
+A channel dict ([[channel]]) contains:
 
 - The positions and orientations of the transmitter and the receiver, per snapshot or fixed
 - The complex **coefficients** `coeff` and the **delays** `delay` of each snapshot, `(n_rx, n_tx, n_path)`
@@ -27,7 +27,24 @@ and show the paths in 3D. The channels themselves come from the functions of sec
 
 - The functions are in the submodule `quadriga_lib.channel`, e.g. `quadriga_lib.channel.hdf5_read_channel`
 
-**Typical workflow:**
+**Terms**:
+
+| Term | Meaning |
+| --- | --- |
+| Snapshot | One sample of the channel at one time or position. Each of the `n_snap` snapshots has its own number of paths. |
+| Path | The route a wave takes from the Tx to the Rx, e.g. via a reflection at a wall, as a ray tracer finds it. |
+| Ray | A wave of a channel model such as TR 38.901, described only by its power, its delay and its directions at both ends, without a route in between. |
+| Path dimension | A channel holds the paths of a ray tracer or the rays of a channel model along the dimension `n_path`, and names their data `path_` in both cases. |
+| Coefficient | The complex amplitude $a$ of one path for one antenna pair. It includes the antenna patterns, the polarization and the path gain. |
+| Delay | The propagation delay $\tau$ of a path in s, given per antenna pair `(n_rx, n_tx, n_path)` or once for all pairs `(1, 1, n_path)`. |
+| CIR | The channel impulse response of one snapshot: its coefficients and delays. |
+| Frequency response | The channel matrix $H_k = \sum_l a_l \, e^{-j 2\pi f_k \tau_l}$ at subcarrier $k$, with $f_k$ the offset of the subcarrier from the carrier (the absolute frequency for `_mf`). |
+| Multi-frequency channel | Coefficients sampled at several frequencies, one entry per frequency, as [[channel.multifreq]] produces them. Its functions have the suffix `_mf`. |
+| Slot | One storage place of an HDF5 channel file, addressed by four indices `(ix, iy, iz, iw)`, e.g. for Tx, Rx and frequency. |
+| Storage layout | The fixed grid of slots of an HDF5 channel file. |
+| Origin, destination | A QRT file holds the paths from each origin (a Tx position) to a list of CIR positions. A destination (a receiver) owns a run of consecutive CIR positions, e.g. a track. |
+
+**Workflow**:
 
 1. Generate the channels, or read them: [[hdf5_read_channel]] from a channel file, [[qrt_read]] from the output
    of the QRT ray tracer
@@ -39,30 +56,7 @@ and show the paths in 3D. The channels themselves come from the functions of sec
    [[calc_capacity]], or their frequency responses: [[calc_eigenvalues]]
 5. Store them with [[hdf5_write_channel]], or show the paths with [[export_channel_obj]]
 
-**Terms**:
-
-- **Snapshot**: one sample of the channel in time or position; `n_snap` snapshots, each with its own number of paths
-- **Path**: one propagation path from the transmitter to the receiver, e.g. the LOS path, a reflection or a ray of a
-  cluster
-- **Coefficient**: the complex amplitude $a$ of one path for one antenna pair, with the antenna patterns, the
-  polarization and the path gain
-- **Delay**: the propagation delay $\tau$ of a path in s, per antenna pair `(n_rx, n_tx, n_path)` or shared by all
-  pairs `(1, 1, n_path)`
-- **CIR**: the channel impulse response of one snapshot, its coefficients and delays
-- **Frequency response**: the channel matrix at subcarrier $k$, $H_k = \sum_l a_l \, e^{-j 2\pi f_k \tau_l}$, with
-  $f_k$ the offset of the subcarrier from the carrier (the absolute frequency for `_mf`)
-- **Multi-frequency channel** (suffix `_mf`): coefficients sampled at several frequencies, the frequency on the 4th
-  axis, as [[channel.multifreq]] produces them
-- **Slot**: one storage place of an HDF5 channel file, addressed by four indices `(ix, iy, iz, iw)`, e.g. Tx, Rx and
-  frequency; the file holds a fixed grid of slots, its **storage layout**
-- **Origin**, **destination**: a QRT file holds the paths from each origin (a Tx position) to a list of CIR positions; a
-  destination (a receiver) owns a run of consecutive CIR positions, e.g. a track
-
-**File formats.** [HDF5 channel files](formats.html#hdf5_channel) store channels with antennas, one per slot, in single
-precision; [QRT files](formats.html#qrt) store propagation paths from ray tracing or the GBSM before antennas are
-applied.
-
-**Functions by task:**
+**Functions by task**:
 
 | Task | Functions |
 | ---- | --------- |
@@ -75,16 +69,21 @@ applied.
 | Statistics | [[calc_delay_spread]], [[calc_angular_spread]], [[calc_k_factor]], [[calc_xpr]], [[calc_eigenvalues]], [[calc_capacity]] |
 | Show | [[export_channel_obj]] |
 
-**Conventions.** Coefficients and delays of several snapshots are lists with one array per snapshot. Indices are
-0-based.
+**Conventions**:
+
+- **Snapshots**: Coefficients and delays of several snapshots are lists with one array per snapshot.
+- **Indices**: 0-based.
+- **File formats**: [HDF5 channel files](formats.html#hdf5_channel) store channels with antennas, one per slot, in
+  single precision; [QRT files](formats.html#qrt) store the paths of a ray tracer or the rays of the GBSM before the
+  antennas are applied.
 SECTION_DESC!*/
 
 /*!SECTION_DESC
 # channel
 Channel dict
 
-- MIMO channel between a transmit and a receive array: coefficients, delays and path data per snapshot (see **What a
-  channel holds** above)
+- MIMO channel between a transmit and a receive antenna array: coefficients, delays and path data per snapshot (see
+  **What a channel holds** above)
 - Returned by [[get_channels_layout]], [[channel.tr38901]], [[channel.cdl]], [[channel.tdl]], [[channel.ieee_indoor]],
   [[get_channels_from_rays]] and [[gbsm.channel]], read from a file by [[hdf5_read_channel]]; taken by
   [[hdf5_write_channel]], [[channel.reverse]], [[crossfade_segments]] and [[export_channel_obj]]
@@ -101,8 +100,8 @@ Channel dict
 | `center_freq` | `(1,)` or `(n_snap,)` | as left | Center frequency in Hz |
 | `tx_pos` | `(3, 1)` or `(3, n_snap)` | as left | Transmitter positions in m |
 | `rx_pos` | `(3, 1)` or `(3, n_snap)` | as left | Receiver positions in m |
-| `tx_orientation` | `(3, 1)` or `(3, n_snap)` | as left | Transmitter orientation, Euler angles (bank, tilt, heading) in rad |
-| `rx_orientation` | `(3, 1)` or `(3, n_snap)` | as left | Receiver orientation, Euler angles (bank, tilt, heading) in rad |
+| `tx_orientation` | `(3, 1)` or `(3, n_snap)` | as left | Transmitter orientation (bank, tilt, heading) in rad |
+| `rx_orientation` | `(3, 1)` or `(3, n_snap)` | as left | Receiver orientation (bank, tilt, heading) in rad |
 | `coeff` | list of `(n_rx, n_tx, n_path)` | `(n_rx, n_tx, n_path, n_snap)` | Coefficients, complex128; `n_rx` and `n_tx` equal in all snapshots |
 | `delay` | list of `(n_rx, n_tx, n_path)` or `(1, 1, n_path)` | `(n_rx, n_tx, n_path, n_snap)` or `(1, 1, n_path, n_snap)` | Delays in s, per antenna pair or shared by all pairs; a channel without coefficients has shared delays only |
 | `path_gain` | list of `(n_path,)` | `(n_path, n_snap)` | Path gain, linear, without antennas |

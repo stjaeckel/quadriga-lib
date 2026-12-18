@@ -26,17 +26,17 @@ Build a triangle mesh of a sphere from a subdivided icosahedron
 
 ## Inputs:
 - **`n_div`** — Subdivisions per edge of the icosahedron; default: 1
-- **`radius`** — Radius in [m], > 0; default: 1
+- **`radius`** — Radius in m, > 0; default: 1
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'xyz'`: `tridir` as Cartesian vectors; without it, as azimuth and elevation
 
 ## Outputs:
 - **`mesh`** — Triangle mesh with outward normals; `[n_face, 9]` with `n_face = 20·n_div²`
-- **`center`** — Face centers in [m]; `[n_face, 3]`
-- **`length`** — Distance of each face center from the sphere center in [m]; `[n_face, 1]`
-- **`trivec`** — Corners of each face relative to its center in [m]; `[n_face, 9]`
-- **`tridir`** — Directions of the three corner rays, [az, el] in [rad] per corner, or [x, y, z] with `'xyz'`;
+- **`center`** — Face centers in m; `[n_face, 3]`
+- **`length`** — Distance of each face center from the sphere center in m; `[n_face, 1]`
+- **`trivec`** — Corners of each face relative to its center in m; `[n_face, 9]`
+- **`tridir`** — Directions of the three corner rays, [az, el] in rad per corner, or [x, y, z] with `'xyz'`;
   `[n_face, 6]` or `[n_face, 9]`
 
 ## See also:

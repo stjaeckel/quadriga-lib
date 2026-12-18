@@ -32,10 +32,10 @@ Read arrayant objects from a QDANT file
 - **`fn`** — Path to the QDANT file; must not be empty
 - **`ids`** — 1-based IDs of the entries to read, in this order, duplicates allowed; scalar or vector; default: the
   entries listed in the layout, each once, in order of first appearance (column-major scan), or all entries if the file
-  has no layout; several entries must then form a multi-frequency array, otherwise an error asks to pass `ids`
+  has no layout; several entries must then form a multi-frequency antenna array, otherwise an error asks to pass `ids`
 
 ## Outputs:
-- **`ant`** — [[arrayant]] for one entry, 1xN struct array for several
+- **`ant`** — Antenna array ([[arrayant]]) for one entry, 1xN struct array for several
 - **`layout`** — The file's layout matrix of entry IDs (0 = empty slot); uint32
 
 ## Notes:

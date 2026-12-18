@@ -15,9 +15,9 @@ SECTION!*/
 Target ACF on a 2-D grid
 
 - Evaluates a rotationally symmetric target ACF on a square grid by linear interpolation at the radial distance.
-  Beyond the last distance $D_{max}$ of the target ACF, the value is 0.
-- The grid axis runs from $-2 D_{max}$ to $2 D_{max}$ with the spacing of `dist`. It has `n_grid = 4·n_acf - 3`
-  points, and its center is element `2·n_acf - 1`.
+  Beyond the last distance $D_\mathrm{max}$ of the target ACF, the value is 0.
+- The grid axis runs from $-2 D_\mathrm{max}$ to $2 D_\mathrm{max}$ with the spacing of `dist`. It has
+  `n_grid = 4·n_acf - 3` points, and its center is element `2·n_acf - 1`.
 - The result is the reference for [[sos_acf_approx]].
 
 ## Usage:
@@ -27,11 +27,11 @@ Target ACF on a 2-D grid
 
 ## Inputs:
 - **`acf`** — Target ACF at the distances `dist` (e.g. from [[sos_preset]]); at least 2 elements; `[n_acf]`
-- **`dist`** — Distances of the target ACF in [m]; must start at 0, be equally spaced and finite; `[n_acf]`
+- **`dist`** — Distances of the target ACF in m; must start at 0 and be equally spaced; `[n_acf]`
 
 ## Outputs:
 - **`acf_2d`** — Target ACF on the grid; `[n_grid, n_grid]`
-- **`dist_2d`** — Grid axis in [m]; `[n_grid, 1]`
+- **`dist_2d`** — Grid axis in m; `[n_grid, 1]`
 
 ## See also:
 - [[sos_acf_approx]] (ACF of the sinusoids on the same grid)

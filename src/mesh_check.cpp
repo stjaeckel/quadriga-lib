@@ -528,8 +528,8 @@ std::vector<mesh_finding> quadriga_lib::mesh_check(
 - **`mtl_ind`** *(optional)* — 1-based material index of each triangle, 0 = no material, e.g. `csv_ind` of
   [[obj_read]]; given together with `mtl_prop`; `[n_mesh]`
 - **`mtl_prop`** *(optional)* — Material properties, e.g. `csv_prop` of [[obj_read]]; only `thk` is used, which
-  must be finite and not negative
-- **`tolerance`** *(optional)* — Diameter of the smallest shared ball that counts as an overlap; > 0; in [m]
+  must not be negative
+- **`tolerance`** *(optional)* — Diameter of the smallest shared ball that counts as an overlap; > 0; in m
 
 ## Returns:
 - One `mesh_finding` per problem; first open, then inside-out objects, overlaps from large to small, and sheets;
@@ -539,8 +539,8 @@ std::vector<mesh_finding> quadriga_lib::mesh_check(
   |--------|---------|
   | `.type` | `"open"`, `"inside_out"`, `"overlap"` or `"sheets"` |
   | `.obj` | IDs of all objects involved, ascending |
-  | `.pos` | Overlap: center of the ball; open: center of the object's bounding box, not the hole; inside out: center of one of its faces; sheets: a point in the shared area; in [m]; `[3]` |
-  | `.size` | Overlap: diameter of the largest shared ball found, a lower bound for the largest one that fits; otherwise 0; in [m] |
+  | `.pos` | Overlap: center of the ball; open: center of the object's bounding box, not the hole; inside out: center of one of its faces; sheets: a point in the shared area; in m; `[3]` |
+  | `.size` | Overlap: diameter of the largest shared ball found, a lower bound for the largest one that fits; otherwise 0; in m |
 
 ## Notes:
 - Only solids are tested for overlaps: a sheet that crosses a solid, or two crossing sheets, is not reported. An object

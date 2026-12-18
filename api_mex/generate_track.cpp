@@ -34,22 +34,22 @@ nodes_out = quadriga_lib.generate_track( nodes_in, i_node, type, start, length, 
   - `linear`: a straight track of `length` (default 1 m)
   - `circular`: a closed circle of circumference `length` (default 20π m, radius 10 m)
   - `street`: the route of a car through a city grid of `length` (default 1000 m), see Notes
-- **`start`** — Start positions in [m], one for all nodes or one per node; `[]` = the first position of each node
+- **`start`** — Start positions in m, one for all nodes or one per node; `[]` = the first position of each node
   (appended nodes: the origin); `[3, n]`; default: `[]`
-- **`length`** — Track length in [m], one value or one per node; NaN or 0 = the default of the type; default: `[]`
-- **`spacing`** — Point spacing in [m], one value or one per node; NaN = 2 points (`linear`), 129 points
+- **`length`** — Track length in m, one value or one per node; NaN or 0 = the default of the type; default: `[]`
+- **`spacing`** — Point spacing in m, one value or one per node; NaN = 2 points (`linear`), 129 points
   (`circular`), 1 m (`street`); default: `[]`
-- **`speed`** — Speed in [m/s], one value or one per node; NaN = the current speed of the node; default: `[]`
-- **`direction`** — Start direction (azimuth) in [rad], one value or one per node; `[]` = random; default: `[]`
+- **`speed`** — Speed in m/s, one value or one per node; NaN = the current speed of the node; default: `[]`
+- **`direction`** — Start direction (azimuth) in rad, one value or one per node; `[]` = random; default: `[]`
 - **`street`** — Parameters of the `street` type; NaN or missing = default;
   `[street_length_min, street_length_mu, street_length_std, curve_radius, turn_probability]`; default: `[]`:
-  - `street_length_min`, `street_length_mu`, `street_length_std`: length of the straight streets in [m]; default: at
+  - `street_length_min`, `street_length_mu`, `street_length_std`: length of the straight streets in m; default: at
     least 50, normal with mean 187 and standard deviation 83
-  - `curve_radius`: radius of the turns in [m]; default: 10
+  - `curve_radius`: radius of the turns in m; default: 10
   - `turn_probability`: probability of a turn at a crossing; default: 0.5
 - **`name`** — New name of the nodes; several terminals get a running number (`name1`, `name2`, ...); `''` = the
   names stay, appended nodes get the next free name; default: `''`
-- **`seed`** — Seed >= 0; -1 = a random seed; default: -1
+- **`seed`** — Seed of the random numbers, >= 0; -1: drawn from the system random device; default: -1
 
 ## Outputs:
 - **`nodes_out`** — The nodes with the generated rows

@@ -10,6 +10,12 @@ Miscellaneous / Tools
 SECTION!*/
 
 /*!SECTION_DESC
+These functions report the version of the library and the kernels it can use (AVX2, CUDA), and read or set the number of
+threads. [Input types](cpp_api.html#input_types) lists the types of the inputs that a caller types by hand, and
+[[any_type_id]] identifies the value in a `std::any`.
+SECTION_DESC!*/
+
+/*!SECTION_DESC
 # input_types
 Input types
 

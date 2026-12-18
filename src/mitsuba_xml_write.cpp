@@ -107,7 +107,7 @@ void quadriga_lib::mitsuba_xml_write(
 
 ## Inputs:
 - **`fn`** — Path of the XML file, ending in `.xml`
-- **`vert_list`** — Vertices in [m] (e.g. from [[obj_read]]); `[n_vert, 3]`
+- **`vert_list`** — Vertices in m (e.g. from [[obj_read]]); `[n_vert, 3]`
 - **`face_ind`** — Corners of each face as 0-based rows of `vert_list`; `[n_mesh, 3]`
 - **`obj_ind`** — Object of each face, 0-based; `[n_mesh]`
 - **`mtl_ind`** — Material of each face, 1-based; 0 is not allowed; `[n_mesh]`

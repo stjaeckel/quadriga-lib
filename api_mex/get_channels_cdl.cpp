@@ -33,17 +33,15 @@ Generate the channels of a CDL model of TR 38.901 or TR 38.811 with real antenna
 ```
 
 ## Inputs:
-- **`tx_array`** — Tx antenna array, the BS (the departure side of the tables), see [[arrayant]],
-  `n_tx` ports
-- **`rx_array`** — Rx antenna array, the UT (the arrival side), struct, `n_rx` ports
+- **`tx_array`** — Tx antenna array ([[arrayant]]) with `n_tx` ports: the BS, the departure side of the tables
+- **`rx_array`** — Rx antenna array ([[arrayant]]) with `n_rx` ports: the UT, the arrival side
 - **`model`** — `'CDL-A'` to `'CDL-E'` of TR 38.901 (D and E have a LOS path), `'NTN-CDL-A'` to `'NTN-CDL-D'` of
   TR 38.811 (C and D have a LOS path)
-- **`center_freq`** — Carrier frequency in Hz, > 0; the TR models are meant for 0.5 to 100 GHz (not checked) with a
+- **`center_freq`** — Center frequency in Hz, > 0; the TR models are meant for 0.5 to 100 GHz (not checked) with a
   bandwidth of up to 2 GHz; default: 3.5e9
 - **`n_drop`** — Number of independent realizations, >= 1; default: 1
-- **`seed`** — Seed of the random numbers, >= 0; realization i does not depend on `n_drop`, the arrays, their
-  orientations or the velocities, so other antennas see the same rays; -1 = system random device;
-  default: -1
+- **`seed`** — Seed of the random numbers, >= 0; -1: drawn from the system random device; realization i does not depend
+  on `n_drop`, the arrays, their orientations or the velocities, so other antennas see the same rays; default: -1
 - **`ds_kf`** — `[ds, kf_dB]`: RMS delay spread in s, > 0 and at most 1e-4 (100 µs), default 100 ns; K-factor in dB, the
   LOS power over the sum of all fading powers (eq. 7.7.6-2), models with a LOS path only, default the model value (CDL-D
   8.98, CDL-E 9.27, NTN-CDL-C 10.0, NTN-CDL-D 7.0 dB); -Inf removes the LOS path (not with `'raw'`), Inf
@@ -53,8 +51,8 @@ Generate the channels of a CDL model of TR 38.901 or TR 38.811 with real antenna
 - **`tx_velocity`**, **`rx_velocity`** — Cartesian velocity `[v_x, v_y, v_z]` of each end in m/s in the GCS (speed and
   direction, not angles), 3 values; the Doppler shift of a ray is positive when the end moves along its departure (Tx)
   or arrival (Rx) direction; default: `[]` (0)
-- **`tx_orientation`**, **`rx_orientation`** — Euler angles (bank, tilt, heading) of the arrays in rad, 3 values;
-  default: `[]` (0)
+- **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation (bank, tilt, heading) in rad; 3 elements; default:
+  `[]` (0, 0, 0)
 - **`spread_deg`** — Cluster angular spreads `[ASD, ASA, ESD, ESA]` in degrees, >= 0 (TR 38.901 Annex A.5; definition
   `'38.901'` of [[calc_angular_spread]]): the angles are scaled around their mean to reach them;
   a spread the model cannot reach throws; NaN or missing: not scaled; default: `[]`
@@ -85,8 +83,8 @@ Generate the channels of a CDL model of TR 38.901 or TR 38.811 with real antenna
     ±90 degrees
   - `tx_pos`, `rx_pos` `[3, n_snap]`: virtual positions that start at the origin and move with the velocities; the
     orientations `[3, n_snap]` and `center_freq`
-- **`corr`** — Spatial correlation of each path between the arrays (Notes), complex `[n_pair, n_pair, n_path]`,
-  `n_pair = n_rx · n_tx`: R(a, b) = E[h_a · conj(h_b)] over the path power, for the port pairs
+- **`corr`** — Spatial correlation of each path between the antenna arrays (Notes), complex `[n_pair, n_pair, n_path]`,
+  `n_pair = n_rx · n_tx`: $R(a, b) = \mathrm{E}[h_a h_b^*]$ over the path power, for the port pairs
   a = `i_rx + n_rx · (i_tx - 1)` (1-based) of the downlink, also with `'uplink'`; the input `corr` of
   [[get_channels_tdl]]; computed only when requested
 

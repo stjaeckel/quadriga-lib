@@ -35,44 +35,44 @@ layout = quadriga_lib.layout.generate_layout( type, center_freq, *, n_ut, seed, 
   | `InF_DL`, `InF_SH`, `InF_HH` | Hall of 300 × 150 × 10 m, 6 × 3 BSs at 50 m spacing, BS height 1.5 m (DL), 8 m (SH, HH) |
   | `M.2412_InH`, `M.2412_DenseUrban`, `M.2412_Rural`, `M.2412_UrbanMacro` | Test environments of Report ITU-R M.2412-0 (see Notes) |
   | `37.885_Urban`, `37.885_Highway` | Roads and vehicles of TR 37.885, no BSs (see Notes) |
-- **`center_freq`** — Simulation frequencies in [Hz], ascending; `(n_freq,)`; default: None (not set)
+- **`center_freq`** — Center frequencies in Hz, ascending; `(n_freq,)`; default: None (not set)
 - **`n_ut`** — UTs per cell, or in total with the flag `"global"`, at most 1e7 in total; 0 = no UTs; int; default: 0
-- **`seed`** — Seed >= 0; -1 = a random seed; default: -1
-- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
-  default: none
+- **`seed`** — Seed of the random numbers, >= 0; -1: drawn from the system random device; default: -1
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  none
   - `"global"`: `n_ut` UTs in total, uniform over all cells; without it, `n_ut` UTs in each cell
   - `"urllc"`: the URLLC configuration of `M.2412_UrbanMacro`; without it, mMTC
-- **`spacing`** — Distances between the BSs in [m]; `[d_x, d_y]`; default: `None`:
+- **`spacing`** — Distances between the BSs in m; `[d_x, d_y]`; default: `None`:
   - `d_x`: ISD of a hexagonal preset, BS spacing along x of an indoor preset, road spacing along x of `37.885_Urban`
   - `d_y`: spacing along y; indoor presets and `37.885_Urban` only
 - **`grid`** — Size of the BS layout; `[n_x, n_y, n_sector]`; default: `None`:
   - `n_x`: hexagonal presets: rings of sites around the center site, 0 to 50; indoor presets: BSs along x
   - `n_y`: BSs along y; indoor presets only
   - `n_sector`: sectors per site, 1 to 12, evenly spaced in azimuth
-- **`area`** — Size of the hall or road area in [m], centered at the origin; indoor and road presets, or the drop area
+- **`area`** — Size of the hall or road area in m, centered at the origin; indoor and road presets, or the drop area
   of the UTs with `bs_pos` (outdoors: `length`, `width`); `[length, width, height]`; default: `None`
-- **`bs`** — The BSs; `[height, tilt, azimuth_offset]`: height in [m], mechanical downtilt in degrees (positive down),
+- **`bs`** — The BSs; `[height, tilt, azimuth_offset]`: height in m, mechanical downtilt in degrees (positive down),
   offset in degrees added to all sector headings; default: `None`
 - **`ut`** — The UTs; a given value replaces the rule of the preset for all UTs;
   `[height, min_distance, speed, bank, tilt, heading, direction]`; default: `None`:
-  - `height`: in [m]; UTs in buildings are put on the floor at that height
-  - `min_distance`: smallest 2D distance to the nearest site in [m]; not for roads
-  - `speed`: in [m/s]
+  - `height`: in m; UTs in buildings are put on the floor at that height
+  - `min_distance`: smallest 2D distance to the nearest site in m; not for roads
+  - `speed`: in m/s
   - `bank`, `tilt`, `heading`: orientation of the UTs in degrees; default: 0°, 0°, random (roads: along the lane)
   - `direction`: azimuth of the movement in degrees; default: random; not for roads
 - **`indoor`** — The UTs in buildings; `[indoor_ratio, min_floors, max_floors, floor_height]`; default: `None`:
   - `indoor_ratio`: share of the UTs in buildings, 0 to 1
   - `min_floors`, `max_floors`: range of the number of floors of a building; UMi, UMa and Dense Urban only
-  - `floor_height`: in [m]; UMi, UMa, SMa and Dense Urban only
-- **`ut_pos`** — UTs at given positions in [m], placed before the random UTs as in [[drop_terminals]]; `(3, n_pos)`;
+  - `floor_height`: in m; UMi, UMa, SMa and Dense Urban only
+- **`ut_pos`** — UTs at given positions in m, placed before the random UTs as in [[drop_terminals]]; `(3, n_pos)`;
   default: `None`
-- **`bs_pos`** — BS sites at given positions in [m], instead of the grid of the preset (Notes); a NaN z gets the BS
+- **`bs_pos`** — BS sites at given positions in m, instead of the grid of the preset (Notes); a NaN z gets the BS
   height; `(3, n_site)` or `(3,)`; default: `None`
 - **`options`** — Dict of settings of single presets, one number each; default: `None`:
   - `p_residential` (SMa): share of residential buildings; default 0.9
   - `config` (M.2412 presets): configuration 1, 2 or 3 (A, B, C of the Report); default 1
-  - `h_micro` (`M.2412_DenseUrban` config 3): height of the micro sites in [m]; default 10
-  - `lane_width`, `n_lane`, `p_truck` (TR 37.885): lane width in [m], lanes per direction, share of trucks; default:
+  - `h_micro` (`M.2412_DenseUrban` config 3): height of the micro sites in m; default 10
+  - `lane_width`, `n_lane`, `p_truck` (TR 37.885): lane width in m, lanes per direction, share of trucks; default:
     the values of the preset, no trucks
 - **`scenpar`** — Dict of overrides of scenario parameters (keys of [[conf_file_read]]) for all links, e.g.
   `{"GR_enabled": 1}`; stored in `layout["tx"]["scenpar_override"]`; default: `None`
@@ -188,16 +188,17 @@ layout_out = quadriga_lib.layout.drop_terminals( layout_in, n_ut, *, seed, flags
 ## Inputs:
 - **`layout_in`** — Layout, see [[layout]]
 - **`n_ut`** — UTs per cell, or in total with the flag `"global"`, at most 1e7 in total; 0 = no random UTs; int
-- **`seed`** — Seed >= 0; -1 = `layout_in["seed"]` if it is set, else a random seed; default: -1
-- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
-  default: none
+- **`seed`** — Seed of the random numbers, >= 0; -1: `layout_in["seed"]` if it is set, else drawn from the system random
+  device; default: -1
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  none
   - `"global"`: `n_ut` UTs in total, uniform over all cells; without it, `n_ut` UTs in each cell
-- **`bounds`** — Drop area `[x_min, x_max, y_min, y_max]` in [m]; required unless `layout_in["wrap"]` has two
+- **`bounds`** — Drop area `[x_min, x_max, y_min, y_max]` in m; required unless `layout_in["wrap"]` has two
   vectors or `n_ut` is 0; default: `None`
 - **`ut`** — `[height, min_distance, speed, bank, tilt, heading, direction]` of the UTs, as in [[generate_layout]];
   NaN or omitted = the rule of the scenario family of each site; default: `None`
 - **`indoor`** — `[indoor_ratio, min_floors, max_floors, floor_height]`, as in [[generate_layout]]; default: `None`
-- **`ut_pos`** — UTs at given positions in [m], placed before the random UTs; a NaN z gets the usual UT height;
+- **`ut_pos`** — UTs at given positions in m, placed before the random UTs; a NaN z gets the usual UT height;
   `(3, n_pos)` or `(3,)`; default: None
 - **`options`** — Dict: `p_residential` (SMa), share of residential buildings, 0 to 1, as in [[generate_layout]];
   default: `None`

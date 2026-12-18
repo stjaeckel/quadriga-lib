@@ -82,27 +82,26 @@ void quadriga_lib::get_channels_planar(
 ```
 
 ## Inputs:
-- **`tx_array`**, **`rx_array`** — Tx and Rx array, valid ([[arrayant]]); `n_tx` and `n_rx` ports
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; `[3, 1]` or `[1, 3]` (vector form: for all
-  snapshots) or, vector form, `[3, n_snap]`
-- **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation, Euler angles (bank, tilt, heading) in rad,
-  finite; sizes as `tx_pos`
+- **`tx_array`**, **`rx_array`** — Tx and Rx antenna array ([[arrayant]]) with `n_tx` and `n_rx` ports
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m; `[3, 1]` or `[1, 3]`; vector form: `[3, n_snap]`, or `[3, 1]` or
+  `[1, 3]` for all snapshots
+- **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation (bank, tilt, heading) in rad; sizes as `tx_pos`
 - **`aod`**, **`eod`** — Azimuth and elevation of departure in rad, GCS; `[n_path]`
 - **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in rad, GCS (the direction from the Rx toward the incoming
   path); `[n_path]`
-- **`path_gain`** — Path gains, linear power, finite and >= 0; `[n_path]`
+- **`path_gain`** — Path gains, linear power, >= 0; `[n_path]`
 - **`path_length`** — Path lengths in m between the Tx and Rx phase centers; `[n_path]`
 - **`polmat`** — Jones matrices, real and imaginary parts interleaved (section overview, "Terms"); `[8, n_path]`
-- **`center_freq`** *(optional)* — Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no delay phase (Notes)
+- **`center_freq`** *(optional)* — Center frequency in Hz, >= 0, or NaN; 0 or NaN: no delay phase (Notes)
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"absolute"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it (Notes)
   - `"losfirst"`: put the LOS path into an added slot 0, with zero power if there is none (Notes)
 - **`tx_element_gain`** *(optional)* — Complex gain of each Tx element for each input path, a factor on the
   coefficients of its element pairs before the port weights (e.g. the visibility regions of
-  [[gbsm_channel]]); finite; omitted or empty: 1 (Notes); `[n_tx_elements, n_path]`; vector form: one
+  [[gbsm_channel]]); omitted or empty: 1 (Notes); `[n_tx_elements, n_path]`; vector form: one
   matrix for all snapshots
-- **`use_kernel`** *(optional)* — Kernel of the antenna interpolation: 0 = auto (AVX2 if available), 1 = GENERIC,
-  2 = AVX2 (single-precision arithmetic, also for `double`; throws if unavailable)
+- **`use_kernel`** *(optional)* — Kernel of the antenna interpolation
+  ([usage notes](cpp_api.html#sec-general-usage-notes)); 0 = auto; AVX2 computes in single precision, also for `double`
 
 ## Outputs:
 - **`coeff`** — Channel coefficients; `[n_rx, n_tx, n_out]` with

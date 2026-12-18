@@ -46,7 +46,7 @@ Compute the channels of a layout from given rays
   links; default: `[]`; `[n_out]`
 - **`i_tx_node`** — Serving Tx node of each Rx terminal, 1-based, e.g. from [[attach_terminals]]; only the channels
   to it are computed (see `'all'`); `[]` = all Tx nodes; default: `[]`; `[n_rx_terminal]`
-- **`times`** — Times in [s] at which all nodes are sampled, see [[sample_track]]; `[]` = each row of a node is one
+- **`times`** — Times in s at which all nodes are sampled, see [[sample_track]]; `[]` = each row of a node is one
   snapshot; default: `[]`; `[n_snap]`
 - **`overlap`** — Length of the cross-fade between consecutive segments, as a part of the shorter one, in [0, 1], see
   [[crossfade_segments]]; default: 0.5

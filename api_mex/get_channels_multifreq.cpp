@@ -12,9 +12,9 @@ SECTION!*/
 # GET_CHANNELS_MULTIFREQ
 Calculate MIMO channel coefficients and delays for spherical wave propagation at several frequencies
 
-- As [[get_channels_spherical]], at the output frequencies `freq_new`, with multi-frequency arrays (frequency-dependent
-  patterns and port weights), path gains and Jones matrices; for radio waves and, with `propagation_speed` = 343 m/s
-  and scalar `polmat`, for sound
+- As [[get_channels_spherical]], at the output frequencies `freq_new`, with multi-frequency antenna arrays
+  (frequency-dependent patterns and port weights), path gains and Jones matrices; for radio waves and, with
+  `propagation_speed` = 343 m/s and scalar `polmat`, for sound
 - The geometry (element-pair path lengths, angles, LOS path) is computed once; at each output frequency, the patterns
   and port weights of the arrays and `path_gain` and `polmat` are interpolated between their two neighboring entries
 - The coefficients follow the formula of [[get_channels_spherical]] with $f_c$ = `freq_new(k)` and $c$ =
@@ -28,14 +28,13 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation at
 ```
 
 ## Inputs:
-- **`tx_array`**, **`rx_array`** — Tx and Rx multi-frequency array, struct array `[1, n]` with one entry per frequency
-  in any order, see [[arrayant]], valid, at least one entry; with more than one entry, each `center_freq` > 0;
+- **`tx_array`**, **`rx_array`** — Tx and Rx multi-frequency antenna array, struct array `[1, n]` with one entry per
+  frequency in any order, see [[arrayant]], valid, at least one entry; with more than one entry, each `center_freq` > 0;
   `n_tx` and `n_rx` ports
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; 3 elements
-- **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation, Euler angles (bank, tilt, heading) in rad,
-  finite; 3 elements
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m; 3 elements
+- **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation (bank, tilt, heading) in rad; 3 elements
 - **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in m; `[3, n_path]`
-- **`path_gain`** — Path gains at the frequencies `freq`, linear power, finite and >= 0; `[n_path, n_freq]`
+- **`path_gain`** — Path gains at the frequencies `freq`, linear power, >= 0; `[n_path, n_freq]`
 - **`path_length`** — Path lengths in m between the Tx and Rx phase centers, as in [[get_channels_spherical]];
   `[n_path, 1]`
 - **`polmat`** — Jones matrices at the frequencies `freq` (section description): `[8, n_path, n_freq]`, or
@@ -47,8 +46,8 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation at
   - `'absolute'`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it
   - `'losfirst'`: put the LOS path into an added slot 1, with zero power if there is none
 - **`propagation_speed`** — Wave speed in m/s, > 0; default: 299792458
-- **`use_kernel`** — Kernel of the antenna interpolation: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2
-  (single-precision arithmetic; error if unavailable); default: 0
+- **`use_kernel`** — Kernel of the antenna interpolation ([usage notes](mex_api.html#sec-general-usage-notes)); 0 =
+  auto; AVX2 computes in single precision; default: 0
 
 ## Outputs:
 - **`coeff`** — Complex coefficients; `[n_rx, n_tx, n_out, n_freq_new]`, `n_out = n_path`, or `n_path + 1` with
@@ -69,7 +68,7 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation at
 ## See also:
 - [[get_channels_spherical]] (one frequency)
 - [[freq_response_mf]] (frequency response of a multi-frequency channel)
-- [[join_arrays]] (multi-frequency arrays)
+- [[join_arrays]] (multi-frequency antenna arrays)
 - [[generate_speaker]] (loudspeaker arrays)
 MD!*/
 

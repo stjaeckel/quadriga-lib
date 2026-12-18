@@ -29,13 +29,13 @@ Calculate the Rician K-factor of each snapshot, the ratio of the LOS to the NLOS
 ## Inputs:
 - **`powers`** — Path powers, linear, one column per snapshot; zero-power entries pad snapshots with fewer paths;
   `[n_path, n_snap]`
-- **`path_length`** — Path lengths in [m]; `[n_path, n_snap]`
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in [m]; `[3, n_snap]`, `[3, 1]` or `[1, 3]`
+- **`path_length`** — Path lengths in m; `[n_path, n_snap]`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `[3, n_snap]`, or 3 elements for all snapshots
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)), at most one; default: none
   - `'strongest'`: only the strongest path in the LOS window is LOS
   - `'first'`: only the first path (lowest index) in the LOS window is LOS
-- **`window_size`** — LOS window in [m], >= 0; default: 0.01
+- **`window_size`** — LOS window in m, >= 0; default: 0.01
 
 ## Outputs:
 - **`kf`** — K-factor, linear; `[n_snap, 1]`

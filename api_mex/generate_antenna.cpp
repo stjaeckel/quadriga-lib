@@ -58,7 +58,7 @@ ant = quadriga_lib.generate_antenna( '3GPP-UT', res, center_freq, element, [], [
 - **`res`** — Antenna pattern sampling grid resolution in degrees; 0.1 to 90; the grid has `floor(360 / res)` azimuth
   and `floor(180 / res)` elevation steps; NaN or <= 0: the default; ignored if `pattern` is given; default: 10 for
   `iso` and `xpol`, 1 otherwise
-- **`center_freq`** — Center frequency in Hz; positive and finite; NaN: the default; default: 299792458 (wavelength 1 m)
+- **`center_freq`** — Center frequency in Hz; positive; NaN: the default; default: 299792458 (wavelength 1 m)
 - **`element`** — Element parameters per type:
   - `custom` `[az_3dB, el_3dB, floor_dB]`: half-power beamwidths in degrees (> 0, Inf: no taper); floor of the power
     pattern as a positive attenuation in dB below the peak (10: 10 dB below the peak; Inf: no floor); default
@@ -71,7 +71,7 @@ ant = quadriga_lib.generate_antenna( '3GPP-UT', res, center_freq, element, [], [
 - **`panel`** — `[M, N, Mg, Ng]`: elements per column, columns per panel, panels per column, panels per row; at most 1e7
   elements per polarization (`ula`: `panel = 8` is a vertical column, `[1, 8]` a horizontal row); default: 1
 - **`spacing`** — `[d_V, d_H, d_gV, d_gH]` in wavelengths: vertical and horizontal element spacing, vertical and
-  horizontal panel spacing (center to center); finite and >= 0 (0 places elements or panels at the same position);
+  horizontal panel spacing (center to center); >= 0 (0 places elements or panels at the same position);
   default: `[0.5, d_V, M·d_V, N·d_H]`
 - **`pol`** — `[polarization, model]`. Polarization: 1 = one element (ζ = 0°, vertical), 2 = two elements (ζ = 0° and
   90°), 3 = two elements (ζ = +45° and -45°). Model of TR 38.901 clause 7.3.2: 1 = the element pattern is turned by ζ
@@ -101,7 +101,7 @@ ant = quadriga_lib.generate_antenna( '3GPP-UT', res, center_freq, element, [], [
     needs no memory for the element patterns
 
 ## Output:
-- **`ant`** — [[arrayant]]; panel arrays have `P·M·N·Mg·Ng` elements and
+- **`ant`** — Antenna array ([[arrayant]]); panel arrays have `P·M·N·Mg·Ng` elements and
   `P·M_P·N_P·n_beams·Mg·Ng` ports (`ula`, `3GPP`); with the flag `'combine'`, one element per active port
 
 ## Example:

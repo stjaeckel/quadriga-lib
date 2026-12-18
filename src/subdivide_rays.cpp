@@ -32,13 +32,13 @@ arma::uword quadriga_lib::subdivide_rays(
 ```
 
 ## Inputs:
-- **`orig`** — Ray origins in [m]; `[n_ray, 3]`
-- **`trivec`** — Corners of the wavefront relative to the origin in [m]; `[n_ray, 9]`
-- **`tridir`** — Directions of the three corner rays, {az, el} in [rad] per corner or Cartesian; `[n_ray, 6]` or
+- **`orig`** — Ray origins in m; `[n_ray, 3]`
+- **`trivec`** — Corners of the wavefront relative to the origin in m; `[n_ray, 9]`
+- **`tridir`** — Directions of the three corner rays, {az, el} in rad per corner or Cartesian; `[n_ray, 6]` or
   `[n_ray, 9]`
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"transpose"`: the outputs have one column per ray, e.g. `origN` is `[3, n_rayN]`
-- **`dest`** *(optional)* — Ray destinations in [m]; empty: `destN` is not written; `[n_ray, 3]`
+- **`dest`** *(optional)* — Ray destinations in m; empty: `destN` is not written; `[n_ray, 3]`
 - **`index`** *(optional)* — Rays to split, 0-based, in the order of the output; may repeat; empty: all rays;
   `[n_subdiv]`
 

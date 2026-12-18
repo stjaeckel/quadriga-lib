@@ -113,13 +113,18 @@ std::vector<gbsm_rays> quadriga_lib::ssf_rays(
 ## Inputs:
 - **`scenpar`** — Scenario parameters (from [[conf_file_read]]); used: `NumClusters`, `NumSubPaths`, the
   `PerCluster*` keys, `GR_enabled`, `PolVar_sigma`, the `SNS_*` keys with `"sns"`, the `NF_*` keys with `"nearfield"`
-- **`tx_pos`** — Tx positions in [m]; `[3, 1]`, `[1, 3]` or `[3, n_link]`
-- **`rx_pos`** — Rx positions in [m]; `[3, n_link]`
-- **`center_freq`** — Carrier frequencies in [Hz], finite and > 0; `[n_freq]`
-- **`lsp`**, **`lsp_mu`**, **`lsp_sigma`** — LSPs and their log-domain means and std (from [[lsp_generate]]); used:
-  the ESD mean, the XPR mean and std, and for `"quadriga"` the XPR LSP; `[n_link, n_freq, 8]`
-- **`delay`**, **`aod`**, **`eod`**, **`aoa`**, **`eoa`** — Cluster delays and angles (from [[ssf_clusters]]);
-  `[n_link, n_slot, n_freq]` for `"38.901_MF"` and `"38.901_MF_LB"`, else `[n_link, n_slot, 1]`
+- **`tx_pos`** — Tx positions in m; `[3, n_link]`, or `[3, 1]` or `[1, 3]` for all links
+- **`rx_pos`** — Rx positions in m; `[3, n_link]`
+- **`center_freq`** — Center frequencies in Hz, > 0; `[n_freq]`
+- **`lsp`** — LSPs (from [[lsp_generate]]); only the XPR LSP is used, by `"quadriga"`; `[n_link, n_freq, 8]`
+- **`lsp_mu`** — Log-domain means of the LSPs (from [[lsp_generate]]); the ESD and XPR means are used;
+  `[n_link, n_freq, 8]`
+- **`lsp_sigma`** — Log-domain standard deviations of the LSPs (from [[lsp_generate]]); the XPR value is used;
+  `[n_link, n_freq, 8]`
+- **`delay`** — Cluster delays in s (from [[ssf_clusters]]); `[n_link, n_slot, n_freq]` for `"38.901_MF"` and
+  `"38.901_MF_LB"`, else `[n_link, n_slot, 1]`
+- **`aod`**, **`eod`** — Cluster azimuth and elevation of departure in rad (from [[ssf_clusters]]); sizes as `delay`
+- **`aoa`**, **`eoa`** — Cluster azimuth and elevation of arrival in rad (from [[ssf_clusters]]); sizes as `delay`
 - **`power`** — Cluster powers (from [[ssf_clusters]]); `[n_link, n_slot, n_freq]`
 - **`rnd_ray`** — `"ray"` sets (from [[gbsm_draw]]) with `n_gen` columns; TR methods: slice `k` is the set with
   `i_freq = k`, `[n_link, n_gen, n_freq]`, or only the set of `i_freq`, `[n_link, n_gen, 1]`; `"quadriga"`: the set

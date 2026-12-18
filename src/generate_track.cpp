@@ -305,11 +305,11 @@ void quadriga_lib::sample_track(
 ## Inputs:
 - **`nodes`** — The Tx nodes or the Rx nodes of a layout (`layout.tx` or `layout.rx`)
 - **`i_node`** — Node index, 0-based
-- **`times`** — Snapshot times in [s]; empty = one snapshot per row; `[n_snap]`
+- **`times`** — Snapshot times in s; empty = one snapshot per row; `[n_snap]`
 
 ## Outputs:
-- **`pos`** — Positions in [m]; `[3, n_snap]`
-- **`orientation`** — Orientations (bank, tilt, heading) in [rad]; `[3, n_snap]`
+- **`pos`** — Positions in m; `[3, n_snap]`
+- **`orientation`** — Orientations (bank, tilt, heading) in rad; `[3, n_snap]`
 - **`i_row`** *(optional)* — Row at or before each snapshot, 0-based index into all rows of `nodes`, not into the rows
   of node `i_node`; `[n_snap]`
 
@@ -487,7 +487,7 @@ void quadriga_lib::set_orientation(
 
 ## Inputs:
 - **`nodes`** — The Tx nodes or the Rx nodes of a layout (`layout.tx` or `layout.rx`), updated in place
-- **`orientation`** *(optional)* — Bank, tilt and heading in [rad]; omitted = 0
+- **`orientation`** *(optional)* — Orientation (bank, tilt, heading) in rad; omitted: (0, 0, 0)
 - **`i_node`** *(optional)* — Node indices, 0-based; omitted = all nodes
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"force"`: set `orientation` on all rows, without the motion
@@ -679,22 +679,22 @@ void quadriga_lib::generate_track(
   - `linear`: a straight track of `length` (default 1 m)
   - `circular`: a closed circle of circumference `length` (default 20π m, radius 10 m)
   - `street`: the route of a car through a city grid of `length` (default 1000 m), see Notes
-- **`start`** *(optional)* — Start positions in [m], one for all nodes or one per node; omitted = the first position
+- **`start`** *(optional)* — Start positions in m, one for all nodes or one per node; omitted = the first position
   of each node (appended nodes: the origin); `[3, n]`
-- **`length`** *(optional)* — Track length in [m], one value or one per node; NaN or 0 = the default of the type
-- **`spacing`** *(optional)* — Point spacing in [m], one value or one per node; NaN = 2 points (`linear`), 129 points
+- **`length`** *(optional)* — Track length in m, one value or one per node; NaN or 0 = the default of the type
+- **`spacing`** *(optional)* — Point spacing in m, one value or one per node; NaN = 2 points (`linear`), 129 points
   (`circular`), 1 m (`street`)
-- **`speed`** *(optional)* — Speed in [m/s], one value or one per node; NaN = the current speed of the node
-- **`direction`** *(optional)* — Start direction (azimuth) in [rad], one value or one per node; omitted = random
+- **`speed`** *(optional)* — Speed in m/s, one value or one per node; NaN = the current speed of the node
+- **`direction`** *(optional)* — Start direction (azimuth) in rad, one value or one per node; omitted = random
 - **`street`** *(optional)* — Parameters of the `street` type; NaN or missing = default;
   `[street_length_min, street_length_mu, street_length_std, curve_radius, turn_probability]`:
-  - `street_length_min`, `street_length_mu`, `street_length_std`: length of the straight streets in [m]; default: at
+  - `street_length_min`, `street_length_mu`, `street_length_std`: length of the straight streets in m; default: at
     least 50, normal with mean 187 and standard deviation 83
-  - `curve_radius`: radius of the turns in [m]; default: 10
+  - `curve_radius`: radius of the turns in m; default: 10
   - `turn_probability`: probability of a turn at a crossing; default: 0.5
 - **`name`** *(optional)* — New name of the nodes; several terminals get a running number (`name1`, `name2`, ...);
   omitted = the names stay, appended nodes get the next free name
-- **`seed`** *(optional)* — Seed >= 0; -1 = a random seed
+- **`seed`** *(optional)* — Seed of the random numbers, >= 0; -1: drawn from the system random device
 
 ## Example:
 ```

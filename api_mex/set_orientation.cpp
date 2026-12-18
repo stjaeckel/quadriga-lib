@@ -25,7 +25,7 @@ nodes_out = quadriga_lib.set_orientation( nodes_in, orientation, i_node, flags )
 
 ## Inputs:
 - **`nodes_in`** — The Tx nodes or the Rx nodes of a layout (`layout.tx` or `layout.rx`), see [[layout]]
-- **`orientation`** — Bank, tilt and heading in [rad]; `[]` = 0; default: `[]`
+- **`orientation`** — Orientation (bank, tilt, heading) in rad; `[]` = (0, 0, 0); default: `[]`
 - **`i_node`** — Node indices, 1-based; `[]` = all nodes; default: `[]`
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none

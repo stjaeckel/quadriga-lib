@@ -42,15 +42,15 @@ Calculate the capacity or rate of each served UT in the downlink or uplink per c
 - **`hmat`** — Frequency responses instead of `chan`, e.g. from [[freq_response]]: a cell array of `n_channel` complex
   arrays `[n_rx, n_tx, n_carrier, n_snap]` or one such array; sizes as for `chan`, all with the same `n_carrier`. The
   form is chosen by the class of the first input
-- **`pilot_grid`** — With `chan`: Subcarrier positions relative to the bandwidth, finite: 0 = carrier, 1 = carrier +
+- **`pilot_grid`** — With `chan`: Subcarrier positions relative to the bandwidth: 0 = carrier, 1 = carrier +
   `bandwidth`, as in [[freq_response]]; `[n_carrier]`
-- **`bandwidth`** — Bandwidth in [Hz]: the span of `pilot_grid` (as in [[freq_response]]) and, with `tx_power_dBm`,
+- **`bandwidth`** — Bandwidth in Hz: the span of `pilot_grid` (as in [[freq_response]]) and, with `tx_power_dBm`,
   the noise bandwidth, which must then be > 0. In the `hmat` form, only the noise bandwidth, so it is used only with
   `tx_power_dBm` and may be `[]` otherwise
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)), in any combination, except that at most one precoder or
-  receiver (`'dpc'` to `'mac'` below) can be given; default: the downlink, each UT served alone with equal power on
-  the BS antennas:
+  receiver (`'dpc'` to `'mac'` below) can be given; default: the downlink, each UT served alone with equal power on the
+  BS antennas:
   - `'uplink'`: the uplink, the UTs transmit to their BS (Notes); without other flags, each UT alone with equal
     power on its antennas. Not with the downlink-only schemes `'dpc'`, `'mrt'` and `'rzf'`
   - `'reverse'`: transposes each channel before use (reciprocity), so that downlink channels give the uplink and
@@ -88,7 +88,7 @@ Calculate the capacity or rate of each served UT in the downlink or uplink per c
 - **`tx_power_dBm`** — Total Tx power in dBm for the actual SNR, of each BS or, with `'uplink'`, of each UT: one value
   for all, or one value per node, indexed by its number in `chan_ind` (row 1 for the BSs, row 2 for the UTs), so at
   least the largest number values; not NaN or +Inf; -Inf switches a node off; default: fixed SNR
-- **`noise_figure_dB`** — Noise figure of all Rx in dB, one value, finite; used with `tx_power_dBm`; default: 9 dB
+- **`noise_figure_dB`** — Noise figure of all Rx in dB, one value; used with `tx_power_dBm`; default: 9 dB
   (UT) or, with `'uplink'`, 5 dB (BS), the FR1 values of TR 38.901 Table 7.9.6.1-1
 
 ## Outputs:
@@ -141,7 +141,7 @@ Calculate the capacity or rate of each served UT in the downlink or uplink per c
   $$C = \log_2 \operatorname{det} \left( \mathbf{I} + \mathbf{R}_u^{-1} \mathbf{H} \mathbf{Q} \mathbf{H}^H \right),
   \quad \mathbf{Q} = \mathbf{V} \mathrm{diag}(p_i) \mathbf{V}^H$$
 
-- **DPC** (downlink): the UTs $u = 1 \ldots K$ of a group, numbered in the order of their channels.
+- **DPC** (downlink): the UTs $u = 1 \ldots U$ of a group, numbered in the order of their channels.
   - Sum capacity of the dual uplink (Vishwanath et al. 2003) on the whitened channels
     $\tilde{\mathbf{H}}_u = \mathbf{L}_u^{-1} \mathbf{H}_u$, $\mathbf{R}_u = \mathbf{L}_u \mathbf{L}_u^H$, over
     positive semidefinite $\mathbf{Q}_u$ with $\sum_u \operatorname{tr} \mathbf{Q}_u = \rho$:
@@ -201,8 +201,8 @@ Calculate the capacity or rate of each served UT in the downlink or uplink per c
 
     $$\mathbf{R} = \mathbf{I} + \sum_{u'} w_{u'} \frac{\rho_{u'}}{n_{t,u'}} \mathbf{G}_{u'} \mathbf{G}_{u'}^H$$
 
-    with $w_{u'} = 1$ in the multi-user schemes, where all UTs send at once, and $w_{u'} = 1/K$ in the single-user
-    schemes, where the $K$ UTs of each BS take turns: the mean interference, which gives slightly lower rates than the
+    with $w_{u'} = 1$ in the multi-user schemes, where all UTs send at once, and $w_{u'} = 1/U$ in the single-user
+    schemes, where the $U$ UTs of each BS take turns: the mean interference, which gives slightly lower rates than the
     mean over the turns. With `'steered'`, water-filling UTs send their own covariance instead, computed without
     interference: with `'waterfill'` that of their own link, with `'mac'` that of their group
   - Equal power and water-filling: as in the downlink with $\mathbf{H} = \mathbf{G}_u$ and $\mathbf{R}_u = \mathbf{R}$
@@ -221,7 +221,7 @@ Calculate the capacity or rate of each served UT in the downlink or uplink per c
     \mathbf{F}_u^H \right) -
     \log_2 \operatorname{det} \left( \mathbf{F}_u \mathbf{Z}_u \mathbf{F}_u^H \right)$$
 
-    ZF needs $\sum_u n_{t,u} \le n_{bs}$ and linearly independent columns of $\mathbf{G}$; otherwise NaN, as in the
+    ZF needs $\sum_u n_{t,u} \le n_\mathrm{bs}$ and linearly independent columns of $\mathbf{G}$; otherwise NaN, as in the
     downlink
   - SIC and MAC decode the UTs of a group in the reverse order of their columns in `chan_ind`, the last one first.
     With the whitened channels $\tilde{\mathbf{G}}_u = \mathbf{L}^{-1} \mathbf{G}_u$,
@@ -238,7 +238,7 @@ Calculate the capacity or rate of each served UT in the downlink or uplink per c
     interference
   - `'sumpower'`: one constraint $\sum_u \operatorname{tr} \mathbf{Q}_u = \sum_u \rho_u$ instead, by the iteration of
     DPC. Without interference from other cells, the sum rate equals that of DPC on the reversed channels with the BS
-    power $\sum_u \rho_u$ (duality): with a fixed SNR, `snr_dB` $- 10 \log_{10} K$ for the uplink; with
+    power $\sum_u \rho_u$ (duality): with a fixed SNR, `snr_dB` $- 10 \log_{10} U$ for the uplink; with
     `tx_power_dBm`, the same `noise_figure_dB` in both directions
 - **`'reverse'`:** each channel matrix is transposed before use, the reciprocal channel of [[channel_reverse]]
 - **Non-finite values** in the channels are not checked; they give NaN in every rate that depends on them: in the

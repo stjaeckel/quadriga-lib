@@ -14,9 +14,9 @@ SECTION!*/
 Target ACF on a 2-D grid
 
 - Evaluates a rotationally symmetric target ACF on a square grid by linear interpolation at the radial distance.
-  Beyond the last distance $D_{max}$ of the target ACF, the value is 0.
-- The grid axis runs from $-2 D_{max}$ to $2 D_{max}$ with the spacing of `dist`. It has `n_grid = 4·n_acf - 3`
-  points, and its center is element `2·n_acf - 2` (0-based).
+  Beyond the last distance $D_\mathrm{max}$ of the target ACF, the value is 0.
+- The grid axis runs from $-2 D_\mathrm{max}$ to $2 D_\mathrm{max}$ with the spacing of `dist`. It has
+  `n_grid = 4·n_acf - 3` points, and its center is element `2·n_acf - 2` (0-based).
 - The result is the reference for [[sos.acf_approx]].
 
 ## Usage:
@@ -26,11 +26,11 @@ acf_2d, dist_2d = quadriga_lib.sos.acf_2d( acf, dist )
 
 ## Inputs:
 - **`acf`** — Target ACF at the distances `dist` (e.g. from [[sos.preset]]); at least 2 elements; `(n_acf,)`
-- **`dist`** — Distances of the target ACF in [m]; must start at 0, be equally spaced and finite; `(n_acf,)`
+- **`dist`** — Distances of the target ACF in m; must start at 0 and be equally spaced; `(n_acf,)`
 
 ## Outputs:
 - **`acf_2d`** — Target ACF on the grid; `(n_grid, n_grid)`
-- **`dist_2d`** — Grid axis in [m]; `(n_grid,)`
+- **`dist_2d`** — Grid axis in m; `(n_grid,)`
 
 ## See also:
 - [[sos.acf_approx]] (ACF of the sinusoids on the same grid)
@@ -71,14 +71,14 @@ acf_approx, dist_2d = quadriga_lib.sos.acf_approx( spatial_freq, dist )
 ```
 
 ## Inputs:
-- **`spatial_freq`** — Spatial frequencies in [1/m], one row per sinusoid (from [[sos.preset]] or [[sos.generate]]);
+- **`spatial_freq`** — Spatial frequencies in 1/m, one row per sinusoid (from [[sos.preset]] or [[sos.generate]]);
   `n_dim` = 1, 2 or 3; `(n_sin, n_dim)`
-- **`dist`** — Distances of the target ACF in [m]; must start at 0, be equally spaced and finite; at least 2 elements;
+- **`dist`** — Distances of the target ACF in m; must start at 0 and be equally spaced; at least 2 elements;
   `(n_acf,)`
 
 ## Outputs:
 - **`acf_approx`** — ACF of the sinusoids; its size depends on `n_dim` as described above
-- **`dist_2d`** — Grid axis in [m]; `(n_grid,)`
+- **`dist_2d`** — Grid axis in m; `(n_grid,)`
 
 ## See also:
 - [[sos.acf_2d]] (target ACF on the same grid)
@@ -126,16 +126,16 @@ acf_est, dist_est, acf_est_dual = quadriga_lib.sos.acf_estimate( spatial_freq, s
 ```
 
 ## Inputs:
-- **`spatial_freq`** — Spatial frequencies in [1/m], one row per sinusoid (from [[sos.preset]] or [[sos.generate]]);
+- **`spatial_freq`** — Spatial frequencies in 1/m, one row per sinusoid (from [[sos.preset]] or [[sos.generate]]);
   `(n_sin, 3)`
-- **`sos_phase`** — SOS phases of one generator in [rad] (from [[sos.init]]); `(n_sin,)`
-- **`bins`** — Bin centers in [m]; must be >= 0, increase strictly and be finite; at least 2 elements; `(n_bin,)`
+- **`sos_phase`** — SOS phases of one generator in rad (from [[sos.init]]); `(n_sin,)`
+- **`bins`** — Bin centers in m; must be >= 0 and increase strictly; at least 2 elements; `(n_bin,)`
 - **`n_pos`** — Number of random positions per device; `int`; must be > 1
-- **`seed`** — Seed of the positions; `int`; must be >= -1; -1 seeds from the system random device; default: -1
+- **`seed`** — Seed of the positions, >= 0; `int`; -1: drawn from the system random device; default: -1
 
 ## Outputs:
 - **`acf_est`** — Estimated ACF; `(n_bin,)`
-- **`dist_est`** — Mean distance of the pairs in each bin in [m]; `(n_bin,)`
+- **`dist_est`** — Mean distance of the pairs in each bin in m; `(n_bin,)`
 - **`acf_est_dual`** — Estimated ACF for two devices; `(n_bin,)`
 
 ## Notes:
@@ -180,8 +180,8 @@ acf_out = quadriga_lib.sos.acf_interp( acf, dist, dist_out )
 
 ## Inputs:
 - **`acf`** — Target ACF at the distances `dist` (e.g. from [[sos.preset]]); at least 2 elements; `(n_acf,)`
-- **`dist`** — Distances of the target ACF in [m]; must start at 0, increase strictly and be finite; `(n_acf,)`
-- **`dist_out`** — Distances in [m] at which the ACF is wanted; must be >= 0; `(n_out,)`
+- **`dist`** — Distances of the target ACF in m; must start at 0 and increase strictly; `(n_acf,)`
+- **`dist_out`** — Distances in m at which the ACF is wanted; must be >= 0; `(n_out,)`
 
 ## Output:
 - **`acf_out`** — ACF at the distances `dist_out`; `(n_out,)`

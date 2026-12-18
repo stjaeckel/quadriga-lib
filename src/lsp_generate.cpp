@@ -129,12 +129,12 @@ arma::cube quadriga_lib::lsp_generate(
 ## Inputs:
 - **`scenpar`** — Scenario parameters (from [[conf_file_read]]); the LSP cross-correlation matrix must be positive
   definite
-- **`center_freq`** — Carrier frequencies in [Hz], finite and > 0; `[n_freq]`
-- **`tx_pos`** — Tx positions in [m]; `[3, 1]`, `[1, 3]` or `[3, n_link]`
-- **`rx_pos`** — Rx positions in [m]; `[3, n_link]`
-- **`rnd`** — Random values of the `"lsf"` set (from [[gbsm_draw]]), finite; column 8 the absolute TOA offset, column 9
+- **`center_freq`** — Center frequencies in Hz, > 0; `[n_freq]`
+- **`tx_pos`** — Tx positions in m; `[3, n_link]`, or `[3, 1]` or `[1, 3]` for all links
+- **`rx_pos`** — Rx positions in m; `[3, n_link]`
+- **`rnd`** — Random values of the `"lsf"` set (from [[gbsm_draw]]); column 8 the absolute TOA offset, column 9
   in [0, 1] when the ground permittivity is requested; column 10 is not used; `[n_link, 11]`
-- **`sf_sigma_dB`** *(optional)* — SF standard deviation in [dB] (from [[path_loss]]), finite and >= 0; replaces the
+- **`sf_sigma_dB`** *(optional)* — SF standard deviation in dB (from [[path_loss]]), >= 0; replaces the
   value from `scenpar`, also in `lsp_sigma`; `[n_link, n_freq]`
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"sqrtm"`: symmetric square root of the LSP cross-correlation matrix (as MATLAB `sqrtm`), which does not depend on
@@ -144,26 +144,26 @@ arma::cube quadriga_lib::lsp_generate(
     and `lsp_sigma` are never limited
 
 ## Outputs:
-- **`abs_toa`** *(optional)* — Absolute TOA offset in [s], 0 if not active (used by [[ssf_clusters]]); `[n_link]`
+- **`abs_toa`** *(optional)* — Absolute TOA offset in s, 0 if not active (used by [[ssf_clusters]]); `[n_link]`
 - **`gr_eps`** *(optional)* — Complex relative permittivity of the ground in the form of TR 38.901 eq. (7.6-40),
-  ε′ − jσ/(2πf ε₀), imaginary part <= 0 (used by [[ssf_clusters]], [[ssf_rays]]); ground reflection: [[ssf_models]];
-  `[n_link, n_freq]`
-- **`eod_offset_deg`** *(optional)* — EoD offset in [deg], positive = up (used by [[ssf_clusters]]); `[n_link, n_freq]`
-- **`lsp_mu`** *(optional)* — Mean `mu` in the log domain (used by [[ssf_rays]]), slices as the LSPs: $\log_{10}$ of [s]
-  for DS, $\log_{10}$ of [deg] for the angular spreads, [dB] for KF, SF and XPR; `[n_link, n_freq, 8]`
+  $\varepsilon' - j\sigma / (2\pi f \varepsilon_0)$, imaginary part <= 0 (used by [[ssf_clusters]], [[ssf_rays]]);
+  ground reflection: [[ssf_models]]; `[n_link, n_freq]`
+- **`eod_offset_deg`** *(optional)* — EoD offset in deg, positive = up (used by [[ssf_clusters]]); `[n_link, n_freq]`
+- **`lsp_mu`** *(optional)* — Mean `mu` in the log domain (used by [[ssf_rays]]), slices as the LSPs: $\log_{10}$ of DS
+  in s, $\log_{10}$ of the angular spreads in deg, KF, SF and XPR in dB; `[n_link, n_freq, 8]`
 - **`lsp_sigma`** *(optional)* — Standard deviation `sigma` in the log domain of `lsp_mu`, >= 0 (used by [[ssf_rays]]);
   `[n_link, n_freq, 8]`
 
 ## Returns:
 - Large-scale parameters (LSPs) of each link and frequency (used by [[ssf_clusters]], [[ssf_rays]]; slices 1 and 2 also
   by [[gbsm_channel]] and [[ssf_paths]], for `kf_ratio` and `link_gain_dB`), `[n_link, n_freq, 8]`, with the slices:
-  - 0: delay spread DS in [s]
+  - 0: delay spread DS in s
   - 1: K-factor KF, linear power ratio
   - 2: shadow fading SF, linear power ratio
-  - 3: azimuth spread of departure ASD in [deg]
-  - 4: azimuth spread of arrival ASA in [deg]
-  - 5: elevation spread of departure ESD in [deg]
-  - 6: elevation spread of arrival ESA in [deg]
+  - 3: azimuth spread of departure ASD in deg
+  - 4: azimuth spread of arrival ASA in deg
+  - 5: elevation spread of departure ESD in deg
+  - 6: elevation spread of arrival ESA in deg
   - 7: cross-polarization ratio XPR, linear power ratio
 
 ## Notes:

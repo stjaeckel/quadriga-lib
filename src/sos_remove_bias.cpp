@@ -63,25 +63,25 @@ void quadriga_lib::sos_remove_bias(
 ```
 
 ## Inputs:
-- **`spatial_freq`** — Spatial frequencies in [1/m], one row per sinusoid (from [[sos_preset]] or [[sos_generate]]);
+- **`spatial_freq`** — Spatial frequencies in 1/m, one row per sinusoid (from [[sos_preset]] or [[sos_generate]]);
   `n_dim` = 1, 2 or 3; `[n_sin, n_dim]`
-- **`sos_phase`** — SOS phases in [rad], one column per generator (from [[sos_init]]); `[n_sin, n_gen]`; updated in
+- **`sos_phase`** — SOS phases in rad, one column per generator (from [[sos_init]]); `[n_sin, n_gen]`; updated in
   place
-- **`pos`** — Positions of the first device in [m]; at most `n_dim` columns; `[n_pos, 1]`, `[n_pos, 2]` or
-  `[n_pos, 3]`
+- **`pos`** — Positions of the first device in m, one row per position; at most `n_dim` columns; `[n_pos, 1]`,
+  `[n_pos, 2]` or `[n_pos, 3]`
 - **`sos_rotation`** *(optional)* — Random rotation of the spatial frequencies (from [[sos_init]]); applied as
   `spatial_freq * sos_rotation.t()`; omitted or empty means the spatial frequencies are used as given; requires 3
   columns of `spatial_freq`; `[3, 3]`
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"directed"`: with two devices, the directed value instead of the reciprocal value, as in [[sos_val]]
-- **`pos_b`** *(optional)* — Positions of the second device in [m]; omitted or empty means one device; at most `n_dim`
-  columns, and the number may differ from `pos`; `[n_pos, 1]`, `[n_pos, 2]` or `[n_pos, 3]`
-- **`decorr_ratio`** *(optional)* — Decorrelation distance of the first device divided by that of the second ($b$ in
-  the [section intro](cpp_api.html#sec-sum-of-sinusoids-random-fields)); must be finite and > 0; a value other than 1
-  requires `pos_b` and gives the directed value
+- **`pos_b`** *(optional)* — Positions of the second device in m, one row per position; omitted or empty means one
+  device; at most `n_dim` columns, and the number may differ from `pos`; `[n_pos, 1]`, `[n_pos, 2]` or `[n_pos, 3]`
+- **`decorr_ratio`** *(optional)* — Decorrelation distance of the first device divided by that of the second ($b$ in the
+  [section intro](cpp_api.html#sec-sum-of-sinusoids-random-fields)); must be > 0; a value other than 1 requires `pos_b`
+  and gives the directed value
 
 ## Outputs:
-- **`offset`** *(optional)* — Offsets added to the phases in [rad]; `[n_gen, 1]`
+- **`offset`** *(optional)* — Offsets added to the phases in rad; `[n_gen, 1]`
 - **`mean_before`** *(optional)* — Mean of the values over the positions before the correction; `[n_gen, 1]`
 
 ## Notes:

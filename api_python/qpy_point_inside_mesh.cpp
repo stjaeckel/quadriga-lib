@@ -26,10 +26,10 @@ result = quadriga_lib.RTtools.point_inside_mesh( points, mesh, obj_ind, *, dista
 ```
 
 ## Inputs:
-- **`points`** — Points in [m]; `(n_points, 3)`
+- **`points`** — Points in m; `(n_points, 3)`
 - **`mesh`** — Triangle mesh; `(n_mesh, 9)`
 - **`obj_ind`** — Object of each face, 0-based (e.g. from [[obj_read]]); `(n_mesh,)`; default: `None`
-- **`distance`** — Distance to a face in [m] below which a point counts as inside, 0 to 20; default: 0.0
+- **`distance`** — Distance to a face in m below which a point counts as inside, 0 to 20; default: 0.0
 
 ## Outputs:
 - **`result`** — 0 for a point outside; for a point inside 1, or with `obj_ind` the object index plus 1; int64;

@@ -128,14 +128,14 @@ std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::apply_port_weights(
 ```
 
 ## Inputs:
-- **`ant`** — Valid arrayant
+- **`ant`** — Antenna array ([[arrayant]])
 - **`arrayant_vec`** — Vector form: non-empty vector of arrayant objects that passes [[is_valid]]; with more than one
   entry, each `center_freq` > 0
 - **`azimuth_grid_new`** *(optional)* — Output azimuth grid in rad; empty: the input grid (of the first entry)
 - **`elevation_grid_new`** *(optional)* — Output elevation grid in rad; empty: the input grid (of the first entry)
-- **`freq_new`** *(optional)* — Vector form: output frequencies in Hz, positive and finite; empty: the `center_freq` of
+- **`freq_new`** *(optional)* — Vector form: output frequencies in Hz, positive; empty: the `center_freq` of
   the entries, one output per input entry; `[n_freq_new]`
-- **`propagation_speed`** *(optional)* — Wave propagation speed $c$ in m/s, positive and finite; the default is the
+- **`propagation_speed`** *(optional)* — Wave propagation speed $c$ in m/s, positive; the default is the
   speed of light for radio waves, use about 343 for acoustic arrays (e.g. from [[generate_speaker]])
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"center"`: place each port $p$ at the power-weighted center of its elements,

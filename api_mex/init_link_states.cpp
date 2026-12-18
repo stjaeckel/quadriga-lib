@@ -34,8 +34,8 @@ layout_out = quadriga_lib.init_link_states( layout_in, method, flags, anchor, o2
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'polvar'`: random power of each polarization component of the rays (polarization power variability, TR 38.901
     clause 7.6.16); TR methods only
-  - `'sns'`: each cluster is seen by only a part of a large Tx array (visibility regions, spatial non-stationarity,
-    see [[ssf_models]])
+  - `'sns'`: each cluster is seen by only a part of a large Tx antenna array (visibility regions, spatial
+    non-stationarity, see [[ssf_models]])
   - `'nearfield'`: curved instead of plane wavefronts at the Tx arrays, for large arrays at short distances (near
     field, see [[ssf_models]])
   - `'blockage'`: random blockers around each terminal, e.g. people, that attenuate the rays from some directions
@@ -43,8 +43,8 @@ layout_out = quadriga_lib.init_link_states( layout_in, method, flags, anchor, o2
   - `'selfblock'`: the region that the user's own body blocks, from the grip of the terminal ([[set_grip]]); a
     terminal without a grip is held in landscape mode
 - **`anchor`** — Settings of the `_MF` and `_LB` methods; `[anchor_freq, bandwidth, n_ray_max]`; default: `[]`:
-  - `anchor_freq`: anchor frequency of the `_MF` methods in [Hz]; default: 2 GHz
-  - `bandwidth`: bandwidth in [Hz] for the number of rays per cluster of the `_LB` methods (see Notes); default: 0,
+  - `anchor_freq`: anchor frequency of the `_MF` methods in Hz; default: 2 GHz
+  - `bandwidth`: bandwidth in Hz for the number of rays per cluster of the `_LB` methods (see Notes); default: 0,
     only the array size counts
   - `n_ray_max`: largest number of rays per cluster of the `_LB` methods, 1 to 1000; default: 100
 - **`o2i_low`** — Share of the low-loss O2I model among the building UTs of UMa and UMi, in [0, 1]; `[]` = 0.5
@@ -56,14 +56,15 @@ layout_out = quadriga_lib.init_link_states( layout_in, method, flags, anchor, o2
     RMa), 15° to 45° (InH, InF)
   - `height_min`, `height_max`: range of the elevation span in degrees, in (0, 60); default: 5° (UMi, UMa, SMa,
     RMa), 5° to 15° (InH, InF)
-  - `distance`: distance of the blockers from the terminal in [m]; default: 10 m (UMi, UMa, SMa, RMa), 2 m (InH,
+  - `distance`: distance of the blockers from the terminal in m; default: 10 m (UMi, UMa, SMa, RMa), 2 m (InH,
     InF)
-  - `d_corr`: correlation distance of the blockers in [m]; default: 10 m for terminals outdoors and in cars, 5 m in
+  - `d_corr`: correlation distance of the blockers in m; default: 10 m for terminals outdoors and in cars, 5 m in
     buildings and in InH and InF
-  - `speed`: speed of the blockers in [m/s]; default: 0, static
+  - `speed`: speed of the blockers in m/s; default: 0, static
 - **`sos_preset`** — SOS preset of the random sets, see [[sos_preset]]; `''` = `Exp256` (TR methods), `Comb256`
   (`'quadriga'`); default: `''`
-- **`seed`** — Master seed; -1 = `layout_in.seed`, and if that is -1, a random seed; default: -1
+- **`seed`** — Master seed, >= 0; -1: `layout_in.seed` if it is set, else drawn from the system random device; default:
+  -1
 - **`config_dirs`** — Folders of user conf files, searched before the shipped folder; string or cell array of
   strings; default: `{}`
 

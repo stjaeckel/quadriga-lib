@@ -40,7 +40,7 @@ Read the paths of CIRs from a QRT file
     largest column power of 1 (uplink: row power), its power moved to `path_gain` (Notes)
 
 ## Outputs:
-- **`center_freq`** — Frequencies in Hz; `[n_freq, 1]`
+- **`center_freq`** — Center frequencies in Hz; `[n_freq, 1]`
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `[3, n_out]`
 - **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientations (bank, tilt, heading) in rad; `[3, n_out]`
 - **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in m: the first and the last interaction
@@ -50,8 +50,8 @@ Read the paths of CIRs from a QRT file
   `[n_out, 1]` of `[n_path, 1]`
 - **`polmat`** — Polarization transfer matrix; cell array `[n_out, 1]` of `[8, n_path, n_freq]`; version 6: the
   complex scalar coefficient, `[2, n_path, n_freq]`
-- **`aod`**, **`eod`**, **`aoa`**, **`eoa`** — Azimuth and elevation of departure (at the Tx) and arrival (at the
-  Rx) in rad; cell array `[n_out, 1]` of `[n_path, 1]`
+- **`aod`**, **`eod`** — Azimuth and elevation of departure at the Tx in rad; cell array `[n_out, 1]` of `[n_path, 1]`
+- **`aoa`**, **`eoa`** — Azimuth and elevation of arrival at the Rx in rad; cell array `[n_out, 1]` of `[n_path, 1]`
 - **`path_coord`** — Points of each path from the Tx through the interaction points to the Rx; cell array
   `[n_out, 1]` of cell arrays `[n_path, 1]` of `[3, n_interact + 2]`
 - **`n_interact`** — Number of interaction points of each path, 0 = LOS; cell array `[n_out, 1]` of uint32

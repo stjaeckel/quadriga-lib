@@ -27,27 +27,27 @@ loss_dB = quadriga_lib.blocker_loss( center_freq, aoa, eoa, blockers, self_regio
 ```
 
 ## Inputs:
-- **`center_freq`** — Carrier frequencies in [Hz], finite and > 0; `[n_freq]`
-- **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in [rad], GCS; `[n_dir]`
+- **`center_freq`** — Center frequencies in Hz, > 0; `[n_freq]`
+- **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in rad, GCS; `[n_dir]`
 - **`blockers`** — Blocker regions in the GCS, one column per blocker; `[5, n_blocker]`, `n_blocker = 0` allowed; one blocker also `[1, 5]`;
   `[azimuth, elevation, width, height, distance]`:
-  - `azimuth`: of the center in [rad]
-  - `elevation`: of the center in [rad]
-  - `width`: azimuth span in [rad], > 0 and < 60°
-  - `height`: elevation span in [rad], > 0 and < 60°
-  - `distance`: from the receiver in [m], > 0
+  - `azimuth`: of the center in rad
+  - `elevation`: of the center in rad
+  - `width`: azimuth span in rad, > 0 and < 60°
+  - `height`: elevation span in rad, > 0 and < 60°
+  - `distance`: from the receiver in m, > 0
 - **`self_region`** — Self-blocking region in the user frame (TR 38.901 Table 7.6.4.1-1); default: `[]` = none;
   `[azimuth, elevation, width, height]`:
-  - `azimuth`: of the center in [rad], relative to `heading`; portrait 260°, landscape 40°
-  - `elevation`: of the center in [rad]; portrait -10°, landscape -20°
-  - `width`: azimuth span in [rad], in (0, 360°]; portrait 120°, landscape 160°
-  - `height`: elevation span in [rad], in (0, 180°]; portrait 80°, landscape 75°
-- **`heading`** — Heading of the receiver in [rad]; turns the self-blocking region; default: 0
-- **`src_dist`** — Distance from the receiver to the source of each direction in [m] (e.g. the last-bounce
+  - `azimuth`: of the center in rad, relative to `heading`; portrait 260°, landscape 40°
+  - `elevation`: of the center in rad; portrait -10°, landscape -20°
+  - `width`: azimuth span in rad, in (0, 360°]; portrait 120°, landscape 160°
+  - `height`: elevation span in rad, in (0, 180°]; portrait 80°, landscape 75°
+- **`heading`** — Heading of the receiver in rad; turns the self-blocking region; default: 0
+- **`src_dist`** — Distance from the receiver to the source of each direction in m (e.g. the last-bounce
   scatterer), > 0, Inf allowed; `[n_dir]`; default: `[]` = the plane wave of the TR
 
 ## Outputs:
-- **`loss_dB`** — Loss in [dB], >= 0 (used by [[gbsm_channel]] as `ray_loss_dB`); `[n_dir, n_freq]`
+- **`loss_dB`** — Loss in dB, >= 0 (used by [[gbsm_channel]] as `ray_loss_dB`); `[n_dir, n_freq]`
 
 ## Example:
 ```

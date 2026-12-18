@@ -37,18 +37,18 @@ arma::mat quadriga_lib::screen_loss(
 ```
 
 ## Inputs:
-- **`center_freq`** — Carrier frequencies in [Hz], finite and > 0; `[n_freq]`
-- **`tx_pos`** — Tx position in [m]; used by LOS rays; `[3, 1]` or `[1, 3]`
-- **`rx_pos`** — Rx position in [m]; `[3, 1]` or `[1, 3]`
-- **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in [rad], GCS; not used by LOS rays; `[n_ray]`
-- **`screen_pos`** — Screen centers in [m]; `[3, n_screen]`, `n_screen = 0` allowed; one screen also `[1, 3]`
-- **`screen_size`** — Width and height of each screen in [m], finite and > 0; `[2, n_screen]`; one screen also `[1, 2]`
+- **`center_freq`** — Center frequencies in Hz, > 0; `[n_freq]`
+- **`tx_pos`** — Tx position in m; used by LOS rays; `[3, 1]` or `[1, 3]`
+- **`rx_pos`** — Rx position in m; `[3, 1]` or `[1, 3]`
+- **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in rad, GCS; not used by LOS rays; `[n_ray]`
+- **`screen_pos`** — Screen centers in m; `[3, n_screen]`, `n_screen = 0` allowed; one screen also `[1, 3]`
+- **`screen_size`** — Width and height of each screen in m, > 0; `[2, n_screen]`; one screen also `[1, 2]`
 - **`path_type`** *(optional)* — Path type, 0 = LOS, 1 = GR, 2 = NLOS; omitted: all NLOS; `[n_ray]`
-- **`lbs_pos`** *(optional)* — Last-bounce scatterer positions in [m], one column per ray as the path data of
+- **`lbs_pos`** *(optional)* — Last-bounce scatterer positions in m, one column per ray as the path data of
   [[ssf_paths]] and [[channel]]; columns of LOS rays are not used; omitted: the plane-wave form of the TR; `[3, n_ray]`
 
 ## Returns:
-- Loss `loss_dB` in [dB], >= 0 (used by [[gbsm_channel]] as `ray_loss_dB`); `[n_ray, n_freq]`
+- Loss `loss_dB` in dB, >= 0 (used by [[gbsm_channel]] as `ray_loss_dB`); `[n_ray, n_freq]`
 
 ## Notes:
 - **Geometry**: each screen is turned about its center to face the ray, with horizontal top and bottom edges. The edge

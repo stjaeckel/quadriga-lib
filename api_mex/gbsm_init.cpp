@@ -37,20 +37,20 @@ Draw the SOS phases of one random set of a BS site and scenario
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'dual'`: Tx and Rx both move, as in [[gbsm_draw]]
   - `'3d'`: 3D mode, as in [[gbsm_draw]]; without it, 2D mode (TR); `'3D'` is accepted too
-- **`i_freq`** — Index into the carrier frequencies, 1-based: for `'clsf'` the set of that frequency, >= 1; for `'ray'` 0 =
+- **`i_freq`** — Index into `center_freq`, 1-based: for `'clsf'` the set of that frequency, >= 1; for `'ray'` 0 =
   one set for all frequencies (`'quadriga'`), else the set of that frequency (TR methods); not used by the other sets;
   default: 0
-- **`seed`** — Seed of the site and scenario, the same for all sets; integer from -1 to 2^63-1; -1 = system random
-  device, new SOS phases on each call; default: -1
+- **`seed`** — Seed of the site and scenario, the same for all sets, >= 0 (at most 2^63-1); -1: drawn from the system
+  random device, new SOS phases on each call; default: -1
 - **`preset`** — Sum-of-sinusoids preset, see [[sos_preset]]; sets the number of sinusoids per generator, `n_sin`
   (e.g. 256 for `'Exp256'`); default: `'Exp256'` (TR 38.901 clause 7.4.4); `'Comb256'`, smooth at distance 0, suits
   `'quadriga'` and tracks (the layout functions use it for `'quadriga'`)
-- **`tx_pos`**, **`rx_pos`** *(optional)* — Link positions in [m] for the bias removal of the `'lsf'` set, as in
+- **`tx_pos`**, **`rx_pos`** *(optional)* — Link positions in m for the bias removal of the `'lsf'` set, as in
   [[gbsm_draw]]; `rx_pos` with at least 3 links turns the bias removal on, `tx_pos` is needed with `'dual'`; other sets:
-  an error; omitted: no bias removal; `[3, 1]`, `[1, 3]` or `[3, n_link]` (Tx), `[3, n_link]` (Rx)
+  an error; omitted: no bias removal; `[3, n_link]`, or 3 elements for all links (Tx), `[3, n_link]` (Rx)
 
 ## Outputs:
-- **`sos_phase`** — SOS phases in [rad] (used by [[gbsm_draw]]), in [-pi, pi), row = sinusoid, column = generator; slice
+- **`sos_phase`** — SOS phases in rad (used by [[gbsm_draw]]), in [-pi, pi), row = sinusoid, column = generator; slice
   1 = Rx side, slice 2 = Tx side; `[n_sin, n_gen, 2]`
 - **`sos_rotation`** *(optional)* — Random rotation of the spatial frequencies (used by [[gbsm_draw]]); not requested:
   no rotation; `[3, 3]`
@@ -61,13 +61,13 @@ Draw the SOS phases of one random set of a BS site and scenario
   and 7 (ESA), the ASD and ESD fields with Tx and Rx exchanged, are not corrected
 - **Rotation** (second output requested): the random rotation of the spatial frequencies that [[sos_init]] draws for
   the seed of the set, one for all generators of the set; without it, far-apart links keep a correlation residual of
-  rms `1/sqrt(2·n_sin)` that is the same in every drop
+  rms $1/\sqrt{2\, n_\mathrm{sin}}$ that is the same in every drop
   ([SOS section intro](mex_api.html#sec-sum-of-sinusoids-random-fields)). The bias removal uses the rotated
   frequencies, so pass the same `sos_rotation` to [[gbsm_draw]]
 - **Sample correlation**: within one drop, the columns of a set keep a sample cross-correlation of rms about
-  `1/sqrt(2·n_sin)` (0.04 for 256 sinusoids, also with the rotation), so the inter-LSP correlations of one drop of
-  3000 links differ from those of the conf file by about 0.04 rms, single pairs by up to about 0.15; this averages out
-  over drops
+  $1/\sqrt{2\, n_\mathrm{sin}}$ (0.04 for 256 sinusoids, also with the rotation), so the inter-LSP correlations of one
+  drop of 3000 links differ from those of the conf file by about 0.04 rms, single pairs by up to about 0.15; this
+  averages out over drops
 - **Reproducibility**: the SOS phases and the rotation are a fixed function of `seed`, `set_type` and `i_freq`, equal on
   all platforms within rounding (bias-removed `'lsf'` phases within about 2e-14 rad; they also depend on whether the
   rotation is requested); the sets are independent; each scenario of a site needs its own seed

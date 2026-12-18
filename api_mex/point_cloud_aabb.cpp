@@ -14,7 +14,7 @@ SECTION!*/
 # POINT_CLOUD_AABB
 Calculate the axis-aligned bounding boxes of the sub-clouds of a point cloud
 
-- Each box is one row [x_min, x_max, y_min, y_max, z_min, z_max] in [m]. The row count can be padded with rows of
+- Each box is one row [x_min, x_max, y_min, y_max, z_min, z_max] in m. The row count can be padded with rows of
   zeros to a multiple of `vec_size`.
 
 ## Usage:
@@ -23,7 +23,7 @@ aabb = quadriga_lib.point_cloud_aabb( points, sub_cloud_ind, vec_size );
 ```
 
 ## Inputs:
-- **`points`** — Points in [m]; `[n_points, 3]`
+- **`points`** — Points in m; `[n_points, 3]`
 - **`sub_cloud_ind`** — First row of each sub-cloud, 1-based (from [[point_cloud_segmentation]]); `[n_sub]`;
   default: `[]`, the whole cloud is one box
 - **`vec_size`** — Rows are padded to a multiple of this; default: 1, no padding

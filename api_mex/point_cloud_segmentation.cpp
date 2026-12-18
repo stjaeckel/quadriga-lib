@@ -29,7 +29,7 @@ Sort a point cloud into spatial clusters (sub-clouds) for fast intersection test
 ```
 
 ## Inputs:
-- **`points`** — Points in [m]; `[n_points, 3]`
+- **`points`** — Points in m; `[n_points, 3]`
 - **`target_size`** — Largest number of points per sub-cloud before padding; default: 1024
 - **`vec_size`** — Points per sub-cloud are padded to a multiple of this (e.g. 8 for AVX2); default: 1, no padding
 

@@ -28,17 +28,17 @@ mesh, center, length, trivec, tridir = quadriga_lib.RTtools.icosphere( n_div, ra
 
 ## Inputs:
 - **`n_div`** — Subdivisions per edge of the icosahedron; default: 1
-- **`radius`** — Radius in [m], > 0; default: 1.0
+- **`radius`** — Radius in m, > 0; default: 1.0
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
   `None` = none
   - `"xyz"`: `tridir` as Cartesian vectors; without it, as azimuth and elevation
 
 ## Outputs:
 - **`mesh`** — Triangle mesh with outward normals; `(n_face, 9)` with `n_face = 20·n_div²`
-- **`center`** — Face centers in [m]; `(n_face, 3)`
-- **`length`** — Distance of each face center from the sphere center in [m]; `(n_face,)`
-- **`trivec`** — Corners of each face relative to its center in [m]; `(n_face, 9)`
-- **`tridir`** — Directions of the three corner rays, [az, el] in [rad] per corner, or [x, y, z] with `"xyz"`;
+- **`center`** — Face centers in m; `(n_face, 3)`
+- **`length`** — Distance of each face center from the sphere center in m; `(n_face,)`
+- **`trivec`** — Corners of each face relative to its center in m; `(n_face, 9)`
+- **`tridir`** — Directions of the three corner rays, [az, el] in rad per corner, or [x, y, z] with `"xyz"`;
   `(n_face, 6)` or `(n_face, 9)`
 
 ## See also:

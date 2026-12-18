@@ -32,7 +32,7 @@ Calculate the RMS delay spread of each snapshot from its path delays and powers
 - **`delays`** — Path delays in s, one column per snapshot; `[n_path, n_snap]`
 - **`powers`** — Path powers, linear; zero-power entries pad snapshots with fewer paths; `[n_path, n_snap]`
 - **`threshold_dB`** — Power range in dB below the strongest path that is kept, > 0; Inf: all paths; default: 100
-- **`granularity`** — Spacing of the delay grid in s, finite and >= 0; 0 = no grid; with a grid, all
+- **`granularity`** — Spacing of the delay grid in s, >= 0; 0 = no grid; with a grid, all
   delays must be finite and their span must be below $2^{53}$ grid steps; default: 0
 
 ## Outputs:

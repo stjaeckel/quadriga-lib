@@ -23,9 +23,9 @@ arrayant_out = quadriga_lib.rotate_pattern(arrayant_in, orientation, usage, i_el
 ```
 
 ## Inputs:
-- **`arrayant_in`** — [[arrayant]], or 1xN struct array for a multi-frequency array
-- **`orientation`** — Euler angles (bank, tilt, heading) in rad, finite; a positive tilt turns the main beam down, as in
-  3GPP TR 38.901; 3 elements
+- **`arrayant_in`** — Antenna array ([[arrayant]]), or 1xN struct array for a multi-frequency antenna array
+- **`orientation`** — Orientation (bank, tilt, heading) in rad; a positive tilt turns the main beam down, as in 3GPP TR
+  38.901; 3 elements
 - **`usage`** — Rotation mode; default: 0. Modes 0 and 1 adjust the sampling grid of non-uniformly sampled patterns,
   which needs all elements: for such a pattern, a subset in `i_element` raises an error. A struct array never adjusts
   the grid, so that all entries keep the same grid: there 0 equals 3, and 1 equals 4. Element positions turn in all

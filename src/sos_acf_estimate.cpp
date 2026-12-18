@@ -55,15 +55,15 @@ arma::Col<dtype> quadriga_lib::sos_acf_estimate(
 ```
 
 ## Inputs:
-- **`spatial_freq`** — Spatial frequencies in [1/m], one row per sinusoid (from [[sos_preset]] or [[sos_generate]]);
+- **`spatial_freq`** — Spatial frequencies in 1/m, one row per sinusoid (from [[sos_preset]] or [[sos_generate]]);
   `[n_sin, 3]`
-- **`sos_phase`** — SOS phases of one generator in [rad] (from [[sos_init]]); `[n_sin]`
-- **`bins`** — Bin centers in [m]; must be >= 0, increase strictly and be finite; at least 2 elements; `[n_bin]`
+- **`sos_phase`** — SOS phases of one generator in rad (from [[sos_init]]); `[n_sin]`
+- **`bins`** — Bin centers in m; must be >= 0 and increase strictly; at least 2 elements; `[n_bin]`
 - **`n_pos`** — Number of random positions per device; must be > 1
-- **`seed`** *(optional)* — Seed of the positions; must be >= -1; -1 seeds from the system random device
+- **`seed`** *(optional)* — Seed of the positions, >= 0; -1: drawn from the system random device
 
 ## Outputs:
-- **`dist_est`** *(optional)* — Mean distance of the pairs in each bin in [m]; `[n_bin]`
+- **`dist_est`** *(optional)* — Mean distance of the pairs in each bin in m; `[n_bin]`
 - **`acf_est_dual`** *(optional)* — Estimated ACF for two devices; `[n_bin]`
 
 ## Returns:

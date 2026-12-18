@@ -37,15 +37,15 @@ arma::Mat<dtype> quadriga_lib::sos_init(
 ## Inputs:
 - **`n_sin`** — Number of sinusoids per generator (the rows of the spatial frequencies); must be > 0
 - **`n_gen`** — Number of generators; must be > 0
-- **`seed`** *(optional)* — Seed of the SOS phases and the rotation; must be >= -1; -1 seeds from the system random
-  device and gives new values on each call
+- **`seed`** *(optional)* — Seed of the SOS phases and the rotation, >= 0; -1: drawn from the system random device, new
+  values on each call
 
 ## Output:
 - **`sos_rotation`** *(optional)* — Rotation matrix of the spatial frequencies (used by [[sos_val]], [[sos_map]],
   [[sos_remove_bias]]); `[3, 3]`
 
 ## Returns:
-- SOS phases `sos_phase` in [rad] (used by [[sos_val]], [[sos_map]], [[sos_remove_bias]]); `[n_sin, n_gen]`
+- SOS phases `sos_phase` in rad (used by [[sos_val]], [[sos_map]], [[sos_remove_bias]]); `[n_sin, n_gen]`
 
 ## Notes:
 - **Reproducibility**: a seed >= 0 gives the same phases on all platforms (no distribution class of the standard

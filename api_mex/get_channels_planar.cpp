@@ -34,29 +34,28 @@ Calculate MIMO channel coefficients and delays for planar wave propagation
 ```
 
 ## Inputs:
-- **`tx_array`**, **`rx_array`** — Tx and Rx array, see [[arrayant]]; `n_tx` and `n_rx` ports
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; 3 elements; vector form: 3 elements (all snapshots) or
-  `[3, n_snap]`
-- **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation, Euler angles (bank, tilt, heading) in rad,
-  finite; sizes as `tx_pos`
+- **`tx_array`**, **`rx_array`** — Tx and Rx antenna array ([[arrayant]]) with `n_tx` and `n_rx` ports
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m; 3 elements; vector form: `[3, n_snap]`, or 3 elements for all
+  snapshots
+- **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation (bank, tilt, heading) in rad; sizes as `tx_pos`
 - **`aod`**, **`eod`** — Azimuth and elevation of departure in rad, GCS; `[n_path, 1]`; vector form: cell arrays with
   `n_snap` entries
 - **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in rad, GCS (the direction from the Rx toward the incoming
   path); `[n_path, 1]`; vector form: cell arrays
-- **`path_gain`** — Path gains, linear power, finite and >= 0; `[n_path, 1]`; vector form: cell array
+- **`path_gain`** — Path gains, linear power, >= 0; `[n_path, 1]`; vector form: cell array
 - **`path_length`** — Path lengths in m between the Tx and Rx phase centers; `[n_path, 1]`; vector form: cell array
 - **`polmat`** — Jones matrices, real and imaginary parts interleaved (section description); `[8, n_path]`; vector
   form: cell array
-- **`center_freq`** — Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no delay phase (Notes); default: 0
+- **`center_freq`** — Center frequency in Hz, >= 0, or NaN; 0 or NaN: no delay phase (Notes); default: 0
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'absolute'`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it (Notes)
   - `'losfirst'`: put the LOS path into an added slot 1, with zero power if there is none (Notes)
 - **`tx_element_gain`** — Complex gain of each Tx element for each input path, a factor on the coefficients of its
-  element pairs before the port weights (e.g. the visibility regions of [[gbsm_channel]]); finite (Notes);
+  element pairs before the port weights (e.g. the visibility regions of [[gbsm_channel]]) (Notes);
   `[n_tx_elements, n_path]`; vector form: the same for all snapshots; default: `[]` = 1
-- **`use_kernel`** — Kernel of the antenna interpolation: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2
-  (single-precision arithmetic; error if unavailable); default: 0
+- **`use_kernel`** — Kernel of the antenna interpolation ([usage notes](mex_api.html#sec-general-usage-notes)); 0 =
+  auto; AVX2 computes in single precision; default: 0
 
 ## Outputs:
 - **`coeff`** — Complex coefficients; `[n_rx, n_tx, n_out]` with `n_out = n_path`, or `n_path + 1` with

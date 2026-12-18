@@ -25,11 +25,11 @@ Sample the position and orientation of a node at given times
 ## Inputs:
 - **`nodes`** — The Tx nodes or the Rx nodes of a layout (`layout.tx` or `layout.rx`), see [[layout]]
 - **`i_node`** — Node index, 1-based
-- **`times`** — Snapshot times in [s]; `[]` = one snapshot per row; `[n_snap]`
+- **`times`** — Snapshot times in s; `[]` = one snapshot per row; `[n_snap]`
 
 ## Outputs:
-- **`pos`** — Positions in [m]; `[3, n_snap]`
-- **`orientation`** — Orientations (bank, tilt, heading) in [rad]; `[3, n_snap]`
+- **`pos`** — Positions in m; `[3, n_snap]`
+- **`orientation`** — Orientations (bank, tilt, heading) in rad; `[3, n_snap]`
 - **`i_row`** — Row at or before each snapshot, 1-based index into all rows of `nodes`, not into the rows of node
   `i_node`; uint64; `[n_snap, 1]`
 

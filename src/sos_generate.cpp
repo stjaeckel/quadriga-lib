@@ -49,35 +49,35 @@ arma::Mat<dtype> quadriga_lib::sos_generate(
 
 ## Inputs:
 - **`acf`** — Target ACF at the distances `dist` (e.g. from [[sos_preset]]); at least 2 elements; `[n_acf]`
-- **`dist`** — Distances of the target ACF in [m]; must start at 0, increase strictly and be finite; `[n_acf]`
+- **`dist`** — Distances of the target ACF in m; must start at 0 and increase strictly; `[n_acf]`
 - **`sizes`** — Sizes `{n_sin, n_dim, n_dir}`; 1 to 3 entries, and missing entries take their defaults
   - `n_sin`: number of sinusoids; must be > 0
   - `n_dim`: number of dimensions; 1, 2 or 3; default 3
   - `n_dir`: number of test directions; must be > 0; default 10; not used for `n_dim = 1`
 - **`fit`** *(optional)* — Fit settings `{spatial_freq_min, spatial_freq_max, tail_weight}`; at most 3 entries, and
   missing entries take their defaults
-  - `spatial_freq_min`: lower limit of the magnitude of the spatial frequencies in [1/m]; must be >= 0; default 0,
+  - `spatial_freq_min`: lower limit of the magnitude of the spatial frequencies in 1/m; must be >= 0; default 0,
     which means no limit
-  - `spatial_freq_max`: upper limit of the magnitude in [1/m]; must be finite or NaN; NaN or a value <= 0 selects
+  - `spatial_freq_max`: upper limit of the magnitude in 1/m; must be finite or NaN; NaN or a value <= 0 selects
     `15 / max(dist)`; the resulting limit must be larger than `spatial_freq_min`; default NaN
-  - `tail_weight`: weight of the tail term; must be finite and >= 0; 0 turns the tail term off; default 0.1; used only
+  - `tail_weight`: weight of the tail term; must be >= 0; 0 turns the tail term off; default 0.1; used only
     for `n_dim = 1`
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"randdir"`: random directions of the sinusoids instead of regular ones
   - `"incremental"`: the first pass builds up the set sinusoid by sinusoid, instead of starting from random spatial
     frequencies
-- **`seed`** *(optional)* — Seed of the random directions, start values and signs; must be >= -1; -1 seeds from the
-  system random device
+- **`seed`** *(optional)* — Seed of the random directions, start values and signs, >= 0; -1: drawn from the system
+  random device
 
 ## Outputs:
 - **`mse_pass`** *(optional)* — Mean squared error of the ACF over the test directions after each pass, on a linear
   scale and without the tail term, so it may rise between passes when the tail term is used; `[n_pass]`
-- **`test_dir`** *(optional)* — Test directions in [rad], the same as in [[sos_calc_mse]] for the same `n_dir`;
+- **`test_dir`** *(optional)* — Test directions in rad, the same as in [[sos_calc_mse]] for the same `n_dir`;
   `[n_dir, 2]` with the columns {azimuth, elevation} for `n_dim = 3`, `[n_dir, 1]` with the azimuth for `n_dim = 2`,
   and empty for `n_dim = 1`
 
 ## Returns:
-- Spatial frequencies `spatial_freq` in [1/m] (used by [[sos_val]], [[sos_map]], [[sos_calc_mse]]); `[n_sin, n_dim]`
+- Spatial frequencies `spatial_freq` in 1/m (used by [[sos_val]], [[sos_map]], [[sos_calc_mse]]); `[n_sin, n_dim]`
 
 ## Notes:
 - **Low spatial frequencies**: sinusoids with nearly the same spatial frequency look alike within `dist` but add up

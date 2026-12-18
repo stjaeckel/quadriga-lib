@@ -80,7 +80,7 @@ std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::join_arrays(
   frequency
 
 ## See also:
-- [[set_element_pos]] (positions the drivers of a multi-frequency array)
+- [[set_element_pos]] (positions the drivers of a multi-frequency antenna array)
 - [[copy_element]] (duplicates an element within one array)
 - [[generate_speaker]] (creates the driver models to join)
 - [[qdant_write]] (stores the joined model)

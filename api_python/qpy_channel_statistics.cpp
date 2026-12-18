@@ -49,13 +49,13 @@ azimuth_spread, elevation_spread, orientation, phi, theta = quadriga_lib.channel
   `None` = none
   - `"rotate"`: rotate the paths to the equator before computing the spreads
   - `"bank"`: rotate them also about the mean direction, for the largest azimuth spread; only with `"rotate"`
-- **`quantize_deg`** — Quantization step of the angle deviations in deg; 0 = none, else finite and >= 1e-3; default: 0.0
+- **`quantize_deg`** — Quantization step of the angle deviations in deg; 0 = none, else >= 1e-3; default: 0.0
 
 ## Outputs:
 - **`azimuth_spread`** — Azimuth spread in rad; `(n_snap,)`
 - **`elevation_spread`** — Elevation spread in rad; `(n_snap,)`
-- **`orientation`** — Euler angles (bank, tilt, heading) in rad of an antenna pointing at the mean
-  direction (a positive tilt points down), zero without `"rotate"`; `(3, n_snap)`
+- **`orientation`** — Orientation (bank, tilt, heading) in rad of an antenna pointing at the mean direction (a positive
+  tilt points down), zero without `"rotate"`; `(3, n_snap)`
 - **`phi`** — Path azimuths in rad in the frame of that antenna (as [[interpolate_pattern]]
   returns them), the input `az` without `"rotate"`; list of arrays, one per snapshot
 - **`theta`** — Path elevations in rad in that frame, the input `el` without `"rotate"`; like `phi`
@@ -102,16 +102,16 @@ Calculate the cross-polarization ratio (XPR) of each snapshot in the linear and 
   summed, and the XPR is their ratio; the paths in the LOS window are left out unless the flag `"los"` is set; with
   `"strongest"` or `"first"`, only the strongest or the first (lowest index) path of the window is left out, as LOS
   path of [[calc_k_factor]]
-- Entries of the polarization transfer matrix $M$ of a path, first index receive, second transmit polarization:
-  rows 0-1 of `polmat` = $M_{vv}$, 2-3 = $M_{hv}$ (H rx, V tx), 4-5 = $M_{vh}$ (V rx, H tx), 6-7 = $M_{hh}$, each as
-  real and imaginary part
+- Entries of the polarization transfer matrix $M$ of a path, first index receive, second transmit polarization: rows 0-1
+  of `polmat` = $M_\mathrm{vv}$, 2-3 = $M_\mathrm{hv}$ (H rx, V tx), 4-5 = $M_\mathrm{vh}$ (V rx, H tx), 6-7 =
+  $M_\mathrm{hh}$, each as real and imaginary part
 - Circular basis: $M_{rt} = \mathbf{r}^T M \, \mathbf{t}$ (plain transpose), as [[channel.spherical]]
   couples antenna patterns, with the same vectors at both ends, each in the $(e_\theta, e_\phi)$ frame of its antenna:
   $\mathbf{L} = (1, +j) / \sqrt{2}$ (LHCP) and $\mathbf{R} = (1, -j) / \sqrt{2}$ (RHCP) in (V, H), which gives
 
-  $$M_{LL}, M_{RR} = \frac{1}{2} \left( M_{vv} - M_{hh} \pm j (M_{vh} + M_{hv}) \right)$$
+  $$M_\mathrm{LL}, M_\mathrm{RR} = \frac{1}{2} \left( M_\mathrm{vv} - M_\mathrm{hh} \pm j (M_\mathrm{vh} + M_\mathrm{hv}) \right)$$
 
-  $$M_{LR}, M_{RL} = \frac{1}{2} \left( M_{vv} + M_{hh} \pm j (M_{hv} - M_{vh}) \right)$$
+  $$M_\mathrm{LR}, M_\mathrm{RL} = \frac{1}{2} \left( M_\mathrm{vv} + M_\mathrm{hh} \pm j (M_\mathrm{hv} - M_\mathrm{vh}) \right)$$
 
   (upper sign for the first entry)
 
@@ -133,14 +133,14 @@ xpr, pg = quadriga_lib.channel.calc_xpr( powers, polmat, path_length, tx_pos, rx
   layout of a [[channel]]; `n_path` may differ between list items
 - **`polmat`** — Polarization transfer matrices, magnitudes below about 1e18; list of `n_snap` arrays `(8, n_path)`,
   or `(8, n_path, n_snap)`
-- **`path_length`** — Path lengths in [m]; like `powers`
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in [m]; `(3, n_snap)`, `(3,)` or `(1, 3)`
+- **`path_length`** — Path lengths in m; like `powers`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `(3, n_snap)`, or `(3,)` or `(1, 3)` for all snapshots
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
   `None` = none
   - `"los"`: include the LOS paths in the XPR
   - `"strongest"`: only the strongest path in the LOS window is LOS; not with `"first"`
   - `"first"`: only the first path (lowest index) in the LOS window is LOS
-- **`window_size`** — LOS window in [m], >= 0: paths with `path_length` <= $d_\mathrm{TR}$ +
+- **`window_size`** — LOS window in m, >= 0: paths with `path_length` <= $d_\mathrm{TR}$ +
   `window_size` are LOS, $d_\mathrm{TR}$ the Tx-Rx distance; default: 0.01
 
 ## Outputs:
@@ -148,12 +148,12 @@ xpr, pg = quadriga_lib.channel.calc_xpr( powers, polmat, path_length, tx_pos, rx
 
   | Column | XPR |
   | ------ | --- |
-  | 0 | Linear: $(P_{vv} + P_{hh}) / (P_{vh} + P_{hv})$ with $P_{rt} = \sum_l p_l \lvert M_{rt} \rvert^2$ |
-  | 1 | V (receive V): $P_{vv} / P_{vh}$ |
-  | 2 | H (receive H): $P_{hh} / P_{hv}$ |
-  | 3 | Circular: $(P_{LL} + P_{RR}) / (P_{LR} + P_{RL})$ |
-  | 4 | LHCP (receive L): $P_{LL} / P_{LR}$ |
-  | 5 | RHCP (receive R): $P_{RR} / P_{RL}$ |
+  | 0 | Linear: $(P_\mathrm{vv} + P_\mathrm{hh}) / (P_\mathrm{vh} + P_\mathrm{hv})$ with $P_{rt} = \sum_l p_l \lvert M_{rt} \rvert^2$ |
+  | 1 | V (receive V): $P_\mathrm{vv} / P_\mathrm{vh}$ |
+  | 2 | H (receive H): $P_\mathrm{hh} / P_\mathrm{hv}$ |
+  | 3 | Circular: $(P_\mathrm{LL} + P_\mathrm{RR}) / (P_\mathrm{LR} + P_\mathrm{RL})$ |
+  | 4 | LHCP (receive L): $P_\mathrm{LL} / P_\mathrm{LR}$ |
+  | 5 | RHCP (receive R): $P_\mathrm{RR} / P_\mathrm{RL}$ |
 
 - **`pg`** — Path gain of all paths, LOS included,
   $\frac{1}{2} \sum_l p_l \sum_{r,t \in \{v,h\}} \lvert M_{rt} \rvert^2$; `(n_snap,)`
@@ -217,7 +217,7 @@ ds, mean_delay = quadriga_lib.channel.calc_delay_spread( delays, powers, *, thre
   snapshot, or `(n_path, n_snap)`, the stacked layout of a [[channel]]; `n_path` may differ between list items
 - **`powers`** — Path powers, linear; like `delays`
 - **`threshold_dB`** — Power range in dB below the strongest path that is kept, > 0; Inf: all paths; default: 100.0
-- **`granularity`** — Spacing of the delay grid in s, finite and >= 0; 0 = no grid; with a grid, all
+- **`granularity`** — Spacing of the delay grid in s, >= 0; 0 = no grid; with a grid, all
   delays must be finite and their span must be below $2^{53}$ grid steps; default: 0.0
 
 ## Outputs:
@@ -265,13 +265,13 @@ kf, pg = quadriga_lib.channel.calc_k_factor( powers, path_length, tx_pos, rx_pos
 ## Inputs:
 - **`powers`** — Path powers, linear; list of `n_snap` arrays `(n_path,)`, at least one snapshot, or
   `(n_path, n_snap)`, the stacked layout of a [[channel]]; `n_path` may differ between list items
-- **`path_length`** — Path lengths in [m]; like `powers`
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in [m]; `(3, n_snap)`, `(3,)` or `(1, 3)`
+- **`path_length`** — Path lengths in m; like `powers`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `(3, n_snap)`, or `(3,)` or `(1, 3)` for all snapshots
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)), at most
   one; default: `None` = none
   - `"strongest"`: only the strongest path in the LOS window is LOS
   - `"first"`: only the first path (lowest index) in the LOS window is LOS
-- **`window_size`** — LOS window in [m], >= 0; default: 0.01
+- **`window_size`** — LOS window in m, >= 0; default: 0.01
 
 ## Outputs:
 - **`kf`** — K-factor, linear; `(n_snap,)`
@@ -311,13 +311,13 @@ Calculate the eigenvalues of the channel covariance for groups of subcarriers
 
 - The eigenvalues show how the power of a MIMO channel is spread over its spatial layers. 3GPP TR 38.901 calls them
   "PRB singular values", but they are powers, not amplitudes
-- Each group holds $K$ consecutive subcarriers with the channel matrices $H_k$. Its covariance is a mean over the
-  subcarriers; the mean of $H_k$ is not subtracted:
+- Each group holds $N_\mathrm{g}$ consecutive subcarriers with the channel matrices $H_k$. Its covariance is a mean over
+  the subcarriers; the mean of $H_k$ is not subtracted:
 
   | `flags` | Covariance | `n_eig` |
   | ------- | ---------- | ------- |
-  | none (Rx side) | $\frac{1}{K} \sum_k H_k H_k^H$ | `n_rx` |
-  | `"tx"` (Tx side) | $\frac{1}{K} \sum_k H_k^H H_k$ | `n_tx` |
+  | none (Rx side) | $\frac{1}{N_\mathrm{g}} \sum_k H_k H_k^H$ | `n_rx` |
+  | `"tx"` (Tx side) | $\frac{1}{N_\mathrm{g}} \sum_k H_k^H H_k$ | `n_tx` |
 
 - All `n_eig` eigenvalues are returned, zeros included: linear powers in descending order, not normalized
 
@@ -344,8 +344,8 @@ ev = quadriga_lib.channel.calc_eigenvalues( hmat, *, group_size, flags )
 - **Side:** for one subcarrier, both sides have the same non-zero eigenvalues; for the mean over several, they
   generally differ. Transposing the channel swaps the sides: for the uplink of [[channel.tr38901]]
   (`uplink = True`), the other side (the flag `"tx"` toggled) gives the downlink values
-- **Rank:** a group has up to min(`n_eig`, $K$ · ports of the other side) non-zero eigenvalues, which can be more than
-  min(`n_rx`, `n_tx`)
+- **Rank:** a group has up to min(`n_eig`, $N_\mathrm{g}$ · ports of the other side) non-zero eigenvalues, which can be
+  more than min(`n_rx`, `n_tx`)
 - **TR 38.901 calibration** (v19.5.0, Tables 7.8-2, 7.8-4 and 7.8-6A to C): use channels with `"nolinkgain"` and
   12 contiguous subcarriers per PRB, and plot 10 log10 of the values or of their ratios to the largest one; the TR does
   not name the side. Tables 7.8-6A to C use min(BS ports, UT ports) values: all of the side with fewer ports, or the same
@@ -402,14 +402,14 @@ rate, power = quadriga_lib.channel.calc_capacity( ..., return_power=True )
 - **`hmat`** — Frequency responses instead of `chan`, e.g. from [[freq_response]]: a list of `n_channel` complex
   arrays `(n_rx, n_tx, n_carrier, n_snap)` or one such array; missing trailing dimensions are 1; sizes as for `chan`,
   all with the same `n_carrier`. The form is chosen by the type of the first input
-- **`pilot_grid`** — With `chan`: Subcarrier positions relative to the bandwidth, finite: 0 = carrier, 1 = carrier +
+- **`pilot_grid`** — With `chan`: Subcarrier positions relative to the bandwidth: 0 = carrier, 1 = carrier +
   `bandwidth`, as in [[freq_response]]; `(n_carrier,)`
-- **`bandwidth`** — Bandwidth in [Hz]: the span of `pilot_grid` (as in [[freq_response]]) and, with `tx_power_dBm`,
+- **`bandwidth`** — Bandwidth in Hz: the span of `pilot_grid` (as in [[freq_response]]) and, with `tx_power_dBm`,
   the noise bandwidth, which must then be > 0. In the `hmat` form, a keyword argument and only the noise bandwidth, so
   it is used only with `tx_power_dBm`; default with `hmat`: `None`
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)), in any
-  combination, except that at most one precoder or receiver (`"dpc"` to `"mac"` below) can be given; default:
-  `None` = the downlink, each UT served alone with equal power on the BS antennas:
+  combination, except that at most one precoder or receiver (`"dpc"` to `"mac"` below) can be given; default: `None` =
+  the downlink, each UT served alone with equal power on the BS antennas:
   - `"uplink"`: the uplink, the UTs transmit to their BS (Notes); without other flags, each UT alone with equal
     power on its antennas. Not with the downlink-only schemes `"dpc"`, `"mrt"` and `"rzf"`
   - `"reverse"`: transposes each channel before use (reciprocity), so that downlink channels give the uplink and
@@ -448,7 +448,7 @@ rate, power = quadriga_lib.channel.calc_capacity( ..., return_power=True )
 - **`tx_power_dBm`** — Total Tx power in dBm for the actual SNR, of each BS or, with `"uplink"`, of each UT: one value
   for all, or one value per node, indexed by its number in `chan_ind` (row 0 for the BSs, row 1 for the UTs), so at
   least the largest number + 1 values; not NaN or +Inf; -Inf switches a node off; default: `None` = fixed SNR
-- **`noise_figure_dB`** — Noise figure of all Rx in dB, one value, finite; used with `tx_power_dBm`; default: `None` =
+- **`noise_figure_dB`** — Noise figure of all Rx in dB, one value; used with `tx_power_dBm`; default: `None` =
   9 dB (UT) or, with `"uplink"`, 5 dB (BS), the FR1 values of TR 38.901 Table 7.9.6.1-1
 - **`return_power`** — Also return `power`; default: `False`
 - **`strict`** — With `chan`: `True` raises on unknown dict keys, `False` ignores them; default: `None` (as in
@@ -505,7 +505,7 @@ rate, power = quadriga_lib.channel.calc_capacity( ..., return_power=True )
   $$C = \log_2 \operatorname{det} \left( \mathbf{I} + \mathbf{R}_u^{-1} \mathbf{H} \mathbf{Q} \mathbf{H}^H \right),
   \quad \mathbf{Q} = \mathbf{V} \mathrm{diag}(p_i) \mathbf{V}^H$$
 
-- **DPC** (downlink): the UTs $u = 1 \ldots K$ of a group, numbered in the order of their channels.
+- **DPC** (downlink): the UTs $u = 1 \ldots U$ of a group, numbered in the order of their channels.
   - Sum capacity of the dual uplink (Vishwanath et al. 2003) on the whitened channels
     $\tilde{\mathbf{H}}_u = \mathbf{L}_u^{-1} \mathbf{H}_u$, $\mathbf{R}_u = \mathbf{L}_u \mathbf{L}_u^H$, over
     positive semidefinite $\mathbf{Q}_u$ with $\sum_u \operatorname{tr} \mathbf{Q}_u = \rho$:
@@ -565,8 +565,8 @@ rate, power = quadriga_lib.channel.calc_capacity( ..., return_power=True )
 
     $$\mathbf{R} = \mathbf{I} + \sum_{u'} w_{u'} \frac{\rho_{u'}}{n_{t,u'}} \mathbf{G}_{u'} \mathbf{G}_{u'}^H$$
 
-    with $w_{u'} = 1$ in the multi-user schemes, where all UTs send at once, and $w_{u'} = 1/K$ in the single-user
-    schemes, where the $K$ UTs of each BS take turns: the mean interference, which gives slightly lower rates than the
+    with $w_{u'} = 1$ in the multi-user schemes, where all UTs send at once, and $w_{u'} = 1/U$ in the single-user
+    schemes, where the $U$ UTs of each BS take turns: the mean interference, which gives slightly lower rates than the
     mean over the turns. With `"steered"`, water-filling UTs send their own covariance instead, computed without
     interference: with `"waterfill"` that of their own link, with `"mac"` that of their group
   - Equal power and water-filling: as in the downlink with $\mathbf{H} = \mathbf{G}_u$ and $\mathbf{R}_u = \mathbf{R}$
@@ -585,7 +585,7 @@ rate, power = quadriga_lib.channel.calc_capacity( ..., return_power=True )
     \mathbf{F}_u^H \right) -
     \log_2 \operatorname{det} \left( \mathbf{F}_u \mathbf{Z}_u \mathbf{F}_u^H \right)$$
 
-    ZF needs $\sum_u n_{t,u} \le n_{bs}$ and linearly independent columns of $\mathbf{G}$; otherwise NaN, as in the
+    ZF needs $\sum_u n_{t,u} \le n_\mathrm{bs}$ and linearly independent columns of $\mathbf{G}$; otherwise NaN, as in the
     downlink
   - SIC and MAC decode the UTs of a group in the reverse order of their columns in `chan_ind`, the last one first.
     With the whitened channels $\tilde{\mathbf{G}}_u = \mathbf{L}^{-1} \mathbf{G}_u$,
@@ -602,7 +602,7 @@ rate, power = quadriga_lib.channel.calc_capacity( ..., return_power=True )
     interference
   - `"sumpower"`: one constraint $\sum_u \operatorname{tr} \mathbf{Q}_u = \sum_u \rho_u$ instead, by the iteration of
     DPC. Without interference from other cells, the sum rate equals that of DPC on the reversed channels with the BS
-    power $\sum_u \rho_u$ (duality): with a fixed SNR, `snr_dB` $- 10 \log_{10} K$ for the uplink; with
+    power $\sum_u \rho_u$ (duality): with a fixed SNR, `snr_dB` $- 10 \log_{10} U$ for the uplink; with
     `tx_power_dBm`, the same `noise_figure_dB` in both directions
 - **`"reverse"`:** each channel matrix is transposed before use, the reciprocal channel of [[channel.reverse]]
 - **Non-finite values** in the channels are not checked; they give NaN in every rate that depends on them: in the

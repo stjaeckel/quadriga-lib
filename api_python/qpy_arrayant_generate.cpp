@@ -58,7 +58,7 @@ ant = quadriga_lib.arrayant.generate_antenna( '3GPP-UT', res, *, center_freq, el
 - **`res`** — Antenna pattern sampling grid resolution in degrees; 0.1 to 90; the grid has `floor(360 / res)` azimuth
   and `floor(180 / res)` elevation steps; NaN or <= 0: the default; ignored if `pattern` is given; default: 10 for
   `iso` and `xpol`, 1 otherwise
-- **`center_freq`** — Center frequency in Hz; positive and finite; NaN: the default; default: 299792458 (wavelength 1 m)
+- **`center_freq`** — Center frequency in Hz; positive; NaN: the default; default: 299792458 (wavelength 1 m)
 - **`element`** — Element parameters per type; default: `None` (the defaults below):
   - `custom` `[az_3dB, el_3dB, floor_dB]`: half-power beamwidths in degrees (> 0, Inf: no taper); floor of the power
     pattern as a positive attenuation in dB below the peak (10: 10 dB below the peak; Inf: no floor); default
@@ -72,7 +72,7 @@ ant = quadriga_lib.arrayant.generate_antenna( '3GPP-UT', res, *, center_freq, el
   `(n,)` of int; at most 1e7 elements per polarization (`ula`: `panel=8` is a vertical column, `[1, 8]` a horizontal
   row); default: `None` (1)
 - **`spacing`** — `[d_V, d_H, d_gV, d_gH]` in wavelengths: vertical and horizontal element spacing, vertical and
-  horizontal panel spacing (center to center); finite and >= 0 (0 places elements or panels at the same position);
+  horizontal panel spacing (center to center); >= 0 (0 places elements or panels at the same position);
   default: `None` (`[0.5, d_V, M·d_V, N·d_H]`)
 - **`pol`** — `[polarization, model]`. Polarization: 1 = one element (ζ = 0°, vertical), 2 = two elements (ζ = 0° and
   90°), 3 = two elements (ζ = +45° and -45°). Model of TR 38.901 clause 7.3.2: 1 = the element pattern is turned by ζ
@@ -106,7 +106,7 @@ ant = quadriga_lib.arrayant.generate_antenna( '3GPP-UT', res, *, center_freq, el
   decides (missing: reject); default: `None`
 
 ## Output:
-- **`ant`** — [[arrayant]]; panel arrays have `P·M·N·Mg·Ng` elements and
+- **`ant`** — Antenna array ([[arrayant]]); panel arrays have `P·M·N·Mg·Ng` elements and
   `P·M_P·N_P·n_beams·Mg·Ng` ports (`ula`, `3GPP`); with the flag `"combine"`, one element per active port
 
 ## Example:
@@ -249,10 +249,11 @@ irs = quadriga_lib.arrayant.generate_irs( *, res, center_freq, element, panel, s
   the peak gain is limited by the cell area (Notes)
 - **`center_freq`**, **`panel`**, **`spacing`**, **`pol`** — As for type `3GPP` of [[generate_antenna]], but `d_V` and
   `d_H` must be > 0
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m, finite; `(3, n_codebook)` or `(3,)`; for an NLOS path the bounce
-  next to the IRS (Notes); default: `None`
-- **`irs_pos`**, **`irs_orientation`** — IRS position in m and orientation, Euler angles (bank, tilt, heading) in rad;
-  finite; `(3,)`; required with `tx_pos` or `rx_pos`, otherwise not allowed; default: `None`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `(3, n_codebook)`, or `(3,)` for all codebook entries; for an
+  NLOS path the bounce next to the IRS (Notes); default: `None`
+- **`irs_pos`** — IRS position in m; `(3,)`; required with `tx_pos` or `rx_pos`, otherwise not allowed; default: `None`
+- **`irs_orientation`** — IRS orientation (bank, tilt, heading) in rad; `(3,)`; required with `tx_pos` or `rx_pos`,
+  otherwise not allowed; default: `None`
 - **`gain`** — Reflection gain in dB, -300 to 300, applied once per reflection; negative: loss; scalar or
   `(n_codebook,)`; default: `None` (0)
 - **`steer_tx`**, **`steer_rx`** — Directions toward the Tx and the Rx instead of their positions, `[tilt, pan]` per row as
@@ -260,7 +261,7 @@ irs = quadriga_lib.arrayant.generate_irs( *, res, center_freq, element, panel, s
   `(2,)`; one column: pan 0; default: `None`
 
 ## Output:
-- **`irs`** — [[arrayant]] with `P·M·N·Mg·Ng` elements and port weights
+- **`irs`** — Antenna array ([[arrayant]]) with `P·M·N·Mg·Ng` elements and port weights
   `(n_elements, n_codebook)`; the polarizations at a position have the same weight
 
 ## Example:
@@ -335,7 +336,7 @@ py::dict generate_irs(double res,
 # generate_speaker
 Generate a parametric frequency-dependent loudspeaker directivity model
 
-- Creates a multi-frequency arrayant with a single element at the origin, one frequency entry per value of
+- Creates a multi-frequency antenna arrayant with a single element at the origin, one frequency entry per value of
   `center_freq`. Its real-valued pattern in `e_theta` is the product of the driver directivity, the enclosure
   radiation and the bandpass frequency response; a negative value is a 180° phase inversion (piston side lobes, dipole
   rear)
@@ -360,7 +361,7 @@ speaker = quadriga_lib.arrayant.generate_speaker( driver_type, *, radius, lower_
 - **`lower_rolloff_slope_dB`** — Low-frequency rolloff in dB per octave, > 0; 12 is a second-order Butterworth filter;
   default: 12
 - **`upper_rolloff_slope_dB`** — High-frequency rolloff in dB per octave, > 0; default: 12
-- **`sensitivity_dB`** — On-axis sensitivity in dB SPL at 1 W and 1 m, finite; 85 dB gives unity amplitude; default: 85
+- **`sensitivity_dB`** — On-axis sensitivity in dB SPL at 1 W and 1 m; 85 dB gives unity amplitude; default: 85
 - **`radiation_type`** — Enclosure radiation model: `monopole` (no change), `hemisphere` (sealed box with baffle-step
   transition), `dipole` (figure-8, rear hemisphere inverted) or `cardioid`; default: `hemisphere`
 - **`hor_coverage_deg`** — `horn`: horizontal coverage in degrees, below 180, between the -6 dB points at full pattern
@@ -370,13 +371,13 @@ speaker = quadriga_lib.arrayant.generate_speaker( driver_type, *, radius, lower_
   $c / (2\pi a)$ with the speed of sound $c$ and $a$ = `radius`; default: NaN
 - **`baffle_width`** — Baffle width in m, > 0; used by `hemisphere`; default: 0.15
 - **`baffle_height`** — Baffle height in m, > 0; used by `hemisphere`; default: 0.25
-- **`center_freq`** — Frequency samples in Hz, positive and finite; `(n_freq,)`; default: `None` (third-octave bands
-  `1000 · 2^(n/3)` Hz, those enclosing the cutoffs plus one more on each side, limited to 20 to 20000 Hz)
+- **`center_freq`** — Center frequencies in Hz of the patterns, positive; `(n_freq,)`; default: `None` (third-octave
+  bands `1000 · 2^(n/3)` Hz, those enclosing the cutoffs plus one more on each side, limited to 20 to 20000 Hz)
 - **`angular_resolution_deg`** — Resolution of the azimuth and elevation grid in degrees; 0.1 to 90; a value r gives
   `floor(360 / r)` azimuth and `floor(180 / r)` elevation steps; default: 5
 
 ## Output:
-- **`speaker`** — [[arrayant]] with pattern arrays `(n_elevation, n_azimuth, 1, n_freq)` and
+- **`speaker`** — Antenna array ([[arrayant]]) with pattern arrays `(n_elevation, n_azimuth, 1, n_freq)` and
   `center_freq` `(n_freq,)`; for `n_freq = 1` the pattern arrays are 3D and `center_freq` is a float
 
 ## Notes:
@@ -390,7 +391,7 @@ speaker = quadriga_lib.arrayant.generate_speaker( driver_type, *, radius, lower_
   wavenumber $k = 2\pi f / c$, the speed of sound $c$ = 343 m/s and $a$ = `radius`:
   - `piston`: $D = 2 J_1(x) / x$ with $x = k a \sin\alpha$, rotationally symmetric about +x
   - `horn`: $D = 1 - b + b \cos^{m_h}\phi \, \cos^{m_v}\theta$ in the front half ($\lvert\phi\rvert < 90°$) and
-    $D = 1 - b$ behind it, with $b = f^2 / (f^2 + f_c^2)$ and $f_c$ = `horn_control_freq`. The exponents follow from the
+    $D = 1 - b$ behind it, with $b = f^2 / (f^2 + f_\mathrm{h}^2)$ and $f_\mathrm{h}$ = `horn_control_freq`. The exponents follow from the
     coverage angle $\Theta$ by $\cos^m(\Theta / 2) = 1/2$
   - `omni`: $D = 1$
 - **Enclosure radiation** $R$:

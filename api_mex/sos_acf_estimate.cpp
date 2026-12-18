@@ -35,16 +35,16 @@ Monte-Carlo estimate of the ACF of one generator
 ```
 
 ## Inputs:
-- **`spatial_freq`** — Spatial frequencies in [1/m], one row per sinusoid (from [[sos_preset]] or [[sos_generate]]);
+- **`spatial_freq`** — Spatial frequencies in 1/m, one row per sinusoid (from [[sos_preset]] or [[sos_generate]]);
   `[n_sin, 3]`
-- **`sos_phase`** — SOS phases of one generator in [rad] (from [[sos_init]]); `[n_sin]`
-- **`bins`** — Bin centers in [m]; must be >= 0, increase strictly and be finite; at least 2 elements; `[n_bin]`
+- **`sos_phase`** — SOS phases of one generator in rad (from [[sos_init]]); `[n_sin]`
+- **`bins`** — Bin centers in m; must be >= 0 and increase strictly; at least 2 elements; `[n_bin]`
 - **`n_pos`** — Number of random positions per device; must be > 1
-- **`seed`** — Seed of the positions; integer from -1 to 2^63-1; -1 seeds from the system random device; default: -1
+- **`seed`** — Seed of the positions, >= 0 (at most 2^63-1); -1: drawn from the system random device; default: -1
 
 ## Outputs:
 - **`acf_est`** — Estimated ACF; `[n_bin, 1]`
-- **`dist_est`** — Mean distance of the pairs in each bin in [m]; `[n_bin, 1]`
+- **`dist_est`** — Mean distance of the pairs in each bin in m; `[n_bin, 1]`
 - **`acf_est_dual`** — Estimated ACF for two devices; `[n_bin, 1]`
 
 ## Notes:

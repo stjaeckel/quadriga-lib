@@ -25,22 +25,21 @@ map = quadriga_lib.sos_map( spatial_freq, sos_phase, x, sos_rotation, flags, y, 
 ```
 
 ## Inputs:
-- **`spatial_freq`** — Spatial frequencies in [1/m], one row per sinusoid (from [[sos_preset]] or [[sos_generate]]);
+- **`spatial_freq`** — Spatial frequencies in 1/m, one row per sinusoid (from [[sos_preset]] or [[sos_generate]]);
   `n_dim` = 1, 2 or 3; `[n_sin, n_dim]`
-- **`sos_phase`** — SOS phases in [rad], one column per generator (from [[sos_init]]); `[n_sin, n_gen]`
-- **`x`** — Grid points on the x-axis in [m]; `[nx]`
+- **`sos_phase`** — SOS phases in rad, one column per generator (from [[sos_init]]); `[n_sin, n_gen]`
+- **`x`** — Grid points on the x-axis in m; `[nx]`
 - **`sos_rotation`** *(optional)* — Random rotation of the spatial frequencies (from [[sos_init]]); applied as
   `spatial_freq * sos_rotation.'`; omitted or empty means the spatial frequencies are used as given; requires 3
   columns of `spatial_freq`; `[3, 3]`
 - **`flags`** — Options, a char array or a cell array of char arrays
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'uniform'`: values Uniform between 0 and 1 instead of Normal(0,1), as in [[sos_val]]
-- **`y`** *(optional)* — Grid points on the y-axis in [m]; requires `n_dim >= 2`; omitted or empty means one sample at
+- **`y`** *(optional)* — Grid points on the y-axis in m; requires `n_dim >= 2`; omitted or empty means one sample at
   0; `[ny]`
-- **`z`** *(optional)* — Grid points on the z-axis in [m]; requires `n_dim = 3`, also without `y`; omitted or empty
+- **`z`** *(optional)* — Grid points on the z-axis in m; requires `n_dim = 3`, also without `y`; omitted or empty
   means one sample at 0; `[nz]`
-- **`use_kernel`** — Compute kernel ([usage notes](mex_api.html#sec-general-usage-notes)): 0 = auto, 1 = GENERIC, 2 =
-  AVX2; default: 0
+- **`use_kernel`** — Kernel ([usage notes](mex_api.html#sec-general-usage-notes)); 0 = auto; default: 0
 
 ## Output:
 - **`map`** — Values; element `(iy, ix, iz, g)` belongs to the grid position as described above and to generator `g`;

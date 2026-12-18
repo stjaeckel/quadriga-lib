@@ -20,16 +20,16 @@ Calculate the cross-polarization ratio (XPR) of each snapshot in the linear and 
   summed, and the XPR is their ratio; the paths in the LOS window are left out unless the flag `"los"` is set; with
   `"strongest"` or `"first"`, only the strongest or the first (lowest index) path of the window is left out, as LOS
   path of [[calc_k_factor]]
-- Entries of the polarization transfer matrix $M$ of a path, first index receive, second transmit polarization:
-  rows 0-1 of `polmat` = $M_{vv}$, 2-3 = $M_{hv}$ (H rx, V tx), 4-5 = $M_{vh}$ (V rx, H tx), 6-7 = $M_{hh}$, each as
-  real and imaginary part
+- Entries of the polarization transfer matrix $M$ of a path, first index receive, second transmit polarization: rows 0-1
+  of `polmat` = $M_\mathrm{vv}$, 2-3 = $M_\mathrm{hv}$ (H rx, V tx), 4-5 = $M_\mathrm{vh}$ (V rx, H tx), 6-7 =
+  $M_\mathrm{hh}$, each as real and imaginary part
 - Circular basis: $M_{rt} = \mathbf{r}^T M \, \mathbf{t}$ (plain transpose), as [[get_channels_spherical]]
   couples antenna patterns, with the same vectors at both ends, each in the $(e_\theta, e_\phi)$ frame of its antenna:
   $\mathbf{L} = (1, +j) / \sqrt{2}$ (LHCP) and $\mathbf{R} = (1, -j) / \sqrt{2}$ (RHCP) in (V, H), which gives
 
-  $$M_{LL}, M_{RR} = \frac{1}{2} \left( M_{vv} - M_{hh} \pm j (M_{vh} + M_{hv}) \right)$$
+  $$M_\mathrm{LL}, M_\mathrm{RR} = \frac{1}{2} \left( M_\mathrm{vv} - M_\mathrm{hh} \pm j (M_\mathrm{vh} + M_\mathrm{hv}) \right)$$
 
-  $$M_{LR}, M_{RL} = \frac{1}{2} \left( M_{vv} + M_{hh} \pm j (M_{hv} - M_{vh}) \right)$$
+  $$M_\mathrm{LR}, M_\mathrm{RL} = \frac{1}{2} \left( M_\mathrm{vv} + M_\mathrm{hh} \pm j (M_\mathrm{hv} - M_\mathrm{vh}) \right)$$
 
   (upper sign for the first entry)
 
@@ -57,13 +57,13 @@ arma::Mat<dtype> quadriga_lib::calc_xpr(
 - **`powers`** — Path powers $p_l$, linear; `[n_snap]` vectors `[n_path]`, at least one; `n_path` may differ between
   the snapshots
 - **`polmat`** — Polarization transfer matrices, magnitudes below about 1e18; `[n_snap]` matrices `[8, n_path]`
-- **`path_length`** — Path lengths in [m]; `[n_snap]` vectors `[n_path]`
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in [m]; `[3, n_snap]`, `[3, 1]` or `[1, 3]`
+- **`path_length`** — Path lengths in m; `[n_snap]` vectors `[n_path]`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `[3, n_snap]`, or `[3, 1]` or `[1, 3]` for all snapshots
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"los"`: include the LOS paths in the XPR
   - `"strongest"`: only the strongest path in the LOS window is LOS; not with `"first"`
   - `"first"`: only the first path (lowest index) in the LOS window is LOS
-- **`window_size`** *(optional)* — LOS window in [m], >= 0: paths with `path_length` <= $d_\mathrm{TR}$ +
+- **`window_size`** *(optional)* — LOS window in m, >= 0: paths with `path_length` <= $d_\mathrm{TR}$ +
   `window_size` are LOS, $d_\mathrm{TR}$ the Tx-Rx distance
 
 ## Output:
@@ -75,12 +75,12 @@ arma::Mat<dtype> quadriga_lib::calc_xpr(
 
   | Column | XPR |
   | ------ | --- |
-  | 0 | Linear: $(P_{vv} + P_{hh}) / (P_{vh} + P_{hv})$ with $P_{rt} = \sum_l p_l \lvert M_{rt} \rvert^2$ |
-  | 1 | V (receive V): $P_{vv} / P_{vh}$ |
-  | 2 | H (receive H): $P_{hh} / P_{hv}$ |
-  | 3 | Circular: $(P_{LL} + P_{RR}) / (P_{LR} + P_{RL})$ |
-  | 4 | LHCP (receive L): $P_{LL} / P_{LR}$ |
-  | 5 | RHCP (receive R): $P_{RR} / P_{RL}$ |
+  | 0 | Linear: $(P_\mathrm{vv} + P_\mathrm{hh}) / (P_\mathrm{vh} + P_\mathrm{hv})$ with $P_{rt} = \sum_l p_l \lvert M_{rt} \rvert^2$ |
+  | 1 | V (receive V): $P_\mathrm{vv} / P_\mathrm{vh}$ |
+  | 2 | H (receive H): $P_\mathrm{hh} / P_\mathrm{hv}$ |
+  | 3 | Circular: $(P_\mathrm{LL} + P_\mathrm{RR}) / (P_\mathrm{LR} + P_\mathrm{RL})$ |
+  | 4 | LHCP (receive L): $P_\mathrm{LL} / P_\mathrm{LR}$ |
+  | 5 | RHCP (receive R): $P_\mathrm{RR} / P_\mathrm{RL}$ |
 
 
 ## Notes:

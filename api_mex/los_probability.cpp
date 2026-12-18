@@ -32,23 +32,23 @@ Probability that a link has line of sight between BS and UT
     `InF_DH`, `InF_HH`
   - TR 38.811 Table 6.6.1-1 (satellites): `38.811_DenseUrban`, `38.811_Urban`, `38.811_Suburban`, `38.811_Rural`
   - Other: `QuaDRiGa_Industrial`, `LOS` (always 1), `NLOS` (always 0)
-- **`h_bs`** — BS height in [m], finite; `[n_link]` or scalar for all links
-- **`h_ut`** — UT height in [m], finite; `[n_link]` or scalar for all links
-- **`d2d_out`** — 2D outdoor distance in [m], finite and >= 0:
+- **`h_bs`** — BS height in m; `[n_link]` or scalar for all links
+- **`h_ut`** — UT height in m; `[n_link]` or scalar for all links
+- **`d2d_out`** — 2D outdoor distance in m, >= 0:
   $d_\mathrm{2D,out} = \max(d_\mathrm{2D} - d_\mathrm{2D,in}, 0)$ for O2I UTs, with the indoor distance
   $d_\mathrm{2D,in}$ = `d2d_in` (from [[o2i_loss]]); the 2D distance in indoor scenarios; its length is the number of
   links `n_link`; `[n_link]`
 - **`clutter`** — Clutter parameters of the InF and SMa models, up to three values `[d_clutter, r_clutter, h_clutter]`;
   a missing value, an empty input or NaN selects the TR default; the other models ignore them, but they are checked for
   every model; default: `[]`
-  - `d_clutter`: clutter size in [m], finite; values <= 0 also select the default (InF-SL and InF-SH 10 m, InF-DL and
+  - `d_clutter`: clutter size in m; NaN or a value <= 0 selects the default (InF-SL and InF-SH 10 m, InF-DL and
     InF-DH 2 m, SMa 30 m)
   - `r_clutter`: clutter density of InF (default 0.2 for SL and SH, 0.6 for DL and DH) or vegetation density of SMa
     (default 0; 0.1 sparse, 0.2 dense); in [0, 1)
-  - `h_clutter`: clutter height in [m] of InF-SH (default 2 m) and InF-DH (default 6 m); >= 0
+  - `h_clutter`: clutter height in m of InF-SH (default 2 m) and InF-DH (default 6 m); >= 0
 - **`rnd_g`** — Normal(0,1) value per link, the random value of eq. (7.6-18); required for `soft_los`; `[n_link]`;
   default: `[]`
-- **`center_freq`** — Carrier frequencies in [Hz], finite and > 0; required for `soft_los`; `[n_freq]`; default: `[]`
+- **`center_freq`** — Center frequencies in Hz, > 0; required for `soft_los`; `[n_freq]`; default: `[]`
 
 ## Outputs:
 - **`p_los`** — LOS probability in [0, 1]; `[n_link, 1]`
@@ -70,7 +70,8 @@ Probability that a link has line of sight between BS and UT
     with another `d_clutter`, draw the LOS state at a matching decorrelation distance
 - **TR 38.811 models**: Table 6.6.1-1 over the elevation `atan2(hBS, d2d_out)`, linearly interpolated; `Suburban` and
   `Rural` share one table
-- **Other models**: `QuaDRiGa_Industrial` gives `min(1, exp(-(d2d_out + 20)/80)·exp(min(hBS, 8)/5 - 1))`
+- **Other models**: `QuaDRiGa_Industrial` gives
+  $\min(1, e^{-(d_\mathrm{2D,out} + 20)/80} \, e^{\min(h_\mathrm{BS}, 8)/5 - 1})$
 
 ## See also:
 - [[o2i_loss]] (indoor distance for `d2d_out`)

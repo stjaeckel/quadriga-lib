@@ -34,19 +34,19 @@ void quadriga_lib::coord2path(
 ```
 
 ## Inputs:
-- **`tx_pos`** — Tx position in [m]; `[3, 1]` or `[1, 3]`
-- **`rx_pos`** — Rx position in [m]; `[3, 1]` or `[1, 3]`
+- **`tx_pos`** — Tx position in m; `[3, 1]` or `[1, 3]`
+- **`rx_pos`** — Rx position in m; `[3, 1]` or `[1, 3]`
 - **`n_interact`** — Number of interaction points of each path, 0 for LOS; `[n_path]`
-- **`interact_coord`** — Interaction points in [m], path after path; `[3, sum(n_interact)]`
+- **`interact_coord`** — Interaction points in m, path after path; `[3, sum(n_interact)]`
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"reverse"`: swaps Tx and Rx and reverses the order of the interaction points (the reverse link)
 
 ## Outputs:
-- **`path_length`** *(optional)* — Length from Tx to Rx in [m]; `[n_path]`
-- **`fbs_pos`** *(optional)* — First interaction point in [m]; `[3, n_path]`
-- **`lbs_pos`** *(optional)* — Last interaction point in [m]; `[3, n_path]`
-- **`path_angles`** *(optional)* — Angles {AOD, EOD, AOA, EOA} in [rad]; `[n_path, 4]`
-- **`path_coord`** *(optional)* — All points of each path including Tx and Rx in [m]; `n_path` matrices of
+- **`path_length`** *(optional)* — Length from Tx to Rx in m; `[n_path]`
+- **`fbs_pos`** *(optional)* — First interaction point in m; `[3, n_path]`
+- **`lbs_pos`** *(optional)* — Last interaction point in m; `[3, n_path]`
+- **`path_angles`** *(optional)* — Angles {AOD, EOD, AOA, EOA} in rad; `[n_path, 4]`
+- **`path_coord`** *(optional)* — All points of each path including Tx and Rx in m; `n_path` matrices of
   `[3, n_interact + 2]`
 
 ## See also:

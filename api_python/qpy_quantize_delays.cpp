@@ -37,9 +37,9 @@ coeff_q, delay_q = quadriga_lib.channel.quantize_delays( coeff, delay, *, tap_sp
   layout `(n_rx, n_tx, n_path, n_snap)` of a [[channel]]; `n_path_s` may differ between the snapshots, `n_rx` and
   `n_tx` (>= 1) not
 - **`delay`** — Delays in s; list of `n_snap` arrays `(n_rx, n_tx, n_path_s)` or `(1, 1, n_path_s)`, one of the two
-  forms for all snapshots, or `(n_rx, n_tx, n_path, n_snap)` or `(1, 1, n_path, n_snap)`; finite, above
+  forms for all snapshots, or `(n_rx, n_tx, n_path, n_snap)` or `(1, 1, n_path, n_snap)`; above
   `-tap_spacing / 2` and below `2^31` · `tap_spacing`
-- **`tap_spacing`** — Tap spacing in s, > 0 and finite; 5 ns is a sampling rate of 200 MHz; default: 5e-9
+- **`tap_spacing`** — Tap spacing in s, > 0; 5 ns is a sampling rate of 200 MHz; default: 5e-9
 - **`max_taps`** — Largest number of taps of a grid; 0 = unlimited; default: 48
 - **`power_exponent`** — Interpolation exponent $\alpha$, > 0; default: 1.0
 - **`fix_taps`** — Which coefficients share a grid; default: 0

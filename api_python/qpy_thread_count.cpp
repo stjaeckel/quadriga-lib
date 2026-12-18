@@ -8,6 +8,10 @@
 Miscellaneous / Tools
 SECTION!*/
 
+/*!SECTION_DESC
+These functions report the version of the library and of its components, and read or set the number of threads.
+SECTION_DESC!*/
+
 /*!MD
 # thread_count
 Read or set the number of threads of the library

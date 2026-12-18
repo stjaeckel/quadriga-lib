@@ -32,24 +32,25 @@ Place the first- and last-bounce scatterers of the rays of one link
 
 ## Inputs:
 - **`rays`** — Ray data of one link (from [[ssf_rays]] or [[generate_rays]]), see [[gbsm_rays]]; `[1, 1]` struct
-- **`d_min`** — Minimum distance of the scatterers to both ends in [m], finite and > 0; default: 2
+- **`d_min`** — Minimum distance of the scatterers to both ends in m, > 0; default: 2
 
 ## Outputs:
 - **`rays_out`** — Copy of `rays` (all fields; unchanged fields keep their class) with new `fbs_pos`, `lbs_pos`
   `[3, n_ray]` and `fallback` `[n_ray, 1]` (uint32); `rays` is not changed (used by [[ssf_paths]] and [[gbsm_channel]]
   with `'drift'`)
-- **`b_med`** — Typical distance in [m] from the Tx to its first-bounce scatterers (row 1) and from the Rx to its
+- **`b_med`** — Typical distance in m from the Tx to its first-bounce scatterers (row 1) and from the Rx to its
   last-bounce scatterers (row 2); sets how far an end can move in the path model `'drift'` (Notes); NaN without NLOS
   power; column `k` for frequency `k`; `[2, n_freq]`
-- **`b_eff`** — Effective distance in [m] from each end to the sources of its rays, near sources weighted more, row 1
+- **`b_eff`** — Effective distance in m from each end to the sources of its rays, near sources weighted more, row 1
   Tx, row 2 Rx; sets how far an end can move in the path model `'phase'` (Notes); NaN without power; column `k` for
   frequency `k`; `[2, n_freq]`
 
 ## Notes:
-- **How far an end can move**: about `0.2 · b_med` in `'drift'` and about `sqrt(λ · b_eff / 8)` in `'phase'` from the
-  ray-data position (see [[ssf_models]]). `b_med` is the lower power-weighted median of the distances Tx to FBS and Rx
-  to LBS over the NLOS rays with power > 0, fallback rays included. `b_eff` is `sqrt(ΣP / Σ(P / b²))` over the rays with
-  power `P > 0`, with `b` the distance to the scatterer (NLOS), to the other end (LOS) or the length of the GR path
+- **How far an end can move**: about `0.2 · b_med` in `'drift'` and about $\sqrt{\lambda\, b_\mathrm{eff} / 8}$ in
+  `'phase'` from the ray-data position (see [[ssf_models]]). `b_med` is the lower power-weighted median of the distances
+  Tx to FBS and Rx to LBS over the NLOS rays with power > 0, fallback rays included. `b_eff` is
+  $\sqrt{\sum P / \sum (P / b^2)}$ over the rays with power `P > 0`, with `b` the distance to the scatterer (NLOS), to
+  the other end (LOS) or the length of the GR path
 - **No exact solution**: where no scatterer pair at least `d_min` from both ends fits the delay, both scatterers are
   placed at `d_min` in the ray's own directions and `fallback` is 1: the path is longer than the ray, `delay` keeps its
   value. With `d_min` = 2 m this applies to up to about 23 % of the rays (most in the TR methods without absolute TOA)

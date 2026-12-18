@@ -23,10 +23,10 @@ Calculate the beamwidth and pointing angles of the elements of an antenna array 
 ```
 
 ## Inputs:
-- **`arrayant`** — [[arrayant]], or 1xN struct array for a multi-frequency array with `n_freq`
+- **`arrayant`** — Antenna array ([[arrayant]]), or 1xN struct array for a multi-frequency antenna array with `n_freq`
   entries
 - **`i_element`** — Element indices, 1-based, duplicates allowed; `[n_out]`; default: all elements
-- **`threshold_dB`** — Threshold below the peak in dB, positive and finite; use 3 for widths defined at 3 dB, as in
+- **`threshold_dB`** — Threshold below the peak in dB, positive; use 3 for widths defined at 3 dB, as in
   TR 38.901, and 6 for the coverage angle of loudspeakers between the -6 dB points; default: 3.010299956639812 (half
   power, $10 \log_{10} 2$)
 

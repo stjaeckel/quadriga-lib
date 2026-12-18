@@ -2501,7 +2501,7 @@ void quadriga_lib::ray_mesh_interact(
 
 ## Inputs:
 - **`interaction_type`** — 0 = EM reflection, 1 = EM transmission, 2 = EM refraction, 3 = scalar reflection, 4 = scalar transmission, 5 = scalar refraction
-- **`center_freq`** — Center frequency in [Hz]; for types 3–5 the acoustic frequency
+- **`center_freq`** — Center frequency in Hz; for types 3–5 the acoustic frequency
 - **`orig`**, **`dest`** — Ray origin and destination in GCS; `[n_ray, 3]`
 - **`mesh`** — Triangle mesh faces; see [[obj_read]]; `[n_mesh, 9]`
 - **`mtl_ind`** — 1-based material index per face (the `csv_ind` output of [[obj_read]]); `[n_mesh]`.
@@ -3128,7 +3128,7 @@ void quadriga_lib::ray_state_update(
 
 ## Inputs:
 - **`interaction_type`** — 0 EM reflection, 1 EM transmission, 2 EM refraction, 3 scalar reflection, 4 scalar transmission, 5 scalar refraction
-- **`center_freq`** — Center frequency in [Hz]; for types 3–5 the acoustic frequency
+- **`center_freq`** — Center frequency in Hz; for types 3–5 the acoustic frequency
 - **`orig`**, **`dest`** — Ray origin, destination, full ray set; `[n_ray, 3]`, read at `g = ray_indN[i]`
 - **`fbsN`**, **`sbsN`**  — First and second interaction points, compact set; `[n_rayN, 3]`
 - **`n_interact`** — Mesh-hit count per ray, full ray set; `[n_ray]`

@@ -30,16 +30,16 @@ val = quadriga_lib.sos_randn( dist_decorr, pos, pos_b, dist_decorr_b, preset, se
 ```
 
 ## Inputs:
-- **`dist_decorr`** — Decorrelation distances in [m], one generator per entry; must be >= 0, and 0 is replaced by 0.1
+- **`dist_decorr`** — Decorrelation distances in m, one generator per entry; must be >= 0, and 0 is replaced by 0.1
   m; `[n_gen]`
-- **`pos`** — Positions of the first device in [m]; `[n_pos, 1]`, `[n_pos, 2]` or `[n_pos, 3]`
-- **`pos_b`** *(optional)* — Positions of the second device in [m]; omitted or empty means one device; the number of
-  columns may differ from `pos`; `[n_pos, 1]`, `[n_pos, 2]` or `[n_pos, 3]`
-- **`dist_decorr_b`** *(optional)* — Decorrelation distances of the second device in [m]; requires `pos_b`; must be >=
+- **`pos`** — Positions of the first device in m, one row per position; `[n_pos, 1]`, `[n_pos, 2]` or `[n_pos, 3]`
+- **`pos_b`** *(optional)* — Positions of the second device in m, one row per position; omitted or empty means one
+  device; the number of columns may differ from `pos`; `[n_pos, 1]`, `[n_pos, 2]` or `[n_pos, 3]`
+- **`dist_decorr_b`** *(optional)* — Decorrelation distances of the second device in m; requires `pos_b`; must be >=
   0; omitted or empty means the same as `dist_decorr`; `[n_gen]`
 - **`preset`** — Name of the preset, see [[sos_preset]]; string; default: 'Comb256'
-- **`seed`** — Seed of the SOS phases and the rotation; integer from -1 to 2^63-1; -1 seeds from the system random
-  device and gives a new realization on each call; default: -1
+- **`seed`** — Seed of the SOS phases and the rotation, >= 0 (at most 2^63-1); -1: drawn from the system random device,
+  a new realization on each call; default: -1
 
 ## Output:
 - **`val`** — Values, approximately Normal distributed with zero mean and unit variance; one row per position, one
