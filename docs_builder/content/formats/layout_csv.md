@@ -1,7 +1,7 @@
 +++
 title = "Layout CSV files"
 summary = "CSV files that hold a network layout: the Tx and Rx nodes with their tracks, scenarios and antennas, and the blockage screens"
-order = 3
+order = 2
 +++
 
 A network layout is stored in two CSV files of the same format: the Tx file holds the Tx nodes (base stations, access points), the Rx file the Rx nodes (user terminals). Each line is one row of a node: a position with an orientation and the values that apply from there on. Each column is one parameter; only `name`, `x`, `y` and `z` are required, the others are optional and may come in any order. The terms (node, site, terminal, row, band) are those of the section "Network layouts and mobility" of the API pages. A third, optional file holds the blockage screens of the layout ([Screens file](#layout-csv-screens)).

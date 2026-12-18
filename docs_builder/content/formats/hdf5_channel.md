@@ -1,7 +1,7 @@
 +++
 title = "HDF5 channel files"
 summary = "HDF5 file of channels with antennas: a grid of storage places, one channel with coefficients, delays, path data and metadata in each"
-order = 4
+order = 6
 +++
 
 An HDF5 channel file stores finished channels, after the antennas are applied: for each link one [channel](cpp_api.html#channel) with its coefficients and delays for every antenna pair and snapshot, optionally the paths without antennas, and any metadata the user adds. The file is organized as a grid of storage places, the **slots**: up to four indices, e.g. Tx, Rx and frequency, address one slot, and each slot holds one channel. A simulation writes each link into its slot and later reads any subset back. Numbers are stored in single precision.

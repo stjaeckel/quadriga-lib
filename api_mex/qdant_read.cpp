@@ -43,7 +43,7 @@ Read arrayant objects from a QDANT file
   from other tools) counts as ID 1
 - **Errors**: an ID that is 0 or not in the file, and a missing, unreadable or malformed file, raise an error
 - **Elements without data**: elements without pattern nodes read as zeros. A file whose element count is not backed by
-  its data, or that exceeds the [reader limits](formats.html#qdant), raises an error
+  its data, or that exceeds the [reader limits](formats.html#qdant-precision), raises an error
 
 ## See also:
 - [[qdant_write]] (writes such files)

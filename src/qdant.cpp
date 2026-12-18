@@ -949,7 +949,7 @@ std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::qdant_read(
 - **Exceptions**: `std::invalid_argument` if an ID is 0 or the file has no entry with it; `std::runtime_error` naming
   the file for a missing, unreadable or malformed file
 - **Elements without data**: elements without pattern nodes read as zeros. A file whose element count is not backed by
-  its data, or that exceeds the [reader limits](formats.html#qdant), throws
+  its data, or that exceeds the [reader limits](formats.html#qdant-precision), throws
 
 ## See also:
 - [[qdant_write]] (writes such files)

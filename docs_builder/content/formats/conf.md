@@ -1,7 +1,7 @@
 +++
 title = "Scenario configuration files"
 summary = "Text file of one propagation condition of a GBSM scenario: scenario keys, path-loss model and short names"
-order = 6
+order = 1
 +++
 
 A scenario configuration file (conf file) holds the parameters of one propagation condition of a scenario of the geometry-based stochastic model (GBSM): the numeric scenario keys, the path-loss model with its coefficients, and optional short names. The conditions are LOS and NLOS and, for UTs inside buildings, outdoor-to-indoor (O2I) LOS and NLOS: an O2I file has the large-scale parameters of indoor UTs and the path loss of the outdoor condition; the building penetration loss is not part of the file (see [o2i_loss](cpp_api.html#o2i_loss)). The scenario name is the file name without `.conf`.
