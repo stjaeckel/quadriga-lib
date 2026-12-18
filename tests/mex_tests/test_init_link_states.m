@@ -141,7 +141,8 @@ mkdir( fullfile( root, 'data' ) );
 copyfile( fileparts( k.conf_files{2} ), fullfile( root, 'data', 'config' ) );
 addpath( root );
 Lm = quadriga_lib.init_link_states( L, '38.901', [], [], [], [], '', 5 );
-assertEqual( strncmp( Lm.links.conf_files{2}, root, numel( root ) ), true );
+[ ~, root_name ] = fileparts( root );   % Not the full path: Octave resolves links in it, e.g. the temporary folder on macOS
+assertTrue( ~isempty( strfind( Lm.links.conf_files{2}, root_name ) ) );     %#ok<STREMP>
 assertTrue( isequaln( Lm.links.conf_names, L2.links.conf_names ) );
 assertEqual( Lm.links.i_conf, L2.links.i_conf );
 
