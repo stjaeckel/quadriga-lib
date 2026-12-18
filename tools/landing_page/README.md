@@ -1,6 +1,6 @@
 # Figures of the landing page
 
-These scripts make the three figures of the landing page and the link-preview image. All numbers, patterns and positions that look like results come from Quadriga-Lib; Blender draws them, and Pillow adds the labels. The captions and alt texts are in [website_builder/templates/landing.html](../../website_builder/templates/landing.html), the format rules in the [website README](../../website_builder/README.md) ("Landing figures").
+These scripts make the three figures of the landing page and the link-preview image. All numbers, patterns and positions that look like results come from Quadriga-Lib; Blender draws them, and Pillow adds the labels. The captions and alt texts are in [website_builder/templates/landing.html](../../website_builder/templates/landing.html), the format and style rules in the [design system](../../website_builder/design_system/README.md#6-showcase-figures).
 
 | Script | Makes | Library functions |
 |---|---|---|

@@ -20,13 +20,13 @@
   /* colours: light */
   --bg: #ffffff;
   --fg: #13241a;            /* body text */
-  --muted: #4b5f52;         /* secondary text, 6.6:1 on white */
+  --muted: #4b5f52;         /* secondary text, 6.9:1 on white */
   --line: #dfe7e1;          /* borders, table rules */
   --bar: #2e7d46;           /* header bar, primary buttons; white text 5.1:1 */
   --bar-fg: #ffffff;
   --bar-hover: #24603a;
   --pitch: #eaf4ec;         /* landing pitch area, notes, active sidebar item */
-  --link: #2a7341;          /* links, active items; 5.6:1 on white, 5.0:1 on --pitch */
+  --link: #2a7341;          /* links, active items; 5.8:1 on white, 5.1:1 on --pitch */
   --link-hover: #1c5230;
   --surface: #f3f6f4;       /* code blocks, cards on hover */
   --card: #ffffff;

@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design specimen · Quadriga-Lib</title>
+<!-- The design system of README.md, rendered with the real stylesheet of the website. Open this file in a browser;
+     it needs no build. The hex values are read from the stylesheet when the page loads, so they are never stale. -->
+<link rel="stylesheet" href="../static/css/site.css">
+<link rel="stylesheet" href="../static/css/site-dark.css" media="(prefers-color-scheme: dark)">
+<script>
+document.documentElement.className = "js";
+function qdScheme(s) {  /* as in templates/base.html */
+  document.querySelectorAll("[data-media], [media*=prefers-color-scheme]").forEach(function (e) {
+    var m = e.dataset.media || (e.dataset.media = e.getAttribute("media"));
+    e.setAttribute("media", s ? (m.indexOf(s) >= 0 ? "screen" : "not all") : m);
+  });
+}
+try { qdScheme(localStorage.getItem("theme")); } catch (e) {}
+</script>
+<script src="../static/js/site.js" defer></script>
+<style>
+  /* specimen only: swatches, logo tiles and the color map */
+  .sw-grid { display: grid; gap: var(--s3); grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+  .sw { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; font-size: var(--fs-xs); background: var(--card); }
+  .sw > div:first-child { height: 56px; border-bottom: 1px solid var(--line); }
+  .sw > div + div { padding: 6px 10px; }
+  .sw code { background: none; border: 0; padding: 0; }
+  .sw .hex { color: var(--muted); font-family: var(--font-mono); }
+  .logo-mark { display: inline-block; width: 64px; height: 61px; background: currentColor; -webkit-mask: url(../static/img/favicon.svg) center / contain no-repeat; mask: url(../static/img/favicon.svg) center / contain no-repeat; }
+  .logo-row { display: grid; gap: var(--s3); grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  .logo-tile { display: flex; align-items: center; gap: 14px; padding: var(--s5); border-radius: var(--radius-lg); border: 1px solid var(--line); font-weight: 600; font-size: 1.5rem; }
+  .cmap { height: 40px; border-radius: 20px; background: linear-gradient(90deg, #0c1b2b, #10424f, #1a7460, #3fab56, #b2dc4c, #fdf6ad); }
+  .cmap-ticks { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--muted); margin-top: 4px; }
+  .cat { display: flex; gap: var(--s3); flex-wrap: wrap; }
+  .cat span { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-sm); }
+  .cat span::before { content: ""; width: 28px; height: 28px; border-radius: 50%; background: var(--c); }
+  .spec-figs { display: grid; gap: var(--s5); }
+  @media (min-width: 960px) { .spec-figs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .type-row { display: grid; gap: 2px var(--s4); grid-template-columns: 130px minmax(0, 1fr); align-items: baseline; padding: var(--s2) 0; border-bottom: 1px solid var(--line); }
+  .spec .section > h2 { margin-top: 0; padding-top: 0; border-top: 0; }
+  .spec .section > * + * { margin-top: var(--s4); }
+  .spec .section > h3 { margin-top: var(--s5); }
+  .type-row > small { color: var(--muted); font-size: var(--fs-xs); font-family: var(--font-mono); }
+</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="wrap hdr">
+    <a class="brand" href="README.md"><span class="logo-mark" style="width:30px;height:30px"></span><span>Quadriga-Lib</span></a>
+    <nav class="tabs" aria-label="Site sections"><ul><li><a href="#colors" aria-current="page">Colors</a></li><li><a href="#type">Type</a></li><li><a href="#components">Components</a></li><li><a href="#logo">Logo</a></li><li><a href="#figures">Figures</a></li><li><a href="#tutorials">Tutorial figures</a></li></ul></nav>
+    <span class="hdr-icon hdr-gh" aria-hidden="true"></span>
+    <button class="hdr-icon theme-btn" type="button" aria-label="Switch between light and dark" title="Light / dark"><svg class="icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+  </div>
+</header>
+
+<main id="content">
+<section class="pitch">
+  <div class="wrap">
+    <div>
+      <h1>Design specimen</h1>
+      <p class="lead">The design system of Quadriga-Lib on one page, drawn with the website's own stylesheet. The rules and the reasons are in <a href="README.md">README.md</a>. Switch light and dark with the button in the bar.</p>
+      <div class="actions"><a class="btn btn-primary" href="#colors">Filled button</a><a class="btn btn-secondary" href="#figures">Outlined button</a></div>
+      <ul class="proof-inline"><li>Proof line with a green dot</li><li>Every value in a figure comes from the library</li><li>Light and dark are equal</li></ul>
+    </div>
+    <figure><div class="frame"><picture><source media="(prefers-color-scheme: dark)" srcset="../static/img/landing/coverage-dark.webp"><img src="../static/img/landing/coverage-light.webp" width="1600" height="1200" alt="Hero figure: office floor colored by received power"></picture></div><figcaption>Hero slot of the pitch area: 4 : 3 frame, caption in 13 px muted text naming the function, <code>RTtools.calc_diffraction_gain</code>.</figcaption></figure>
+  </div>
+</section>
+
+<div class="wrap prose spec" style="padding-bottom: var(--s8)">
+
+<section class="section" aria-labelledby="colors">
+  <h2 id="colors">Interface colors</h2>
+  <p class="sub">The custom properties of <code>site.css</code>; the values below are read from the stylesheet of the theme shown.</p>
+  <div class="sw-grid" data-tokens="--bg --fg --muted --line --bar --bar-hover --pitch --link --link-hover --surface --card --btn-fg --focus --warn-bg --warn-fg --ph-bg --ph-fg"></div>
+  <h3>Code colors</h3>
+  <div class="sw-grid" data-tokens="--c-kw --c-ty --c-st --c-nu --c-cm"></div>
+</section>
+
+<section class="section" aria-labelledby="data-colors">
+  <h2 id="data-colors">Data colors</h2>
+  <p class="sub">One sequential map for every showcase figure, the same in both themes, with fixed limits and a color bar with unit.</p>
+  <div class="cmap" role="img" aria-label="Color map from blue-black through green to pale yellow"></div>
+  <div class="cmap-ticks"><span>#0c1b2b</span><span>#10424f</span><span>#1a7460</span><span>#3fab56</span><span>#b2dc4c</span><span>#fdf6ad</span></div>
+  <h3>Categorical colors (proposed)</h3>
+  <p>At most four, in this order; they are the link and code colors of the theme shown.</p>
+  <div class="cat"><span style="--c: var(--link)">1 · link green</span><span style="--c: var(--c-ty)">2 · blue</span><span style="--c: var(--c-nu)">3 · orange</span><span style="--c: var(--c-kw)">4 · purple</span></div>
+</section>
+
+<section class="section" aria-labelledby="type">
+  <h2 id="type">Type</h2>
+  <p class="sub">IBM Plex Sans for text, IBM Plex Mono for code and names. Sentence case.</p>
+  <div class="type-row"><small>hero 28–44 / 700</small><span style="font-size: var(--fs-hero); font-weight: 700; line-height: 1.15">Realistic radio channels</span></div>
+  <div class="type-row"><small>h1 32 / 600</small><span style="font-size: var(--fs-h1); font-weight: 600">Page title</span></div>
+  <div class="type-row"><small>h2 24 / 600</small><span style="font-size: var(--fs-h2); font-weight: 600">Section heading</span></div>
+  <div class="type-row"><small>lead 18</small><span class="lead">Lead text in the muted color, one or two sentences.</span></div>
+  <div class="type-row"><small>body 16 / 1.6</small><span>Body text with a <a href="#type">link</a>, <em>italics</em>, <b>bold</b> and <code>inline_code()</code>.</span></div>
+  <div class="type-row"><small>small 14</small><span style="font-size: var(--fs-sm)">Sidebar, tables, footer and tabs.</span></div>
+  <div class="type-row"><small>label 13 / 600</small><span style="font-size: var(--fs-xs); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted)">Group label</span></div>
+  <div class="type-row"><small>mono 22 / 500</small><span style="font-family: var(--font-mono); font-size: 1.375rem; font-weight: 500">generate_antenna</span></div>
+  <div class="type-row"><small>glyphs</small><span>− × · ° ± µ ² — in the subset; Greek letters and arrows fall back.</span></div>
+</section>
+
+<section class="section" aria-labelledby="components">
+  <h2 id="components">Components</h2>
+  <p class="sub">Borders instead of shadows; the border turns green on hover.</p>
+  <div class="grid-3">
+    <div class="card"><h3>Card</h3><p>Muted text in a card with a 1 px border and a radius of 10 px.</p></div>
+    <a class="card" href="#components"><span class="go">Link card →</span><p>The whole card is a link; hover it.</p></a>
+    <div class="card"><h3>Badge<span class="badge">experimental</span></h3><p>The only uppercase marker in running text.</p></div>
+  </div>
+  <div class="fn-langs"><span class="lbl">Pills:</span><span class="pill" aria-current="page">Python</span><a class="pill" href="#components">MATLAB</a><span class="pill none">C++ –</span></div>
+  <div class="note-box"><b>Note box</b><p>Information on the pale green, with a green bar on the left.</p></div>
+  <div class="note-box warn"><b>Warning</b><p>For warnings and limits.</p></div>
+  <div class="ltabs" data-lang-tabs><input type="radio" name="sp" id="sp-python" value="python" checked><input type="radio" name="sp" id="sp-matlab" value="matlab"><input type="radio" name="sp" id="sp-cpp" value="cpp"><div class="tablist" role="presentation"><label for="sp-python">Python</label><label for="sp-matlab">MATLAB / Octave</label><label for="sp-cpp">C++</label></div><div class="panel"><div class="code"><pre><code><span class="k">import</span> quadriga_lib <span class="k">as</span> qd
+
+<span class="c"># 3GPP panel with 4 x 4 elements at 3.7 GHz</span>
+ant = qd.arrayant.generate_antenna(<span class="s">'3gpp'</span>, panel=[<span class="m">4</span>, <span class="m">4</span>], center_freq=<span class="m">3.7e9</span>)</code></pre></div></div><div class="panel"><div class="code"><pre><code>ant = quadriga_lib.generate_antenna(<span class="s">'3gpp'</span>, [], <span class="m">3.7e9</span>, [], [<span class="m">4</span>, <span class="m">4</span>]);</code></pre></div></div><div class="panel"><div class="code"><pre><code><span class="k">auto</span> ant = <span class="nf">generate_antenna</span>&lt;<span class="kt">double</span>&gt;(<span class="s">"3gpp"</span>, NAN, <span class="m">3.7e9</span>, {}, {<span class="m">4</span>, <span class="m">4</span>});</code></pre></div></div><p class="note">Language tabs with a code block, a copy button and a note line.</p></div>
+  <div class="table-wrap"><table><thead><tr><th>Scenario</th><th>Frequency</th><th>Users</th></tr></thead><tbody><tr><td>UMi</td><td>3.7 GHz</td><td>570</td></tr><tr><td>InH office</td><td>5.25 GHz</td><td>12</td></tr></tbody></table></div>
+</section>
+
+<section class="section" aria-labelledby="logo">
+  <h2 id="logo">Logo</h2>
+  <p class="sub">One color, never changed in shape: white on the bar, dark green on light, light green on dark.</p>
+  <div class="logo-row">
+    <div class="logo-tile" style="background: #2e7d46; color: #fff; border-color: #2e7d46"><span class="logo-mark"></span>Quadriga-Lib</div>
+    <div class="logo-tile" style="background: #fff; color: #13241a"><span class="logo-mark" style="color: #2e7d46"></span>Quadriga-Lib</div>
+    <div class="logo-tile" style="background: #0b120e; color: #e3ece5"><span class="logo-mark" style="color: #7fd197"></span>Quadriga-Lib</div>
+  </div>
+  <figure style="max-width: 600px"><div class="frame" style="aspect-ratio: 1200 / 630"><img src="../static/img/og-card.png" width="1200" height="630" alt="Link-preview image: logo and name, tagline, office floor"></div><figcaption>Link-preview image, 1200 × 630, dark theme.</figcaption></figure>
+</section>
+
+<section class="section" aria-labelledby="figures">
+  <h2 id="figures">Showcase figures</h2>
+  <p class="sub">1600 × 1200, light and dark, title block top left, color bar with unit in a free corner, real data only.</p>
+  <div class="spec-figs">
+    <figure><div class="frame"><picture><source media="(prefers-color-scheme: dark)" srcset="../static/img/landing/coverage-dark.webp"><img src="../static/img/landing/coverage-light.webp" width="1600" height="1200" alt="Office floor colored by received power" loading="lazy"></picture></div><figcaption>Title 58 px / 700, subtitle 44 px, color bar at the bottom right.</figcaption></figure>
+    <figure><div class="frame"><picture><source media="(prefers-color-scheme: dark)" srcset="../static/img/landing/antenna-dark.webp"><img src="../static/img/landing/antenna-light.webp" width="1600" height="1200" alt="Fan of 15 beams from a panel" loading="lazy"></picture></div><figcaption>Title 56 px / 600, subtitle with " · ", rounded color bar at the top right.</figcaption></figure>
+    <figure><div class="frame"><picture><source media="(prefers-color-scheme: dark)" srcset="../static/img/landing/fading-dark.webp"><img src="../static/img/landing/fading-light.webp" width="1600" height="1200" alt="Power over time and frequency as a surface" loading="lazy"></picture></div><figcaption>A 3D surface only where the data has two axes plus a value.</figcaption></figure>
+  </div>
+</section>
+
+<section class="section" aria-labelledby="tutorials">
+  <h2 id="tutorials">Tutorial figures</h2>
+  <p class="sub">Tutorials keep matplotlib's defaults and match their drawings to them; in dark mode both sit on a dimmed white sheet.</p>
+  <img src="../../tutorials/drawings/chan_06_mu_mimo/scene.svg" alt="Tutorial drawing: a base station sector over a street with users" width="1000" height="580">
+</section>
+
+</div>
+</main>
+<script>
+  /* swatches: name, live value of the theme shown */
+  function fillSwatches() {
+    var cs = getComputedStyle(document.documentElement);
+    document.querySelectorAll("[data-tokens]").forEach(function (grid) {
+      grid.innerHTML = grid.dataset.tokens.split(" ").map(function (t) {
+        return '<div class="sw"><div style="background: var(' + t + ')"></div><div><code>' + t + '</code><br><span class="hex">'
+          + cs.getPropertyValue(t).trim() + "</span></div></div>";
+      }).join("");
+    });
+  }
+  fillSwatches();
+  document.addEventListener("click", function (e) { if (e.target.closest(".theme-btn")) setTimeout(fillSwatches, 50); });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", fillSwatches);
+</script>
+</body>
+</html>
