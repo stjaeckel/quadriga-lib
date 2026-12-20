@@ -80,8 +80,7 @@ SECTION_DESC!*/
 # channel
 Channel struct
 
-- MIMO channel between a transmit and a receive antenna array: coefficients, delays and path data per snapshot (see
-  **What a channel holds** above)
+- MIMO channel between a transmit and a receive antenna array: coefficients, delays and path data per snapshot
 - Returned by [[get_channels_layout]], [[get_channels_tr38901]], [[get_channels_cdl]], [[get_channels_tdl]],
   [[get_channels_ieee_indoor]], [[get_channels_from_rays]] and [[gbsm_channel]], read from a file by
   [[hdf5_read_channel]]; taken by [[hdf5_write_channel]], [[channel_reverse]], [[crossfade_segments]] and

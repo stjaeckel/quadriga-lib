@@ -558,7 +558,7 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(const arma::fmat &mesh,
         // configuration and the FBS face, so it is taken before the interaction is evaluated.
         // ray_subdivide_flag never flags a ray with fbs_ind == 0 (no face to project the beam tube
         // onto), so the internal decision never subdivides a ray that missed the mesh. A delegated
-        // flag is authoritative and may.
+        // flag is authoritative and may also mark rays that missed.
         if (beam_mode && max_subdivisions && subdiv_flag_in.empty())
             subdiv_flag = quadriga_lib::ray_subdivide_flag(mesh, orig, dest, *p_fi, *trivec, *tridir, paths, mtl_ind_current,
                                                            max_interactions, max_subdivisions, subdivision_tolerance);
