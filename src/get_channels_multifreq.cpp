@@ -159,7 +159,7 @@ void quadriga_lib::get_channels_multifreq(
   $a_l = \sqrt{g_l} \, F_{\theta,r} \, m_l \, F_{\theta,t} \, e^{-j 2\pi f d / c}$ with the complex scalar $m_l$
 - **Paths**: NLOS path length, LOS path, ground reflection, `"losfirst"` and 0 paths as in [[get_channels_spherical]]
 - **Relative delays**: negative delays as in [[get_channels_spherical]], with $c$ = `propagation_speed`; for sound, this
-  affects practically every array, so use absolute delays for [[quantize_delays]]
+  affects nearly every array, so use absolute delays for [[quantize_delays]]
 - **Delay phase**: the coefficients carry the phase of the absolute path length also with relative delays;
   [[freq_response_mf]] without the flag `"dephased"` therefore needs the flag `"absolute"`
 

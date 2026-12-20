@@ -966,7 +966,7 @@ void quadriga_lib::qrt_parse(const std::string &fn,
         if (l_cir_index[i] < l_cir_index[i - 1] || l_cir_index[i] > l_no_cir)
             throw std::runtime_error("Invalid CIR index in QRT file. Potential file corruption.");
 
-    // Read origin names — requires seeking to each origin's data block
+    // Read origin names (requires seeking to each origin's data block)
     std::vector<std::string> l_orig_names;
     if (orig_names)
     {

@@ -329,7 +329,7 @@ namespace
         // - Phase offsets instead of a coordinate offset per floor: they work in 2D and 3D mode, keep the mirror
         //   relations, need no large coordinates (which would push small decorrelation distances towards the
         //   precision limit of the kernels) and give exactly zero correlation at zero horizontal lag (UTs stacked
-        //   above each other, the most relevant case) within a block of N floor IDs
+        //   above each other, the main case) within a block of N floor IDs
         // - At other horizontal lags the cross-correlation of two floors is not zero (up to about 0.16 for 256
         //   sinusoids), the same level as for random offsets; mirror relations and swap reciprocity hold per floor
         // - Dual mobility: the offsets are added on both sides, so a Tx device on another floor than its Rx (a D2D

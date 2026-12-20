@@ -375,7 +375,7 @@ namespace
                 has_hit = (a0_high >= b0_low) && (a0_low <= b0_high) && (a1_high >= b1_low) && (a1_low <= b1_high) && (a2_high >= b2_low) && (a2_low <= b2_high);
             }
 
-            // Warp-level compaction — all 32 lanes participate (invalid threads have has_hit = false)
+            // Warp-level compaction: all 32 lanes participate (invalid threads have has_hit = false)
             RPI_enqueue_warp(has_hit, ray_idx, (uint16_t)i_sub,
                              wq_ray_idx, wq_sub_idx, queue_tail, queue_capacity);
         }
@@ -442,7 +442,7 @@ namespace
         if (b >= total_chunks)
             return;
 
-        // --- Binary search: map blockIdx → (segment, chunk_within_segment) ---
+        // --- Binary search: map blockIdx to (segment, chunk_within_segment) ---
         // Find largest seg_idx such that chunk_offset[seg_idx] <= b
         // Uses upper_bound - 1 pattern on chunk_offset[0..num_segments]
         uint32_t lo = 0, hi = num_segments;
@@ -464,7 +464,7 @@ namespace
         uint32_t ray_end = seg_offset[seg_idx + 1]; // sentinel at num_segments
         ray_end = min(ray_start + RAYS_PER_BLOCK, ray_end);
 
-        // Point range for this sub-cloud (no branch — SCI has sentinel at n_sub)
+        // Point range for this sub-cloud (no branch; SCI has sentinel at n_sub)
         uint32_t i_start = SCI[sub_idx];
         uint32_t i_end = SCI[sub_idx + 1u];
 
@@ -528,7 +528,7 @@ namespace
                     v = fmaf(px, nx, -ox0_x_nx);
                     d0 = fmaf(rd1, v, d0);
 
-                    // Advance vertex 0 → V
+                    // Advance vertex 0 to V
                     float Vx = fmaf(d0, d1x, t1x);
                     float Vy = fmaf(d0, d1y, t1y);
                     float Vz = fmaf(d0, d1z, t1z);
@@ -560,7 +560,7 @@ namespace
                     // Vector from V to point
                     float tx = px - Vx, ty = py - Vy, tz = pz - Vz;
 
-                    // Cross products → barycentric coordinates
+                    // Barycentric coordinates from cross products
                     // 1st barycentric: PQ = N × e2, DT = dot(e1, PQ), U = dot(t, PQ)
                     float PQ, DT, U;
                     PQ = e2z * ny - e2y * nz;
@@ -706,7 +706,7 @@ void qd_RPI_CUDA(
 
     CUDA_CHECK(cudaSetDevice(gpu_id));
 
-    // RAII cleanup struct — destructor frees everything on any exit path
+    // RAII cleanup struct: the destructor frees everything on any exit path
     CudaBuffers buf;
 
     // ---- Step 1: Upload scene data (resident for the entire run) ----
@@ -749,7 +749,7 @@ void qd_RPI_CUDA(
     size_t free_mem = 0, total_mem = 0;
     CUDA_CHECK(cudaMemGetInfo(&free_mem, &total_mem));
 
-    // Segment table per stream (sized by n_sub — small fixed cost)
+    // Segment table per stream (sized by n_sub, small fixed cost)
     size_t seg_table_per_stream = n_sub * (2 + 4 + 4 + 4) // sub_idx + run_len + chunks_per_seg + seg_offset
                                   + (n_sub + 1) * (4 + 4) // seg_offset + chunk_offset (with sentinel)
                                   + 4 + 4                 // num_segments + total_chunks
@@ -818,7 +818,7 @@ void qd_RPI_CUDA(
             if (new_batch_size > n_ray)
                 new_batch_size = n_ray;
 
-            // Converged if batch_size didn't change (or grew — CUB temp shrunk)
+            // Converged if batch_size didn't change (or grew: CUB temp shrunk)
             if (new_batch_size >= batch_size)
                 break;
             batch_size = new_batch_size;
@@ -1136,7 +1136,7 @@ void qd_RPI_CUDA(
                 sorted_ray_idx = d_values.Current();
                 const uint16_t *sorted_sub_idx = d_keys.Current();
 
-                // --- Segment table: Step 1 — RunLengthEncode ---
+                // --- Segment table: Step 1, RunLengthEncode ---
                 size_t rle_temp = buf.cub_temp_bytes[s];
                 CUDA_CHECK(cub::DeviceRunLengthEncode::Encode(
                     buf.d_cub_temp[s], rle_temp,
@@ -1152,7 +1152,7 @@ void qd_RPI_CUDA(
                                            sizeof(uint32_t), cudaMemcpyDeviceToHost, buf.stream[s]));
                 CUDA_CHECK(cudaStreamSynchronize(buf.stream[s]));
 
-                // --- Segment table: Step 2 — Kernel 1b ---
+                // --- Segment table: Step 2, Kernel 1b ---
                 {
                     uint32_t grid1b = (h_num_segments[s] + 1 + K1B_BLOCK_SIZE - 1) / K1B_BLOCK_SIZE;
                     RPI_compute_chunks_per_segment<<<grid1b, K1B_BLOCK_SIZE, 0, buf.stream[s]>>>(
@@ -1162,7 +1162,7 @@ void qd_RPI_CUDA(
                         RAYS_PER_BLOCK);
                 }
 
-                // --- Segment table: Step 3 — Two exclusive prefix sums ---
+                // --- Segment table: Step 3, two exclusive prefix sums ---
                 // seg_offset: cumulative ray offset
                 size_t scan_temp1 = buf.cub_temp_bytes[s];
                 CUDA_CHECK(cub::DeviceScan::ExclusiveSum(
@@ -1230,7 +1230,7 @@ void qd_RPI_CUDA(
                                    sizeof(uint32_t), cudaMemcpyDeviceToHost, buf.stream[s]));
         CUDA_CHECK(cudaStreamSynchronize(buf.stream[s]));
 
-        // --- Check for tile-level hit buffer overflow → auto-retry ---
+        // --- Auto-retry on tile-level hit buffer overflow ---
         if (h_overflow_flag[s] != 0)
         {
             tile_size *= 2;

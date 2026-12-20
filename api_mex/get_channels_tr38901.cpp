@@ -128,7 +128,7 @@ Simulation settings:
     link and serving sector of each channel
   - UTs in order: those of `ut_pos` in column order, then the drop (without `'global'`): the first `n_ut` were dropped
     in cell 1 (site BS1, sector 0), the next `n_ut` in cell 2, …; the serving sector is the one with the highest gain,
-    often not the cell of the drop. The name says it too, e.g. `'BS5:0_UT11'` = site BS5, sector 0, UT 11
+    often not the cell of the drop. The channel name encodes it, e.g. `'BS5:0_UT11'` = site BS5, sector 0, UT 11
   - Coefficients and delays `[n_ut_port, n_bs_port, n_tap, n_snap]` (downlink; `'uplink'` swaps the first two)
 - **`gain_dB`** — Received power over transmitted power in dB, of each UT from each BS sector;
   `[n_ut_total, n_bs_node]`

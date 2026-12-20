@@ -568,7 +568,7 @@ quadriga_lib::get_channels_ieee_indoor(const quadriga_lib::arrayant<double> &ap_
     const double lambda = qd_speed_of_light / center_freq;               // Wavelength [m]
     const double f_d_env = v_env / lambda;                 // Max env Doppler (≈3 Hz at 2.4 GHz)
     const double f_spike = v_spike / lambda;               // Spike center frequency (model F)
-    const double gamma_bell = f_d_env / 3.0;               // scale parameter (A=9 → 3*gamma = f_d)
+    const double gamma_bell = f_d_env / 3.0;               // scale parameter (A=9 gives 3*gamma = f_d)
     const double gamma_spike = f_spike / std::sqrt(90000); // Narrow spike bandwidth
 
     // Switches for Doppler effects

@@ -25,10 +25,10 @@ Compute the per-ray subdivision decision from the beam-tube footprint at the fir
   split, i.e. it travels outside a medium and has not reached its subdivision or interaction limit
 - The decision is purely geometric: the vertex origins on the face are the same for reflection,
   transmission and refraction, so no material data, second-bounce index or frequency is needed
-- This is the single source of truth for the subdivision decision. [[ray_progress]] consumes the
+- The subdivision decision is made in this single function. [[ray_progress]] consumes the
   result when it is passed in and calls this function itself otherwise, so a caller that needs to
-  know the outcome in advance — a shading pass that must not commit beams which will reappear as
-  sub-beams — gets exactly the set that will actually be split
+  know the outcome in advance (a shading pass that must not commit beams which will reappear as
+  sub-beams) gets exactly the set that will be split
 
 ## Declaration:
 ```
@@ -66,8 +66,8 @@ std::vector<bool> quadriga_lib::ray_subdivide_flag(
 
 ## Returns:
 - `true` where the ray must be split; `n_ray` entries. Rays that miss the mesh
-  (`fbs_ind = 0`) are always `false`. A beam whose tube only partially covers the face — a vertex ray
-  running parallel to it, pointing away from it, or intersecting absurdly far away — is treated as
+  (`fbs_ind = 0`) are always `false`. A beam whose tube only partially covers the face (a vertex ray
+  running parallel to it, pointing away from it, or intersecting absurdly far away) is treated as
   having an infinite edge and is always flagged
 
 ## See also:

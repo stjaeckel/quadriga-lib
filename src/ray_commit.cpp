@@ -36,7 +36,7 @@ Commit the paths of a launch configuration that reach a receiver
 - Shading is a half-space test against the plane of the first-bounce face: the receiver must lie on the
   same side of that plane as the ray origin. The face is treated as an infinite plane, so a receiver just
   past the edge of a small face is conservatively dropped.
-- Rays flagged in `subdiv_flag_in` are skipped entirely — they reappear as sub-beams in the next
+- Rays flagged in `subdiv_flag_in` are skipped; they reappear as sub-beams in the next
   generation and would otherwise be committed twice. Subdivision is not detected internally.
 - A ray traveling inside a medium is committed with the in-layer attenuation of the final leg folded into
   its coefficients, per frequency, with the in-medium gain of the material model on `mtl_ind_current & 0x3FFF`.

@@ -66,7 +66,7 @@ static inline __m256 _fm256_rsqrt_nr_ps(__m256 x)
 // baseband kernel) or with and / andnot / or (faster in the antenna interpolation kernel and SLERP; measured); both
 // give the same bits.
 // Note: A SINE / COSINE-only version provides no significant performance advantage
-// Just compute both and drop the unwanted one
+// Compute both and drop the unwanted one
 template <bool quadrant = false, bool blend_select = true>
 QD_FM_INLINE void _fm256_sincos_poly_ps(__m256 x, __m256i k, __m256 *s, __m256 *c)
 {
@@ -471,7 +471,7 @@ static inline __m256 _fm256_acos256_ps(__m256 x)
     // r = base + base * u * poly  (core asin approximation on reduced argument)
     __m256 r = _mm256_fmadd_ps(_mm256_mul_ps(base, u), poly, base);
 
-    // Reconstruction (avoids catastrophic cancellation near |x| → 1):
+    // Reconstruction (avoids catastrophic cancellation near |x| = 1):
     //   Region A:          acos(x) = pi/2 - r  (with sign of x applied to r)
     //   Region B, x > 0:   acos(x) = 2*r
     //   Region B, x < 0:   acos(x) = pi - 2*r
@@ -488,7 +488,7 @@ static inline __m256 _fm256_acos256_ps(__m256 x)
 // AVX2 accelerated atan2(y, x) (single precision, full domain)
 //
 // Algorithm:
-//   1. Octant reduction via min/max swap  →  ratio in [0, 1]
+//   1. Octant reduction via min/max swap: ratio in [0, 1]
 //   2. Cephes two-region reduction (threshold at tan(pi/8) ≈ 0.4142):
 //        Region A (ratio <= 0.4142): evaluate polynomial directly
 //        Region B (ratio >  0.4142): reduce via (ratio-1)/(ratio+1), offset pi/4
@@ -800,7 +800,7 @@ static inline void _fm256_slerp_complex_ps(__m256 Ar, __m256 Ai, __m256 Br, __m2
     // Lower clamp: prevents sqrt(1 - c²) from receiving a negative argument in
     //   masked-out lanes where cPhase < -1 due to FMA rounding.  Those lanes are
     //   never selected (cPhase < tL = -0.999 → !do_slerp), but SIMD computes
-    //   them anyway — without the clamp, sqrt of negative produces NaN.
+    //   them anyway; without the clamp, sqrt of negative produces NaN.
     __m256 cPhase_clamped = _mm256_max_ps(_mm256_min_ps(cPhase, one), neg_one);
 
     // Phase angle: still needed for sin(w*Phase) / sin(Phase) weight computation.

@@ -9,7 +9,7 @@
 //
 // Only needed for libstdc++; libc++ and MSVC STL don't have this symbol.
 
-#include <new>   // must precede the __GLIBCXX__ check — it's what defines the macro
+#include <new>   // must precede the __GLIBCXX__ check, since it defines the macro
 
 #if defined(__GLIBCXX__)
 namespace std {

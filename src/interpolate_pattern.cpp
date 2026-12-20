@@ -358,7 +358,7 @@ void quadriga_lib::interpolate_pattern(const std::vector<arrayant<dtype>> &array
         // Resolve the lo buffer
         if ((arma::sword)idx_lo == cached_hi)
         {
-            // Ascending case: new lo was old hi → swap buffers, no recomputation
+            // Ascending case: new lo was old hi, so swap buffers, no recomputation
             swap_buffers();
         }
         else if (need_blend && (arma::sword)idx_hi == cached_lo)

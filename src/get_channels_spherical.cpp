@@ -380,7 +380,7 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
     }
 
     // Batch-interpolate antenna responses for all paths at once
-    // Angles are already stored as [n_links, n_out] in p_aod/p_eod/p_aoa/p_eoa — wrap zero-copy
+    // Angles are already stored as [n_links, n_out] in p_aod/p_eod/p_aoa/p_eoa; wrap zero-copy
     const arma::Mat<dtype> AOD_all(p_aod, n_links, n_out, false, true);
     const arma::Mat<dtype> EOD_all(p_eod, n_links, n_out, false, true);
     const arma::Mat<dtype> AOA_all(p_aoa, n_links, n_out, false, true);

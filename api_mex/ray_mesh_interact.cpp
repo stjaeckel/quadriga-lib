@@ -17,8 +17,8 @@ Calculate reflection, transmission, or refraction of EM/acoustic waves at mesh s
 - Computes interaction of plane waves with planar interfaces between homogeneous isotropic media
 - Supports beam-based modeling via triangular ray tubes (`trivec`, `tridir`)
 - Face side determined by vertex order; CCW winding = front, CW = back (right-hand rule);
-  front-side hit with FBS≠SBS → air-to-media; back-side hit with FBS≠SBS → media-to-air;
-  FBS=SBS with opposing normals → media-to-media
+  front-side hit with FBS≠SBS: air-to-media; back-side hit with FBS≠SBS: media-to-air;
+  FBS=SBS with opposing normals: media-to-media
 - With the flag `'compact'`, rays with `fbs_ind = 0` (no interaction) are dropped, so `n_rayN ≤ n_ray`; without it
   (default) all rays are kept and no-hit rays pass through unchanged
 - Output direction encoding (spherical/Cartesian) matches input `tridir` format

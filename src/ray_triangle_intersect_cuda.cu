@@ -94,7 +94,7 @@ namespace
                                                      uint32_t *__restrict__ wq_ray, uint16_t *__restrict__ wq_aabb,
                                                      uint32_t *__restrict__ queue_tail, uint32_t queue_capacity)
     {
-        // All 32 lanes MUST execute this — invalid threads pass has_hit=false
+        // All 32 lanes MUST execute this; invalid threads pass has_hit=false
         uint32_t hit_mask = __ballot_sync(0xFFFFFFFF, has_hit);
         if (hit_mask == 0u)
             return;
@@ -111,7 +111,7 @@ namespace
         if (has_hit)
         {
             uint32_t pos = warp_base + local_offset;
-            if (pos < queue_capacity) // guard against overflow — dropped writes are re-done
+            if (pos < queue_capacity) // guard against overflow; dropped writes are re-done
             {
                 wq_ray[pos] = ray_idx;
                 wq_aabb[pos] = aabb_idx;
@@ -130,7 +130,7 @@ namespace
     {
         uint32_t ray_idx = blockIdx.x * blockDim.x + threadIdx.x;
         if (ray_idx >= n_ray_batch)
-            return; // safe — no warp-level ops
+            return; // safe: no warp-level ops
 
         fbs_packed[ray_idx] = PACKED_SENTINEL;
         sbs_packed[ray_idx] = PACKED_SENTINEL;
@@ -185,7 +185,7 @@ namespace
 
             if (valid)
             {
-                // Slab test — NaN-safe via conditional swaps
+                // Slab test, NaN-safe via conditional swaps
                 float t0_lo = (Xmin[i_sub] - ox) * dx_i;
                 float t0_hi = (Xmax[i_sub] - ox) * dx_i;
                 if (t0_lo > t0_hi)
@@ -222,14 +222,14 @@ namespace
                 has_hit = (t_max > 0.0f) && (t_max >= t_min) && (t_min <= 1.0f);
             }
 
-            // Warp-level compaction — all 32 lanes participate
+            // Warp-level compaction: all 32 lanes participate
             RTI_enqueue_warp(has_hit, ray_idx, (uint16_t)i_sub,
                              wq_ray_idx, wq_aabb_idx, queue_tail, queue_capacity);
         }
     }
 
     // ---- Kernel 2: RTI_moller_trumbore_fbs ----
-    // First-bounce scatter — finds closest hit per ray via 64-bit atomicMin.
+    // First-bounce scatter: finds closest hit per ray via 64-bit atomicMin.
 
     __global__ void __launch_bounds__(256, 2)
         RTI_moller_trumbore_fbs(
@@ -247,7 +247,7 @@ namespace
             // Sub-mesh index (with sentinel)
             const uint32_t *__restrict__ SMI,
             // Outputs
-            unsigned long long *__restrict__ fbs_packed, // uint64_t via atomicMin — use ULL for CUDA atomics
+            unsigned long long *__restrict__ fbs_packed, // uint64_t via atomicMin; use ULL for CUDA atomics
             uint32_t *__restrict__ hit_cnt_atomic,
             uint8_t *__restrict__ wq_had_hit)
     {
@@ -258,11 +258,11 @@ namespace
         uint32_t ray_idx = sorted_ray_idx[i];
         uint16_t aabb_idx = sorted_aabb_idx[i];
 
-        // Load ray — scattered access, one-time cost per work item
+        // Load ray: scattered access, one-time cost per work item
         float ox = d_Ox[ray_idx], oy = d_Oy[ray_idx], oz = d_Oz[ray_idx];
         float dx = d_Dx[ray_idx], dy = d_Dy[ray_idx], dz = d_Dz[ray_idx];
 
-        // Face range — no branch, SMI has sentinel at n_sub
+        // Face range: no branch, SMI has sentinel at n_sub
         uint32_t face_start = SMI[aabb_idx];
         uint32_t face_end = SMI[aabb_idx + 1u];
 
@@ -281,7 +281,7 @@ namespace
             float e1x = E1x[i_face], e1y = E1y[i_face], e1z = E1z[i_face];
             float e2x = E2x[i_face], e2y = E2y[i_face], e2z = E2z[i_face];
 
-            // Möller–Trumbore — matching AVX2 FMA sequence exactly
+            // Möller–Trumbore, matching AVX2 FMA sequence exactly
             // PQ = cross(E2, D)
             float PQ_x = e2y * dz - e2z * dy;
             float PQ_y = e2z * dx - e2x * dz;
@@ -340,7 +340,7 @@ namespace
     }
 
     // ---- Kernel 3: RTI_moller_trumbore_sbs ----
-    // Second-bounce scatter — processes only compacted work items (had hit).
+    // Second-bounce scatter: processes only compacted work items (had hit).
     // Skips the FBS face.
 
     __global__ void __launch_bounds__(256, 2)
@@ -530,7 +530,7 @@ namespace
         unsigned long long *d_sbs_packed[2] = {};
         uint32_t *d_hit_cnt_atomic[2] = {};
 
-        // Work queue (device) — A/B pairs for CUB DoubleBuffer
+        // Work queue (device): A/B pairs for CUB DoubleBuffer
         uint32_t *d_wq_ray_idx_A[2] = {}, *d_wq_ray_idx_B[2] = {};
         uint16_t *d_wq_aabb_idx_A[2] = {}, *d_wq_aabb_idx_B[2] = {};
         uint32_t *d_queue_tail[2] = {};
@@ -541,7 +541,7 @@ namespace
         // CUB temp buffer (device)
         void *d_cub_temp[2] = {};
 
-        // Pinned host memory — staging buffers for async H↔D
+        // Pinned host memory: staging buffers for async H↔D
         // Input: 6 float arrays interleaved into one flat buffer
         float *h_ray_input_pinned[2] = {};
         // Output: 2 floats + 3 uints interleaved into one flat buffer
@@ -633,7 +633,7 @@ namespace
         }
     };
 
-    // ---- Helper: ceil(log2(n)) — number of bits needed to represent values 0..n-1 ----
+    // ---- Helper: ceil(log2(n)), number of bits needed to represent values 0..n-1 ----
 
     static inline int RTI_ceil_log2(uint32_t n)
     {
@@ -1069,7 +1069,7 @@ void qd_RTI_CUDA(const dtype *Tx, const dtype *Ty, const dtype *Tz,
                                            n_ray_batch * sizeof(double),
                                            cudaMemcpyHostToDevice, cs));
 
-            // d2f conversion → fills existing float device arrays
+            // d2f conversion fills existing float device arrays
             uint32_t grid_cvt = (n_ray_batch_u + BLOCK_SIZE - 1) / BLOCK_SIZE;
             float *d_float[6] = {buf.d_Ox[s], buf.d_Oy[s], buf.d_Oz[s], buf.d_Dx[s], buf.d_Dy[s], buf.d_Dz[s]};
             for (int k = 0; k < 6; ++k)
@@ -1121,7 +1121,7 @@ void qd_RTI_CUDA(const dtype *Tx, const dtype *Ty, const dtype *Tz,
             buf.d_queue_tail[s],
             (uint32_t)queue_capacity);
 
-        // --- Read queue_tail back to host (4 bytes — sync point 1) ---
+        // --- Read queue_tail back to host (4 bytes, sync point 1) ---
         CUDA_CHECK(cudaMemcpyAsync(&h_queue_tail[s], buf.d_queue_tail[s],
                                    sizeof(uint32_t), cudaMemcpyDeviceToHost, cs));
         CUDA_CHECK(cudaStreamSynchronize(cs));
@@ -1152,7 +1152,7 @@ void qd_RTI_CUDA(const dtype *Tx, const dtype *Ty, const dtype *Tz,
                 new_chunk = BLOCK_SIZE;
 
             // One block is the floor. The queue is sized to hold a full block's
-            // worst case (BLOCK_SIZE * n_sub), so this is unreachable — but
+            // worst case (BLOCK_SIZE * n_sub), so this is unreachable, but
             // failing loudly beats looping forever or silently dropping entries.
             if (n_ray_batch <= (size_t)BLOCK_SIZE)
                 throw std::runtime_error("CUDA work queue is too small for a single block.");
@@ -1166,7 +1166,7 @@ void qd_RTI_CUDA(const dtype *Tx, const dtype *Ty, const dtype *Tz,
             n_ray_batch_u = (uint32_t)n_ray_batch;
             grid0 = (n_ray_batch_u + BLOCK_SIZE - 1) / BLOCK_SIZE;
 
-            // The rays are already staged and uploaded; a shorter chunk is just
+            // The rays are already staged and uploaded; a shorter chunk is
             // a prefix of what is on the device, so no re-upload is needed.
             RTI_init_per_ray_state<<<grid0, BLOCK_SIZE, 0, cs>>>(
                 (uint64_t *)buf.d_fbs_packed[s],
@@ -1256,11 +1256,11 @@ void qd_RTI_CUDA(const dtype *Tx, const dtype *Ty, const dtype *Tz,
         }
         else
         {
-            // No queue entries → zero compacted
+            // No queue entries: zero compacted
             CUDA_CHECK(cudaMemsetAsync(buf.d_num_selected[s], 0, sizeof(uint32_t), cs));
         }
 
-        // Read num_selected to host (4 bytes — sync point 2)
+        // Read num_selected to host (4 bytes, sync point 2)
         CUDA_CHECK(cudaMemcpyAsync(&h_num_compact[s], buf.d_num_selected[s],
                                    sizeof(uint32_t), cudaMemcpyDeviceToHost, cs));
 
@@ -1314,7 +1314,7 @@ void qd_RTI_CUDA(const dtype *Tx, const dtype *Ty, const dtype *Tz,
         // Layout in pinned output: [Wf | Ws | If | Is | hit_cnt]
         if constexpr (is_double)
         {
-            // Convert Wf, Ws float → double on device
+            // Convert Wf, Ws float to double on device
             uint32_t grid_cvt = (n_ray_batch_u + BLOCK_SIZE - 1) / BLOCK_SIZE;
             RTI_f2d<<<grid_cvt, BLOCK_SIZE, 0, cs>>>(buf.d_Wf[s], buf.d_Wf_d[s], n_ray_batch_u);
             RTI_f2d<<<grid_cvt, BLOCK_SIZE, 0, cs>>>(buf.d_Ws[s], buf.d_Ws_d[s], n_ray_batch_u);

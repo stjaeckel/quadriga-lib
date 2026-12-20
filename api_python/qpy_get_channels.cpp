@@ -596,7 +596,7 @@ coeff, delay = quadriga_lib.channel.multifreq( tx_array, rx_array, tx_pos, tx_or
   $a_l = \sqrt{g_l} \, F_{\theta,r} \, m_l \, F_{\theta,t} \, e^{-j 2\pi f d / c}$ with the complex scalar $m_l$
 - **Paths**: NLOS path length, LOS path, ground reflection, `"losfirst"` and 0 paths as in [[channel.spherical]]
 - **Relative delays**: negative delays as in [[channel.spherical]], with $c$ = `propagation_speed`; for sound, this
-  affects practically every array, so use absolute delays for [[quantize_delays]]
+  affects nearly every array, so use absolute delays for [[quantize_delays]]
 - **Delay phase**: the coefficients carry the phase of the absolute path length also with relative delays;
   [[freq_response_mf]] without the flag `"dephased"` therefore needs the flag `"absolute"`
 
@@ -1204,7 +1204,7 @@ Simulation settings:
     link and serving sector of each channel
   - UTs in order: those of `ut_pos` in column order, then the drop (without `"global"`): the first `n_ut` were dropped
     in cell 0 (site BS1, sector 0), the next `n_ut` in cell 1, …; the serving sector is the one with the highest gain,
-    often not the cell of the drop. The name says it too, e.g. `"BS5:0_UT11"` = site BS5, sector 0, UT 11
+    often not the cell of the drop. The channel name encodes it, e.g. `"BS5:0_UT11"` = site BS5, sector 0, UT 11
   - Coefficients and delays lists of `n_snap` arrays `(n_ut_port, n_bs_port, n_tap)` (one array with `stack`) (downlink;
     `"uplink"` swaps the first two)
 - **`gain_dB`** — Received power over transmitted power in dB, of each UT from each BS sector;

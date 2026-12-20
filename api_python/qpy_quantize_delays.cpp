@@ -67,7 +67,7 @@ coeff_q, delay_q = quadriga_lib.channel.quantize_delays( coeff, delay, *, tap_sp
   [[channel.multifreq]]) are negative for element pairs that are closer to each other than the phase centers, by up
   to (half the Tx array size + half the Rx array size) / propagation speed. They stay above `-tap_spacing / 2` only
   while these half sizes add up to less than about 0.75 m for radio at 5 ns taps, or 3.6 mm for sound at 48 kHz
-  taps, i.e. practically never for acoustic arrays: use absolute delays then
+  taps, i.e. almost never for acoustic arrays: use absolute delays then
 - The upper limit of `2^31` taps is e.g. 10.7 s at 5 ns or 12.4 h at 48 kHz; run time and memory depend on the
   number of paths and taps, not on the delay values
 

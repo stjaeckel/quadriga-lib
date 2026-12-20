@@ -192,7 +192,7 @@ static inline quadriga_lib::arrayant<double> qd_python_dict2arrayant(const py::d
     return ant;
 }
 
-// Multi-frequency: dict → std::vector<arrayant>
+// Multi-frequency: dict to std::vector<arrayant>
 // - 'require_center_freq': 4D input without 'center_freq' raises; pass false only where the frequency is not used
 //   (all entries then get the default 299792458)
 static inline std::vector<quadriga_lib::arrayant<double>> qd_python_dict2arrayant_multi(const py::dict &arrayant, const std::string &var_name,
@@ -265,7 +265,7 @@ static inline std::vector<quadriga_lib::arrayant<double>> qd_python_dict2arrayan
             for (size_t f = 0; f < n_freq; ++f)
                 port_weights_vec[f] = pw;
         }
-        else // 3D: (n_el, n_ports, n_freq) — slices are per-frequency port weights
+        else // 3D: (n_el, n_ports, n_freq); slices are per-frequency port weights
         {
             auto pw_cube = qd_python_numpy2arma_Cube<std::complex<double>>(arrayant["port_weights"], view, no_copy);
             if (pw_cube.n_slices != n_freq)

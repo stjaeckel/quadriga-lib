@@ -886,7 +886,7 @@ static inline arma::Cube<dtype> qd_python_numpy2arma_Cube(const py::handle &obj,
 }
 
 // Convert a 3D or 4D Numpy array to std::vector<arma::Cube<dtype>>
-// 3D input → vector with 1 entry, 4D input → vector with n_frames entries
+// 3D input: vector with 1 entry, 4D input: vector with n_frames entries
 // Aliasing rules as for qd_python_numpy2arma_Cube; a Fortran-contiguous array gives one alias per frame.
 template <typename dtype>
 static inline std::vector<arma::Cube<dtype>> qd_python_numpy2arma_vecCube(const py::array_t<dtype> &input,
@@ -947,8 +947,8 @@ static inline std::vector<arma::Cube<dtype>> qd_python_numpy2arma_vecCube(const 
 }
 
 // Convert a 1D or 2D Numpy array to std::vector<arma::Col<dtype>>
-// 1D input → vector with 1 entry; 2D input → vector with n_cols entries (one Col per column).
-// Always copies (column extraction cannot alias). None → empty vector.
+// 1D input: vector with 1 entry; 2D input: vector with n_cols entries (one Col per column).
+// Always copies (column extraction cannot alias). None: empty vector.
 template <typename dtype>
 static inline std::vector<arma::Col<dtype>> qd_python_numpy2arma_vecCol(const py::handle &obj, const std::string &var_name = "")
 {
@@ -962,8 +962,8 @@ static inline std::vector<arma::Col<dtype>> qd_python_numpy2arma_vecCol(const py
 }
 
 // Convert a 2D or 3D Numpy array to std::vector<arma::Mat<dtype>>
-// 2D input → vector with 1 entry; 3D input → vector with n_slices entries (one Mat per slice).
-// Always copies (slice extraction cannot alias). None → empty vector.
+// 2D input: vector with 1 entry; 3D input: vector with n_slices entries (one Mat per slice).
+// Always copies (slice extraction cannot alias). None: empty vector.
 // Works for real dtypes and for std::complex<...>.
 template <typename dtype>
 static inline std::vector<arma::Mat<dtype>> qd_python_numpy2arma_vecMat(const py::handle &obj)

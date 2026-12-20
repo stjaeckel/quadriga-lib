@@ -919,7 +919,7 @@ void qd_interpolate_pattern_AVX2(const dtype *e_theta, const dtype *e_phi,
                     &v_re8, &v_im8, &h_re8, &h_im8, &gamma8);
 
                 // Stores: angle-vectorized, strided by n_out
-                // Output layout [n_out, n_ang] col-major: element o, angle a → index o + a * n_out
+                // Output layout [n_out, n_ang] col-major: element o, angle a at index o + a * n_out
                 // For n_out == 1: contiguous → vector store
                 // For n_out > 1: extract to temp, scalar scatter
 
@@ -1112,7 +1112,7 @@ void qd_interpolate_pattern_AVX2(const dtype *e_theta, const dtype *e_phi,
                     }
                     else
                     {
-                        // double→float conversion for 8 elements
+                        // double-to-float conversion for 8 elements
                         __m256d az_lo = _mm256_loadu_pd((const double *)az_col + o_base);
                         __m256d az_hi = _mm256_loadu_pd((const double *)az_col + o_base + 4);
                         __m256d el_lo = _mm256_loadu_pd((const double *)el_col + o_base);

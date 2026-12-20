@@ -919,9 +919,9 @@ namespace
     };
 
     // Real amplitude factor of a mass-law layer of normal thickness thk: the loss over the path
-    // thk / ct_r under a saturation cap - both the alpha column and the conductivity term are
+    // thk / ct_r under a saturation cap (both the alpha column and the conductivity term are
     // dB-linear in the path, and past the length at which the layer is opaque nothing downstream
-    // can move - and the mass term from the normal thickness and the cosine the wave has in air.
+    // can move) and the mass term from the normal thickness and the cosine the wave has in air.
     // x_run is the X0 of the bonded plate crossed so far and takes this layer's.
     inline double qd_mass_amp(const Material &L, double thk, double ct_r, double mass_c, double fGHz, double &x_run)
     {
@@ -1738,7 +1738,7 @@ namespace
                     // Ordered stack of two different sheets, a coated window being the motivating case:
                     // it has to give different answers from either side. The layer hit on its front side
                     // is traversed first. Normals point outward from the assembly, so this is the only
-                    // ordering information an exporter carries, and it is reversal-symmetric - reverse
+                    // ordering information an exporter carries, and it is reversal-symmetric: reverse
                     // the ray and the layer order reverses with it. When both faces are front-hit or
                     // both back-hit the order is ill-posed; fall back to the geometric order FBS->SBS,
                     // which is correct whenever the faces have any real separation, and record in bit 3
@@ -1804,7 +1804,7 @@ namespace
         {
             // An isolated sheet, a collapsed double-sided duplicate, an ordered stack and a sheet
             // at a corner, which is the sheet alone: the same medium sits on both sides, so
-            // near = far = air. The sheet material never reaches interact_with - it enters only
+            // near = far = air. The sheet material never reaches interact_with; it enters only
             // through the composite, which is what makes its normal orientation irrelevant. A
             // stack is traversed in the order bit 1 carries.
             hm.sheet = Material(cols, (sc == SheetCase::stack && !h.front_eff) ? mtl_sbs : mtl_fbs);
@@ -2916,7 +2916,7 @@ void quadriga_lib::ray_mesh_interact(int interaction_type,
         bool total_reflection = face.tir;
 
         // Direction and total reflection come from near/far, never from near/slab. Snell's law is
-        // transitive - n_near*sin_near = n_slab*sin_slab = n_far*sin_far - so the net bend and the
+        // transitive (n_near*sin_near = n_slab*sin_slab = n_far*sin_far), so the net bend and the
         // critical angle depend only on the two outer media and the sheet cannot affect the outgoing
         // direction at all. Reading them off interact_with(near, sheet) would invent total reflection
         // past the air|sheet critical angle, and in scalar mode the impedance mapping readily gives

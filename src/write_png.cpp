@@ -84,7 +84,7 @@ void quadriga_lib::write_png(const std::string &fn, const arma::Mat<dtype> &data
             if (log_transform)
             {
                 if (x <= 0.0)
-                    continue; // non-positive → skip for range detection
+                    continue; // skip non-positive values for range detection
                 x = 10.0 * std::log10(x);
             }
             if (std::isfinite(x)) // NaN and +-Inf do not enter the range

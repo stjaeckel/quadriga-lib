@@ -16,7 +16,7 @@ Write channel objects to one or several slots of an HDF5 channel file
   applies to all channels
 - A missing file is created with the layout that just holds the slots (the largest index per dimension);
   [[hdf5_create_file]] sets another layout
-- A slot that holds data is replaced completely: its old channel and all its unstructured datasets, also those added
+- A slot that holds data is replaced: its old channel and all its unstructured datasets, also those added
   with [[hdf5_write_dset]], are removed
 - All inputs are checked before anything is written, so a failing check leaves the file unchanged
 

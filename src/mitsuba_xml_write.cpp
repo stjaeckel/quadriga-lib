@@ -224,7 +224,7 @@ void quadriga_lib::mitsuba_xml_write(const std::string &fn, const arma::Mat<dtyp
         use_bsdf = false;
 
         // Determine the unique ITU materials that will be needed
-        std::unordered_map<std::string_view, arma::uword> itu_index; // ITU → 0-based index
+        std::unordered_map<std::string_view, arma::uword> itu_index; // ITU -> 0-based index
         itu_index.reserve(16);
 
         for (arma::uword i_mtl = 0; i_mtl < n_mtl; ++i_mtl)

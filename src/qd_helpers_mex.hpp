@@ -191,8 +191,8 @@ inline void qd_mex_visit_data(const mxArray *input, const std::string &var_name,
 
 // Error for integer input that does not fit dtype
 // - Types up to 32 bit state the range, e.g. "Input 'x' must be an integer from 0 to 4294967295."
-// - 64-bit types state only the sign, e.g. "Input 'x' must be a non-negative integer."; their limits lie far
-//   beyond any value an input can sensibly have
+// - 64-bit types state only the sign, e.g. "Input 'x' must be a non-negative integer."; their limits are far
+//   above any realistic input value
 // - one_based: the range starts at 1 (1-based index inputs)
 template <typename dtype>
 inline void qd_mex_integer_error(const std::string &var_name, bool scalar, bool one_based = false)

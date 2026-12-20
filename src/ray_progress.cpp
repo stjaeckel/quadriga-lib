@@ -159,7 +159,7 @@ Advance a ray set by one interaction, spawning reflected, transmitted, and subdi
 - Consumes a launch configuration (origins, destinations, per-ray medium state, and [[path]] storage) and
   returns the next iteration: for every ray that hits the mesh, its reflected and/or transmitted
   continuation(s), plus the four sub-beams of any ray flagged for subdivision. Rays that miss, fall below
-  `min_gain_dB`, or reach an interaction, reflection or transmission limit are terminated — unless they
+  `min_gain_dB`, or reach an interaction, reflection or transmission limit are terminated, unless they
   are flagged for subdivision, which takes precedence and is evaluated first.
 - The full pipeline per call is: intersect ([[ray_triangle_intersect]]) → subdivision flag ([[ray_subdivide_flag]])
   → subdivision ([[subdivide_rays]]) → compaction → interaction ([[ray_mesh_interact]]) → state resolve
@@ -171,8 +171,8 @@ Advance a ray set by one interaction, spawning reflected, transmitted, and subdi
   rays, which may exceed or fall short of the `n_ray` passed in.
 - An empty returned launch configuration (`orig.n_rows == 0`) signals end of trace; a subsequent call with an empty orig throws.
 - Memory is sized for the worst case but committed lazily: the output is built in a worst-case-sized buffer
-  committed on first write, the launch configuration is compacted once — on the intersect result and the
-  subdivision flag together — before the expensive passes, and dead intermediates are released as the
+  committed on first write, the launch configuration is compacted once (on the intersect result and the
+  subdivision flag together) before the expensive passes, and dead intermediates are released as the
   function proceeds, so peak footprint stays close to one generation.
   Designed for `n_ray` up to ~10^8; the ray index is 32-bit, so `n_ray` is capped at 2^32-1.
 - Geometry is traced once, at the reference frequency `center_freq[0]`. For the remaining frequencies
@@ -182,8 +182,8 @@ Advance a ray set by one interaction, spawning reflected, transmitted, and subdi
 - Beam subdivision and beam-front updates are active only when `trivec` and `tridir` are supplied;
   otherwise rays are traced as infinitesimal.
 - The ray-mesh intersection can be delegated: pass `n_interact_in`, `fbs_ind_in` and `sbs_ind_in`
-  to reuse a [[ray_triangle_intersect]] result. When the intersection is delegated, `sub_mesh_ind` and `aabb` are unused —
-  they only accelerate the internal intersector — validation is skipped in this case and the parameters may be omitted.
+  to reuse a [[ray_triangle_intersect]] result. When the intersection is delegated, `sub_mesh_ind` and `aabb` are
+  unused (they only accelerate the internal intersector); validation is skipped and the parameters may be omitted.
 - The subdivision decision can likewise be delegated via `subdiv_flag_in`, which a shading pass needs so it
   does not commit beams that reappear as sub-beams. When supplied it is the authority on what gets split;
   see the input description for what that overrides.

@@ -838,7 +838,7 @@ Write channel objects to one or several slots of an HDF5 channel file
 - Stores `chan` in slot `(ix, iy, iz, iw)`; the vector form stores `chan_vec[i]` in the slot of column `i` of `slots`
 - A missing file is created with the layout that just holds the slots, `(ix + 1) × (iy + 1) × (iz + 1) × (iw + 1)`
   (vector form: the largest index + 1 per dimension); [[hdf5_create_file]] sets another layout
-- A slot that holds data is replaced completely: its old channel and all its unstructured datasets, also those added
+- A slot that holds data is replaced: its old channel and all its unstructured datasets, also those added
   with [[hdf5_write_dset]], are removed
 
 ## Declarations:

@@ -705,7 +705,7 @@ namespace
         const qd_options &options;
     };
 
-    // What a builder returns besides the layout
+    // Builder outputs besides the layout
     struct qd_build_out
     {
         arma::vec bounds;   // Bounds of the drop [x_min, x_max, y_min, y_max]; empty = the wrapped cluster

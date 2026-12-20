@@ -92,7 +92,7 @@ static std::vector<unsigned> find_optimal_delays(
 
     arma::uword eff_max = (max_taps == 0) ? (arma::uword)max_idx + 1 : max_taps;
 
-    // If non-interp taps fill or exceed budget, or no interp data — pick strongest non-interp
+    // If non-interp taps fill or exceed budget, or no interp data: pick strongest non-interp
     if (dB.size() >= eff_max || n_int == 0)
     {
         if (dB.size() > eff_max)
@@ -120,7 +120,7 @@ static std::vector<unsigned> find_optimal_delays(
     if (D.size() <= eff_max)
         return D;
 
-    // Too many — keep all non-interp, fill remainder with strongest interp-only (D and dB are both sorted)
+    // Too many: keep all non-interp, fill remainder with strongest interp-only (D and dB are both sorted)
     std::vector<unsigned> interp_only;
     std::vector<double> interp_only_pwr;
     for (arma::uword i = 0, j = 0; i < D.size(); ++i)
@@ -217,7 +217,7 @@ void quadriga_lib::quantize_delays(
   [[get_channels_multifreq]]) are negative for element pairs that are closer to each other than the phase centers,
   by up to (half the Tx array size + half the Rx array size) / propagation speed. They stay above
   `-tap_spacing / 2` only while these half sizes add up to less than about 0.75 m for radio at 5 ns taps, or 3.6 mm
-  for sound at 48 kHz taps, i.e. practically never for acoustic arrays: use absolute delays then
+  for sound at 48 kHz taps, i.e. almost never for acoustic arrays: use absolute delays then
 - The upper limit of `2^31` taps is e.g. 10.7 s at 5 ns or 12.4 h at 48 kHz; run time and memory depend on the
   number of paths and taps, not on the delay values
 
@@ -602,7 +602,7 @@ void quadriga_lib::quantize_delays(const std::vector<arma::Cube<std::complex<dty
 
                 if (already_quantized)
                 {
-                    // No interpolation — accumulate at rounded tap
+                    // No interpolation: accumulate at rounded tap
                     int pos = pos_of(Dn[gi]);
                     if (pos >= 0)
                     {
@@ -617,7 +617,7 @@ void quadriga_lib::quantize_delays(const std::vector<arma::Cube<std::complex<dty
 
                     if (pos_lo >= 0 && pos_hi >= 0)
                     {
-                        // Both floor and ceil are in the grid — use interpolated coefficients
+                        // Both floor and ceil are in the grid: use interpolated coefficients
                         arma::uword oi_lo = r + t * n_rx + (arma::uword)pos_lo * n_ant;
                         arma::uword oi_hi = r + t * n_rx + (arma::uword)pos_hi * n_ant;
                         oc[oi_lo] += Ci_lo[gi];
@@ -625,7 +625,7 @@ void quadriga_lib::quantize_delays(const std::vector<arma::Cube<std::complex<dty
                     }
                     else
                     {
-                        // Fallback — one or both interpolation taps missing; use rounded tap
+                        // Fallback: one or both interpolation taps missing; use rounded tap
                         int pos = pos_of(Dn[gi]);
                         if (pos >= 0)
                         {
@@ -651,7 +651,7 @@ void quadriga_lib::quantize_delays(const std::vector<arma::Cube<std::complex<dty
                 if (oc[oi] != std::complex<dtype>(0))
                 {
                     max_used = k; // k > max_used guaranteed by outer loop condition
-                    break;        // no larger k will be checked — outer bound handles it
+                    break;        // no larger k will be checked; outer bound handles it
                 }
             }
         }

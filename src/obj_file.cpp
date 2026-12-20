@@ -695,7 +695,7 @@ SECTION!*/
 These functions handle the geometry of a site and the propagation effects that depend on it. They read and write 3D
 models with their materials, build and check triangle meshes, sort meshes and point clouds for fast spatial searches,
 intersect rays with meshes and points, and compute the reflection and transmission at surfaces and the diffraction gain
-of a link. They are the building blocks of site-specific simulations, such as ray tracing in a city model or a room.
+of a link. Site-specific simulations, such as ray tracing in a city model or a room, are built from them.
 
 **Terms**:
 

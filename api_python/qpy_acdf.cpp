@@ -39,7 +39,7 @@ Empirical cumulative distribution functions (CDF) of several data sets, their av
   of a channel parameter in several simulation runs.
 - Averages the CDFs over the sets in quantile space: the average CDF lies between the CDFs of the sets, while
   averaging the CDF values of well-separated sets gives a CDF with steps.
-- Returns the mean and standard deviation of the quantiles at 0.1, 0.2, ..., 0.9 over the sets, which show how much
+- Returns the mean and standard deviation of the quantiles at 0.1, 0.2, ..., 0.9 over the sets, to measure how much
   the distribution varies between them.
 
 ## Usage:
