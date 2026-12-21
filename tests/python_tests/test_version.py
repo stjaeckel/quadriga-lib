@@ -20,8 +20,19 @@ import quadriga_lib
 class test_case(unittest.TestCase):
 
     def test(self):
+        # Version number plus one suffix per kernel (2 = AVX2, 3 = CUDA) that a function accepts here
+        def usable(kernel):
+            try:
+                quadriga_lib.RTtools.ray_triangle_intersect(np.zeros((1, 3)), np.ones((1, 3)), np.eye(3).reshape(1, 9),
+                                                            use_kernel=kernel)
+                return True
+            except (ValueError, RuntimeError):
+                return False
 
-        v = quadriga_lib.version()
-       
+        number = quadriga_lib.components().split("\n")[0].split("=")[1].strip()
+        expected = number + ("_AVX2" if usable(2) else "") + ("_CUDA" if usable(3) else "")
+        self.assertEqual(quadriga_lib.version(), expected)
+
+
 if __name__ == '__main__':
     unittest.main()

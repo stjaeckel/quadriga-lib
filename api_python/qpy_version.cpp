@@ -17,6 +17,8 @@ Version number of quadriga-lib
 
 - If Quadriga-Lib was compiled with AVX2 support and the CPU supports intrinsic AVX2 instructions,
   a suffix `_AVX2` is added after the version number
+- If Quadriga-Lib was compiled with CUDA support and a CUDA-capable GPU is available,
+  a suffix `_CUDA` is added after the version number
 
 ## Usage:
 ```
@@ -30,6 +32,9 @@ std::string version()
 
     if (quadriga_lib::quadriga_lib_has_AVX2())
         quadriga_lib_version += "_AVX2";
+
+    if (quadriga_lib::quadriga_lib_has_CUDA())
+        quadriga_lib_version += "_CUDA";
 
     return quadriga_lib_version;
 }
