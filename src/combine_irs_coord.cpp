@@ -6,6 +6,7 @@
 #include "qd_helpers_shared.hpp"
 
 #include <climits>
+#include <cstring>
 
 /*!SECTION
 Site-specific simulation tools

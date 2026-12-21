@@ -3,7 +3,6 @@
 // Part of quadriga-lib — see LICENSE for terms.
 
 #include "quadriga_gbsm.hpp"
-#include "quadriga_lib.hpp"
 #include "qd_helpers_shared.hpp"
 #include "qd_helpers_gbsm.hpp"
 

@@ -6,6 +6,8 @@
 #include "qd_helpers_shared.hpp"
 #include "qd_helpers_site.hpp"
 
+#include <cstring>
+
 // Scales data[0 .. N-1] by 'scalar'
 template <typename dtype>
 static inline void qd_multiply_scalar(dtype scalar, dtype *data, size_t N)

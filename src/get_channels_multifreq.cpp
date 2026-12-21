@@ -11,7 +11,7 @@
 #include <algorithm>
 #include <cstdint>
 
-#include "quadriga_lib.hpp"
+#include "quadriga_generators.hpp"
 #include "qd_helpers_shared.hpp"
 #include "qd_helpers_arrayant.hpp"
 #include "qd_helpers_channel.hpp"

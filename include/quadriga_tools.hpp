@@ -6,13 +6,12 @@
 #define quadriga_tools_H
 
 #include <armadillo>
+#include <array>
+#include <cmath>
+#include <cstdint>
 #include <string>
 #include <unordered_map>
 #include <vector>
-#include <cmath>
-#include <cstring>
-#include <filesystem>
-#include <cstdint>
 
 #include "quadriga_common.hpp"
 
@@ -24,13 +23,100 @@ static_assert(sizeof(size_t) == sizeof(unsigned long long), "size_t and unsigned
 
 namespace quadriga_lib
 {
-
     // ---- Site-specific simulation tools ----
 
-    // Generate colormap
-    // - Returns a 64 x 3 matrix of unsigned chars, 256 x 3 with the flag "high"
-    // - Supported colormaps: jet, parula, winter, hot, turbo, copper, spring, cool, gray, autumn, summer
-    arma::uchar_mat colormap(const std::string &map, const flag_list &flags = {}); // Options "high" (256 rows instead of 64); default: none
+    // Class for storing and managing path data
+    class path
+    {
+    private:
+        uint8_t nFRQ = 1;                                                   // Bit 7: scalar flag; bits 0-6: number of frequencies (1-127)
+        uint8_t nSEG = 0;                                                   // Number of segments
+        uint8_t interact_type[2] = {0, 0};                                  // Type of the first 2 interactions
+        float len_acc = 0.0f;                                               // Accumulated path length
+        float xprmat[8] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f}; // EM: Jones matrix for freq 0, col-major; SCALAR: Pressure coeffs for freqs 0-3
+        // Jones labels <out><in> (= <rx><tx> in get_channels_*): ReHV = H out, V in = rows 2-3; ReVH = V out, H in = rows 4-5
+        float *data = nullptr; // Variable-length data buffer
+
+        // Data buffer EM:
+        // ┌─────────────────────────────────────────────────────┐
+        // │ Coordinates: [x,y,z] × nSEG = 12×nSEG bytes         │
+        // ├─────────────────────────────────────────────────────┤
+        // │ Jones: [ReVV,ImVV,ReHV,ImHV,ReVH,ImVH,ReHH,ImHH]    │
+        // │        × nFREQ-1 = 32×(nFREQ-1) bytes               │
+        // ├─────────────────────────────────────────────────────┤
+        // | Interactions: 4 * ((nSEG+1) / 4) bytes, nSEG > 2    │
+        // └─────────────────────────────────────────────────────┘
+
+        // Data buffer SCALAR:
+        // ┌─────────────────────────────────────────────────────┐
+        // │ Coordinates: [x,y,z] × nSEG = 12×nSEG bytes         │
+        // ├─────────────────────────────────────────────────────┤
+        // │ Coeff: [Re,Im] × (nFREQ-4) = 8×(nFREQ-4) bytes      │
+        // ├─────────────────────────────────────────────────────┤
+        // | Interactions: 4 * ((nSEG+1) / 4) bytes, nSEG > 2    │
+        // └─────────────────────────────────────────────────────┘
+
+    public:
+        unsigned i_cir = 0; // CIR index (= the CIR to which the path belongs)
+        uint8_t n_ref = 0;  // Number of reflections
+        uint8_t n_tra = 0;  // Number of transmissions / refractions
+        uint8_t n_sub = 0;  // Number of subdivisions
+        uint8_t n_sct = 0;  // Number of scattering events
+
+        path() = default;                       // Default constructor: 0 segments, 1 frequency, EM mode
+        path(path &&other) noexcept;            // Move constructor
+        path(const path &other);                // Copy constructor
+        path &operator=(path &&other) noexcept; // Move assignment
+        path &operator=(const path &other);     // Copy assignment
+        void free();                            // Manually clear data buffer
+        ~path() { free(); }                     // Destructor
+
+        size_t n_seg() const { return (size_t)nSEG; }         // Number of segments
+        size_t n_freq() const { return size_t(nFRQ & 0x7F); } // Number of frequencies
+        bool is_scalar() const { return (nFRQ & 0x80) != 0; } // Layout mode
+
+        // Initialize data storage to a given layout
+        void init(size_t segments = 0, size_t frequencies = 1, bool scalar = false);
+        path(size_t segments, size_t frequencies = 1, bool scalar = false); // Init constructor
+
+        // Access coordinates of a specific segment
+        const float *coord(size_t seg = 0) const; // Read-only
+        float *coord(size_t seg = 0);             // Read + write
+
+        // Gets last segment coordinate by index (0=x, 1=y, 2=z)
+        float operator()(unsigned x) const { return (nSEG > 0 && x < 3 && data) ? data[(size_t(nSEG) - 1) * 3 + x] : NAN; }
+
+        // Calculate the total length of the path
+        // D = destination after last seg, O = origin before first seg
+        float length() const { return len_acc; }                                       // Get length
+        void set_length(float val) { len_acc = val; }                                  // Set length
+        float calc_length(float Dx, float Dy, float Dz) const;                         // member length + last to D distance
+        float calc_length(float Dx, float Dy, float Dz, float Ox, float Oy, float Oz); // calculate full path length
+        float calc_length(const float *D, const float *O = nullptr);                   // 3-element overload
+
+        // Access the polarization transfer matrix (EM) or pressure coefficient (scalar) of frequency index i_freq
+        const float *polmat(size_t i_freq = 0) const; // Read only
+        float *polmat(size_t i_freq = 0);             // Read + write
+
+        // Left-multiply ray's polarization transfer matrix; coeff_update must have length 8 (EM) or 2 (scalar)
+        // + calculate gain from the coefficients; freq in Hz, freq > 0 applies the free-space loss
+        float polmat_update(const float *coeff_update = nullptr, float gain_update = 1.0f, size_t i_freq = 0, float freq = 0.0f, float len = 0.0f);
+
+        // Calculate gain from the coefficients; freq in Hz, freq > 0 applies the free-space loss
+        float calc_gain(float freq = 0.0f, size_t i_freq = 0, float len = 0.0f) const;
+
+        // Duplicate path, writing to "target"; return length
+        float duplicate(path &target) const;
+
+        // Duplicate path and append segment; n_ref and n_tra are not changed; return length
+        // - Must be called before polmat_update/gain to use the correct path length in gain calculation
+        float extend(path &target, float x, float y, float z, uint8_t type = 0) const;
+
+        // Get/set the interaction type sequence
+        std::vector<uint8_t> interaction_type_codes() const;
+        void set_interaction_type_codes(const std::vector<uint8_t> &codes);
+    };
+    static_assert(sizeof(path) == 56, "path must be exactly 56 bytes");
 
     // Calculate diffraction gain for multiple transmit and receive positions
     template <typename dtype> // Supported types: float or double
@@ -51,21 +137,10 @@ namespace quadriga_lib
         int use_kernel = 0,                                                  // Kernel: 0=auto, 1=GENERIC, 2=AVX2, 3=CUDA
         int gpu_id = 0);                                                     // CUDA device ID, ignored otherwise
 
-    // Convert path interaction coordinates into FBS/LBS positions, path length and angles
-    // - FBS / LBS position of the LOS path is placed half way between TX and RX
-    // - Size of the output arguments is adjusted if it does not match the required size
-    template <typename dtype> // Supported types: float or double
-    void coord2path(
-        const double_mat &tx_pos,                             // Transmitter position in Cartesian coordinates, [3, 1] or [1, 3]
-        const double_mat &rx_pos,                             // Receiver position in Cartesian coordinates, [3, 1] or [1, 3]
-        const arma::u32_vec &n_interact,                      // Number interaction points of a path with the environment, 0 = LOS, vector of length [n_path]
-        const arma::Mat<dtype> &interact_coord,               // Interaction coordinates of paths with the environment, matrix of size [3, sum(n_interact)]
-        const flag_list &flags = {},                          // Options "reverse" (reverse the path, swap TX and RX positions); default: none
-        arma::Col<dtype> *path_length = nullptr,              // Absolute path length from TX to RX phase center, vector of length [n_path]
-        arma::Mat<dtype> *fbs_pos = nullptr,                  // First-bounce scatterer positions, matrix of size [3, n_path]
-        arma::Mat<dtype> *lbs_pos = nullptr,                  // Last-bounce scatterer positions, matrix of size [3, n_path]
-        arma::Mat<dtype> *path_angles = nullptr,              // Departure and arrival angles {AOD, EOD, AOA, EOA}, matrix of size [n_path, 4]
-        std::vector<arma::Mat<dtype>> *path_coord = nullptr); // Interaction coordinates, vector (n_path) of matrices of size [3, n_interact + 2]
+    // Generate colormap
+    // - Returns a 64 x 3 matrix of unsigned chars, 256 x 3 with the flag "high"
+    // - Supported colormaps: jet, parula, winter, hot, turbo, copper, spring, cool, gray, autumn, summer
+    arma::uchar_mat colormap(const std::string &map, const flag_list &flags = {}); // Options "high" (256 rows instead of 64); default: none
 
     // Combine path interaction coordinates for Intelligent Reflective Surfaces (IRS)
     // - Requires 2 channel segments: (1) TX -> IRS and (2) IRS -> RX
@@ -84,18 +159,26 @@ namespace quadriga_lib
         const flag_list &flags = {},                // Options "reverse1" (reverse interact_coord for segment 1), "reverse2" (for segment 2); default: none
         const std::vector<bool> &active_path = {}); // List of active paths, vector of length [n_path_1 * n_path_2]
 
+    // Convert path interaction coordinates into FBS/LBS positions, path length and angles
+    // - FBS / LBS position of the LOS path is placed half way between TX and RX
+    // - Size of the output arguments is adjusted if it does not match the required size
+    template <typename dtype> // Supported types: float or double
+    void coord2path(
+        const double_mat &tx_pos,                             // Transmitter position in Cartesian coordinates, [3, 1] or [1, 3]
+        const double_mat &rx_pos,                             // Receiver position in Cartesian coordinates, [3, 1] or [1, 3]
+        const arma::u32_vec &n_interact,                      // Number interaction points of a path with the environment, 0 = LOS, vector of length [n_path]
+        const arma::Mat<dtype> &interact_coord,               // Interaction coordinates of paths with the environment, matrix of size [3, sum(n_interact)]
+        const flag_list &flags = {},                          // Options "reverse" (reverse the path, swap TX and RX positions); default: none
+        arma::Col<dtype> *path_length = nullptr,              // Absolute path length from TX to RX phase center, vector of length [n_path]
+        arma::Mat<dtype> *fbs_pos = nullptr,                  // First-bounce scatterer positions, matrix of size [3, n_path]
+        arma::Mat<dtype> *lbs_pos = nullptr,                  // Last-bounce scatterer positions, matrix of size [3, n_path]
+        arma::Mat<dtype> *path_angles = nullptr,              // Departure and arrival angles {AOD, EOD, AOA, EOA}, matrix of size [n_path, 4]
+        std::vector<arma::Mat<dtype>> *path_coord = nullptr); // Interaction coordinates, vector (n_path) of matrices of size [3, n_interact + 2]
+
     // Make a (default) cube
     template <typename dtype = double>
     arma::Mat<dtype> cube(
         const double_list &scale = {1.0},              // Scale; one value scales all axes; [3] scales {x,y,z} independently
-        const double_list &rotation = {0.0, 0.0, 0.0}, // Euler rotations in [rad], [3]; empty = default
-        const double_list &location = {0.0, 0.0, 0.0}, // Location, [3]; empty = default
-        const arma::uword n_div = 1);                  // Number of divisions
-
-    // Make a (default) plane
-    template <typename dtype = double>
-    arma::Mat<dtype> plane(
-        const double_list &scale = {1.0},              // Scale; one value scales x and y; [2] or [3] scales {x,y} independently, z is ignored
         const double_list &rotation = {0.0, 0.0, 0.0}, // Euler rotations in [rad], [3]; empty = default
         const double_list &location = {0.0, 0.0, 0.0}, // Location, [3]; empty = default
         const arma::uword n_div = 1);                  // Number of divisions
@@ -114,6 +197,25 @@ namespace quadriga_lib
         arma::Col<dtype> *length = nullptr,  // Length of the pointing vector "center" (slightly smaller than 1), vector of length [n_faces]
         arma::Mat<dtype> *trivec = nullptr,  // Vectors pointing from "center" to the vertices of the triangle, matrix of size [n_faces, 9], [x1 y1 z1 x2 y2 z2 x3 y3 z3]
         arma::Mat<dtype> *tridir = nullptr); // Directions of the vertex-rays; matrix of size [n_faces, 6] or [n_faces, 9]
+
+    // Problem found by mesh_check
+    struct mesh_finding
+    {
+        std::string type; // "open", "inside_out", "overlap" or "sheets"
+        arma::uvec obj;   // IDs of all objects involved, as in obj_ind, ascending
+        arma::vec pos;    // Location in [m], Length [ 3 ]
+        double size;      // Overlap: diameter of the largest shared ball found (lower bound) in [m]; otherwise 0
+    };
+
+    // Checks the objects of a triangle mesh for overlaps, three or more co-located sheets, and solids that are open or inside out
+    // - Returns one entry per problem: open and inside-out solids, then overlaps from large to small, then sheets
+    template <typename dtype> // Supported types: float or double
+    std::vector<mesh_finding> mesh_check(
+        const arma::Mat<dtype> &mesh,                                             // Faces of the triangular mesh, Size: [ n_mesh, 9 ]
+        const arma::uvec &obj_ind,                                                // Object ID per triangle (any values, e.g. 0-based from obj_read), Size: [ n_mesh ]
+        const arma::uvec &mtl_ind = {},                                           // Material index, 1-based (0 = no material), Size: [ n_mesh ]
+        const std::unordered_map<std::string, std::vector<dtype>> &mtl_prop = {}, // Material properties; thk > 0 marks sheets
+        double tolerance = 0.0005);                                               // Smallest diameter of a shared ball in [m]
 
     // Write a 3D model to a Mitsuba 3 XML file
     // - Mitsuba 3 is a research-oriented, retargetable rendering system: https://www.mitsuba-renderer.org
@@ -171,25 +273,6 @@ namespace quadriga_lib
         arma::Mat<dtype> *vert_list_out = nullptr,                                // Out: List of vertices generated from mesh, Size: [ n_vert, 3 ]
         arma::umat *face_ind_out = nullptr);                                      // Out: faces indices generated from mesh, 0-based, Size: [ n_mesh, 3 ]
 
-    // Problem found by mesh_check
-    struct mesh_finding
-    {
-        std::string type; // "open", "inside_out", "overlap" or "sheets"
-        arma::uvec obj;   // IDs of all objects involved, as in obj_ind, ascending
-        arma::vec pos;    // Location in [m], Length [ 3 ]
-        double size;      // Overlap: diameter of the largest shared ball found (lower bound) in [m]; otherwise 0
-    };
-
-    // Checks the objects of a triangle mesh for overlaps, three or more co-located sheets, and solids that are open or inside out
-    // - Returns one entry per problem: open and inside-out solids, then overlaps from large to small, then sheets
-    template <typename dtype> // Supported types: float or double
-    std::vector<mesh_finding> mesh_check(
-        const arma::Mat<dtype> &mesh,                                             // Faces of the triangular mesh, Size: [ n_mesh, 9 ]
-        const arma::uvec &obj_ind,                                                // Object ID per triangle (any values, e.g. 0-based from obj_read), Size: [ n_mesh ]
-        const arma::uvec &mtl_ind = {},                                           // Material index, 1-based (0 = no material), Size: [ n_mesh ]
-        const std::unordered_map<std::string, std::vector<dtype>> &mtl_prop = {}, // Material properties; thk > 0 marks sheets
-        double tolerance = 0.0005);                                               // Smallest diameter of a shared ball in [m]
-
     // Convert paths to tubes
     // - Paths are defined by a list of ordered points
     // - Returns a triangle mesh around the path for rendering, e.g. in Blender, normals pointing away from the path,
@@ -203,6 +286,14 @@ namespace quadriga_lib
         arma::uword n_edges = 5,            // Number of points in the circle building the tube, must be >= 3
         arma::Mat<dtype> *vert = nullptr,   // Vertices of the tube, size [3, n_coord * n_edges ]
         arma::umat *faces = nullptr);       // Quad face indices, 0-based, size [4, (n_coord-1) * n_edges]
+
+    // Make a (default) plane
+    template <typename dtype = double>
+    arma::Mat<dtype> plane(
+        const double_list &scale = {1.0},              // Scale; one value scales x and y; [2] or [3] scales {x,y} independently, z is ignored
+        const double_list &rotation = {0.0, 0.0, 0.0}, // Euler rotations in [rad], [3]; empty = default
+        const double_list &location = {0.0, 0.0, 0.0}, // Location, [3]; empty = default
+        const arma::uword n_div = 1);                  // Number of divisions
 
     // Calculate the axis-aligned bounding box (AABB) of a point cloud
     // - The point cloud can be composed of sub-clouds, where each new sub-cloud is indicated by an index (= starting row number in points list)
@@ -241,6 +332,53 @@ namespace quadriga_lib
         const arma::uvec &obj_ind = {}, // Optional object indices, 0-based, size: [n_mesh]
         double distance = 0.0);         // Optional minimum distance from objects in [m]
 
+    // Compute the committed paths (paths that hit a receiver)
+    // - Adds committed paths to the provided paths_commit vector
+    // - Returns the number of newly committed paths
+    // - Only includes points that are not shaded by the mesh at the next FBS location
+    // - Drops rays that fall below the minimum gain (@ center_freq[0]) or exceed the maximum length
+    arma::uword ray_commit(
+        const std::vector<quadriga_lib::path> &paths,                        // In-flight path data storage, [n_ray]
+        std::vector<quadriga_lib::path> &paths_commit,                       // Committed data storage, extended by [n_ray_commit]
+        const arma::fmat &mesh,                                              // Faces of the triangular mesh, [n_mesh, 9]
+        const std::unordered_map<std::string, std::vector<float>> &mtl_prop, // Material properties
+        const arma::fvec &center_freq,                                       // Center frequencies in Hz (acoustic Hz in scalar mode), [n_freq]
+        const arma::fmat &orig,                                              // Ray origins in GCS, [n_ray, 3]
+        const arma::u32_vec &fbs_ind,                                        // 1-based FBS face index, 0 = no hit, [n_ray]
+        const arma::fmat &trivec,                                            // Beam wavefront vertices relative to ray origin, [n_ray, 9]
+        const arma::fmat &tridir,                                            // Vertex-ray directions, Cartesian [n_ray, 9]
+        const arma::Col<short> &mtl_ind_current,                             // Current medium (0 = outside), [n_ray]
+        const arma::fmat &rx_points,                                         // Receive points in 3D Space, Size: [n_points, 3]
+        const arma::u32_vec &sub_cloud_ind = {},                             // Sub-cloud index, 0-based, Length: [n_sub]
+        const arma::u32_vec &point_ind = {},                                 // Mapping "rx_points" to "points_out", 1-based, Length: [ n_points_out ]
+        const std::vector<bool> &subdiv_flag_in = {},                        // Optional: List of beam to subdivide, [n_ray], empty = none
+        float max_path_length = 10e3,                                        // Maximum path length
+        float min_gain_dB = -140.0f,                                         // Minimum gain below which a path is terminated
+        uint8_t min_segments = 0,                                            // Minimum number of segment required to commit a path
+        bool ignore_direct_path = false);                                    // Flag to ignore all paths that have no reflections (covered separately by calc_diffraction_gain)
+
+    // Initialize rays; float only; returns n_ray; min 190 byte per ray
+    arma::uword ray_init(
+        arma::uword n_ray_target,                         // Target number of rays
+        arma::uword n_freq,                               // Number of frequencies, 1 to 127 with 'paths'
+        const arma::fmat &orig_pos,                       // Origin position in [m], [3, 1] or [1, 3]
+        float max_path_length,                            // Maximum path length
+        const flag_list &flags = {},                      // Options "scalar" (scalar (acoustic) path layout; without: EM); default: none
+        arma::fmat *orig = nullptr,                       // Ray origins in GCS, [n_ray, 3]
+        arma::fmat *dest = nullptr,                       // Ray destinations in GCS, [n_ray, 3]
+        arma::fmat *trivec = nullptr,                     // Beam wavefront vertices relative to origin, [n_ray, 9]
+        arma::fmat *tridir = nullptr,                     // Vertex-ray directions, [n_ray, 9]
+        arma::Col<short> *mtl_ind_prev = nullptr,         // Previous medium (0 = outside), [n_ray]
+        arma::Col<short> *mtl_ind_current = nullptr,      // Current medium (0 = outside), [n_ray]
+        arma::Col<short> *mtl_ind_buffer = nullptr,       // Next-transition buffer (0 = empty), [n_ray]
+        arma::fcube *path_dir_prev = nullptr,             // Physical ray direction, [n_ray, 3]
+        arma::fmat *acc_dist = nullptr,                   // Accumulated in-layer distance, [n_ray, 2]
+        std::vector<quadriga_lib::path> *paths = nullptr, // Path data storage, 64 byte + overflow, [n_ray]
+        const arma::fmat &mesh = {},                      // Optional: faces of the triangular mesh for sphere size detection, [ n_mesh, 9 ]
+        const arma::u32_vec &sub_mesh_ind = {},           // Optional: Sub-mesh index, 0-based, [n_sub]
+        const arma::fmat &aabb = {},                      // Axis-aligned bounding boxes for the sub-meshes, Size [ n_sub, 6 ]
+        const arma::fmat &rx_points = {});                // Receive points in 3D Space, Size: [n_points, 3]
+
     // Calculate the interaction of rays (beams) with a triangle mesh
     template <typename dtype>
     void ray_mesh_interact(
@@ -271,6 +409,57 @@ namespace quadriga_lib
         std::vector<uint8_t> *out_typeN = nullptr,                           // Interaction type code, [n_rayN]
         arma::Mat<dtype> *path_dirN = nullptr,                               // Refraction-correct path direction, [n_rayN, 3]
         arma::u32_vec *ray_indN = nullptr);                                  // 0-based input ray index for each output ray, [n_rayN]
+
+    // Calculate the intersections of ray tubes with point clouds
+    template <typename dtype>
+    void ray_point_intersect(
+        const arma::Mat<dtype> &points,                       // Points in 3D Space, [ n_points, 3 ]
+        const arma::Mat<dtype> &orig,                         // Ray origin points in GCS,[ n_ray, 3 ]
+        const arma::Mat<dtype> &trivec,                       // Vectors pointing from the origin to the vertices of the triangular propagation tube, [ n_ray, 9 ]
+        const arma::Mat<dtype> &tridir,                       // Directions of the vertex-rays; Cartesian format; [ n_ray, 9 ]
+        std::vector<unsigned> *hit_ind = nullptr,             // flat list of 0-based ray indices, [n_hit]
+        arma::u32_vec *hit_offset = nullptr,                  // 0-based start of each point's block, [n_points + 1]
+        arma::u32_vec *hit_count = nullptr,                   // Hit counter; Optional Output; Length [ n_points ]
+        std::vector<arma::u32_vec> *hits_per_point = nullptr, // Number of hits per point and the (0-based) indices of the rays that hit each point; [n_points]
+        const arma::u32_vec &sub_cloud_ind = {},              // Sub-cloud index, 0-based, Optional, Length: [ n_sub ]
+        int use_kernel = 0,                                   // Kernel selection: 0 = auto, 1 = GENERIC, 2 = AVX2, 3 = CUDA
+        int gpu_id = 0);                                      // GPU device ID for CUDA kernel, ignored otherwise
+
+    // Progress rays to next iteration step
+    // - Retuns number of rays in new launch configuration
+    // - Termination conditions: below min gain, reached destination
+    // - Rays exceeding any of their assigned limits (reflections, transmissions, subdivision) are terminated
+    // - Launch configuration is updated in-place
+    std::array<unsigned, 4> ray_progress(
+        const arma::fmat &mesh,                                              // Faces of the triangular mesh, [n_mesh, 9]
+        const arma::uvec &mtl_ind,                                           // 1-based material index per face, [n_mesh]
+        const std::unordered_map<std::string, std::vector<float>> &mtl_prop, // Material properties
+        const arma::fvec &center_freq,                                       // Center frequencies in Hz (acoustic Hz in scalar mode), [n_freq]
+        const arma::fmat &orig_pos,                                          // Global origin position in [m], [3, 1] or [1, 3]
+        arma::fmat &orig,                                                    // Ray origins in GCS, updated in-place, [n_ray, 3]
+        arma::fmat &dest,                                                    // Ray destinations in GCS, updated in-place, [n_ray, 3]
+        arma::Col<short> &mtl_ind_prev,                                      // Previous medium (0 = outside), updated in-place, [n_ray]
+        arma::Col<short> &mtl_ind_current,                                   // Current medium (0 = outside), updated in-place, [n_ray]
+        arma::Col<short> &mtl_ind_buffer,                                    // Next-transition buffer (0 = empty), updated in-place, [n_ray]
+        arma::fcube &path_dir_prev,                                          // Physical ray direction, updated in-place, [n_ray, 3]
+        arma::fmat &acc_dist,                                                // Accumulated in-layer distance, updated in-place, [n_ray, 2]
+        std::vector<quadriga_lib::path> &paths,                              // Path data storage, 64 byte + overflow, updated in-place, [n_ray]
+        const flag_list &flags = {},                                         // Options "refract" (refraction; without: straight-path transmission), "scalar" (scalar (acoustic) mode; without: EM)
+        arma::fmat *trivec = nullptr,                                        // Optional: Beam wavefront vertices relative to origin, updated in-place, [n_ray, 9]
+        arma::fmat *tridir = nullptr,                                        // Optional: Vertex-ray directions, updated in-place, Cartesian [n_ray, 9]
+        const arma::u32_vec &sub_mesh_ind = {},                              // Optional: Sub-mesh index, 0-based, [n_sub]
+        const arma::fmat &aabb = {},                                         // Optional: Bounding box matrix; [n_sub, 6]
+        uint8_t max_interactions = 20,                                       // Total number of interactions per ray, 0-255
+        uint8_t max_reflections = 10,                                        // Number of reflections, 0-255
+        uint8_t max_transmissions = 10,                                      // Number of transmissions / refractions, 0-255
+        uint8_t max_subdivisions = 2,                                        // Number of subdivisions, 0-255
+        float min_gain_dB = -140.0f,                                         // Minimum gain below which a path is terminated
+        float subdivision_tolerance = 3.0f,                                  // Max. beam edge length in [m] before subdivision
+        float thin_slab_threshold = 0.15f,                                   // Resolve threshold on the round-trip in-slab amplitude, 0 to 1
+        const arma::u32_vec &n_interact_in = {},                             // Optional: Externally computed intersection count per ray, skips the internal intersector, [n_ray]
+        const arma::u32_vec &fbs_ind_in = {},                                // Optional: Externally computed 1-based FBS face index, 0 = no hit, [n_ray]
+        const arma::u32_vec &sbs_ind_in = {},                                // Optional: Externally computed 1-based SBS face index, 0 = no hit, [n_ray]
+        const std::vector<bool> &subdiv_flag_in = {});                       // Optional: List of beam to subdivide, [n_ray]
 
     // Update inside/outside ray state and correct gainN / polmatN
     template <typename dtype>
@@ -312,20 +501,20 @@ namespace quadriga_lib
         const std::vector<uint8_t> *verdict_inN = nullptr,                   // In: 1 = sum the bounce series of this event, 0 = leave it to the tracer; NULL = decide by eps; [n_rayN]
         std::vector<uint8_t> *verdict_outN = nullptr);                       // Out: 1 where this call summed a bounce series; [n_rayN]
 
-    // Calculate the intersections of ray tubes with point clouds
-    template <typename dtype>
-    void ray_point_intersect(
-        const arma::Mat<dtype> &points,                       // Points in 3D Space, [ n_points, 3 ]
-        const arma::Mat<dtype> &orig,                         // Ray origin points in GCS,[ n_ray, 3 ]
-        const arma::Mat<dtype> &trivec,                       // Vectors pointing from the origin to the vertices of the triangular propagation tube, [ n_ray, 9 ]
-        const arma::Mat<dtype> &tridir,                       // Directions of the vertex-rays; Cartesian format; [ n_ray, 9 ]
-        std::vector<unsigned> *hit_ind = nullptr,             // flat list of 0-based ray indices, [n_hit]
-        arma::u32_vec *hit_offset = nullptr,                  // 0-based start of each point's block, [n_points + 1]
-        arma::u32_vec *hit_count = nullptr,                   // Hit counter; Optional Output; Length [ n_points ]
-        std::vector<arma::u32_vec> *hits_per_point = nullptr, // Number of hits per point and the (0-based) indices of the rays that hit each point; [n_points]
-        const arma::u32_vec &sub_cloud_ind = {},              // Sub-cloud index, 0-based, Optional, Length: [ n_sub ]
-        int use_kernel = 0,                                   // Kernel selection: 0 = auto, 1 = GENERIC, 2 = AVX2, 3 = CUDA
-        int gpu_id = 0);                                      // GPU device ID for CUDA kernel, ignored otherwise
+    // Flag rays for subdivision
+    // - Returns true where the ray must be split, [n_ray]
+    std::vector<bool> ray_subdivide_flag(
+        const arma::fmat &mesh,                       // Faces of the triangular mesh, [n_mesh, 9]
+        const arma::fmat &orig,                       // Ray origins in GCS, [n_ray, 3]
+        const arma::fmat &dest,                       // Ray destinations in GCS, [n_ray, 3]
+        const arma::u32_vec &fbs_ind,                 // 1-based FBS face index, 0 = no hit, [n_ray]
+        const arma::fmat &trivec,                     // Beam wavefront vertices relative to ray origin, [n_ray, 9]
+        const arma::fmat &tridir,                     // Vertex-ray directions, Cartesian [n_ray, 9]
+        const std::vector<quadriga_lib::path> &paths, // Path data storage, [n_ray]
+        const arma::Col<short> &mtl_ind_current,      // Current medium (0 = outside), [n_ray]
+        uint8_t max_interactions = 20,                // Total number of interactions per ray, 0-255
+        uint8_t max_subdivisions = 2,                 // Number of subdivisions, 0-255
+        float subdivision_tolerance = 3.0f);          // Max. beam edge length in [m] before subdivision
 
     // Calculates the intersection of rays and triangles in three dimensions
     // - Implements the Möller–Trumbore ray-triangle intersection algorithm
@@ -404,7 +593,6 @@ namespace quadriga_lib
         const std::string &colormap = "jet", // Colormap
         double min_val = NAN,                // Lower clipping bound, NaN = data minimum
         double max_val = NAN);               // Upper clipping bound, NaN = data maximum
-
 }
 
 #endif

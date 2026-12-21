@@ -11,7 +11,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "quadriga_layout.hpp"
+#include "quadriga_generators.hpp"
 #include "quadriga_gbsm.hpp"
 #include "qd_test_layout.hpp"
 

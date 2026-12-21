@@ -2,10 +2,12 @@
 // Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
-#include "quadriga_lib.hpp"
+#include "quadriga_tools.hpp"
 #include "qd_helpers_shared.hpp"
 #include "qd_helpers_site.hpp"
 #include "quadriga_lib_generic_functions.hpp"
+
+#include <cstring>
 
 #if BUILD_WITH_AVX2
 #include "quadriga_lib_avx2_functions.hpp"

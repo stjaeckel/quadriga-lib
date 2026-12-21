@@ -3,7 +3,7 @@
 // Part of quadriga-lib — see LICENSE for terms.
 
 #include "mex.h"
-#include "quadriga_tools.hpp"
+#include "quadriga_channel.hpp"
 #include "qd_helpers_mex.hpp"
 
 /*!SECTION

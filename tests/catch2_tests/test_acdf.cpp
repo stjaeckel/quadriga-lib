@@ -9,7 +9,7 @@
 // invariance: identical sets average like one set, empty sets do not enter the average.
 
 #include <catch2/catch_test_macros.hpp>
-#include "quadriga_tools.hpp"
+#include "quadriga_math.hpp"
 
 #include <cmath>
 

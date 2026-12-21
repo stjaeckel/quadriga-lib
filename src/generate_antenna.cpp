@@ -6,7 +6,8 @@
 #include <cstring>
 #include <limits>
 
-#include "quadriga_lib.hpp"
+#include "quadriga_arrayant.hpp"
+#include "quadriga_math.hpp"
 #include "qd_helpers_shared.hpp"
 #include "qd_helpers_arrayant.hpp"
 #include "qd_csv.hpp"

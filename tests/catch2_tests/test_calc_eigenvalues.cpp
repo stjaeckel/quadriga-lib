@@ -18,7 +18,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_exception.hpp>
 
-#include "quadriga_tools.hpp"
+#include "quadriga_channel.hpp"
 #include "qd_test_flags.hpp"
 
 #include <algorithm>

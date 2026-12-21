@@ -2,22 +2,26 @@
 // Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
-// Public types, constants and small inline helpers that more than one public header needs. Includes only Armadillo
-// and the standard library; declarations of library functions belong to the topic headers.
+// Input types of the public functions and the functions of the docs section "Miscellaneous / Tools". All other public
+// headers include this one; it includes only Armadillo and the standard library.
 
 #ifndef quadriga_common_H
 #define quadriga_common_H
 
 #include <armadillo>
 #include <cmath>
+#include <cstddef>
 #include <initializer_list>
 #include <stdexcept>
 #include <string>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace quadriga_lib
 {
+    // ---- Miscellaneous / Tools ----
+
     // List of non-negative integers for index and count arguments. Takes a uvec (used in place, no copy), a single
     // value, a brace list, a std::vector, or an Armadillo vector or expression of any integer or floating-point type;
     // a negative, fractional or non-finite value throws std::invalid_argument. Meant for function arguments only: it
@@ -332,6 +336,21 @@ namespace quadriga_lib
     private:
         std::vector<std::string> v;
     };
+
+    // Returns the armadillo version used by quadriga-lib in format (x.y.z)
+    std::string quadriga_lib_armadillo_version();
+
+    // Check if AVX2 is supported
+    bool quadriga_lib_has_AVX2();
+
+    // Check if CUDA is supported
+    bool quadriga_lib_has_CUDA();
+
+    // Returns the version number as a string in format (x.y.z)
+    std::string quadriga_lib_version();
+
+    // Read or set the number of threads of the library: empty = read, 0 = automatic, 1 or more = fixed
+    int thread_count(const uint_list &n_threads = {});
 }
 
 #endif

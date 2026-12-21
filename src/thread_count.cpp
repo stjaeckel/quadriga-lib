@@ -2,7 +2,7 @@
 // Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
-#include "quadriga_lib.hpp"
+#include "quadriga_common.hpp"
 #include "qd_omp_threads.hpp"
 
 #include <atomic>

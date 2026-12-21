@@ -2,11 +2,13 @@
 // Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
-#include "quadriga_lib.hpp"
+#include "quadriga_generators.hpp"
 #include "ieee_channel_model_functions.hpp"
 #include "qd_helpers_shared.hpp"
 #include "qd_helpers_arrayant.hpp"
 #include "qd_helpers_channel.hpp"
+
+#include <cstring>
 
 /*!SECTION
 Channel generators

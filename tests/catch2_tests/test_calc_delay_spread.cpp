@@ -9,7 +9,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
-#include "quadriga_tools.hpp"
+#include "quadriga_channel.hpp"
 #include <algorithm>
 #include <cmath>
 #include <random>

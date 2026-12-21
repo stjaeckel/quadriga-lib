@@ -6,6 +6,7 @@
 #include "qd_helpers_shared.hpp"
 
 #include <algorithm>
+#include <cstring>
 #include <string>
 #include <utility>
 #include <vector>

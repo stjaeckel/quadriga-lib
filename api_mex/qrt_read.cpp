@@ -7,6 +7,8 @@
 #include "qd_helpers_mex_types.hpp"
 #include "qd_helpers_wrappers.hpp"
 
+#include <cstring>
+
 /*!SECTION
 Channel data and processing
 SECTION!*/

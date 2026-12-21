@@ -6,6 +6,7 @@
 #define quadriga_layout_H
 
 #include <armadillo>
+#include <cmath>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -15,7 +16,6 @@
 
 namespace quadriga_lib
 {
-
     // ---- Network layouts and mobility ----
 
     // One side of a layout (Tx or Rx); flat arrays, nodes in order of first appearance
@@ -121,6 +121,137 @@ namespace quadriga_lib
         std::string is_valid() const;                     // Empty string if valid, else an error message
     };
 
+    // Serving Tx node of each terminal by the large-scale gain or by RSRP; returns the Tx node per Rx terminal (i_tx_node), 0-based, [n_rx_terminal]
+    // - Evaluates all sites at the first position of each node and ignores layout.pairing; a terminal with several nodes
+    //   takes the highest value of its nodes, a tie the lowest Tx node index
+    arma::uvec attach_terminals(
+        const layout &layout,                                    // Layout with links from init_link_states
+        const flag_list &flags = {},                             // Options "rsrp" (RSRP of the rays; without it, the coupling gain), "oxygen" (TR 38.901 clause 7.6.1 in the gains)
+        const uint_list &i_port_freq = {},                       // {i_tx_port, i_freq}: Tx port and frequency index, 0-based; empty = {0, 0}
+        const std::vector<std::vector<gbsm_rays>> &rays = {},    // "rsrp": rays of all links from generate_rays; empty = generated in batches; else unused
+        arma::uvec *i_site = nullptr,                            // Optional output: serving site per Rx terminal, 0-based, [n_rx_terminal]
+        arma::mat *gain_dB = nullptr);                           // Optional output: coupling gain or RSRP in [dB], [n_rx_terminal, n_tx_node]
+
+    // Drop UTs into the cells of the Tx side of a layout, replacing the Rx side
+    // - Cells are the Voronoi regions of the sites (with the wrap images), split into wedges around the sector headings
+    // - The scenario family of each site gives the rules of the drop in its cells, as in generate_layout
+    // - Sites with cell = 0 form no cells; without "global", each of their nodes adds n_ut UTs to the cell that holds it
+    void drop_terminals(
+        layout &layout,                         // Layout, updated in place: Rx side replaced, pairing and links emptied
+        arma::uword n_ut,                       // UTs per cell, or in total with "global"
+        arma::sword seed = -1,                  // Seed, -1 = layout.seed if set, else the system random device
+        const flag_list &flags = {},            // Options "global" (n_ut in total; without it, n_ut per cell)
+        const double_list &bounds = {},         // [x_min, x_max, y_min, y_max] in [m]; required without two wrap vectors
+        const double_list &ut = {},             // As in generate_layout
+        const double_list &indoor = {},         // As in generate_layout
+        const double_mat &ut_pos = {},          // UT positions in [m], placed before the n_ut random UTs, [3, n_pos]; NaN z = scenario height
+        const std::unordered_map<std::string, double> &options = {}); // "p_residential", as in generate_layout
+
+    // Write the rays of a layout with their link gain to a QRT file; returns the x-y shift of the local coordinates in [m], [2]
+    // - One origin per site, one destination per terminal, one CIR per row of the terminal; the file holds local
+    //   positions, the caller adds the shift back
+    // - Evaluate with qrt_read, gbsm_paths2rays and gbsm_channel (link gain 0)
+    arma::vec export_rays_qrt(
+        const std::string &fn,                                   // QRT file, replaced if it exists
+        const layout &layout,                                    // Layout with links from init_link_states; static sites, no wrap-around
+        const std::vector<std::vector<gbsm_rays>> &rays = {});   // Rays of all links from generate_rays, [n_link][1]; empty = generated in batches
+
+    // A network layout from a preset: BS sites (hexagonal grid with wrap-around, or indoor grid) and a drop of UTs, or
+    // roads with vehicles
+    // - Presets of 3GPP TR 38.901: "UMi", "UMa", "RMa", "SMa", "InH_Open",
+    //   "InH_Mixed", "InF_SL", "InF_DL", "InF_SH", "InF_DH", "InF_HH"
+    // - Presets of ITU-R M.2412: "M.2412_InH", "M.2412_DenseUrban", "M.2412_Rural", "M.2412_UrbanMacro"
+    // - Presets of 3GPP TR 37.885: "37.885_Urban", "37.885_Highway" (n_ut must be 0)
+    // - Tuple entries that are NaN or omitted take the preset value; an entry the preset does not use throws
+    // - UTs are point drops with orientation, speed and direction; O2I presets also get indoor, floor and d2d_in
+    layout generate_layout(
+        const std::string &type,                // Preset
+        const double_list &center_freq = {},    // Simulation frequencies in [Hz], stored as layout.center_freq; empty = not set
+        arma::uword n_ut = 0,                   // UTs per cell, or in total with "global"; 0 = no UTs
+        arma::sword seed = -1,                  // Seed of the drop, -1 = system random device; stored as layout.seed
+        const flag_list &flags = {},            // Options "global" (n_ut in total; without it, n_ut per cell), "urllc" (M.2412_UrbanMacro URLLC)
+        const double_list &spacing = {},        // [d_x, d_y] in [m]; hexagonal: d_x = ISD
+        const double_list &grid = {},           // [n_x, n_y, n_sector]; hexagonal: n_x = rings (0 = one site), n_y unused
+        const double_list &area = {},           // [length, width, height] of the hall, floor or road area in [m]; with bs_pos the drop area
+        const double_list &bs = {},             // [height, tilt, azimuth_offset] in [m], [deg], [deg]
+        const double_list &ut = {},             // [height, min_distance, speed, bank, tilt, heading, direction] in [m], [m], [m/s], [deg]
+        const double_list &indoor = {},         // [indoor_ratio, min_floors, max_floors, floor_height in [m]]
+        const double_mat &ut_pos = {},          // UT positions in [m], placed before the n_ut random UTs, [3, n_pos]; NaN z = scenario height
+        const double_mat &bs_pos = {},          // BS site positions in [m] instead of the preset grid, [3, n_site]; NaN z = preset height
+        const std::unordered_map<std::string, double> &options = {},  // Settings of single presets, e.g. {{"p_residential", 0.8}}
+        const std::unordered_map<std::string, double> &scenpar = {}); // Overrides of scenario parameters at all BS nodes, e.g. {{"SF_sigma", 0.0}}
+
+    // Stage 2: rays of propagation links at the start of their segment
+    // - Returns [n_out][n_freq] objects for the TR methods (one frequency each), [n_out][1] for quadriga
+    std::vector<std::vector<gbsm_rays>> generate_rays(
+        const layout &layout,                                // Layout with links from init_link_states
+        const uint_list &i_link = {},                        // Propagation links, 0-based, [n_out]; empty = all
+        const flag_list &flags = {});                        // Options "scatterers" (solve the scatterers, needed for drift; always done for quadriga); default: none
+
+    // Replace the rows of nodes by a generated track or by a point drop
+    // - Each node keeps its first position; the call applies to all nodes with the name of a given node (sectors, panels)
+    // - An empty i_node appends one new node per column of 'start' (one at the origin without it) and gives it the track
+    // - 'point' keeps one row with speed and an explicit horizontal direction; the other types are tracks of equal speed whose
+    //   orientation follows the motion (as set_orientation without "force" does), without direction and time
+    void generate_track(
+        layout_nodes &nodes,                 // Nodes, updated in place
+        const uint_list &i_node,             // Node indices, 0-based; empty = append a new node
+        const std::string &type,             // "point", "linear", "circular" or "street"
+        const double_mat &start = {},        // Start positions [3, n] or [1, 3] in [m]; empty = first position (append: origin)
+        const double_list &length = {},      // Length in [m], [1] or one per entry; NaN or 0 = type default; "point": unused
+        const double_list &spacing = {},     // Point spacing in [m], [1] or one per entry; NaN = type default
+        const double_list &speed = {},       // Speed in [m/s], [1] or one per entry; NaN = keep the speed of the first row if valid
+        const double_list &direction = {},   // Start direction (azimuth) in [rad], [1] or one per entry; empty = uniform random
+        const double_list &street = {},      // "street": {length_min, length_mu, length_std, curve_radius, turn_probability}; NaN = default
+        const std::string &name = "",        // New name (several: name1, name2, ...); "" = names stay, appended nodes get the next free name
+        arma::sword seed = -1);              // Seed of the random draws, -1 = system random device
+
+    // Stage 3: channels of the channel links of the given propagation links
+    // - Applies the antennas, the motion along the tracks and the link gain to the rays
+    std::vector<channel<double>> get_channels_from_rays(
+        const layout &layout,                                // Layout with links from init_link_states
+        const std::vector<std::vector<gbsm_rays>> &rays,     // Rays from generate_rays, possibly edited, [n_out][1 or n_freq]
+        const flag_list &flags = {},                         // Options "rays" (one path per ray; without it, taps), "phase", "drift" (mobility; without them, phase for the TR methods, drift for quadriga; "drift" needs rays with scatterers), "oxygen" (TR 38.901 clause 7.6.1), "absolute" (LOS delay in all delays), "nolinkgain" (no path loss, O2I loss and shadow fading in the coefficients)
+        const uint_list &i_link = {},                        // Propagation links that 'rays' belongs to, as passed to generate_rays, 0-based, [n_out]; empty = all
+        const uint_list &i_tx_node = {},                     // Tx node per Rx terminal, 0-based, e.g. from attach_terminals, [n_rx_terminal]; empty = all
+        const double_list &times = {},                       // Times in [s] at which all nodes are sampled, [n_snap]; empty = one snapshot per row
+        double overlap = 0.5,                                // Ramp length as part of the shorter segment, 0 to 1
+        arma::umat *chan_ind = nullptr);                     // Optional output: Tx node, Rx node, frequency, link, serving Tx node of each channel, 0-based, [5, n_channel]
+
+    // Channel coefficients of a layout in one call: link states, rays and channels
+    // - Uses layout.links if it is filled; else draws the link states on a local copy and leaves the layout unchanged
+    // - One channel per Tx node, Rx node and frequency of the linked pairs: Tx node fastest, then Rx node, then frequency
+    std::vector<channel<double>> get_channels_layout(
+        const layout &layout,                                // Layout with frequencies; antennas evaluated or the generic antenna
+        const flag_list &flags = {},                         // Options "rays" (one path per ray; without it, taps), "phase", "drift" (mobility; without them, phase for the TR methods, drift for quadriga), "oxygen" (TR 38.901 clause 7.6.1, also with "nolinkgain"), "nolinkgain" (no path loss, O2I loss and shadow fading in the coefficients)
+        const uint_list &i_tx_node = {},                     // Tx node per Rx terminal, 0-based, e.g. from attach_terminals, [n_rx_terminal]; empty = all
+        const double_list &times = {},                       // Times in [s] at which all nodes are sampled, [n_snap]; empty = one snapshot per row
+        double overlap = 0.5,                                // Ramp length as part of the shorter segment, 0 to 1
+        const std::string &method = "",                      // "38.901", "38.901_MF", "38.901_LB", "38.901_MF_LB" or "quadriga"; "" = method of layout.links, else "38.901"
+        arma::sword seed = -1,                               // Master seed if layout.links is empty; -1 = layout.seed, else the system random device
+        const std::vector<std::string> &config_dirs = {},    // Folders of user conf files, searched before the shipped folder; unused with filled links
+        arma::umat *chan_ind = nullptr);                     // Optional output: Tx node, Rx node, frequency, link, serving Tx node of each channel, 0-based, [5, n_channel]
+
+    // Large-scale parameters of the links of a layout, as drawn for its rays
+    // - The values at the drop (first row of each link's segment), with the site at its wrap image
+    // - Returns [n_out, n_freq, 8]: DS [s], KF, SF [linear], ASD, ASA, ESD, ESA [deg], XPR [linear]
+    arma::cube get_link_lsp(
+        const layout &layout,                                // Layout with links from init_link_states
+        const uint_list &i_link = {});                       // Links, 0-based, distinct, [n_out]; empty = all
+
+    // Stage 1: draw the discrete state of the propagation links (LOS, indoor state, scenario, wrap image, seeds)
+    // - Writes layout.links and the master seed used into layout.seed; a failed call leaves the layout unchanged
+    void init_link_states(
+        layout &layout,                                      // Layout, links and seed updated in place
+        const std::string &method = "38.901",                // "38.901", "38.901_MF", "38.901_LB", "38.901_MF_LB" or "quadriga"
+        const flag_list &flags = {},                         // Options "polvar" (TR 38.901 clause 7.6.16; TR methods only), "sns" (visibility regions), "nearfield" (near field, TR 38.901 clause 7.6.13), "blockage" (blockers, TR 38.901 clause 7.6.4.1), "selfblock" (self-blocking, mode from the grip); default: none
+        const double_list &anchor = {},                      // [anchor_freq, bandwidth, n_ray_max] in [Hz], [Hz], [1]: anchor of the _MF methods, rays per cluster of the _LB methods (TR 38.901 eq. (7.6-8)); NaN or omitted = 2 GHz, 0 (array size only), 100
+        const double_list &o2i_low = {},                     // Share of the low-loss building model, [1]; empty = family value
+        const double_list &blockage = {},                    // [n_blocker, width_min, width_max, height_min, height_max, distance, d_corr, speed] in [1], [deg], [m], [m/s]; NaN or omitted = family value
+        const std::string &sos_preset = "",                  // SOS preset of the GBSM sets; "" = Exp256 for the TR methods, Comb256 for quadriga
+        arma::sword seed = -1,                               // Master seed; -1 = layout.seed, else the system random device
+        const std::vector<std::string> &config_dirs = {});   // Folders of user conf files, searched before the shipped folder
+
     // Read the Tx, Rx and screens CSV files of a layout
     // - Any file name may be "" for no nodes on that side, or no screens
     // - Antenna columns are composed into antenna_args, antenna_cols and i_antenna; equal descriptions share one entry
@@ -145,6 +276,19 @@ namespace quadriga_lib
         const std::string &fn_rx,                         // Rx CSV file, "" = not written
         const std::string &fn_screens = {},               // Screens CSV file, "" = not written
         const flag_list &flags = {});                      // Options "full" (every cell written; without it, empty cells where the format allows)
+
+    // Positions and orientations of one node at the snapshot times
+    // - Without times, each row of the node is one snapshot; with times, a point drop moves along its direction with its speed, and a
+    //   track is interpolated between its rows (linear position, shortest-way interpolation of each angle, ends held)
+    // - Row times come from 'time', else from the arc length and 'speed'; a track with neither throws if times are given
+    // - Orientations are in the GCS; for a node with relative = 1 they include the rotation by the direction of motion
+    void sample_track(
+        const layout_nodes &nodes,           // Nodes
+        arma::uword i_node,                  // Node index, 0-based
+        const double_list &times,            // Snapshot times in [s], [n_snap]; empty = one snapshot per row
+        arma::mat &pos,                      // Output: positions in [m], [3, n_snap]
+        arma::mat &orientation,              // Output: orientations (bank, tilt, heading) in [rad] in the GCS, [3, n_snap]
+        arma::uvec *i_row = nullptr);        // Optional output: row (0-based, into the arrays of 'nodes') at or before each snapshot, [n_snap]
 
     // Set the antenna of nodes from the arguments of generate_antenna; the layout stores them as an antenna line
     // - Argument names as in generate_antenna; a name that the type does not use throws
@@ -187,193 +331,12 @@ namespace quadriga_lib
         const flag_list &flags = {},                                   // Options "fixed" (orientations unchanged; without it, tilt and bank of TR Table 7.8-6C on all rows, heading kept)
         arma::sword seed = -1);                                        // Seed; -1 = layout.seed if set, else the system random device
 
-    // ---- Tracks: sampling, generation and orientation ----
-
-    // Positions and orientations of one node at the snapshot times
-    // - Without times, each row of the node is one snapshot; with times, a point drop moves along its direction with its speed, and a
-    //   track is interpolated between its rows (linear position, shortest-way interpolation of each angle, ends held)
-    // - Row times come from 'time', else from the arc length and 'speed'; a track with neither throws if times are given
-    // - Orientations are in the GCS; for a node with relative = 1 they include the rotation by the direction of motion
-    void sample_track(
-        const layout_nodes &nodes,           // Nodes
-        arma::uword i_node,                  // Node index, 0-based
-        const double_list &times,            // Snapshot times in [s], [n_snap]; empty = one snapshot per row
-        arma::mat &pos,                      // Output: positions in [m], [3, n_snap]
-        arma::mat &orientation,              // Output: orientations (bank, tilt, heading) in [rad] in the GCS, [3, n_snap]
-        arma::uvec *i_row = nullptr);        // Optional output: row (0-based, into the arrays of 'nodes') at or before each snapshot, [n_snap]
-
-    // Replace the rows of nodes by a generated track or by a point drop
-    // - Each node keeps its first position; the call applies to all nodes with the name of a given node (sectors, panels)
-    // - An empty i_node appends one new node per column of 'start' (one at the origin without it) and gives it the track
-    // - 'point' keeps one row with speed and an explicit horizontal direction; the other types are tracks of equal speed whose
-    //   orientation follows the motion (as set_orientation without "force" does), without direction and time
-    void generate_track(
-        layout_nodes &nodes,                 // Nodes, updated in place
-        const uint_list &i_node,             // Node indices, 0-based; empty = append a new node
-        const std::string &type,             // "point", "linear", "circular" or "street"
-        const double_mat &start = {},        // Start positions [3, n] or [1, 3] in [m]; empty = first position (append: origin)
-        const double_list &length = {},      // Length in [m], [1] or one per entry; NaN or 0 = type default; "point": unused
-        const double_list &spacing = {},     // Point spacing in [m], [1] or one per entry; NaN = type default
-        const double_list &speed = {},       // Speed in [m/s], [1] or one per entry; NaN = keep the speed of the first row if valid
-        const double_list &direction = {},   // Start direction (azimuth) in [rad], [1] or one per entry; empty = uniform random
-        const double_list &street = {},      // "street": {length_min, length_mu, length_std, curve_radius, turn_probability}; NaN = default
-        const std::string &name = "",        // New name (several: name1, name2, ...); "" = names stay, appended nodes get the next free name
-        arma::sword seed = -1);              // Seed of the random draws, -1 = system random device
-
     // Set the orientation of nodes from their motion, or to a given value
     void set_orientation(
         layout_nodes &nodes,                 // Nodes, updated in place
         const double_list &orientation = {}, // [bank, tilt, heading] in [rad]; empty = 0
         const uint_list &i_node = {},        // Node indices, 0-based; empty = all nodes
         const flag_list &flags = {});        // Options "force" ('orientation' on all rows; without it, from the motion of tracks plus 'orientation' as offset)
-
-    // ---- Layout generators ----
-
-    // A network layout from a preset: BS sites (hexagonal grid with wrap-around, or indoor grid) and a drop of UTs, or
-    // roads with vehicles
-    // - Presets of 3GPP TR 38.901: "UMi", "UMa", "RMa", "SMa", "InH_Open",
-    //   "InH_Mixed", "InF_SL", "InF_DL", "InF_SH", "InF_DH", "InF_HH"
-    // - Presets of ITU-R M.2412: "M.2412_InH", "M.2412_DenseUrban", "M.2412_Rural", "M.2412_UrbanMacro"
-    // - Presets of 3GPP TR 37.885: "37.885_Urban", "37.885_Highway" (n_ut must be 0)
-    // - Tuple entries that are NaN or omitted take the preset value; an entry the preset does not use throws
-    // - UTs are point drops with orientation, speed and direction; O2I presets also get indoor, floor and d2d_in
-    layout generate_layout(
-        const std::string &type,                // Preset
-        const double_list &center_freq = {},    // Simulation frequencies in [Hz], stored as layout.center_freq; empty = not set
-        arma::uword n_ut = 0,                   // UTs per cell, or in total with "global"; 0 = no UTs
-        arma::sword seed = -1,                  // Seed of the drop, -1 = system random device; stored as layout.seed
-        const flag_list &flags = {},            // Options "global" (n_ut in total; without it, n_ut per cell), "urllc" (M.2412_UrbanMacro URLLC)
-        const double_list &spacing = {},        // [d_x, d_y] in [m]; hexagonal: d_x = ISD
-        const double_list &grid = {},           // [n_x, n_y, n_sector]; hexagonal: n_x = rings (0 = one site), n_y unused
-        const double_list &area = {},           // [length, width, height] of the hall, floor or road area in [m]; with bs_pos the drop area
-        const double_list &bs = {},             // [height, tilt, azimuth_offset] in [m], [deg], [deg]
-        const double_list &ut = {},             // [height, min_distance, speed, bank, tilt, heading, direction] in [m], [m], [m/s], [deg]
-        const double_list &indoor = {},         // [indoor_ratio, min_floors, max_floors, floor_height in [m]]
-        const double_mat &ut_pos = {},          // UT positions in [m], placed before the n_ut random UTs, [3, n_pos]; NaN z = scenario height
-        const double_mat &bs_pos = {},          // BS site positions in [m] instead of the preset grid, [3, n_site]; NaN z = preset height
-        const std::unordered_map<std::string, double> &options = {},  // Settings of single presets, e.g. {{"p_residential", 0.8}}
-        const std::unordered_map<std::string, double> &scenpar = {}); // Overrides of scenario parameters at all BS nodes, e.g. {{"SF_sigma", 0.0}}
-
-    // Drop UTs into the cells of the Tx side of a layout, replacing the Rx side
-    // - Cells are the Voronoi regions of the sites (with the wrap images), split into wedges around the sector headings
-    // - The scenario family of each site gives the rules of the drop in its cells, as in generate_layout
-    // - Sites with cell = 0 form no cells; without "global", each of their nodes adds n_ut UTs to the cell that holds it
-    void drop_terminals(
-        layout &layout,                         // Layout, updated in place: Rx side replaced, pairing and links emptied
-        arma::uword n_ut,                       // UTs per cell, or in total with "global"
-        arma::sword seed = -1,                  // Seed, -1 = layout.seed if set, else the system random device
-        const flag_list &flags = {},            // Options "global" (n_ut in total; without it, n_ut per cell)
-        const double_list &bounds = {},         // [x_min, x_max, y_min, y_max] in [m]; required without two wrap vectors
-        const double_list &ut = {},             // As in generate_layout
-        const double_list &indoor = {},         // As in generate_layout
-        const double_mat &ut_pos = {},          // UT positions in [m], placed before the n_ut random UTs, [3, n_pos]; NaN z = scenario height
-        const std::unordered_map<std::string, double> &options = {}); // "p_residential", as in generate_layout
-
-    // ---- Channels from a layout ----
-
-    // Channel coefficients of a layout in one call: link states, rays and channels
-    // - Uses layout.links if it is filled; else draws the link states on a local copy and leaves the layout unchanged
-    // - One channel per Tx node, Rx node and frequency of the linked pairs: Tx node fastest, then Rx node, then frequency
-    std::vector<channel<double>> get_channels_layout(
-        const layout &layout,                                // Layout with frequencies; antennas evaluated or the generic antenna
-        const flag_list &flags = {},                         // Options "rays" (one path per ray; without it, taps), "phase", "drift" (mobility; without them, phase for the TR methods, drift for quadriga), "oxygen" (TR 38.901 clause 7.6.1, also with "nolinkgain"), "nolinkgain" (no path loss, O2I loss and shadow fading in the coefficients)
-        const uint_list &i_tx_node = {},                     // Tx node per Rx terminal, 0-based, e.g. from attach_terminals, [n_rx_terminal]; empty = all
-        const double_list &times = {},                       // Times in [s] at which all nodes are sampled, [n_snap]; empty = one snapshot per row
-        double overlap = 0.5,                                // Ramp length as part of the shorter segment, 0 to 1
-        const std::string &method = "",                      // "38.901", "38.901_MF", "38.901_LB", "38.901_MF_LB" or "quadriga"; "" = method of layout.links, else "38.901"
-        arma::sword seed = -1,                               // Master seed if layout.links is empty; -1 = layout.seed, else the system random device
-        const std::vector<std::string> &config_dirs = {},    // Folders of user conf files, searched before the shipped folder; unused with filled links
-        arma::umat *chan_ind = nullptr);                     // Optional output: Tx node, Rx node, frequency, link, serving Tx node of each channel, 0-based, [5, n_channel]
-
-    // Stage 1: draw the discrete state of the propagation links (LOS, indoor state, scenario, wrap image, seeds)
-    // - Writes layout.links and the master seed used into layout.seed; a failed call leaves the layout unchanged
-    void init_link_states(
-        layout &layout,                                      // Layout, links and seed updated in place
-        const std::string &method = "38.901",                // "38.901", "38.901_MF", "38.901_LB", "38.901_MF_LB" or "quadriga"
-        const flag_list &flags = {},                         // Options "polvar" (TR 38.901 clause 7.6.16; TR methods only), "sns" (visibility regions), "nearfield" (near field, TR 38.901 clause 7.6.13), "blockage" (blockers, TR 38.901 clause 7.6.4.1), "selfblock" (self-blocking, mode from the grip); default: none
-        const double_list &anchor = {},                      // [anchor_freq, bandwidth, n_ray_max] in [Hz], [Hz], [1]: anchor of the _MF methods, rays per cluster of the _LB methods (TR 38.901 eq. (7.6-8)); NaN or omitted = 2 GHz, 0 (array size only), 100
-        const double_list &o2i_low = {},                     // Share of the low-loss building model, [1]; empty = family value
-        const double_list &blockage = {},                    // [n_blocker, width_min, width_max, height_min, height_max, distance, d_corr, speed] in [1], [deg], [m], [m/s]; NaN or omitted = family value
-        const std::string &sos_preset = "",                  // SOS preset of the GBSM sets; "" = Exp256 for the TR methods, Comb256 for quadriga
-        arma::sword seed = -1,                               // Master seed; -1 = layout.seed, else the system random device
-        const std::vector<std::string> &config_dirs = {});   // Folders of user conf files, searched before the shipped folder
-
-    // Stage 2: rays of propagation links at the start of their segment
-    // - Returns [n_out][n_freq] objects for the TR methods (one frequency each), [n_out][1] for quadriga
-    std::vector<std::vector<gbsm_rays>> generate_rays(
-        const layout &layout,                                // Layout with links from init_link_states
-        const uint_list &i_link = {},                        // Propagation links, 0-based, [n_out]; empty = all
-        const flag_list &flags = {});                        // Options "scatterers" (solve the scatterers, needed for drift; always done for quadriga); default: none
-
-    // Large-scale parameters of the links of a layout, as drawn for its rays
-    // - The values at the drop (first row of each link's segment), with the site at its wrap image
-    // - Returns [n_out, n_freq, 8]: DS [s], KF, SF [linear], ASD, ASA, ESD, ESA [deg], XPR [linear]
-    arma::cube get_link_lsp(
-        const layout &layout,                                // Layout with links from init_link_states
-        const uint_list &i_link = {});                       // Links, 0-based, distinct, [n_out]; empty = all
-
-    // Stage 3: channels of the channel links of the given propagation links
-    // - Applies the antennas, the motion along the tracks and the link gain to the rays
-    std::vector<channel<double>> get_channels_from_rays(
-        const layout &layout,                                // Layout with links from init_link_states
-        const std::vector<std::vector<gbsm_rays>> &rays,     // Rays from generate_rays, possibly edited, [n_out][1 or n_freq]
-        const flag_list &flags = {},                         // Options "rays" (one path per ray; without it, taps), "phase", "drift" (mobility; without them, phase for the TR methods, drift for quadriga; "drift" needs rays with scatterers), "oxygen" (TR 38.901 clause 7.6.1), "absolute" (LOS delay in all delays), "nolinkgain" (no path loss, O2I loss and shadow fading in the coefficients)
-        const uint_list &i_link = {},                        // Propagation links that 'rays' belongs to, as passed to generate_rays, 0-based, [n_out]; empty = all
-        const uint_list &i_tx_node = {},                     // Tx node per Rx terminal, 0-based, e.g. from attach_terminals, [n_rx_terminal]; empty = all
-        const double_list &times = {},                       // Times in [s] at which all nodes are sampled, [n_snap]; empty = one snapshot per row
-        double overlap = 0.5,                                // Ramp length as part of the shorter segment, 0 to 1
-        arma::umat *chan_ind = nullptr);                     // Optional output: Tx node, Rx node, frequency, link, serving Tx node of each channel, 0-based, [5, n_channel]
-
-    // Serving Tx node of each terminal by the large-scale gain or by RSRP; returns the Tx node per Rx terminal (i_tx_node), 0-based, [n_rx_terminal]
-    // - Evaluates all sites at the first position of each node and ignores layout.pairing; a terminal with several nodes
-    //   takes the highest value of its nodes, a tie the lowest Tx node index
-    arma::uvec attach_terminals(
-        const layout &layout,                                    // Layout with links from init_link_states
-        const flag_list &flags = {},                             // Options "rsrp" (RSRP of the rays; without it, the coupling gain), "oxygen" (TR 38.901 clause 7.6.1 in the gains)
-        const uint_list &i_port_freq = {},                       // {i_tx_port, i_freq}: Tx port and frequency index, 0-based; empty = {0, 0}
-        const std::vector<std::vector<gbsm_rays>> &rays = {},    // "rsrp": rays of all links from generate_rays; empty = generated in batches; else unused
-        arma::uvec *i_site = nullptr,                            // Optional output: serving site per Rx terminal, 0-based, [n_rx_terminal]
-        arma::mat *gain_dB = nullptr);                           // Optional output: coupling gain or RSRP in [dB], [n_rx_terminal, n_tx_node]
-
-    // Write the rays of a layout with their link gain to a QRT file; returns the x-y shift of the local coordinates in [m], [2]
-    // - One origin per site, one destination per terminal, one CIR per row of the terminal; the file holds local
-    //   positions, the caller adds the shift back
-    // - Evaluate with qrt_read, gbsm_paths2rays and gbsm_channel (link gain 0)
-    arma::vec export_rays_qrt(
-        const std::string &fn,                                   // QRT file, replaced if it exists
-        const layout &layout,                                    // Layout with links from init_link_states; static sites, no wrap-around
-        const std::vector<std::vector<gbsm_rays>> &rays = {});   // Rays of all links from generate_rays, [n_link][1]; empty = generated in batches
-
-    // ---- TR 38.901 channel generator ----
-
-    // Channels of a TR 38.901 scenario in one call: a preset layout, the given arrays and the serving link of each UT
-    // - One channel per UT and frequency (or per BS sector, UT and frequency); the serving sector as by attach_terminals
-    // - The layout tuples are those of generate_layout; layout_out returns the layout with its links, for the manual path
-    std::vector<channel<double>> get_channels_tr38901(
-        const std::vector<arrayant<double>> &bs_array,       // BS array, used by all sectors; one for all bands or one per frequency, [1 or n_freq]
-        const std::vector<arrayant<double>> &ut_array,       // UT array; one for all bands or one per frequency, [1 or n_freq]
-        const std::string &scenario,                         // Family "UMa", "UMi", "RMa", "SMa", "InH_Open", "InH_Mixed", "InF_SL", ...
-        const double_list &center_freq = {3.5e9},            // Frequencies in [Hz], [n_freq]
-        arma::uword n_ut = 1,                                // UTs per cell, or in total with "global"; 0 = only the UTs of ut_pos
-        arma::sword seed = -1,                               // Seed of the drop and the channels; -1 = system random device
-        const flag_list &flags = {},                         // Options "site", "all" (links returned; none: the serving sector), "los", "nlos" (state of all links; none: drawn), "rays" (one path per ray; without it, taps), "rsrp" (serving sector by RSRP), "nolinkgain" (no path loss, O2I loss, SF in the coefficients), "uplink" (UT as Tx), "oxygen" (TR 38.901 clause 7.6.1), "wrap" (wrap-around images), "sns" (visibility regions), "nearfield" (near field), "blockage", "selfblock" (TR 38.901 clause 7.6.4.1), "grip" (UT grips, TR 38.901 clause 7.6.14.2), "global" (n_ut in total)
-        const double_list &spacing = {},                     // [d_x, d_y] in [m]; hexagonal: d_x = ISD (generate_layout)
-        const double_list &grid = {},                        // [n_x, n_y, n_sector]; hexagonal: n_x = rings (generate_layout)
-        const double_list &area = {},                        // [length, width, height] of the hall, or the drop area with bs_pos, in [m] (generate_layout)
-        const double_list &bs = {},                          // [height, tilt, azimuth_offset] in [m], [deg], [deg] (generate_layout)
-        const double_list &ut = {},                          // [height, min_distance, speed, bank, tilt, heading, direction] in [m], [m], [m/s], [deg] (generate_layout)
-        const double_list &indoor = {},                      // [indoor_ratio, min_floors, max_floors, floor_height in [m]] (generate_layout)
-        const double_list &time_grid = {},                   // [observation_time, update_interval] in [s]; empty = one snapshot; one entry: interval 1 ms
-        const double_list &anchor = {},                      // [anchor_freq, bandwidth, n_ray_max] as in init_link_states
-        const std::string &method = "",                      // A method of ssf_rays; "" = "38.901" for one frequency, "38.901_MF" for several
-        double o2i_low = NAN,                                // Share of the low-loss building model, 0 to 1; NaN = family value
-        const double_mat &ut_pos = {},                       // UT positions in [m], placed before the random UTs, [3, n_pos]; NaN z = scenario height
-        const double_mat &bs_pos = {},                       // BS site positions in [m] instead of the scenario grid, [3, n_site] (generate_layout)
-        const std::unordered_map<std::string, double> &scenpar = {}, // Overrides of scenario parameters, as in generate_layout
-        const std::vector<std::string> &config_dirs = {},    // Folders of user conf files, searched before the shipped folder
-        arma::mat *gain_dB = nullptr,                        // Optional output: coupling gain or RSRP in [dB], [n_ut_total, n_bs_node]
-        layout *layout_out = nullptr,                        // Optional output: the layout with links and pairing
-        arma::umat *chan_ind = nullptr);                     // Optional output: Tx node, Rx node, frequency, link, serving Tx node of each channel, 0-based, [5, n_channel]
 }
 
 #endif

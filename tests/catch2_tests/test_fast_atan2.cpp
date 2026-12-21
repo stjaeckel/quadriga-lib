@@ -11,6 +11,7 @@
 #include "quadriga_lib.hpp" // quadriga_lib_has_AVX2
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 
 // ULP distance between two floats
 static int32_t ulp_dist(float a, float b)

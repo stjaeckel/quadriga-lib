@@ -3,7 +3,6 @@
 // Part of quadriga-lib — see LICENSE for terms.
 
 #include "quadriga_tools.hpp"
-#include "quadriga_lib.hpp"
 #include "qd_number_format.hpp"
 
 #include <algorithm>

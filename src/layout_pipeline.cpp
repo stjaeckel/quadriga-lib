@@ -3,6 +3,7 @@
 // Part of quadriga-lib — see LICENSE for terms.
 
 #include "quadriga_layout.hpp"
+#include "quadriga_generators.hpp"
 #include "qd_helpers_channel.hpp"
 #include "qd_helpers_gbsm.hpp"
 #include "qd_helpers_layout.hpp"

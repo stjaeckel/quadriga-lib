@@ -7,7 +7,7 @@
 #ifndef qd_helpers_site_hpp
 #define qd_helpers_site_hpp
 
-#include "quadriga_lib.hpp"
+#include "quadriga_tools.hpp"
 
 #include <armadillo>
 #include <cmath>

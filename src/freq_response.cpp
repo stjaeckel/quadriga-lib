@@ -2,7 +2,8 @@
 // Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
-#include "quadriga_lib.hpp"
+#include "quadriga_channel.hpp"
+#include "quadriga_math.hpp"
 #include "quadriga_lib_generic_functions.hpp"
 #include "qd_helpers_shared.hpp"
 #include "fastmath_vectorized_generic.h"

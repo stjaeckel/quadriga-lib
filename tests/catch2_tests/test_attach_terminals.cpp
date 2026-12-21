@@ -28,6 +28,7 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "quadriga_layout.hpp"
+#include "quadriga_generators.hpp"
 #include "qd_test_layout.hpp"
 
 #include <cmath>

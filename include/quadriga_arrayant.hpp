@@ -6,8 +6,9 @@
 #define quadriga_arrayant_H
 
 #include <armadillo>
-#include <cmath>
 #include <atomic>
+#include <cmath>
+#include <complex>
 #include <string>
 #include <vector>
 
@@ -15,6 +16,8 @@
 
 namespace quadriga_lib
 {
+    // ---- Antennas, transducers and patterns ----
+
     // An array of antenna or acoustic elements: element patterns, positions and port weights
     template <typename dtype> // float or double
     class arrayant
@@ -63,7 +66,37 @@ namespace quadriga_lib
         friend struct qd_arrayant_access;                     // Library-internal access to the cache
     };
 
-    // ---- Antennas, transducers and patterns ----
+    // Apply the port weights: sum the element patterns, with the phase of the element positions, into one pattern per port
+    // - Returns a new arrayant with n_ports elements and identity port weights, at the origin or with "center" at the port centers
+    template <typename dtype>
+    arrayant<dtype> apply_port_weights(
+        const arrayant<dtype> &ant,                                      // Valid arrayant
+        const flag_list &flags = {},                                     // Options "center" (each port at the power-weighted center of its elements instead of the origin); default: none
+        const double_list &azimuth_grid_new = {},                        // Output azimuth grid in rad, in [-pi, pi], strictly increasing; defaults to input grid
+        const double_list &elevation_grid_new = {},                      // Output elevation grid in rad, in [-pi/2, pi/2], strictly increasing; defaults to input grid
+        double propagation_speed = 299792458.0);                         // Wave propagation speed in m/s (~343 for acoustics); positive, finite
+
+    // Vector form: one output entry per output frequency; port weights are interpolated between the bracketing entries
+    template <typename dtype>
+    std::vector<arrayant<dtype>> apply_port_weights(
+        const std::vector<arrayant<dtype>> &arrayant_vec,                // Non-empty vector that passes is_valid
+        const flag_list &flags = {},                                     // Options "center" (each port at the power-weighted center of its elements instead of the origin); default: none
+        const double_list &azimuth_grid_new = {},                        // Output azimuth grid in rad, in [-pi, pi], strictly increasing; defaults to input grid
+        const double_list &elevation_grid_new = {},                      // Output elevation grid in rad, in [-pi/2, pi/2], strictly increasing; defaults to input grid
+        const double_list &freq_new = {},                                // Output frequency grid in Hz; defaults to input grid
+        double propagation_speed = 299792458.0);                         // Wave propagation speed in m/s (~343 for acoustics); positive, finite
+
+    // Size of the array in [m]: span of the element positions in the local y (horizontal) and z (vertical) directions
+    // - Returns [D_h, D_v]; [2]
+    template <typename dtype>
+    arma::Col<dtype> calc_aperture(
+        const arrayant<dtype> &ant); // Valid arrayant
+
+    // Vector form: the same for each entry of a multi-frequency vector
+    // - Returns [D_h, D_v] per entry; [2, n_freq]
+    template <typename dtype>
+    arma::Mat<dtype> calc_aperture(
+        const std::vector<arrayant<dtype>> &arrayant_vec); // Non-empty vector that passes is_valid
 
     // Calculate the beamwidth and the pointing angles of the main beam of the elements in degree
     template <typename dtype>
@@ -93,52 +126,6 @@ namespace quadriga_lib
         const std::vector<arrayant<dtype>> &arrayant_vec, // Non-empty vector that passes is_valid
         const uint_list &i_element = {});                 // Optional: 0-based element indices, duplicates allowed; empty = all; [n_out]
 
-    // Size of the array in [m]: span of the element positions in the local y (horizontal) and z (vertical) directions
-    // - Returns [D_h, D_v]; [2]
-    template <typename dtype>
-    arma::Col<dtype> calc_aperture(
-        const arrayant<dtype> &ant); // Valid arrayant
-
-    // Vector form: the same for each entry of a multi-frequency vector
-    // - Returns [D_h, D_v] per entry; [2, n_freq]
-    template <typename dtype>
-    arma::Mat<dtype> calc_aperture(
-        const std::vector<arrayant<dtype>> &arrayant_vec); // Non-empty vector that passes is_valid
-
-    // Apply the port weights: sum the element patterns, with the phase of the element positions, into one pattern per port
-    // - Returns a new arrayant with n_ports elements and identity port weights, at the origin or with "center" at the port centers
-    template <typename dtype>
-    arrayant<dtype> apply_port_weights(
-        const arrayant<dtype> &ant,                                      // Valid arrayant
-        const flag_list &flags = {},                                     // Options "center" (each port at the power-weighted center of its elements instead of the origin); default: none
-        const double_list &azimuth_grid_new = {},                        // Output azimuth grid in rad, in [-pi, pi], strictly increasing; defaults to input grid
-        const double_list &elevation_grid_new = {},                      // Output elevation grid in rad, in [-pi/2, pi/2], strictly increasing; defaults to input grid
-        double propagation_speed = 299792458.0);                         // Wave propagation speed in m/s (~343 for acoustics); positive, finite
-
-    // Vector form: one output entry per output frequency; port weights are interpolated between the bracketing entries
-    template <typename dtype>
-    std::vector<arrayant<dtype>> apply_port_weights(
-        const std::vector<arrayant<dtype>> &arrayant_vec,                // Non-empty vector that passes is_valid
-        const flag_list &flags = {},                                     // Options "center" (each port at the power-weighted center of its elements instead of the origin); default: none
-        const double_list &azimuth_grid_new = {},                        // Output azimuth grid in rad, in [-pi, pi], strictly increasing; defaults to input grid
-        const double_list &elevation_grid_new = {},                      // Output elevation grid in rad, in [-pi/2, pi/2], strictly increasing; defaults to input grid
-        const double_list &freq_new = {},                                // Output frequency grid in Hz; defaults to input grid
-        double propagation_speed = 299792458.0);                         // Wave propagation speed in m/s (~343 for acoustics); positive, finite
-
-    // Join the elements of two arrays into a new array (block-diagonal port weights)
-    template <typename dtype>
-    arrayant<dtype> join_arrays(
-        const arrayant<dtype> &ant_1,  // First arrayant; name and center frequency are taken from it
-        const arrayant<dtype> &ant_2); // Second arrayant; sampling grids must match ant_1
-
-    // Vector form: joins the entries of two multi-frequency vectors pairwise
-    // - Both inputs must have equal entry counts, identical angular grids, and matching center_freq values at each index.
-    // - Output inherits name, azimuth/elevation grids, and center_freq from arrayant_vec1.
-    template <typename dtype>
-    std::vector<arrayant<dtype>> join_arrays(
-        const std::vector<arrayant<dtype>> &arrayant_vec1,  // First vector that passes is_valid
-        const std::vector<arrayant<dtype>> &arrayant_vec2); // Second vector; must match entry count, grids, and center frequencies of arrayant_vec1
-
     // Copy a single element to one or more destination slots, in place
     template <typename dtype>
     void copy_element(
@@ -153,17 +140,6 @@ namespace quadriga_lib
         arma::uword i_source,                       // Index of the element to copy from; must be within current element count
         const uint_list &i_target);                 // Indices of target elements; enlarges all entries if any index exceeds current count
 
-    // Set element positions for all entries in a multi-frequency arrayant vector
-    // - Updates element_pos in-place on every entry in the vector identically.
-    // - If i_element is empty, all positions are replaced and element_pos must have n_elements columns.
-    // - If i_element is non-empty, only those indexed columns are updated; element_pos column count must match i_element length.
-    // - All entries must have the same element count; uninitialized element_pos fields are zero-initialized before update.
-    template <typename dtype>
-    void set_element_pos(
-        std::vector<arrayant<dtype>> &arrayant_vec, // Non-empty vector of arrayant objects; modified in-place
-        const double_mat &element_pos,              // New (x, y, z) positions; [3, n_update]; [1, 3] is one position
-        const uint_list &i_element = {});           // Indices of elements to update; empty = all elements are replaced
-
     // Export the patterns as a colored mesh to a Wavefront OBJ file for 3D visualization
     template <typename dtype>
     void export_pattern_obj(
@@ -174,104 +150,6 @@ namespace quadriga_lib
         const std::string &colormap = "jet", // Colormap for the visualization
         double object_radius = 1.0,          // Radius of the exported object
         arma::uword icosphere_n_div = 4);    // Icosphere subdivision count; higher = finer mesh
-
-    // Remove zero-valued entries from the pattern data, in place, reducing its size
-    template <typename dtype>
-    void trim_pattern(arrayant<dtype> &ant); // Valid arrayant; updated in-place
-
-    // Rotate the patterns by Euler angles, in place; the result equals interpolate_pattern with the same orientation
-    // - A positive tilt turns the main beam down (downtilt), as in 3GPP TR 38.901
-    // - Usage 0 and 1 adjust the sampling grid of non-uniformly sampled patterns, which needs all elements
-    template <typename dtype>
-    void rotate_pattern(
-        arrayant<dtype> &ant,                // Valid arrayant; updated in-place
-        const double_mat &orientation,       // Euler angles (bank, tilt, heading) in rad, finite; [3, 1] or [1, 3]
-        const flag_list &flags = {},         // "pattern" (no polarization), "pol" (polarization only), "nogrid" (keep the grid); default: none
-        const uint_list &i_element = {});    // Element indices, 0-based, no duplicates; empty = all
-
-    // Vector form: rotates every entry, with grid adjustment always disabled (uniform grids across frequencies)
-    // - For scalar acoustic fields (pressure stored in the real part of e_theta only), use the flag "pattern" to avoid spurious polarization effects
-    template <typename dtype>
-    void rotate_pattern(
-        std::vector<arrayant<dtype>> &arrayant_vec, // Non-empty vector of arrayant objects; modified in-place
-        const double_mat &orientation,              // Euler angles (bank, tilt, heading) in rad, finite; [3, 1] or [1, 3]
-        const flag_list &flags = {},                // As in the single form; the grid is never adjusted
-        const uint_list &i_element = {});           // Element indices, 0-based, no duplicates; empty = all
-
-    // Interpolate the polarimetric field pattern of the elements at given azimuth and elevation angles
-    // - Angles [1, n_ang]: the same for all outputs (planar wave); [n_out, n_ang]: one angle per output (spherical wave)
-    // - Kernel GENERIC computes in the precision of dtype, AVX2 in single precision also for double; auto selects AVX2 if available
-    template <typename dtype>
-    void interpolate_pattern(
-        const arrayant<dtype> &ant,                                 // Arrayant with n_elements elements
-        const arma::Mat<dtype> &azimuth,                            // Azimuth angles in GCS in rad; [1, n_ang] or [n_out, n_ang]
-        const arma::Mat<dtype> &elevation,                          // Elevation angles in GCS in rad; same size as azimuth
-        arma::Mat<std::complex<dtype>> &V,                          // Output: e-theta (vertical) field; [n_out, n_ang]
-        arma::Mat<std::complex<dtype>> &H,                          // Output: e-phi (horizontal) field; [n_out, n_ang]
-        const uint_list &i_element = {},                            // Optional: 0-based element indices, duplicates allowed; [n_out]
-        const double_cube &orientation = {},                        // Optional: Euler angles (bank, tilt, heading) in rad; [3, 1, 1] or [1, 3, 1], [3, n_out, 1], [3, 1, n_ang] or [3, n_out, n_ang]
-        const double_mat &element_pos = {},                         // Optional: element positions in m, replacing ant.element_pos; [3, n_out]; [1, 3] is one position
-        arma::Mat<dtype> *dist = nullptr,                           // Optional output: distance of each element from the wavefront plane through the origin in m; [n_out, n_ang]
-        arma::Mat<dtype> *azimuth_loc = nullptr,                    // Optional output: azimuth in the local antenna frame in rad; [n_out, n_ang]
-        arma::Mat<dtype> *elevation_loc = nullptr,                  // Optional output: elevation in the local antenna frame in rad; [n_out, n_ang]
-        arma::Mat<dtype> *gamma = nullptr,                          // Optional output: polarization rotation angle in rad; [n_out, n_ang]
-        int use_kernel = 0);                                        // Kernel: 0 = auto, 1 = GENERIC, 2 = AVX2
-
-    // Vector form: interpolates a multi-frequency vector at given angles and frequencies
-    // - Blends the spatial interpolation of the two entries that bracket each target frequency (spherical interpolation
-    //   of the complex values with linear fallback); target frequencies outside the entries take the nearest entry
-    // - Consecutive target frequencies with the same bracketing entries reuse the spatial results
-    template <typename dtype>
-    void interpolate_pattern(
-        const std::vector<arrayant<dtype>> &arrayant_vec,           // Multi-frequency arrayant vector; entries need not be sorted by frequency
-        const arma::Mat<dtype> &azimuth,                            // Azimuth angles in rad; [1, n_ang] or [n_out, n_ang]
-        const arma::Mat<dtype> &elevation,                          // Elevation angles in rad; same size as azimuth
-        arma::Cube<std::complex<dtype>> &V,                         // Output: e-theta field; [n_out, n_ang, n_freq]
-        arma::Cube<std::complex<dtype>> &H,                         // Output: e-phi field; [n_out, n_ang, n_freq]
-        const double_list &freq_new = {},                           // Optional: target frequencies in Hz; default: the center frequencies of the entries; [n_freq]
-        const uint_list &i_element = {},                            // Optional: 0-based element indices; [n_out]
-        const double_cube &orientation = {},                        // Optional: Euler angles in rad, applied at all frequencies; shapes as in the single form
-        const double_mat &element_pos = {},                         // Optional: element positions in m; default: those of entry 0; [3, n_out]; [1, 3] is one position
-        int use_kernel = 0);                                        // Kernel: 0 = auto, 1 = GENERIC, 2 = AVX2
-
-    // Validate a vector of arrayant objects for multi-frequency consistency (the vector form of arrayant::is_valid)
-    // - Each entry is validated individually via its is_valid member (full check).
-    // - Cross-entry checks (all vs. entry 0): azimuth/elevation grid sizes and values, number of elements, element positions, and port weights.
-    // - All entries use the same form for element_pos and the port weights: all empty or all given (a mix is rejected).
-    // - Pattern data, center_freq, and port weight values are not compared (expected to vary).
-    // - Stops at first error and returns a message identifying the failing entry and property.
-    template <typename dtype>
-    std::string is_valid(const std::vector<arrayant<dtype>> &arrayant_vec); // Non-empty vector of arrayant objects to validate
-
-    // Read arrayant objects from a QDANT file
-    // - Parses a QuaDRiGa Array Antenna Exchange Format (QDANT) XML file and returns the entries with the given IDs, in the given order.
-    // - Without ids, the entries listed in the layout are returned, each once, in order of first appearance (column-major scan); all entries if the file has no layout.
-    // - An ID of 0 or an ID that is not in the file throws std::invalid_argument; the file is parsed once.
-    // - Counterpart to qdant_write; primary mechanism for loading frequency-dependent models where center_freq on each entry identifies the frequency.
-    template <typename dtype = double>
-    std::vector<arrayant<dtype>> qdant_read(
-        const std::string &fn,            // Path to the QDANT file; must not be empty
-        const uint_list &ids = {},        // 1-based IDs of the entries to read, duplicates allowed; empty reads the entries in the layout
-        arma::u32_mat *layout = nullptr); // Optional output: layout matrix of the entry IDs in the file
-
-    // Write arrayant data to a QDANT (XML) file; returns the ID written
-    template <typename dtype>
-    unsigned qdant_write(
-        const std::string &fn,                          // Output QDANT filename; must not be empty
-        const arrayant<dtype> &ant,                     // Valid arrayant
-        unsigned id = 0,                                // Target ID in file; 0 appends with auto-assigned ID
-        const arma::u32_mat &layout = arma::u32_mat()); // Optional: matrix of the antenna IDs in the file; must reference only IDs present in the file
-
-    // Vector form: writes the entries to a new QDANT file
-    // - Each arrayant is stored with a sequential ID (1-based) in the file
-    // - A layout matrix of size [n_entries, 1] with entries 1...n_entries is created automatically
-    // - The file must not exist yet
-    template <typename dtype>
-    void qdant_write(
-        const std::string &fn,                             // Filename of the QDANT file
-        const std::vector<arrayant<dtype>> &arrayant_vec); // Vector of arrayant objects to write
-
-    // ---- Antenna array generators ----
 
     // Generate an antenna array of a given type, panel arrays with the TR 38.901 tuples
     // - Types: 'iso' (or 'omni'), 'xpol', 'dipole' (or 'short-dipole'), 'half-wave-dipole', 'custom', 'ula', '3GPP' (or '3gpp'),
@@ -333,6 +211,126 @@ namespace quadriga_lib
         const double_list &response = {},                  // {lower_cutoff, upper_cutoff, lower_slope_dB, upper_slope_dB, sensitivity_dB}; default {80, 12000, 12, 12, 85}
         const double_list &baffle = {});                   // {width, height} in m, "hemisphere" only; default {0.15, 0.25}
 
+    // Interpolate the polarimetric field pattern of the elements at given azimuth and elevation angles
+    // - Angles [1, n_ang]: the same for all outputs (planar wave); [n_out, n_ang]: one angle per output (spherical wave)
+    // - Kernel GENERIC computes in the precision of dtype, AVX2 in single precision also for double; auto selects AVX2 if available
+    template <typename dtype>
+    void interpolate_pattern(
+        const arrayant<dtype> &ant,                                 // Arrayant with n_elements elements
+        const arma::Mat<dtype> &azimuth,                            // Azimuth angles in GCS in rad; [1, n_ang] or [n_out, n_ang]
+        const arma::Mat<dtype> &elevation,                          // Elevation angles in GCS in rad; same size as azimuth
+        arma::Mat<std::complex<dtype>> &V,                          // Output: e-theta (vertical) field; [n_out, n_ang]
+        arma::Mat<std::complex<dtype>> &H,                          // Output: e-phi (horizontal) field; [n_out, n_ang]
+        const uint_list &i_element = {},                            // Optional: 0-based element indices, duplicates allowed; [n_out]
+        const double_cube &orientation = {},                        // Optional: Euler angles (bank, tilt, heading) in rad; [3, 1, 1] or [1, 3, 1], [3, n_out, 1], [3, 1, n_ang] or [3, n_out, n_ang]
+        const double_mat &element_pos = {},                         // Optional: element positions in m, replacing ant.element_pos; [3, n_out]; [1, 3] is one position
+        arma::Mat<dtype> *dist = nullptr,                           // Optional output: distance of each element from the wavefront plane through the origin in m; [n_out, n_ang]
+        arma::Mat<dtype> *azimuth_loc = nullptr,                    // Optional output: azimuth in the local antenna frame in rad; [n_out, n_ang]
+        arma::Mat<dtype> *elevation_loc = nullptr,                  // Optional output: elevation in the local antenna frame in rad; [n_out, n_ang]
+        arma::Mat<dtype> *gamma = nullptr,                          // Optional output: polarization rotation angle in rad; [n_out, n_ang]
+        int use_kernel = 0);                                        // Kernel: 0 = auto, 1 = GENERIC, 2 = AVX2
+
+    // Vector form: interpolates a multi-frequency vector at given angles and frequencies
+    // - Blends the spatial interpolation of the two entries that bracket each target frequency (spherical interpolation
+    //   of the complex values with linear fallback); target frequencies outside the entries take the nearest entry
+    // - Consecutive target frequencies with the same bracketing entries reuse the spatial results
+    template <typename dtype>
+    void interpolate_pattern(
+        const std::vector<arrayant<dtype>> &arrayant_vec,           // Multi-frequency arrayant vector; entries need not be sorted by frequency
+        const arma::Mat<dtype> &azimuth,                            // Azimuth angles in rad; [1, n_ang] or [n_out, n_ang]
+        const arma::Mat<dtype> &elevation,                          // Elevation angles in rad; same size as azimuth
+        arma::Cube<std::complex<dtype>> &V,                         // Output: e-theta field; [n_out, n_ang, n_freq]
+        arma::Cube<std::complex<dtype>> &H,                         // Output: e-phi field; [n_out, n_ang, n_freq]
+        const double_list &freq_new = {},                           // Optional: target frequencies in Hz; default: the center frequencies of the entries; [n_freq]
+        const uint_list &i_element = {},                            // Optional: 0-based element indices; [n_out]
+        const double_cube &orientation = {},                        // Optional: Euler angles in rad, applied at all frequencies; shapes as in the single form
+        const double_mat &element_pos = {},                         // Optional: element positions in m; default: those of entry 0; [3, n_out]; [1, 3] is one position
+        int use_kernel = 0);                                        // Kernel: 0 = auto, 1 = GENERIC, 2 = AVX2
+
+    // Validate a vector of arrayant objects for multi-frequency consistency (the vector form of arrayant::is_valid)
+    // - Each entry is validated individually via its is_valid member (full check).
+    // - Cross-entry checks (all vs. entry 0): azimuth/elevation grid sizes and values, number of elements, element positions, and port weights.
+    // - All entries use the same form for element_pos and the port weights: all empty or all given (a mix is rejected).
+    // - Pattern data, center_freq, and port weight values are not compared (expected to vary).
+    // - Stops at first error and returns a message identifying the failing entry and property.
+    template <typename dtype>
+    std::string is_valid(const std::vector<arrayant<dtype>> &arrayant_vec); // Non-empty vector of arrayant objects to validate
+
+    // Join the elements of two arrays into a new array (block-diagonal port weights)
+    template <typename dtype>
+    arrayant<dtype> join_arrays(
+        const arrayant<dtype> &ant_1,  // First arrayant; name and center frequency are taken from it
+        const arrayant<dtype> &ant_2); // Second arrayant; sampling grids must match ant_1
+
+    // Vector form: joins the entries of two multi-frequency vectors pairwise
+    // - Both inputs must have equal entry counts, identical angular grids, and matching center_freq values at each index.
+    // - Output inherits name, azimuth/elevation grids, and center_freq from arrayant_vec1.
+    template <typename dtype>
+    std::vector<arrayant<dtype>> join_arrays(
+        const std::vector<arrayant<dtype>> &arrayant_vec1,  // First vector that passes is_valid
+        const std::vector<arrayant<dtype>> &arrayant_vec2); // Second vector; must match entry count, grids, and center frequencies of arrayant_vec1
+
+    // Read arrayant objects from a QDANT file
+    // - Parses a QuaDRiGa Array Antenna Exchange Format (QDANT) XML file and returns the entries with the given IDs, in the given order.
+    // - Without ids, the entries listed in the layout are returned, each once, in order of first appearance (column-major scan); all entries if the file has no layout.
+    // - An ID of 0 or an ID that is not in the file throws std::invalid_argument; the file is parsed once.
+    // - Counterpart to qdant_write; primary mechanism for loading frequency-dependent models where center_freq on each entry identifies the frequency.
+    template <typename dtype = double>
+    std::vector<arrayant<dtype>> qdant_read(
+        const std::string &fn,            // Path to the QDANT file; must not be empty
+        const uint_list &ids = {},        // 1-based IDs of the entries to read, duplicates allowed; empty reads the entries in the layout
+        arma::u32_mat *layout = nullptr); // Optional output: layout matrix of the entry IDs in the file
+
+    // Write arrayant data to a QDANT (XML) file; returns the ID written
+    template <typename dtype>
+    unsigned qdant_write(
+        const std::string &fn,                          // Output QDANT filename; must not be empty
+        const arrayant<dtype> &ant,                     // Valid arrayant
+        unsigned id = 0,                                // Target ID in file; 0 appends with auto-assigned ID
+        const arma::u32_mat &layout = arma::u32_mat()); // Optional: matrix of the antenna IDs in the file; must reference only IDs present in the file
+
+    // Vector form: writes the entries to a new QDANT file
+    // - Each arrayant is stored with a sequential ID (1-based) in the file
+    // - A layout matrix of size [n_entries, 1] with entries 1...n_entries is created automatically
+    // - The file must not exist yet
+    template <typename dtype>
+    void qdant_write(
+        const std::string &fn,                             // Filename of the QDANT file
+        const std::vector<arrayant<dtype>> &arrayant_vec); // Vector of arrayant objects to write
+
+    // Rotate the patterns by Euler angles, in place; the result equals interpolate_pattern with the same orientation
+    // - A positive tilt turns the main beam down (downtilt), as in 3GPP TR 38.901
+    // - Usage 0 and 1 adjust the sampling grid of non-uniformly sampled patterns, which needs all elements
+    template <typename dtype>
+    void rotate_pattern(
+        arrayant<dtype> &ant,                // Valid arrayant; updated in-place
+        const double_mat &orientation,       // Euler angles (bank, tilt, heading) in rad, finite; [3, 1] or [1, 3]
+        const flag_list &flags = {},         // "pattern" (no polarization), "pol" (polarization only), "nogrid" (keep the grid); default: none
+        const uint_list &i_element = {});    // Element indices, 0-based, no duplicates; empty = all
+
+    // Vector form: rotates every entry, with grid adjustment always disabled (uniform grids across frequencies)
+    // - For scalar acoustic fields (pressure stored in the real part of e_theta only), use the flag "pattern" to avoid spurious polarization effects
+    template <typename dtype>
+    void rotate_pattern(
+        std::vector<arrayant<dtype>> &arrayant_vec, // Non-empty vector of arrayant objects; modified in-place
+        const double_mat &orientation,              // Euler angles (bank, tilt, heading) in rad, finite; [3, 1] or [1, 3]
+        const flag_list &flags = {},                // As in the single form; the grid is never adjusted
+        const uint_list &i_element = {});           // Element indices, 0-based, no duplicates; empty = all
+
+    // Set element positions for all entries in a multi-frequency arrayant vector
+    // - Updates element_pos in-place on every entry in the vector identically.
+    // - If i_element is empty, all positions are replaced and element_pos must have n_elements columns.
+    // - If i_element is non-empty, only those indexed columns are updated; element_pos column count must match i_element length.
+    // - All entries must have the same element count; uninitialized element_pos fields are zero-initialized before update.
+    template <typename dtype>
+    void set_element_pos(
+        std::vector<arrayant<dtype>> &arrayant_vec, // Non-empty vector of arrayant objects; modified in-place
+        const double_mat &element_pos,              // New (x, y, z) positions; [3, n_update]; [1, 3] is one position
+        const uint_list &i_element = {});           // Indices of elements to update; empty = all elements are replaced
+
+    // Remove zero-valued entries from the pattern data, in place, reducing its size
+    template <typename dtype>
+    void trim_pattern(arrayant<dtype> &ant); // Valid arrayant; updated in-place
 }
 
 #endif
