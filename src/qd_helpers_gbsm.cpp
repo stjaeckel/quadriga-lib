@@ -11,6 +11,12 @@
 #include <system_error>
 #include <vector>
 
+#ifdef _WIN32
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
+
 // Set by CMake for this file
 #ifndef QUADRIGA_LIB_CONF_DIR
 #define QUADRIGA_LIB_CONF_DIR ""
@@ -23,6 +29,12 @@ std::string qd_conf_shipped_dir(const std::string &file, const std::vector<std::
         for (const std::string &r : rel)
             dirs.push_back(std::filesystem::path(file).parent_path() / r);
     dirs.push_back(QUADRIGA_LIB_CONF_DIR);
+#ifdef _WIN32
+    // The Windows package has no fixed install path: the folder 'config' next to the running program
+    std::wstring exe(32768, L'\0');
+    exe.resize(GetModuleFileNameW(nullptr, &exe[0], (DWORD)exe.size()));
+    dirs.push_back(std::filesystem::path(exe).parent_path() / "config");
+#endif
 
     std::error_code ec; // A folder counts only if it holds a known shipped file
     for (const std::filesystem::path &dir : dirs)

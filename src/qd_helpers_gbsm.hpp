@@ -455,7 +455,8 @@ static inline bool qd_gbsm_chol8(const double *A, double *L)
 // CMake, the wrappers the folder they find at run time
 
 // Absolute path of the folder of the shipped conf files: the first of the folders 'rel' relative to the folder of 'file',
-// else the folder set by CMake at build time; a folder counts only if it holds a known shipped file; empty if none does
+// else the folder set by CMake at build time, else (Windows) 'config' next to the running program; a folder counts only
+// if it holds a known shipped file; empty if none does
 // Used by:
 // - qd_helpers_mex_types.hpp (qd_mex_conf_dir)
 // - qd_helpers_python_types.hpp (qd_python_conf_dir)

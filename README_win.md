@@ -1,6 +1,6 @@
 # Quadriga-Lib — Windows Binary Package
 
-**Quadriga-Lib** is an open-source utility library for radio channel modelling and simulation. It generates realistic channel impulse responses for system-level studies of mobile radio networks and provides a rich toolset for antenna arrays, channel data handling, and site-specific ray-tracing simulations.
+**Quadriga-Lib** is an open-source utility library for radio channel modeling and simulation. It generates realistic channel impulse responses for system-level studies of mobile radio networks and provides a rich toolset for antenna arrays, channel data handling, and site-specific ray-tracing simulations.
 
 Full documentation is available at [quadriga-lib.org](https://quadriga-lib.org).
 
@@ -84,7 +84,7 @@ The `include\` folder contains all public headers including the bundled Armadill
 cl /std:c++17 /MT /EHsc /O2 /I include example.cpp lib\quadriga.lib
 ```
 
-MATLAB and Python find the scenario files of the TR 38.901 channel model on their own; for MATLAB, keep `config\` next to `+quadriga_lib\`. A C++ program does not find them: pass the path of `config\` as `config_dirs` to `get_channels_tr38901`, `get_channels_layout` and `init_link_states`, or as `dirs` to `conf_file_read` and `conf_file_list`.
+MATLAB, Python and C++ programs find the scenario files of the TR 38.901 channel model on their own: for MATLAB, keep `config\` next to `+quadriga_lib\`; for C++, put a copy of it next to your program. If the folder is elsewhere, pass its path as `config_dirs` to `get_channels_tr38901`, `get_channels_layout` and `init_link_states`, or as `dirs` to `conf_file_read` and `conf_file_list`.
 
 ---
 

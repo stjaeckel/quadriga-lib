@@ -603,7 +603,7 @@ static void qd_init_links(const quadriga_lib::layout &L, const std::string &meth
                     throw std::invalid_argument(who + ": scenario '" + conf_names[c] +
                                                 "' is neither a scenario family nor a conf file in 'config_dirs' or the shipped folder.");
                 }
-            throw std::runtime_error("The conf file '" + stem + ".conf' of the library is missing.");
+            throw std::runtime_error("The conf file '" + stem + ".conf' of the library is missing; pass its folder in 'config_dirs'.");
         }
     }
     auto conf_index = [&](const std::string &c)

@@ -155,6 +155,7 @@ make python_install
 ## C++ and more options {#cpp}
 
 - The binary packages contain the public headers and the static library (`libquadriga.a` on Linux, `quadriga.lib` on Windows), together with the [Armadillo](https://arma.sourceforge.net) headers; a build from source puts them into `include` and `lib`. Link the static library and enable OpenMP (`-fopenmp` with GCC, `-Xclang -fopenmp -lomp` with Apple Clang).
+- Windows package: compile with `cl /std:c++17 /MT /EHsc /O2 /I include example.cpp lib\quadriga.lib`, and keep a copy of the folder `config` (the scenario files) next to your program.
 - Build options (AVX2, CUDA, shared library), make targets, the test suites and the MATLAB compiler versions are described in the [README on GitHub](https://github.com/stjaeckel/quadriga-lib#building-from-source).
 
 ## Quick Start {#quick-start}
