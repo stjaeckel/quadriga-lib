@@ -8,7 +8,7 @@ C++/Python library for radio channel modelling and simulations.
 pip install quadriga-lib
 ```
 
-Prebuilt wheels are available for Python 3.10 to 3.14 on Linux (x86_64 and aarch64), Windows (x64) and macOS 15 or later on Apple Silicon. On other platforms, pip builds from source (requires CMake and a C++17 compiler).
+Prebuilt wheels are available for Python 3.11 to 3.15 on Linux (x86_64 and aarch64), Windows (x64) and macOS 15 or later on Apple Silicon. On other platforms, pip builds from source (requires CMake and a C++17 compiler).
 
 ## Channel files of quadriga-lib 0.12.4 and earlier
 
@@ -20,6 +20,8 @@ of the quadriga-lib sources:
 pip install quadriga-lib h5py
 python hdf5_convert_v2.py old.hdf5 new.hdf5
 ```
+
+h5py has no wheels for Python 3.15 yet; use Python 3.14 or older for the conversion.
 
 ## Quick Start
 

@@ -4,6 +4,10 @@
 # export DH_VERBOSE=1
 export DEB_BUILD_MAINT_OPTIONS = optimize=-lto
 
+# No debug information: Debian compiles with -g and strips it later, but dh_strip leaves out the MEX files (see below)
+export DEB_CFLAGS_MAINT_STRIP = -g
+export DEB_CXXFLAGS_MAINT_STRIP = -g
+
 # Destination root inside the build
 DESTDIR := $(CURDIR)/debian/quadriga-lib
 

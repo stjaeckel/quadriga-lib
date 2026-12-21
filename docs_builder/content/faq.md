@@ -33,7 +33,7 @@ Quadriga-Lib is under active development. Breaking changes are avoided where pos
 
 Quadriga-Lib runs on Linux (x86_64), Windows (x64) and macOS 15 or later on Apple Silicon. On macOS, only the Python module comes as a package; C++, MATLAB and Octave are built from source.
 
-- Python 3.10 to 3.14, with wheels on PyPI for Linux (x86_64 and aarch64), Windows and macOS.
+- Python 3.11 to 3.15, with wheels on PyPI for Linux (x86_64 and aarch64), Windows and macOS.
 - MATLAB on Linux, Windows and macOS. On Linux, the MEX files must be built with a GCC version that your MATLAB release supports (see the GLIBCXX question below).
 - Octave 8.4 or later, on Linux and macOS.
 - C++17, see the next question.

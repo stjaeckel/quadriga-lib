@@ -154,7 +154,7 @@ nmake
 The conda environment `quadriga` has everything for the tests, the tutorials and the website, and on Linux also the compiler, CMake and Octave. On Linux, in the repository folder:
 
 ```bash
-conda create -n quadriga --override-channels -c conda-forge python=3.15 pip numpy matplotlib \
+conda create -n quadriga --override-channels -c conda-forge python=3.14 pip numpy matplotlib \
     jupyter octave octave_kernel cxx-compiler cmake make git \
     pytest h5py pandoc resvg markdown-it-py mdit-py-plugins
 conda activate quadriga
@@ -167,7 +167,7 @@ In an active environment, `make` uses its compiler and Octave. If MATLAB is on t
 On Windows, the compiler and CMake are installed as described under [Windows](#windows). In the Miniforge Prompt:
 
 ```bat
-conda create -n quadriga --override-channels -c conda-forge python=3.15 pip numpy matplotlib ^
+conda create -n quadriga --override-channels -c conda-forge python=3.14 pip numpy matplotlib ^
     jupyter pytest h5py pandoc resvg markdown-it-py mdit-py-plugins
 conda activate quadriga
 call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"

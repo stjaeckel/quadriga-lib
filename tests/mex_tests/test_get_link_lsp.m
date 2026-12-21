@@ -34,7 +34,7 @@ assertElementsAlmostEqual( ls, lsp(4, :, :), 'relative', 1e-13 );
 %% Per channel of get_channels_tr38901: 7 sites, one UT per cell; row 4 of chan_ind is the link, 1-based
 ant = quadriga_lib.generate_antenna( 'xpol', 10 );
 [ chan, ~, layout, ci ] = quadriga_lib.get_channels_tr38901( ant, ant, 'UMa', 3.5e9, 1, 1, [], [], 1 );
-[ ~, ~, site ] = unique( layout.tx.name, 'stable' );                            % site of each Tx node
+[ ~, site ] = ismember( layout.tx.name, unique( layout.tx.name, 'stable' ) );   % site of each Tx node
 assertEqual( reshape( double( layout.links.i_tx( ci(4, :) ) ), 1, [] ), reshape( site( ci(1, :) ), 1, [] ) );
 assertEqual( reshape( double( layout.links.i_rx( ci(4, :) ) ), 1, [] ), double( ci(2, :) ) );
 lsp_all = quadriga_lib.get_link_lsp( layout );

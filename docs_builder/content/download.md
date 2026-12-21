@@ -7,7 +7,7 @@ lead = "Install Quadriga-Lib from the binary packages or build it from source on
 ## Download {#download}
 
 - Source code: [quadriga_lib_{{ version }}.zip]({{ download_base_url }}/quadriga_lib_{{ version }}.zip)
-- Windows package (MATLAB interface, library, headers, Python wheels): [quadriga_lib_{{ version }}_win64.zip]({{ download_base_url }}/quadriga_lib_{{ version }}_win64.zip)
+- Windows package (MATLAB interface, library, headers, scenario files, Python wheels): [quadriga_lib_{{ version }}_win64.zip]({{ download_base_url }}/quadriga_lib_{{ version }}_win64.zip)
 - Ubuntu packages (MATLAB and Octave interface, library, headers): [24.04 Noble]({{ download_base_url }}/quadriga-lib_{{ version }}-1+noble_amd64.deb) · [26.04 Resolute]({{ download_base_url }}/quadriga-lib_{{ version }}-1+resolute_amd64.deb)
 - Python: `pip install quadriga-lib`
 - [Older versions]({{ releases_url }})
@@ -16,8 +16,8 @@ lead = "Install Quadriga-Lib from the binary packages or build it from source on
 
 ### Windows package
 
-- Extract the ZIP file from the [download section](#download) to a folder of your choice, e.g. `C:\quadriga-lib`. It contains the MATLAB interface (`+quadriga_lib`), the static library, the headers and Python wheels.
-- MATLAB: add the library to the path with `addpath('C:\quadriga-lib')` in the command window or in your `startup.m` file. Octave is not supported on Windows.
+- Extract the ZIP file from the [download section](#download) to a folder of your choice, e.g. `C:\quadriga-lib`. It contains the MATLAB interface (`+quadriga_lib`), the static library, the headers, the scenario files and Python wheels.
+- MATLAB: add the library to the path with `addpath('C:\quadriga-lib\quadriga_lib_{{ version }}_win64')` in the command window or in your `startup.m` file. Octave is not supported on Windows.
 
 ### Python
 
@@ -34,7 +34,7 @@ pip install quadriga-lib
 - With [Miniforge](https://conda-forge.org/download/), in the "Miniforge Prompt":
 
 ```bat
-conda create -n quadriga --override-channels -c conda-forge python=3.15 pip numpy
+conda create -n quadriga --override-channels -c conda-forge python=3.14 pip numpy
 conda activate quadriga
 pip install quadriga-lib
 ```
@@ -45,7 +45,7 @@ pip install quadriga-lib
 - With conda, set up the environment first, in the Miniforge Prompt. It also has the packages for the tests, the [tutorials](tutorials.html) and the website. If the environment `quadriga` already exists, activate it and install the packages with `conda install` (without `-n quadriga`) instead:
 
 ```bat
-conda create -n quadriga --override-channels -c conda-forge python=3.15 pip numpy matplotlib ^
+conda create -n quadriga --override-channels -c conda-forge python=3.14 pip numpy matplotlib ^
     jupyter pytest h5py pandoc resvg markdown-it-py mdit-py-plugins
 conda activate quadriga
 ```
@@ -103,7 +103,7 @@ make python_install
 - With [Miniforge](https://conda-forge.org/download/), also on other Linux distributions; `octave` is optional:
 
 ```bash
-conda create -n quadriga --override-channels -c conda-forge python=3.15 pip numpy octave
+conda create -n quadriga --override-channels -c conda-forge python=3.14 pip numpy octave
 conda activate quadriga
 pip install quadriga-lib
 ```
@@ -115,7 +115,7 @@ pip install quadriga-lib
 - The environment has the compiler, Octave and the packages for the tests, the [tutorials](tutorials.html) and the website:
 
 ```bash
-conda create -n quadriga --override-channels -c conda-forge python=3.15 pip numpy matplotlib \
+conda create -n quadriga --override-channels -c conda-forge python=3.14 pip numpy matplotlib \
     jupyter octave octave_kernel cxx-compiler cmake make git \
     pytest h5py pandoc resvg markdown-it-py mdit-py-plugins
 conda activate quadriga

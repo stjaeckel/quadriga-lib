@@ -75,11 +75,8 @@ moxunit-lib:
 
 # pip targets:
 #
-#   pip install cibuildwheel build
-#   Python 3.10–3.13 installed from python.org (py launcher must see them)
-
-wheelhouse\quadriga_lib-$(QUADRIGA_VERSION)-cp310-cp310-win_amd64.whl:
-	python -m cibuildwheel --only cp310-win_amd64
+#   pip install "cibuildwheel>=4.3.5" build
+#   cibuildwheel downloads the Python versions it builds for
 
 wheelhouse\quadriga_lib-$(QUADRIGA_VERSION)-cp311-cp311-win_amd64.whl:
 	python -m cibuildwheel --only cp311-win_amd64
@@ -93,13 +90,16 @@ wheelhouse\quadriga_lib-$(QUADRIGA_VERSION)-cp313-cp313-win_amd64.whl:
 wheelhouse\quadriga_lib-$(QUADRIGA_VERSION)-cp314-cp314-win_amd64.whl:
 	python -m cibuildwheel --only cp314-win_amd64
 
-pip-win-cp310: wheelhouse\quadriga_lib-$(QUADRIGA_VERSION)-cp310-cp310-win_amd64.whl
+wheelhouse\quadriga_lib-$(QUADRIGA_VERSION)-cp315-cp315-win_amd64.whl:
+	python -m cibuildwheel --only cp315-win_amd64
+
 pip-win-cp311: wheelhouse\quadriga_lib-$(QUADRIGA_VERSION)-cp311-cp311-win_amd64.whl
 pip-win-cp312: wheelhouse\quadriga_lib-$(QUADRIGA_VERSION)-cp312-cp312-win_amd64.whl
 pip-win-cp313: wheelhouse\quadriga_lib-$(QUADRIGA_VERSION)-cp313-cp313-win_amd64.whl
 pip-win-cp314: wheelhouse\quadriga_lib-$(QUADRIGA_VERSION)-cp314-cp314-win_amd64.whl
+pip-win-cp315: wheelhouse\quadriga_lib-$(QUADRIGA_VERSION)-cp315-cp315-win_amd64.whl
 
-pip-win: pip-win-cp310 pip-win-cp311 pip-win-cp312 pip-win-cp313 pip-win-cp314
+pip-win: pip-win-cp311 pip-win-cp312 pip-win-cp313 pip-win-cp314 pip-win-cp315
 
 # Release
 # Make these first: all pip-win
@@ -114,6 +114,7 @@ release-win:
 	xcopy /E /I "include" "$(DIST_DIR)\include"
 	xcopy /E /I "$(CMAKE_BUILD_DIR)\armadillo-$(armadillo_version)\include" "$(DIST_DIR)\include"
 	xcopy /E /I "docs" "$(DIST_DIR)\docs"
+	xcopy /I "data\config\*.conf" "$(DIST_DIR)\config"
 	powershell -Command "Compress-Archive -Path $(DIST_DIR) -DestinationPath $(DIST_DIR).zip -Force"
 	- rmdir /s /q $(DIST_DIR)
 

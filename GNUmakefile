@@ -253,7 +253,7 @@ package_dirty: clean
 #   sudo apt install qemu-user-binfmt-hwe binfmt-support
 #   conda create --name quadriga-pip -c conda-forge python=3.14 numpy cmake compilers make pytest pip
 #   conda activate quadriga-pip
-#   pip install scikit-build-core build twine cibuildwheel
+#   pip install scikit-build-core build twine "cibuildwheel>=4.3.5"
 #
 # Publishing:
 #   twine upload --repository testpypi --skip-existing dist/*.tar.gz wheelhouse/*.whl
@@ -272,10 +272,6 @@ pip-x86:
 
 CIBW_AARCH64_COMMON = CIBW_ARCHS="aarch64" CIBW_ENVIRONMENT='CMAKE_GENERATOR="Unix Makefiles" CMAKE_BUILD_PARALLEL_LEVEL="32"'
 
-pip-aarch64-cp310:
-	@ls wheelhouse/quadriga_lib-$(QUADRIGA_VERSION)-cp310-*aarch64.whl 1>/dev/null 2>&1 || \
-		$(CIBW_AARCH64_COMMON) CIBW_BUILD="cp310-manylinux_aarch64" cibuildwheel --platform linux 2>&1 | tee build_pip_aarch64_cp310.log
-
 pip-aarch64-cp311:
 	@ls wheelhouse/quadriga_lib-$(QUADRIGA_VERSION)-cp311-*aarch64.whl 1>/dev/null 2>&1 || \
 		$(CIBW_AARCH64_COMMON) CIBW_BUILD="cp311-manylinux_aarch64" cibuildwheel --platform linux 2>&1 | tee build_pip_aarch64_cp311.log
@@ -292,23 +288,27 @@ pip-aarch64-cp314:
 	@ls wheelhouse/quadriga_lib-$(QUADRIGA_VERSION)-cp314-*aarch64.whl 1>/dev/null 2>&1 || \
 		$(CIBW_AARCH64_COMMON) CIBW_BUILD="cp314-manylinux_aarch64" cibuildwheel --platform linux 2>&1 | tee build_pip_aarch64_cp314.log
 
+pip-aarch64-cp315:
+	@ls wheelhouse/quadriga_lib-$(QUADRIGA_VERSION)-cp315-*aarch64.whl 1>/dev/null 2>&1 || \
+		$(CIBW_AARCH64_COMMON) CIBW_BUILD="cp315-manylinux_aarch64" cibuildwheel --platform linux 2>&1 | tee build_pip_aarch64_cp315.log
+
 pip: pip-sdist 
-	$(MAKE) -j pip-x86 pip-aarch64-cp310 pip-aarch64-cp311 pip-aarch64-cp312 pip-aarch64-cp313 pip-aarch64-cp314
+	$(MAKE) -j pip-x86 pip-aarch64-cp311 pip-aarch64-cp312 pip-aarch64-cp313 pip-aarch64-cp314 pip-aarch64-cp315
 
 # Ubuntu targets:
 DEB_NOBLE := quadriga-lib_$(QUADRIGA_VERSION)-1+noble_amd64.deb
 release/$(DEB_NOBLE):
 	mkdir -p release
 	docker build --build-arg UBUNTU_VERSION=24.04 --progress=plain -f Dockerfile.ubuntu -t quadriga-deb-noble . 2>&1 | tee build_noble.log
-	docker run --rm -v /tmp/quadriga_docker_out:/out quadriga-deb-noble
-	cp /tmp/quadriga_docker_out/$(DEB_NOBLE) release/
+	docker run --rm -v /tmp/quadriga_docker_out/noble:/out quadriga-deb-noble
+	cp /tmp/quadriga_docker_out/noble/$(DEB_NOBLE) release/
 
 DEB_RECOLUTE := quadriga-lib_$(QUADRIGA_VERSION)-1+resolute_amd64.deb
 release/$(DEB_RECOLUTE):
 	mkdir -p release
 	docker build --build-arg UBUNTU_VERSION=26.04 --progress=plain -f Dockerfile.ubuntu -t quadriga-deb-resolute . 2>&1 | tee build_resolute.log
-	docker run --rm -v /tmp/quadriga_docker_out:/out quadriga-deb-resolute
-	cp /tmp/quadriga_docker_out/$(DEB_RECOLUTE) release/
+	docker run --rm -v /tmp/quadriga_docker_out/resolute:/out quadriga-deb-resolute
+	cp /tmp/quadriga_docker_out/resolute/$(DEB_RECOLUTE) release/
 
 deb-noble:  release/$(DEB_NOBLE)
 deb-resolute: release/$(DEB_RECOLUTE)
