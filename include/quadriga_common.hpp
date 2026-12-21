@@ -22,10 +22,10 @@ namespace quadriga_lib
 {
     // ---- Miscellaneous / Tools ----
 
-    // List of non-negative integers for index and count arguments. Takes a uvec (used in place, no copy), a single
-    // value, a brace list, a std::vector, or an Armadillo vector or expression of any integer or floating-point type;
-    // a negative, fractional or non-finite value throws std::invalid_argument. Meant for function arguments only: it
-    // may refer to the uvec it was given.
+    // List of non-negative integers for selectors, counts and codes
+    // - Takes a uvec, a single value, a brace list, a std::vector or an Armadillo vector of any number type
+    // - Negative, fractional or non-finite values throw
+    // - For function arguments only: it may refer to the uvec it was given (no copy)
     class uint_list
     {
         template <typename T> // Integer and floating-point types, not bool
@@ -77,10 +77,10 @@ namespace quadriga_lib
         }
     };
 
-    // List of real numbers for parameter tuples, frequency lists and other values a caller types by hand. Takes a vec
-    // (used in place, no copy), a single value, a brace list, a std::vector, or an Armadillo vector or expression of
-    // any integer or floating-point type; all values are kept, NaN and Inf included. Meant for function arguments
-    // only: it may refer to the vec it was given.
+    // List of real numbers for parameter tuples, frequency lists and values given once or per item
+    // - Takes a vec, a single value, a brace list, a std::vector or an Armadillo vector of any number type
+    // - NaN and Inf are kept
+    // - For function arguments only: it may refer to the vec it was given (no copy)
     class double_list
     {
         template <typename T> // Integer and floating-point types, not bool
@@ -122,7 +122,7 @@ namespace quadriga_lib
         }
     };
 
-    // A number in the nested brace lists of double_mat and double_cube; unlike double, also takes integer variables
+    // Number in the nested brace lists of double_mat and double_cube; unlike double, also takes integer variables
     struct list_number
     {
         double value;
@@ -130,11 +130,11 @@ namespace quadriga_lib
         list_number(T x) : value(double(x)) {}
     };
 
-    // Matrix of real numbers for positions, orientations and other small inputs a caller may type by hand. Takes an
-    // arma::mat or arma::fmat (used in place, no copy), an Armadillo matrix or expression of any other integer or
-    // floating-point type, a single value or a brace list (one row), or nested brace lists (rows; throws if their lengths
-    // differ); all values are kept, NaN and Inf included. Meant for function arguments only: it may refer to the matrix
-    // it was given.
+    // Matrix of real numbers for positions, orientations and small tables
+    // - Takes an Armadillo matrix of any number type, a single value, a brace list (one row) or nested brace lists (rows of equal
+    //   length); a vec is a column
+    // - NaN and Inf are kept
+    // - For function arguments only: it may refer to the matrix it was given (no copy)
     class double_mat
     {
         template <typename... T> // One or more numbers
@@ -211,8 +211,10 @@ namespace quadriga_lib
         }
     };
 
-    // Cube of real numbers, as double_mat: takes an arma::cube or arma::fcube (used in place, no copy), a cube or cube
-    // expression of any other number type, or everything that double_mat takes (copied into one slice)
+    // Cube of real numbers for tables with slices
+    // - Takes an Armadillo cube of any number type, or everything that double_mat takes (one slice)
+    // - NaN and Inf are kept
+    // - For function arguments only: it may refer to the cube it was given (no copy)
     class double_cube
     {
         template <typename... T> // One or more numbers
@@ -286,29 +288,31 @@ namespace quadriga_lib
             return buf;
         }
     };
-    // Named on/off options of a function ("flags"). The names a function takes and its default list are in its
-    // documentation; a given list replaces the default list, so {} sets no flag. Takes one string, a brace list or a
-    // std::vector<std::string>. Meant for function arguments only.
+
+    // Names of the options of a function (flags)
+    // - Takes one name, a brace list or a std::vector<std::string>
+    // - A given list replaces the default list of the function; {} sets no flag
+    // - For function arguments only
     class flag_list
     {
     public:
         flag_list() {}
-        flag_list(std::nullptr_t) = delete;                                     // A nullptr in the place of the flags is an error
-        flag_list(const char *name) : v{std::string(name)} {}                    // One flag, e.g. "uplink"
+        flag_list(std::nullptr_t) = delete;                               // A nullptr in the place of the flags is an error
+        flag_list(const char *name) : v{std::string(name)} {}             // One flag, e.g. "uplink"
         flag_list(const std::string &name) : v{name} {}
-        flag_list(std::initializer_list<std::string> names) : v(names) {}     // e.g. {"polvar", "sns"}
+        flag_list(std::initializer_list<std::string> names) : v(names) {} // Several flags, e.g. {"polvar", "sns"}
         flag_list(const std::vector<std::string> &names) : v(names) {}
         flag_list(std::vector<std::string> &&names) : v(std::move(names)) {}
 
-        bool has(const std::string &name) const // true if the flag is set
+        bool has(const std::string &name) const // True if the flag is set
         {
             for (const auto &x : v)
                 if (x == name)
                     return true;
             return false;
         }
-        bool empty() const { return v.empty(); }                         // true if no flag is set
-        const std::vector<std::string> &names() const { return v; }      // The names, in the order given
+        bool empty() const { return v.empty(); }                    // True if no flag is set
+        const std::vector<std::string> &names() const { return v; } // The names, in the order given
 
         // Throws std::invalid_argument for a name not in 'allowed' or a repeated name; the message names 'arg'
         void check(const std::vector<std::string> &allowed, const std::string &arg = "flags") const
@@ -337,20 +341,26 @@ namespace quadriga_lib
         std::vector<std::string> v;
     };
 
-    // Returns the armadillo version used by quadriga-lib in format (x.y.z)
+    // Version number of the Armadillo library used by quadriga-lib, in the format x.y.z
     std::string quadriga_lib_armadillo_version();
 
-    // Check if AVX2 is supported
+    // Check whether AVX2 kernels can be used
+    // - True if the library was built with AVX2 support and the CPU runs the AVX2 test kernel correctly
     bool quadriga_lib_has_AVX2();
 
-    // Check if CUDA is supported
+    // Check whether CUDA kernels can be used
+    // - True if the library was built with CUDA support and a CUDA-capable GPU runs the test kernel correctly
     bool quadriga_lib_has_CUDA();
 
-    // Returns the version number as a string in format (x.y.z)
+    // Version number of quadriga-lib
+    // - Returns the version number in the format x.y.z
     std::string quadriga_lib_version();
 
-    // Read or set the number of threads of the library: empty = read, 0 = automatic, 1 or more = fixed
-    int thread_count(const uint_list &n_threads = {});
+    // Read or set the number of threads of the library
+    // - Applies to the parallel loops of the library in all later calls, not to other OpenMP code
+    // - Returns the number of threads the library uses after the call
+    int thread_count(
+        const uint_list &n_threads = {}); // 0 = automatic mode, 1 to 1024 = fixed number of threads; empty: only read
 }
 
 #endif

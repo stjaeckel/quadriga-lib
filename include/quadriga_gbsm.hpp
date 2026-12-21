@@ -24,337 +24,324 @@ namespace quadriga_lib
 {
     // ---- Geometry-based stochastic model ----
 
-    // Ray data of one link (geometry-based stochastic model)
-    // - Output of ssf_rays and gbsm_paths2rays; ssf_scatterers adds the scatterer positions
-    // - Input of ssf_paths and gbsm_channel, which call is_valid() first
-    // - Set the attributes by name: later versions append attributes
+    // Class for the ray data of one link (geometry-based stochastic model)
+    // - Holds the rays of one link at one drop, without antennas
+    // - Written by ssf_rays, gbsm_paths2rays or generate_rays; ssf_scatterers adds the scatterer positions
+    // - Used by ssf_paths and gbsm_channel; set the attributes by name, later versions append attributes
     class gbsm_rays
     {
     public:
-        std::string method = "38.901"; // Method of the ray data: a method of ssf_rays; sets the GR power law and the default mobility
-        arma::mat tx_pos;              // Tx position the ray data refer to in [m], 3 elements, [3, 1] as written by the library
-        arma::mat rx_pos;              // Rx position the ray data refer to in [m], 3 elements, [3, 1] as written by the library
-        arma::vec center_freq;         // Carrier frequencies in [Hz], [n_freq]
-        arma::vec delay;               // Delays in [s] relative to the LOS delay |rx_pos - tx_pos| / c, [n_ray]
-        arma::mat power;               // Coefficient powers (linear), without link gain; data from paths: path gain, [n_ray, n_freq]
-        arma::vec aod;                 // Azimuth of departure in [rad], GCS, [n_ray]
-        arma::vec eod;                 // Elevation of departure in [rad], GCS, [n_ray]
-        arma::vec aoa;                 // Azimuth of arrival in [rad], GCS, [n_ray]
-        arma::vec eoa;                 // Elevation of arrival in [rad], GCS, [n_ray]
-        arma::cube polmat;             // Jones matrices incl. initial phases, column-major, Re/Im interleaved, [8, n_ray, n_freq]
+        std::string method = "38.901"; // Model that made the rays, a method of ssf_rays; sets the GR power law and the default path model
+        arma::mat tx_pos;              // Tx position in m the ray data refer to, [3, 1]
+        arma::mat rx_pos;              // Rx position in m the ray data refer to, [3, 1]
+        arma::vec center_freq;         // Center frequencies in Hz, [n_freq]
+        arma::vec delay;               // Delays in s relative to the direct path, [n_ray]
+        arma::mat power;               // Ray powers (linear) without the link gain; data from paths: path gains, [n_ray, n_freq]
+        arma::vec aod;                 // Azimuth of departure in rad, GCS, [n_ray]
+        arma::vec eod;                 // Elevation of departure in rad, GCS, [n_ray]
+        arma::vec aoa;                 // Azimuth of arrival in rad, GCS, [n_ray]
+        arma::vec eoa;                 // Elevation of arrival in rad, GCS, [n_ray]
+        arma::cube polmat;             // Polarization transfer matrices with the initial phase, interleaved complex, [8, n_ray, n_freq]
         arma::u32_vec path_type;       // Path type, 0 = LOS, 1 = GR, 2 = NLOS, [n_ray]
-        arma::u32_vec tap;             // Tap index, rays with equal index form one tap, [n_ray]
-        arma::cx_vec gr_eps;           // Relative ground permittivity, Im <= 0, [n_freq] or empty; needed where a GR ray is recomputed
-        arma::mat fbs_pos;             // First-bounce scatterer positions in [m], [3, n_ray]; empty until ssf_scatterers
-        arma::mat lbs_pos;             // Last-bounce scatterer positions in [m], [3, n_ray]; empty until ssf_scatterers
-        arma::u32_vec fallback;        // 1 = no exact scatterer pair, scatterers at d_min, path longer than delay, [n_ray]; empty until ssf_scatterers
-        arma::cube vis_region;         // Visibility region at the Tx array per ray (TR 38.901 7.6.14.1.3): azimuth of the visible side in [rad] (GCS),
-                                       // vertical side (+1 upper, -1 lower), a/W, b/H; [4, n_ray, n_freq]; empty = all elements see all rays
-        arma::mat nf_scale;            // Near-field scale per ray (TR 38.901 7.6.13): source at nf_scale · path length from the Tx along the departure
-                                       // direction; LOS and GR 1, NLOS s_TRP in [0, 1], NaN = plane wave; [n_ray, n_freq]; empty = plane waves
+        arma::u32_vec tap;             // Tap index; rays with equal index are summed into one tap, [n_ray]
+        arma::cx_vec gr_eps;           // Ground permittivity, imaginary part <= 0; needed for a GR ray with "drift", [n_freq] or empty
+        arma::mat fbs_pos;             // First-bounce scatterer positions in m; needed by "drift", [3, n_ray] or empty
+        arma::mat lbs_pos;             // Last-bounce scatterer positions in m; needed by "drift", [3, n_ray] or empty
+        arma::u32_vec fallback;        // 1 = no scatterers fit the delay, the path is longer than the delay says, [n_ray] or empty
+        arma::cube vis_region;         // Visibility region at the Tx array: azimuth of the visible side in rad, vertical side (+1 upper, -1 lower), width and height as parts of the array; empty: all elements see all rays, [4, n_ray, n_freq]
+        arma::mat nf_scale;            // Near-field scale: distance of the virtual source from the Tx, relative to the path length; NaN: plane wave; empty: plane waves, [n_ray, n_freq]
         gbsm_rays() {};                // Default constructor
 
-        arma::uword n_ray() const;                     // Number of rays, length of 'delay'
-        arma::uword n_freq() const;                    // Number of frequencies, length of 'center_freq'
-        bool empty() const;                            // true if the object holds no rays
-        std::string is_valid() const;                  // Empty string if the object is valid, else an error message
-        arma::vec b_med(arma::uword i_freq = 0) const; // Validity scale of "drift": median distance Tx-FBS and Rx-LBS in [m], [2]; NaN without scatterers or NLOS power
-        arma::vec b_eff(arma::uword i_freq = 0) const; // Validity scale of "phase": effective source distance of Tx and Rx in [m], [2]; NaN without scatterers or power
+        arma::uword n_ray() const;                     // Number of rays, length of delay
+        arma::uword n_freq() const;                    // Number of frequencies, length of center_freq
+        bool empty() const;                            // Returns true if the object holds no rays
+        std::string is_valid() const;                  // Returns an empty string if the object is valid, else an error message
+        arma::vec b_med(arma::uword i_freq = 0) const; // Validity scale of "drift" in m: median distance Tx to FBS and Rx to LBS; i_freq is 0-based; NaN without scatterers or NLOS power, [2]
+        arma::vec b_eff(arma::uword i_freq = 0) const; // Validity scale of "phase" in m: effective source distance of Tx and Rx; i_freq is 0-based; NaN without scatterers or power, [2]
     };
 
-    // Loss of arrival directions by blockers around the receiver (TR 38.901 clause 7.6.4.1, blockage model A)
-    // - Blockers in the GCS: eq. (7.6-22) within the full span around the center; self-blocking: 30 dB inside the region
-    // - Losses of all regions add in dB; returns the loss in [dB], >= 0, [n_dir, n_freq]
+    // Loss of arrival directions by blockers around the receiver
+    // - Blockage model A of TR 38.901 (clause 7.6.4.1): knife-edge loss of angular blocker regions, 30 dB inside the self-blocking region
+    // - Returns the loss in dB, >= 0, for use as ray_loss_dB of gbsm_channel, [n_dir, n_freq]
     arma::mat blocker_loss(
-        const double_list &center_freq,      // Carrier frequencies in [Hz], [n_freq]
-        const arma::vec &aoa,                // Azimuth of arrival in [rad], GCS, [n_dir]
-        const arma::vec &eoa,                // Elevation of arrival in [rad], GCS, [n_dir]
-        const double_mat &blockers,          // Center azimuth, center elevation, width, height in [rad], distance in [m], [5, n_blocker]
-        const double_list &self_region = {}, // Self-blocking region: azimuth relative to the heading, elevation, width, height in [rad], [4]; empty = none
-        double heading = 0.0,                // Heading of the receiver in [rad]; turns the self-blocking region (tilt and bank do not)
-        const arma::vec &src_dist = {});     // Optional: Distance to the source of each direction in [m], [n_dir]; empty = plane wave (TR)
+        const double_list &center_freq,      // Center frequencies in Hz, [n_freq]
+        const arma::vec &aoa,                // Azimuth of arrival in rad, GCS, [n_dir]
+        const arma::vec &eoa,                // Elevation of arrival in rad, GCS, [n_dir]
+        const double_mat &blockers,          // Blocker regions in the GCS: {azimuth, elevation, width, height, distance} in rad, distance in m, [5, n_blocker]
+        const double_list &self_region = {}, // Self-blocking region: {azimuth, elevation, width, height} in rad, azimuth relative to the heading; empty: none, [4]
+        double heading = 0.0,                // Heading of the Rx in rad; turns the self-blocking region
+        const arma::vec &src_dist = {});     // Distance from the Rx to the source of each direction in m; empty: plane wave, [n_dir]
 
     // List the scenarios defined by the conf files in a set of directories
-    // - Returns the scenario names and short names, [n_scen]
+    // - Covers the given directories and then the conf files that come with the library; of files with equal names, the first counts
+    // - Returns the scenario names, each followed by its short names, [n_scen]
     std::vector<std::string> conf_file_list(
-        const std::vector<std::string> &dirs,           // Directories, searched in this order, not recursive
-        const flag_list &flags = {},                    // Options "files" (no short names), "nobuiltin" (not the shipped folder)
-        std::vector<std::string> *file_names = nullptr, // Optional output: File name incl. ".conf" per entry, [n_scen]
-        std::vector<std::string> *file_dirs = nullptr); // Optional output: Directory per entry, as given in 'dirs' or the shipped folder, [n_scen]
+        const std::vector<std::string> &dirs,           // Directories, searched in this order, not recursive; can be empty
+        const flag_list &flags = {},                    // Options "files", "nobuiltin"; default: none
+        std::vector<std::string> *file_names = nullptr, // Optional output: File name including ".conf" per entry, [n_scen]
+        std::vector<std::string> *file_dirs = nullptr); // Optional output: Directory of the file per entry, [n_scen]
 
     // Read and validate a scenario configuration file
-    // - Returns the numeric scenario parameters 'scenpar', always all n_key keys; keys not in the file have their default value
+    // - The TR 38.901 scenarios come with the library and are found by name, e.g. "UMa_NLOS"
+    // - Returns the numeric scenario parameters (scenpar) with all n_key keys; keys not in the file have their default
     std::unordered_map<std::string, double> conf_file_read(
-        const std::string &fn,                                                 // Path to the .conf file, or a scenario name or short name
-        const flag_list &flags = {},                                           // Options "nocheck" (only the line grammar, no value checks)
-        const std::vector<std::string> &dirs = {},                             // Directories searched for a name before the shipped folder
-        std::string *pl_model = nullptr,                                       // Optional output: Value of 'PL_model', empty if not in file
+        const std::string &fn,                                                 // Path to a conf file, or the name or short name of a scenario
+        const flag_list &flags = {},                                           // Options "nocheck"; default: none
+        const std::vector<std::string> &dirs = {},                             // Folders searched for a name before the folder of the shipped files
+        std::string *pl_model = nullptr,                                       // Optional output: Value of PL_model; empty if not in the file
         std::unordered_map<std::string, std::vector<double>> *plpar = nullptr, // Optional output: Path-loss parameters, keys without "PL_"
         arma::mat *lsp_xcorr = nullptr,                                        // Optional output: LSP cross-correlation matrix, [8, 8]
-        bool *lsp_xcorr_pd = nullptr,                                          // Optional output: true if 'lsp_xcorr' is positive definite
+        bool *lsp_xcorr_pd = nullptr,                                          // Optional output: true if lsp_xcorr is positive definite
         std::vector<std::string> *key_order = nullptr,                         // Optional output: Canonical order of the scenpar keys, [n_key]
-        std::vector<std::string> *pl_order = nullptr,                          // Optional output: plpar keys in file order
-        std::vector<std::string> *short_names = nullptr,                       // Optional output: Values of 'ShortName' in file order
-        std::vector<std::string> *ignored_keys = nullptr);                     // Optional output: Keys in the file that are not known
+        std::vector<std::string> *pl_order = nullptr,                          // Optional output: Keys of plpar in file order, [n_pl]
+        std::vector<std::string> *short_names = nullptr,                       // Optional output: Values of the ShortName lines, [n_short]
+        std::vector<std::string> *ignored_keys = nullptr);                     // Optional output: Unknown keys in the file, [n_ignored]
 
     // Write a scenario configuration file
-    // - All inputs are validated and the complete text is composed before the file is opened; an existing file is replaced;
-    //   a failed call leaves it unchanged
-    // - Numbers are written in single precision (the shortest text of the nearest float); Inf and -Inf are written as
-    //   such, a finite value beyond the range of a float is an error
-    // - The scenario name in the header comment is the file name without the extension ".conf"
+    // - conf_file_read reads the file back with the same values in single precision
+    // - An existing file is replaced; a failed call leaves it unchanged
     void conf_file_write(
-        const std::string &fn,                                                  // Path of the .conf file to write
-        const std::unordered_map<std::string, double> &scenpar,                 // Numeric scenario parameters, any subset of the n_key keys; missing keys have their default
-        const flag_list &flags = {},                                            // Options "defaults" (write all keys; without: only keys that differ from their default)
-        const std::string &pl_model = "",                                       // Value of 'PL_model', empty: not written
-        const std::unordered_map<std::string, std::vector<double>> &plpar = {}, // Optional input: Path-loss parameters, keys without "PL_", [n_pl]
-        const std::vector<std::string> &pl_order = {},                          // Optional input: Order of the plpar keys, [n_pl]; empty: sorted by name
-        const std::vector<std::string> &short_names = {},                       // Optional input: Values of 'ShortName'
-        const std::string &ref = "",                                            // Literature reference for the header, empty: none
-        const std::vector<std::string> &ref_sec = {},                           // Optional input: Reference per section, up to n_sec = 10 entries, empty entry: none
-        const double_mat &valid_range = {});                                    // Optional input: Validity range of frequency [GHz], distance, BS height, UT height [m], [4, 2]
+        const std::string &fn,                                                  // Path of the conf file to write
+        const std::unordered_map<std::string, double> &scenpar,                 // Scenario parameters; missing keys have their default
+        const flag_list &flags = {},                                            // Options "defaults"; default: none
+        const std::string &pl_model = "",                                       // Value of PL_model; empty: not written
+        const std::unordered_map<std::string, std::vector<double>> &plpar = {}, // Path-loss parameters, keys without "PL_"; n_pl entries
+        const std::vector<std::string> &pl_order = {},                          // Order of the plpar keys; empty: sorted by name, [n_pl]
+        const std::vector<std::string> &short_names = {},                       // Values of the ShortName lines
+        const std::string &ref = "",                                            // Reference of the parameters for the header; empty: none
+        const std::vector<std::string> &ref_sec = {},                           // References per section, up to 10 entries; empty entry: none
+        const double_mat &valid_range = {});                                    // Lower and upper end of the validity range: frequency in GHz, distance, BS height and UT height in m; empty: none, [4, 2]
 
-    // Channel coefficients of one link at one frequency over one segment (geometry-based stochastic model)
-    // - Per snapshot get_channels_planar ("phase", arrays at the positions of 'rays', computed once per distinct
-    //   orientation) or get_channels_spherical ("drift") with the paths of ssf_paths
-    // - Taps by default: rays summed per tap, LOS and GR taps always present, tap count fixed per call; "rays": one path per ray
-    // - Validity: see ssf_paths; the channel's 'par' reports the largest displacement relative to the limit
-    //   ("phase": sqrt(lambda * b_eff / 8); "drift": 0.2 * b_med)
+    // Channel coefficients of one link at one frequency over one segment
+    // - Computes one snapshot per position and orientation; the rays stay fixed over the segment
+    // - Output form: taps, the rays summed per tap index, or with "rays" one path per ray
+    // - Path model: "phase" (plane waves), the default for the TR methods, or "drift" (spherical waves), the default for "quadriga"
+    // - Returns the channel; its entries limit, ratio and ratio_total report the displacement relative to the validity limit
     channel<double> gbsm_channel(
-        const arrayant<double> &tx_array,      // Tx antenna array, n_tx ports
-        const arrayant<double> &rx_array,      // Rx antenna array, n_rx ports
-        const gbsm_rays &rays,                 // Ray data of the link
-        const flag_list &flags = {},           // Options "rays" (one path per ray; without it, taps), "phase", "drift" (mobility; without them, phase for the TR methods, drift for quadriga), "oxygen" (TR 7.6.1 oxygen absorption from each path's own length), "absolute" (LOS delay in all delays, as get_channels_*)
-        arma::uword i_freq = 0,                // Frequency index in rays.center_freq, 0-based; TR methods: 0 (one entry)
-        const double_list &link_gain_dB = {},  // Optional: Link gain -PL - O2I + 10·log10(SF) at rays.center_freq(i_freq) in [dB], [n_snap] or [1]; empty = 0 dB
-        const double_mat &tx_pos = {},         // Optional: Tx positions in [m], [3, n_snap], [3, 1] or [1, 3]; empty = rays.tx_pos
-        const double_mat &rx_pos = {},         // Optional: Rx positions in [m], [3, n_snap], [3, 1] or [1, 3]; empty = rays.rx_pos
-        const double_mat &tx_orientation = {}, // Optional: Tx Euler angles (bank, tilt, heading) in [rad], [3, n_snap], [3, 1] or [1, 3]; empty = 0
-        const double_mat &rx_orientation = {}, // Optional: Rx Euler angles (bank, tilt, heading) in [rad], [3, n_snap], [3, 1] or [1, 3]; empty = 0
-        const double_list &kf_ratio = {},      // Optional: K(snapshot) / K(drop) at rays.center_freq(i_freq), [n_snap] or [1]; empty = 1
-        const double_mat &ray_loss_dB = {});   // Optional: Extra loss per ray at rays.center_freq(i_freq) in [dB], Inf allowed, [n_ray, n_snap] or [n_ray, 1]; empty = 0
+        const arrayant<double> &tx_array,      // Tx antenna array with n_tx ports
+        const arrayant<double> &rx_array,      // Rx antenna array with n_rx ports
+        const gbsm_rays &rays,                 // Ray data of the link; "drift" needs scatterers (ssf_scatterers)
+        const flag_list &flags = {},           // Options "rays", "phase", "drift", "oxygen", "absolute"; default: none
+        arma::uword i_freq = 0,                // Frequency index in rays.center_freq, 0-based
+        const double_list &link_gain_dB = {},  // Link gain (path loss, O2I loss, shadow fading) in dB; empty: 0 dB, [n_snap] or [1]
+        const double_mat &tx_pos = {},         // Tx positions in m; empty: rays.tx_pos, [3, n_snap], [3, 1] or [1, 3]
+        const double_mat &rx_pos = {},         // Rx positions in m; empty: rays.rx_pos, [3, n_snap], [3, 1] or [1, 3]
+        const double_mat &tx_orientation = {}, // Tx orientation (bank, tilt, heading) in rad; empty: 0, [3, n_snap], [3, 1] or [1, 3]
+        const double_mat &rx_orientation = {}, // Rx orientation (bank, tilt, heading) in rad; empty: 0, [3, n_snap], [3, 1] or [1, 3]
+        const double_list &kf_ratio = {},      // KF(snapshot) / KF(drop), linear; empty: 1, [n_snap] or [1]
+        const double_mat &ray_loss_dB = {});   // Extra loss per ray in dB, Inf allowed; empty: 0 dB, [n_ray, n_snap] or [n_ray, 1]
 
     // Evaluate a random set at the links: spatially correlated random values
-    // - Columns, distributions and decorrelation distances of each set type: see the random sets
-    // - Dual mobility: the Tx side uses the mirror generator; swapping 'tx_pos' and 'rx_pos' exchanges the mirror pairs
-    // - Links with different floor IDs are uncorrelated at equal horizontal positions (2D mode only)
+    // - Evaluates the SOS phases of gbsm_init at the link positions, one column per generator
+    // - 2D mode (default): correlated in the x-y plane, independent between floors; 3D mode ("3d"): also correlated over the height
     // - Returns the random values, [n_link, n_gen]
     arma::mat gbsm_draw(
-        const std::unordered_map<std::string, double> &scenpar, // Scenario parameters (decorrelation distances, NumClusters, NumSubPaths, PerCluster* for "ray")
-        const std::string &set_type,                            // Set type of gbsm_init
-        const arma::cube &sos_phase,                            // SOS phases from gbsm_init, [n_sin, n_gen, 2]
-        const double_mat &tx_pos,                               // Tx positions in [m], [3, 1], [1, 3] or [3, n_link]; may be empty without "dual"
-        const double_mat &rx_pos,                               // Rx positions in [m], [3, n_link]
-        const flag_list &flags = {},                            // Options "dual" (Tx and Rx both move), "3d" (3D correlation; without: 2D in the x-y plane, TR)
-        arma::sword i_freq = -1,                                // As in gbsm_init
-        const double_mat &sos_rotation = {},                    // Optional: rotation from gbsm_init, [3, 3]; empty = no rotation
-        const std::string &preset = "Exp256",                   // Must match gbsm_init
-        const arma::u32_vec &floor_id = {},                     // Optional: Floor index per link, [n_link]; empty = all on one floor; 2D only
-        const double_list &center_freq = {});                   // Optional: Carrier frequencies in [Hz], [n_freq]; required by the "ray" sets, same list as for ssf_rays
+        const std::unordered_map<std::string, double> &scenpar, // Scenario parameters from conf_file_read
+        const std::string &set_type,                            // Random set "lsf", "cluster", "clsf" or "ray", as in gbsm_init
+        const arma::cube &sos_phase,                            // SOS phases in rad from gbsm_init, [n_sin, n_gen, 2]
+        const double_mat &tx_pos,                               // Tx positions in m; can be empty without "dual", [3, n_link], [3, 1] or [1, 3]
+        const double_mat &rx_pos,                               // Rx positions in m, [3, n_link]
+        const flag_list &flags = {},                            // Options "dual", "3d"; default: none
+        arma::sword i_freq = -1,                                // Frequency index of the set, as in gbsm_init
+        const double_mat &sos_rotation = {},                    // Rotation from gbsm_init; empty: no rotation, [3, 3]
+        const std::string &preset = "Exp256",                   // SOS preset, as in gbsm_init
+        const arma::u32_vec &floor_id = {},                     // Floor number per link, 2D mode only; empty: floor 0, [n_link]
+        const double_list &center_freq = {});                   // Center frequencies in Hz; required by "ray", [n_freq]
 
-    // Draw the SOS phases of one random set of a BS site and scenario: the random phases of the sinusoids of its n_gen
-    // generators, and on request the random rotation of its spatial frequencies (pass both on to gbsm_draw)
-    // - Set types: "lsf" large-scale values, "cluster" cluster values (also near-field scales and visibility regions),
-    //   "clsf" per-cluster shadowing of one frequency, "ray" ray values; generators and columns: see the random sets
-    // - The SOS phases and the rotation are a fixed function of seed, set_type and i_freq (within rounding); the sets are
-    //   independent; bias-removed "lsf" phases also depend on whether the rotation is requested
-    // - "lsf": bias removal over the positions in 'rx_pos' (and 'tx_pos' for dual mobility) when given and n_link > 2
-    // - Returns the SOS phases in [rad], [n_sin, n_gen, 2]; slice 0 = Rx side, slice 1 = Tx side
+    // Draw the SOS phases of one random set of a BS site and scenario
+    // - Call once per BS site, scenario and set; gbsm_draw evaluates the phases at the links
+    // - With at least 3 link positions, the "lsf" set is corrected so that its values have mean 0 over these links (bias removal)
+    // - Returns the SOS phases in rad; slice 0 = Rx side, slice 1 = Tx side, [n_sin, n_gen, 2]
     arma::cube gbsm_init(
-        const std::unordered_map<std::string, double> &scenpar, // Scenario parameters (decorrelation distances; NumClusters; NumSubPaths for "ray")
-        const std::string &set_type,                            // "lsf", "cluster", "clsf" or "ray"
-        const flag_list &flags = {},                            // "lsf" bias removal: options "dual" (Tx side a second device), "3d" (3D mode; without: 2D, TR)
-        arma::sword i_freq = -1,                                // "clsf": frequency index, >= 0; "ray": -1 = one set for all frequencies, k = set of frequency k; else ignored
-        arma::sword seed = -1,                                  // Seed of the site and scenario, the same for all set types; -1 = system random device
-        const std::string &preset = "Exp256",                   // SOS preset, see sos_preset
-        const double_mat &tx_pos = {},                          // Optional: Tx positions for the bias removal, [3, 1], [1, 3] or [3, n_link]; "lsf" only
-        const double_mat &rx_pos = {},                          // Optional: Rx positions for the bias removal (2D: one floor), [3, n_link]; "lsf" only; given = bias removal
-        arma::mat *sos_rotation = nullptr);                     // Optional output: random rotation of the spatial frequencies, [3, 3]; nullptr = no rotation
+        const std::unordered_map<std::string, double> &scenpar, // Scenario parameters from conf_file_read
+        const std::string &set_type,                            // Random set "lsf", "cluster", "clsf" or "ray"
+        const flag_list &flags = {},                            // Options "dual", "3d"; default: none
+        arma::sword i_freq = -1,                                // Frequency index, 0-based; required by "clsf"; "ray": -1 = one set for all frequencies; not used by the other sets
+        arma::sword seed = -1,                                  // Seed of the site and scenario, the same for all sets; -1 = system random device
+        const std::string &preset = "Exp256",                   // SOS preset, see sos_preset; sets n_sin
+        const double_mat &tx_pos = {},                          // Tx positions in m for the bias removal, "lsf" only, required with "dual"; [3, n_link], [3, 1] or [1, 3]
+        const double_mat &rx_pos = {},                          // Rx positions in m for the bias removal, "lsf" only; empty: none, [3, n_link]
+        arma::mat *sos_rotation = nullptr);                     // Optional output: Rotation of the spatial frequencies; nullptr: no rotation, [3, 3]
 
-    // Ray data of one link from spherical path data (e.g. read with qrt_read)
-    // - Delays from the path lengths, angles from the scatterer positions, power = path gain
+    // Ray data of one link from path data, e.g. of a ray tracer
+    // - Takes the paths of one link, e.g. from qrt_read; each path becomes one ray and keeps its scatterers
+    // - The ray powers are the path gains, so they include the path loss
     gbsm_rays gbsm_paths2rays(
-        const double_list &center_freq,         // Frequencies in [Hz], [n_freq]
-        const double_mat &tx_pos,               // Tx position in [m], [3, 1] or [1, 3]
-        const double_mat &rx_pos,               // Rx position in [m], [3, 1] or [1, 3]
-        const arma::mat &fbs_pos,               // First-bounce scatterer positions in [m], [3, n_path]
-        const arma::mat &lbs_pos,               // Last-bounce scatterer positions in [m], [3, n_path]
+        const double_list &center_freq,         // Center frequencies in Hz, [n_freq]
+        const double_mat &tx_pos,               // Tx position in m, [3, 1] or [1, 3]
+        const double_mat &rx_pos,               // Rx position in m, [3, 1] or [1, 3]
+        const arma::mat &fbs_pos,               // First-bounce scatterer positions in m, [3, n_path]
+        const arma::mat &lbs_pos,               // Last-bounce scatterer positions in m, [3, n_path]
         const arma::mat &path_gain,             // Path gains (linear), [n_path, n_freq]
-        const arma::vec &path_length,           // Path lengths in [m], [n_path]
-        const arma::cube &polmat,               // Polarization transfer matrices, [8, n_path, n_freq]
-        const std::string &method = "quadriga", // Value of rays.method: GR power law and default mobility
-        const arma::u32_vec &path_type = {},    // Optional: Path type, 0 = LOS, 1 = GR, 2 = NLOS, [n_path]; empty = LOS where FBS = LBS on the direct line, else NLOS
-        const arma::u32_vec &tap = {},          // Optional: Tap index, [n_path]; empty = one tap per path, numbered as by ssf_rays
-        const arma::cx_vec &gr_eps = {});       // Optional: Relative ground permittivity, Im <= 0, [n_freq]; needed where a GR path is recomputed
+        const arma::vec &path_length,           // Path lengths in m, [n_path]
+        const arma::cube &polmat,               // Polarization transfer matrices, interleaved complex, [8, n_path, n_freq]
+        const std::string &method = "quadriga", // Value of rays.method; sets the GR power law and the default path model
+        const arma::u32_vec &path_type = {},    // Path type, 0 = LOS, 1 = GR, 2 = NLOS; empty: LOS on the direct line, else NLOS, [n_path]
+        const arma::u32_vec &tap = {},          // Tap index; empty: one tap per path, [n_path]
+        const arma::cx_vec &gr_eps = {});       // Ground permittivity, imaginary part <= 0; needed for a GR ray with "drift" at moved ends, [n_freq]
 
-    // LOS probability of a set of links, TR 38.901 Table 7.4.2-1 and other named models
-    // - Models: "RMa", "UMi", "UMa", "InH_Mixed", "InH_Open", "InF_SL", "InF_DL", "InF_SH", "InF_DH", "InF_HH", "SMa",
-    //   "38.811_DenseUrban", "38.811_Urban", "38.811_Suburban", "38.811_Rural", "QuaDRiGa_Industrial",
-    //   "LOS" (always 1), "NLOS" (always 0)
-    // - Soft LOS (7.6-18) when 'rnd_g', 'center_freq' and 'soft_los' are given
-    // - Returns the LOS probability, [n_link]
+    // Probability that a link has line of sight between BS and UT
+    // - Models of TR 38.901 ("UMa", "UMi", "RMa", "SMa", "InH_*", "InF_*"), TR 38.811 ("38.811_*") and others
+    // - On request, also gives the soft LOS state of TR 38.901, which blends the LOS and NLOS channels of a link
+    // - Returns the LOS probability in [0, 1], [n_link]
     arma::vec los_probability(
-        const std::string &model,            // Model name
-        const double_list &h_bs,             // BS height in [m], [n_link] or [1]
-        const double_list &h_ut,             // UT height in [m], [n_link] or [1]
-        const double_list &d2d_out,          // 2D outdoor distance in [m] (indoor scenarios: 2D distance), [n_link]
-        const double_list &clutter = {},     // Optional: {d_clutter, r_clutter, h_clutter} of InF and SMa; missing or NaN = TR default
-        const double_list &rnd_g = {},       // Optional: Normal(0,1) per link for the soft LOS state, [n_link]
-        const double_list &center_freq = {}, // Optional: Carrier frequencies in [Hz] for the soft LOS state, [n_freq]
+        const std::string &model,            // Model name, e.g. "UMa"
+        const double_list &h_bs,             // BS height in m, [n_link] or [1]
+        const double_list &h_ut,             // UT height in m, [n_link] or [1]
+        const double_list &d2d_out,          // 2D outdoor distance in m; indoor scenarios: 2D distance, [n_link]
+        const double_list &clutter = {},     // {d_clutter, r_clutter, h_clutter} of InF and SMa, size and height in m; missing or NaN: TR default
+        const double_list &rnd_g = {},       // Normal(0,1) value per link; required with soft_los, [n_link]
+        const double_list &center_freq = {}, // Center frequencies in Hz; required with soft_los, [n_freq]
         arma::mat *soft_los = nullptr);      // Optional output: Soft LOS state in [0, 1], [n_link, n_freq]
 
     // Large-scale parameters of a set of links from normalized random values
-    // - Mean and std per link and frequency from the scenario parameters (incl. LSP_fc_min, ES_D_mu_B/C/D);
-    //   cross-correlation by the root of the LSP cross-correlation matrix; transformation to linear values
-    // - Same random values for all frequencies (TR 7.6.5)
-    // - Returns [n_link, n_freq, 8]: DS [s], KF, SF [linear], ASD, ASA, ESD, ESA [deg], XPR [linear]
+    // - Applies the means, standard deviations and cross-correlations of the scenario to the "lsf" set of gbsm_draw
+    // - Returns the LSPs DS in s, KF, SF (linear), ASD, ASA, ESD, ESA in deg, XPR (linear), [n_link, n_freq, 8]
     arma::cube lsp_generate(
-        const std::unordered_map<std::string, double> &scenpar, // Scenario parameters
-        const double_list &center_freq,                         // Carrier frequencies in [Hz], [n_freq]
-        const double_mat &tx_pos,                               // Tx positions, [3, 1], [1, 3] or [3, n_link]
-        const double_mat &rx_pos,                               // Rx positions, [3, n_link]
-        const arma::mat &rnd,                                   // Random values from gbsm_draw ("lsf"), [n_link, 11]
-        const arma::mat &sf_sigma_dB = {},                      // Optional: SF std in [dB] from path_loss, replaces the scenpar value, [n_link, n_freq]
-        const flag_list &flags = {},                            // Options "sqrtm" (symmetric square root instead of Cholesky in TR order), "noclip" (no AS limit 104 deg, ES 52 deg of TR step 4)
-        arma::vec *abs_toa = nullptr,                           // Optional output: Absolute TOA offset in [s], 0 if disabled, [n_link]
-        arma::cx_mat *gr_eps = nullptr,                         // Optional output: Ground permittivity, imaginary part <= 0 (TR eq. 7.6-40), [n_link, n_freq]
-        arma::mat *eod_offset_deg = nullptr,                    // Optional output: EoD offset in [deg], positive = up, [n_link, n_freq]
-        arma::cube *lsp_mu = nullptr,                           // Optional output: Mean in the log domain (log10 or dB), [n_link, n_freq, 8]
-        arma::cube *lsp_sigma = nullptr);                       // Optional output: Std in the log domain, [n_link, n_freq, 8]
+        const std::unordered_map<std::string, double> &scenpar, // Scenario parameters from conf_file_read
+        const double_list &center_freq,                         // Center frequencies in Hz, [n_freq]
+        const double_mat &tx_pos,                               // Tx positions in m, [3, n_link], [3, 1] or [1, 3]
+        const double_mat &rx_pos,                               // Rx positions in m, [3, n_link]
+        const arma::mat &rnd,                                   // Random values of the "lsf" set from gbsm_draw, [n_link, 11]
+        const arma::mat &sf_sigma_dB = {},                      // SF standard deviation in dB from path_loss; empty: from scenpar, [n_link, n_freq]
+        const flag_list &flags = {},                            // Options "sqrtm", "noclip"; default: none
+        arma::vec *abs_toa = nullptr,                           // Optional output: Absolute TOA offset in s, 0 if not active, [n_link]
+        arma::cx_mat *gr_eps = nullptr,                         // Optional output: Ground permittivity, imaginary part <= 0, [n_link, n_freq]
+        arma::mat *eod_offset_deg = nullptr,                    // Optional output: EoD offset in deg, positive = up, [n_link, n_freq]
+        arma::cube *lsp_mu = nullptr,                           // Optional output: Mean of the LSPs in the log domain, [n_link, n_freq, 8]
+        arma::cube *lsp_sigma = nullptr);                       // Optional output: Standard deviation in the log domain, [n_link, n_freq, 8]
 
-    // O2I building or car penetration loss of a set of UTs (TR 38.901 clause 7.4.3)
-    // - Models: "low", "high", "low_A" (Table 7.4.3-2), "36.873" (Table 7.4.3-3), "car", "car_metal" (7.4.3.2)
-    // - The model of each UT is chosen by comparing column 0 of 'rnd' with the cumulative 'weights'
-    // - Returns the penetration loss in [dB], [n_ut, n_freq]
+    // O2I building or car penetration loss of a set of UTs
+    // - Draws one of the given penetration-loss models of TR 38.901 (clause 7.4.3) for each UT
+    // - Returns the penetration loss in dB, [n_ut, n_freq]
     arma::mat o2i_loss(
-        const double_list &center_freq,         // Carrier frequencies in [Hz], [n_freq]
-        const arma::mat &rnd,                   // Random values per UT, [n_ut, 4]: U model, U d2D-in 1, U d2D-in 2, N deviation
-        const std::vector<std::string> &models, // Models to mix, [n_model]
-        const double_list &weights,             // Probability of each model, sum 1, [n_model]
-        double d2d_in_max = 25.0,               // Maximum indoor 2D distance in [m] (key O2I_d2D_in_max)
-        arma::vec *d2d_in = nullptr,            // Optional output: Indoor 2D distance in [m], 0 for car models, [n_ut]
-        arma::uvec *model_ind = nullptr);       // Optional output: Chosen model per UT, 0-based index into 'models', [n_ut]
+        const double_list &center_freq,         // Center frequencies in Hz, [n_freq]
+        const arma::mat &rnd,                   // Random values: columns 0 to 2 Uniform(0,1), column 3 Normal(0,1), [n_ut, 4]
+        const std::vector<std::string> &models, // Models "low", "high", "low_A", "36.873", "car", "car_metal", [n_model]
+        const double_list &weights,             // Share of the UTs per model, sum 1, [n_model]
+        double d2d_in_max = 25.0,               // Maximum indoor 2D distance in m
+        arma::vec *d2d_in = nullptr,            // Optional output: Indoor 2D distance in m, 0 for the car models, [n_ut]
+        arma::uvec *model_ind = nullptr);       // Optional output: Chosen model per UT, 0-based index into models, [n_ut]
 
     // Path loss and shadow-fading standard deviation of a set of links
-    // - Models: logdist, logdist_simple, constant, winner_los, winner_nlos, winner_pathloss, dual_slope,
-    //   tripple_slope, nlos, satellite; parameters in 'plpar' as in the conf files (keys without "PL_")
-    // - An empty 'pl_model' gives zero loss
-    // - Returns the path loss in [dB], [n_link, n_freq]
+    // - Evaluates the path-loss model of a conf file for every link and frequency
+    // - The O2I penetration loss is not included, see o2i_loss
+    // - Returns the path loss in dB, [n_link, n_freq]
     arma::mat path_loss(
-        const std::string &pl_model,                                       // Path-loss model, value of 'PL_model'
-        const std::unordered_map<std::string, std::vector<double>> &plpar, // Path-loss parameters
-        const std::unordered_map<std::string, double> &scenpar,            // Scenario parameters (SF std, LSP_fc_min)
-        const double_list &center_freq,                                    // Carrier frequencies in [Hz], [n_freq]
-        const double_mat &tx_pos,                                          // Tx positions, [3, 1], [1, 3] or [3, n_link]
-        const double_mat &rx_pos,                                          // Rx positions, [3, n_link]
-        arma::mat *sf_sigma_dB = nullptr,                                  // Optional output: SF standard deviation in [dB], [n_link, n_freq]
-        const arma::vec &d2d_in = {},                                      // Optional: Indoor 2D distance in [m], [n_link]; given = outdoor distance only (legacy); 0 = outdoor link, geometric distance
-        const arma::vec &rnd_he = {});                                     // Optional: Uniform(0,1) per link for the random hE, column 10 of gbsm_draw ("lsf"), [n_link]
+        const std::string &pl_model,                                       // Path-loss model from conf_file_read; empty: zero loss
+        const std::unordered_map<std::string, std::vector<double>> &plpar, // Path-loss parameters from conf_file_read, keys without "PL_"
+        const std::unordered_map<std::string, double> &scenpar,            // Scenario parameters from conf_file_read
+        const double_list &center_freq,                                    // Center frequencies in Hz, [n_freq]
+        const double_mat &tx_pos,                                          // Tx positions in m, [3, n_link], [3, 1] or [1, 3]
+        const double_mat &rx_pos,                                          // Rx positions in m, [3, n_link]
+        arma::mat *sf_sigma_dB = nullptr,                                  // Optional output: SF standard deviation in dB, [n_link, n_freq]
+        const arma::vec &d2d_in = {},                                      // Indoor 2D distance in m; where > 0, the outdoor part of the distance is used; empty: geometric distances (TR), [n_link]
+        const arma::vec &rnd_he = {});                                     // Uniform(0,1) value for the random environment height, column 10 of the "lsf" set; empty: fixed height, [n_link]
 
     // Validate scenario parameters and complete them with default values
-    // - Returns true if the LSP cross-correlation matrix is positive definite
-    // - An empty 'scenpar' returns the complete default parameter set
+    // - An empty scenpar gives the complete default set
+    // - Returns true if the LSP cross-correlation matrix is positive definite, as lsp_generate requires
     bool scenpar_validate(
-        std::unordered_map<std::string, double> &scenpar, // In/out: Missing keys are added with their default
-        const flag_list &flags = {},                      // Options "nocheck" (only complete with defaults, no value checks)
+        std::unordered_map<std::string, double> &scenpar, // Scenario parameters, updated in place: missing keys are added
+        const flag_list &flags = {},                      // Options "nocheck"; default: none
         arma::mat *lsp_xcorr = nullptr,                   // Optional output: LSP cross-correlation matrix, [8, 8]
         std::vector<std::string> *key_order = nullptr);   // Optional output: Canonical order of the scenpar keys, [n_key]
 
-    // Loss of rays by rectangular screens near the receiver (TR 38.901 clause 7.6.4.2, blockage model B)
-    // - Each screen faces the ray, top and bottom edges horizontal; LOS uses both ends (Tx as source), NLOS and GR the
-    //   receiver only (plane wave, TR) or both ends with their last-bounce scatterer as source ('lbs_pos')
-    // - Losses of several screens add in dB; returns the loss in [dB], >= 0, [n_ray, n_freq]
+    // Loss of rays by rectangular screens near the receiver
+    // - Blockage model B of TR 38.901 (clause 7.6.4.2): knife-edge loss of screens that face the ray, summed over the screens in dB
+    // - Returns the loss in dB, >= 0, for use as ray_loss_dB of gbsm_channel, [n_ray, n_freq]
     arma::mat screen_loss(
-        const double_list &center_freq,      // Carrier frequencies in [Hz], [n_freq]
-        const double_mat &tx_pos,            // Tx position in [m], [3, 1] or [1, 3]; used by LOS rays
-        const double_mat &rx_pos,            // Rx position in [m], [3, 1] or [1, 3]
-        const arma::vec &aoa,                // Azimuth of arrival in [rad], GCS, [n_ray]
-        const arma::vec &eoa,                // Elevation of arrival in [rad], GCS, [n_ray]
-        const double_mat &screen_pos,        // Screen centers in [m], [3, n_screen]
-        const double_mat &screen_size,       // Width and height in [m], [2, n_screen]
-        const arma::u32_vec &path_type = {}, // Optional: Path type, 0 = LOS, 1 = GR, 2 = NLOS, [n_ray]; empty = all NLOS
-        const arma::mat &lbs_pos = {});      // Optional: Last-bounce scatterer positions in [m], [3, n_ray]; empty = TR plane-wave form for NLOS and GR
+        const double_list &center_freq,      // Center frequencies in Hz, [n_freq]
+        const double_mat &tx_pos,            // Tx position in m, used by LOS rays, [3, 1] or [1, 3]
+        const double_mat &rx_pos,            // Rx position in m, [3, 1] or [1, 3]
+        const arma::vec &aoa,                // Azimuth of arrival in rad, GCS, not used by LOS rays, [n_ray]
+        const arma::vec &eoa,                // Elevation of arrival in rad, GCS, not used by LOS rays, [n_ray]
+        const double_mat &screen_pos,        // Screen centers in m, [3, n_screen]
+        const double_mat &screen_size,       // Width and height of the screens in m, [2, n_screen]
+        const arma::u32_vec &path_type = {}, // Path type, 0 = LOS, 1 = GR, 2 = NLOS; empty: all NLOS, [n_ray]
+        const arma::mat &lbs_pos = {});      // Last-bounce scatterer positions in m; empty: plane waves for NLOS and GR, [3, n_ray]
 
-    // Cluster delays, powers and angles of a set of links (TR 38.901 clause 7.5 steps 5 to 7)
-    // - Methods "38.901", "38.901_MF" (clause 7.6.5.1), "quadriga"; "38.901_LB" and "38.901_MF_LB" as "38.901" and "38.901_MF"
-    // - Slots: 0 = LOS path, 1 = ground reflection if GR_enabled, then the N NLOS clusters
+    // Cluster delays, powers and angles of a set of links
+    // - Turns the LSPs and the cluster random values into clusters (TR 38.901 clause 7.5 steps 5 to 7)
+    // - Slots: 0 = LOS, 1 = ground reflection (GR) if enabled, then the N = NumClusters - 1 NLOS clusters
+    // - n_fd = n_freq for the methods "38.901_MF" and "38.901_MF_LB", else 1
     void ssf_clusters(
-        const std::unordered_map<std::string, double> &scenpar, // Scenario parameters
-        const double_mat &tx_pos,                               // Tx positions in [m], [3, 1], [1, 3] or [3, n_link]
-        const double_mat &rx_pos,                               // Rx positions in [m], [3, n_link]
+        const std::unordered_map<std::string, double> &scenpar, // Scenario parameters from conf_file_read
+        const double_mat &tx_pos,                               // Tx positions in m, [3, n_link], [3, 1] or [1, 3]
+        const double_mat &rx_pos,                               // Rx positions in m, [3, n_link]
         const arma::cube &lsp,                                  // LSPs from lsp_generate, [n_link, n_freq, 8]
-        const arma::mat &rnd,                                   // Shared cluster set from gbsm_draw ("cluster", set_id = -1), [n_link, 14·N + 5] or its first 9·N columns
-        arma::cube &delay,                                      // Output: Delays in [s], [n_link, n_slot, n_freq] for 38.901_MF, else [n_link, n_slot, 1]
-        arma::cube &power,                                      // Output: Powers (linear), [n_link, n_slot, n_freq]
-        arma::cube &aod,                                        // Output: Azimuth of departure in [rad], [n_link, n_slot, n_freq] for 38.901_MF, else [n_link, n_slot, 1]
-        arma::cube &eod,                                        // Output: Elevation of departure in [rad], [n_link, n_slot, n_freq] for 38.901_MF, else [n_link, n_slot, 1]
-        arma::cube &aoa,                                        // Output: Azimuth of arrival in [rad], [n_link, n_slot, n_freq] for 38.901_MF, else [n_link, n_slot, 1]
-        arma::cube &eoa,                                        // Output: Elevation of arrival in [rad], [n_link, n_slot, n_freq] for 38.901_MF, else [n_link, n_slot, 1]
+        const arma::mat &rnd,                                   // The "cluster" set from gbsm_draw, [n_link, 14·N + 5] or [n_link, 9·N]
+        arma::cube &delay,                                      // Output: Delays in s relative to the LOS delay, [n_link, n_slot, n_fd]
+        arma::cube &power,                                      // Output: Powers (linear) without link gain, [n_link, n_slot, n_freq]
+        arma::cube &aod,                                        // Output: Azimuth of departure in rad, [n_link, n_slot, n_fd]
+        arma::cube &eod,                                        // Output: Elevation of departure in rad, [n_link, n_slot, n_fd]
+        arma::cube &aoa,                                        // Output: Azimuth of arrival in rad, [n_link, n_slot, n_fd]
+        arma::cube &eoa,                                        // Output: Elevation of arrival in rad, [n_link, n_slot, n_fd]
         const std::string &method = "38.901",                   // "38.901", "38.901_MF", "38.901_LB", "38.901_MF_LB" or "quadriga"
-        const arma::cube &rnd_freq = {},                        // Optional: Per-frequency cluster sets from gbsm_draw ("cluster", set_id = k), [n_link, N, n_freq]; required by the TR methods
-        const arma::cube &lsp_anchor = {},                      // Optional: LSPs at the anchor frequency, [n_link, 1, 8]; required by 38.901_MF, 38.901_MF_LB
-        const arma::mat &eod_offset_deg = {},                   // Optional: EoD offset in [deg] from lsp_generate, positive = up, [n_link, n_freq]; empty = 0
-        const arma::vec &abs_toa = {},                          // Optional: Absolute TOA offset in [s] from lsp_generate, [n_link]; required by quadriga in NLOS if absTOA_mu > -30
-        const arma::cx_mat &gr_eps = {},                        // Optional: Ground permittivity from lsp_generate, [n_link, n_freq]; required if GR_enabled
-        const std::vector<bool> &o2i = {},                      // Optional: O2I flag per link (mean arrival elevation 0 in 38.901), [n_link]; empty = none
-        const arma::u32_vec &n_cluster = {},                    // Optional: Number of NLOS clusters per link (TR clause 7.6.15), [n_link]; empty = N
+        const arma::cube &rnd_freq = {},                        // The "clsf" sets, one per frequency; required by the TR methods, [n_link, N, n_freq]
+        const arma::cube &lsp_anchor = {},                      // LSPs at the anchor frequency; required by the "_MF" methods, [n_link, 1, 8]
+        const arma::mat &eod_offset_deg = {},                   // EoD offset in deg from lsp_generate; empty: 0, [n_link, n_freq]
+        const arma::vec &abs_toa = {},                          // Absolute TOA offset in s from lsp_generate; empty: none; required by "quadriga" in NLOS scenarios with absTOA_mu > -30, [n_link]
+        const arma::cx_mat &gr_eps = {},                        // Ground permittivity from lsp_generate; required with GR, [n_link, n_freq]
+        const std::vector<bool> &o2i = {},                      // O2I flag per link; empty: none, [n_link]
+        const arma::u32_vec &n_cluster = {},                    // Number of active NLOS clusters per link; empty: N, [n_link]
         arma::u32_vec *n_active = nullptr);                     // Optional output: Number of NLOS clusters with power > 0, [n_link]
 
     // Antenna-free paths of one link at one position
-    // - "phase": use the outputs with get_channels_planar and the arrays at the positions of 'rays' (the displacement
-    //   phase is in polmat); "drift": inputs of get_channels_spherical / get_channels_multifreq and qrt_paths_from_scatterers
-    // - Rays with zero power at all frequencies are dropped, LOS and GR rays are kept
-    // - Validity: "phase" up to about sqrt(lambda * b_eff / 8) per moving end (see gbsm_rays::b_eff),
-    //   "drift" up to about 0.2 * b_med per moving end
+    // - Turns the rays into paths at Tx and Rx positions near those of the ray data; one path per ray with power, LOS and GR always kept
+    // - "phase" (plane waves), the default for the TR methods: use the paths with get_channels_planar and the arrays at the positions of rays
+    // - "drift" (spherical waves), the default for "quadriga": use the paths with get_channels_spherical at the new positions
     void ssf_paths(
-        const gbsm_rays &rays,                // Ray data of the link
+        const gbsm_rays &rays,                // Ray data of the link; "drift" needs scatterers (ssf_scatterers)
         arma::mat &path_gain,                 // Output: Path gains (linear), [n_path, n_freq]
-        arma::vec &path_length,               // Output: Path lengths in [m], [n_path]
-        arma::cube &polmat,                   // Output: Polarization transfer matrices, [8, n_path, n_freq]
-        const flag_list &flags = {},          // Options "phase", "drift" (mobility; neither: phase for the TR methods, drift for quadriga), "oxygen" (TR 7.6.1 oxygen absorption from each path's own length)
-        const double_list &link_gain_dB = {}, // Optional: Link gain -PL - O2I + 10·log10(SF) at the position in [dB], [n_freq]; empty = 0 dB
-        const double_mat &tx_pos = {},        // Optional: Tx position in [m], [3, 1] or [1, 3]; empty = rays.tx_pos
-        const double_mat &rx_pos = {},        // Optional: Rx position in [m], [3, 1] or [1, 3]; empty = rays.rx_pos
-        const double_list &kf_ratio = {},     // Optional: K(position) / K(drop), [n_freq]; empty = 1
-        arma::vec *aod = nullptr,             // Optional output: Azimuth of departure in [rad], [n_path]
-        arma::vec *eod = nullptr,             // Optional output: Elevation of departure in [rad], [n_path]
-        arma::vec *aoa = nullptr,             // Optional output: Azimuth of arrival in [rad], [n_path]
-        arma::vec *eoa = nullptr,             // Optional output: Elevation of arrival in [rad], [n_path]
-        arma::mat *fbs_pos = nullptr,         // Optional output: First-bounce scatterer positions in [m], [3, n_path]; "phase": [3, 0]
-        arma::mat *lbs_pos = nullptr,         // Optional output: Last-bounce scatterer positions in [m], [3, n_path]; "phase": [3, 0]
+        arma::vec &path_length,               // Output: Path lengths in m, [n_path]
+        arma::cube &polmat,                   // Output: Polarization transfer matrices, interleaved complex, [8, n_path, n_freq]
+        const flag_list &flags = {},          // Options "phase", "drift", "oxygen"; default: none
+        const double_list &link_gain_dB = {}, // Link gain (path loss, O2I loss, shadow fading) in dB; empty: 0 dB, [n_freq]
+        const double_mat &tx_pos = {},        // Tx position in m; empty: rays.tx_pos, [3, 1] or [1, 3]
+        const double_mat &rx_pos = {},        // Rx position in m; empty: rays.rx_pos, [3, 1] or [1, 3]
+        const double_list &kf_ratio = {},     // KF(position) / KF(drop), linear; empty: 1, [n_freq]
+        arma::vec *aod = nullptr,             // Optional output: Azimuth of departure in rad, [n_path]
+        arma::vec *eod = nullptr,             // Optional output: Elevation of departure in rad, [n_path]
+        arma::vec *aoa = nullptr,             // Optional output: Azimuth of arrival in rad, [n_path]
+        arma::vec *eoa = nullptr,             // Optional output: Elevation of arrival in rad, [n_path]
+        arma::mat *fbs_pos = nullptr,         // Optional output: First-bounce scatterers in m; [3, n_path], "phase": [3, 0]
+        arma::mat *lbs_pos = nullptr,         // Optional output: Last-bounce scatterers in m; [3, n_path], "phase": [3, 0]
         arma::u32_vec *path_type = nullptr,   // Optional output: Path type, 0 = LOS, 1 = GR, 2 = NLOS, [n_path]
-        arma::uvec *ray_ind = nullptr);       // Optional output: Index of the ray in 'rays', 0-based, [n_path]
+        arma::uvec *ray_ind = nullptr);       // Optional output: Index of the ray in rays, 0-based, [n_path]
 
-    // Rays of a set of links from their clusters (TR 38.901 clause 7.5 steps 7 to 10, clauses 7.6.2.2, 7.6.14.1.3, 7.6.16)
-    // - One geometry per call: the TR methods compute frequency 'i_freq' (with slice i_freq of 'rnd_ray');
-    //   "quadriga" all frequencies; all other inputs as ssf_clusters and lsp_generate return them
-    // - A pure function of the clusters, the LSPs and the random values: no seed, batch-independent
+    // Rays of a set of links from their clusters
+    // - Splits the clusters of ssf_clusters into rays (TR 38.901 clause 7.5 steps 7 to 10)
+    // - The TR methods compute the rays of frequency i_freq, "quadriga" those of all frequencies
+    // - n_fd = n_freq for the methods "38.901_MF" and "38.901_MF_LB", else 1
+    // - Returns the ray data without scatterers (see ssf_scatterers), one object per link, [n_link]
     std::vector<gbsm_rays> ssf_rays(
-        const std::unordered_map<std::string, double> &scenpar, // Scenario parameters (NumClusters, NumSubPaths, PerCluster*, GR_enabled, PolVar_sigma)
-        const double_mat &tx_pos,                               // Tx positions in [m], [3, 1], [1, 3] or [3, n_link]
-        const double_mat &rx_pos,                               // Rx positions in [m], [3, n_link]
-        const double_list &center_freq,                         // Carrier frequencies in [Hz], [n_freq]
+        const std::unordered_map<std::string, double> &scenpar, // Scenario parameters from conf_file_read
+        const double_mat &tx_pos,                               // Tx positions in m, [3, n_link], [3, 1] or [1, 3]
+        const double_mat &rx_pos,                               // Rx positions in m, [3, n_link]
+        const double_list &center_freq,                         // Center frequencies in Hz, [n_freq]
         const arma::cube &lsp,                                  // LSPs from lsp_generate, [n_link, n_freq, 8]
-        const arma::cube &lsp_mu,                               // Log-domain means from lsp_generate, [n_link, n_freq, 8]
-        const arma::cube &lsp_sigma,                            // Log-domain std from lsp_generate, [n_link, n_freq, 8]
-        const arma::cube &delay,                                // Cluster delays from ssf_clusters, [n_link, n_slot, n_freq] ("38.901_MF") or [n_link, n_slot, 1]
-        const arma::cube &power,                                // Cluster powers from ssf_clusters, [n_link, n_slot, n_freq]
-        const arma::cube &aod,                                  // Cluster AOD from ssf_clusters, size as 'delay'
-        const arma::cube &eod,                                  // Cluster EOD from ssf_clusters, size as 'delay'
-        const arma::cube &aoa,                                  // Cluster AOA from ssf_clusters, size as 'delay'
-        const arma::cube &eoa,                                  // Cluster EOA from ssf_clusters, size as 'delay'
-        const arma::cube &rnd_ray,                              // "ray" sets from gbsm_draw, [n_link, n_gen, n_freq] (TR methods: slice k = set k), [n_link, n_gen, 1] (TR methods: set i_freq; quadriga: set -1)
-        const flag_list &flags = {},                            // Options "nophase" (all initial phases 0), "polvar" (TR 7.6.16 polarization power variability; TR methods only), "sns" (visibility regions at the Tx, TR 7.6.14.1.3: writes rays.vis_region), "nearfield" (near field, TR 7.6.13: writes rays.nf_scale)
-        const std::string &method = "38.901",                   // "38.901", "38.901_MF", "38.901_LB", "38.901_MF_LB" or "quadriga"
-        arma::uword i_freq = 0,                                 // TR methods: index into center_freq and slice of rnd_ray, 0-based; quadriga: must be 0
-        const arma::cx_mat &gr_eps = {},                        // Optional: Ground permittivity from lsp_generate, [n_link, n_freq]; required if GR_enabled
-        const arma::mat &rnd_cluster = {});                     // Optional: shared "cluster" set from gbsm_draw, [n_link, 14·N + 5]; required by "sns" and "nearfield"
+        const arma::cube &lsp_mu,                               // Means of the LSPs in the log domain, [n_link, n_freq, 8]
+        const arma::cube &lsp_sigma,                            // Standard deviations of the LSPs in the log domain, [n_link, n_freq, 8]
+        const arma::cube &delay,                                // Cluster delays in s, [n_link, n_slot, n_fd]
+        const arma::cube &power,                                // Cluster powers (linear), [n_link, n_slot, n_freq]
+        const arma::cube &aod,                                  // Cluster azimuth of departure in rad, [n_link, n_slot, n_fd]
+        const arma::cube &eod,                                  // Cluster elevation of departure in rad, [n_link, n_slot, n_fd]
+        const arma::cube &aoa,                                  // Cluster azimuth of arrival in rad, [n_link, n_slot, n_fd]
+        const arma::cube &eoa,                                  // Cluster elevation of arrival in rad, [n_link, n_slot, n_fd]
+        const arma::cube &rnd_ray,                              // The "ray" sets from gbsm_draw, one per frequency, or only the set that is used (i_freq; "quadriga": -1), [n_link, n_gen, n_freq] or [n_link, n_gen, 1]
+        const flag_list &flags = {},                            // Options "nophase", "polvar", "sns", "nearfield"; default: none
+        const std::string &method = "38.901",                   // Method of ssf_clusters
+        arma::uword i_freq = 0,                                 // Index into center_freq, 0-based; "quadriga": must be 0
+        const arma::cx_mat &gr_eps = {},                        // Ground permittivity from lsp_generate; required with GR, [n_link, n_freq]
+        const arma::mat &rnd_cluster = {});                     // The "cluster" set; required by "sns" and "nearfield", [n_link, 14·N + 5]
 
-    // First- and last-bounce scatterers of the rays of one link (two-bounce solver), in place
-    // - Writes fbs_pos, lbs_pos and fallback; nothing else changes
-    void ssf_scatterers(gbsm_rays &rays,     // Ray data of one link
-                        double d_min = 2.0); // Minimum distance of the scatterers to both ends in [m], > 0
+    // Place the first- and last-bounce scatterers of the rays of one link
+    // - Needed before ssf_paths or gbsm_channel with "drift"
+    // - Writes fbs_pos, lbs_pos and fallback of all rays; given scatterers are overwritten
+    void ssf_scatterers(
+        gbsm_rays &rays,     // Ray data of one link, updated in place
+        double d_min = 2.0); // Minimum distance of the scatterers to both ends in m, > 0
 }
 
 #endif
