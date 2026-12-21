@@ -15,7 +15,7 @@ SECTION!*/
 Calculate reflection, transmission, or refraction of EM/acoustic waves at mesh surfaces
 
 - Computes interaction of plane waves with planar interfaces between homogeneous isotropic media
-- Supports beam-based modeling via triangular ray tubes (`trivec`, `tridir`)
+- Supports triangular ray tubes (`trivec`, `tridir`)
 - Face side determined by vertex order; CCW winding = front, CW = back (right-hand rule);
   front-side hit with FBS≠SBS: air-to-media; back-side hit with FBS≠SBS: media-to-air;
   FBS=SBS with opposing normals: media-to-media
@@ -47,8 +47,8 @@ Calculate reflection, transmission, or refraction of EM/acoustic waves at mesh s
 - **`interaction_type`** — 0 = EM reflection, 1 = EM transmission, 2 = EM refraction,
   3 = scalar reflection, 4 = scalar transmission, 5 = scalar refraction
 - **`center_freq`** — Center frequency in Hz; for types 3–5 the acoustic frequency
-- **`orig`**, **`dest`** — Ray origin and destination in GCS; `[n_ray, 3]`
-- **`mesh`** — Triangle mesh faces; see [[obj_read]]; `[n_mesh, 9]`
+- **`orig`**, **`dest`** — Ray origins and destinations in m; `[n_ray, 3]`
+- **`mesh`** — Triangle mesh (from [[obj_read]]); `[n_mesh, 9]`
 - **`mtl_ind`** — 1-based material index per face (0 = no material; the `csv_ind` output of
   [[obj_read]]); `[n_mesh]`
 - **`mtl_prop`** — Material properties as a struct; each field is one column (the `csv_prop` output
@@ -58,23 +58,23 @@ Calculate reflection, transmission, or refraction of EM/acoustic waves at mesh s
   ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'compact'`: no-hit rays are dropped and `n_rayN <= n_ray`; without it, all rays are kept (`n_rayN = n_ray`) and
     no-hit rays are written as a transparent pass-through (gain 1, identity `polmat`, `out_type = 0`)
-- **`trivec`** — Beam wavefront triangle vertices relative to origin; order
+- **`trivec`** — Corners of the wavefront relative to the origin in m; order
   `[v1x v1y v1z v2x v2y v2z v3x v3y v3z]`; `[n_ray, 9]`; default: `[]`
-- **`tridir`** — Vertex-ray directions; `[n_ray, 6]` for spherical
+- **`tridir`** — Directions of the three corner rays; `[n_ray, 6]` for spherical
   `[v1az v1el v2az v2el v3az v3el]` or `[n_ray, 9]` for Cartesian; default: `[]`
 
 ## Outputs:
 - **`origN`** — New origins, nudged off the face along the travel direction by 8 float ULP of the hit point's
   coordinate magnitude (past the SBS of a co-located pair, except for reflection); `[n_rayN, 3]`
 - **`destN`** — New destinations along the outgoing direction; `[n_rayN, 3]`
-- **`fbsN`**, **`sbsN`** — First/second interaction points in GCS; `[n_rayN, 3]`
+- **`fbsN`**, **`sbsN`** — First and second interaction points in m; `[n_rayN, 3]`
 - **`gainN`** — Linear power gain of the interaction, derived from `polmatN`; `[n_rayN, 1]`
 - **`polmatN`** — For types 0–2: polarization transfer matrix, interleaved complex, column-major
   `[ReVV ImVV ReHV ImHV ReVH ImVH ReHH ImHH]`, labels `<out><in>` (= `<rx><tx>`); includes interaction gain, TE/TM coefficients,
   incidence plane orientation; excludes the loss inside a traced solid and FSPL; `[8, n_rayN]`. For types
   3–5 (scalar): `[Re Im]` where Re+jIm is the scalar pressure coefficient; `[2, n_rayN]`. A transmitted coefficient
   includes the entered material's interface gain; a sheet's composite includes the loss and the mass term of its layer.
-- **`trivecN`**, **`tridirN`** — Updated beam geometry/direction (format matches input); empty if
+- **`trivecN`**, **`tridirN`** — Updated wavefront corners and corner-ray directions (format of the input); empty if
   `trivec`/`tridir` not provided
 - **`fbs_angleN`** — Incidence angle at FBS in rad, the angle to the face (≥ 0 for a front-side hit); `[n_rayN, 1]`
 - **`thicknessN`** — Geometric FBS-to-SBS distance; `[n_rayN, 1]`. Unrelated to the material `thk` column:
@@ -131,9 +131,9 @@ Calculate reflection, transmission, or refraction of EM/acoustic waves at mesh s
 
 ## See also:
 - [[obj_read]] (for loading `mesh` and `mtl_prop` from OBJ file)
-- [[icosphere]] (for generating beams)
+- [[icosphere]] (for generating ray tubes)
 - [[ray_triangle_intersect]] (for computing FBS and SBS positions)
-- [[ray_point_intersect]] (for calculating beam interactions with sampling points)
+- [[ray_point_intersect]] (finds the points inside ray tubes)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])

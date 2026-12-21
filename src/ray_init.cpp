@@ -23,10 +23,10 @@ Seed a sphere of rays from a point source
   angular coverage of the full sphere (4π sr).
 - `n_ray` is quantized to the icosphere grid: `n_div = round(sqrt(n_ray_target / 20))` (min 1) and
   `n_ray = 20 · n_div²`, so the returned count is the closest tessellation to `n_ray_target`, not exact.
-- Ray origins sit on a small launch sphere of radius `r0` centered at `O`, not at `O` itself, so the beam
-  triangles (`trivec`) have finite extent from the first segment.
+- Ray origins sit on a small launch sphere of radius `r0` centered at `O`, not at `O` itself, so the
+  wavefronts (`trivec`) have finite extent from the first segment.
 - When `mesh` or `rx_points` is supplied, `r0` is auto-sized to 0.8× the distance to the nearest obstacle
-  (found along a coarse probe sphere) or receive point, whichever is closer, clamped to ≥ 0.01 m. A receive
+  (found along a coarse probe sphere) or Rx point, whichever is closer, clamped to ≥ 0.01 m. An Rx
   point inside the launch sphere would never be hit by any ray, so it bounds `r0` the same way an obstacle
   does. If neither is within `max_path_length`, or with both omitted, `r0 = 0.01 m`.
 - Emits the per-ray medium-state words and distance accumulators consumed by [[ray_state_update]], all
@@ -34,11 +34,12 @@ Seed a sphere of rays from a point source
   `acc_dist` are tracked per frequency, since the Snell bend that defines them depends on the material at
   the evaluation frequency. A launched ray is outside a medium, so the initial direction is the geometric
   one and is replicated across all `n_freq` slices of `path_dir_prev`.
-- Beam wavefront (`trivec`) and directions (`tridir`, Cartesian) match the [[ray_mesh_interact]] input format.
+- The wavefront corners (`trivec`) and the directions of the corner rays (`tridir`, Cartesian) match the
+  [[ray_mesh_interact]] input format.
 
 ## Declaration:
 ```
-arma::uword ray_init(
+arma::uword quadriga_lib::ray_init(
     arma::uword n_ray_target,
     arma::uword n_freq,
     const arma::fmat &orig_pos,
@@ -64,27 +65,27 @@ arma::uword ray_init(
 - **`n_ray_target`** — Desired ray count; quantized to the nearest icosphere grid (see above)
 - **`n_freq`** — Number of frequency bins allocated per path in `paths`; must be ≥ 1, and at most 127 when `paths`
   is requested (the [[path]] layout)
-- **`orig_pos`** — Point-source (transmitter) position in m, GCS; `[3, 1]` or `[1, 3]`
+- **`orig_pos`** — Point-source position in m; `[3, 1]` or `[1, 3]`
 - **`max_path_length`** — Maximum ray length in m; sets `dest` and bounds the launch-sphere probe (floored at 0.01 m)
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"scalar"`: path storage layout passed to `paths` is SCALAR (acoustic, one pressure coefficient per frequency);
     without it, EM (2×2 Jones matrix per frequency)
-- **`mesh`** *(optional)* — Triangle mesh faces; see [[obj_read]]; `[n_mesh, 9]`. Used only to auto-size
-  the launch sphere `r0`. Empty → the mesh does not bound `r0`.
-- **`sub_mesh_ind`** *(optional)* — Sub-mesh partition offsets for the accelerated intersect; 0-based,
-  strictly increasing, first entry 0; passed to [[ray_triangle_intersect]]; `[n_sub]`. Empty → no partitioning
+- **`mesh`** *(optional)* — Triangle mesh (from [[obj_read]]); `[n_mesh, 9]`. Used only to auto-size
+  the launch sphere `r0`; empty: the mesh does not bound `r0`.
+- **`sub_mesh_ind`** *(optional)* — First row of each sub-mesh, 0-based, strictly increasing, first entry 0
+  (from [[triangle_mesh_segmentation]]); empty: no sub-meshes; `[n_sub]`
 - **`aabb`** *(optional)* — Axis-aligned bounding box per sub-mesh; `[n_sub, 6]`. Requires `sub_mesh_ind`.
   Unlike [[ray_progress]], boxes are *not* computed internally when omitted: the probe is a fixed 2880 rays,
   so building them here would usually cost more than it saves. Pass the [[triangle_mesh_aabb]] result the
   caller already holds for the tracing loop.
-- **`rx_points`** *(optional)* — Receive points in 3D space; `[n_point, 3]`. Used only to bound the launch
-  sphere `r0`, so that no receiver starts inside it. Empty → receivers are not considered.
+- **`rx_points`** *(optional)* — Rx points in m; `[n_point, 3]`. Used only to bound the launch
+  sphere `r0`, so that no receiver starts inside it; empty: receivers are not considered.
 
 ## Outputs:
 - **`orig`** *(optional)* — Ray origins on the launch sphere, `O + r0·d̂`; `[n_ray, 3]`
 - **`dest`** *(optional)* — Ray destinations at `max_path_length` from `O`; `[n_ray, 3]`
-- **`trivec`** *(optional)* — Beam wavefront triangle vertices relative to origin; `[n_ray, 9]`, matches [[ray_mesh_interact]]
-- **`tridir`** *(optional)* — Per-vertex ray directions, Cartesian; `[n_ray, 9]`
+- **`trivec`** *(optional)* — Corners of the wavefront relative to the origin in m, as in [[ray_mesh_interact]]; `[n_ray, 9]`
+- **`tridir`** *(optional)* — Directions of the three corner rays, Cartesian; `[n_ray, 9]`
 - **`mtl_ind_prev`**, **`mtl_ind_current`**, **`mtl_ind_buffer`** *(optional)* — Initial medium-state words for
   [[ray_state_update]], all zeroed (outside air, no flags); `[n_ray]`
 - **`path_dir_prev`** *(optional)* — Initial physical ray direction (unit vectors from `O`), one slice per frequency;
@@ -100,7 +101,7 @@ arma::uword ray_init(
 - Number of rays generated, `n_ray = 20 · n_div²`
 
 ## See also:
-- [[icosphere]] (generates the ray fan, beam wavefront, and directions)
+- [[icosphere]] (generates the ray directions and the ray tubes)
 - [[ray_triangle_intersect]] (launch-sphere sizing and per-segment intersection)
 - [[triangle_mesh_segmentation]] (generates `sub_mesh_ind`)
 - [[triangle_mesh_aabb]] (generates `aabb`)

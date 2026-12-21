@@ -17,18 +17,18 @@ SECTION!*/
 
 /*!MD
 # ray_subdivide_flag
-Compute the per-ray subdivision decision from the beam-tube footprint at the first bounce
+Compute the per-ray subdivision decision from the ray-tube footprint at the first bounce
 
-- Projects the three vertex rays of each beam tube onto the plane of the first-bounce face and
+- Projects the three corner rays of each ray tube onto the plane of the first-bounce face and
   measures the longest edge of the resulting wavefront triangle
 - Flags a ray when that edge exceeds `subdivision_tolerance` and the ray is still eligible to be
   split, i.e. it travels outside a medium and has not reached its subdivision or interaction limit
-- The decision is purely geometric: the vertex origins on the face are the same for reflection,
+- The decision is purely geometric: the corner origins on the face are the same for reflection,
   transmission and refraction, so no material data, second-bounce index or frequency is needed
 - The subdivision decision is made in this single function. [[ray_progress]] consumes the
   result when it is passed in and calls this function itself otherwise, so a caller that needs to
-  know the outcome in advance (a shading pass that must not commit beams which will reappear as
-  sub-beams) gets exactly the set that will be split
+  know the outcome in advance (a shading pass that must not commit rays which will reappear as
+  sub-tubes) gets exactly the set that will be split
 
 ## Declaration:
 ```
@@ -47,33 +47,33 @@ std::vector<bool> quadriga_lib::ray_subdivide_flag(
 ```
 
 ## Inputs:
-- **`mesh`** — Faces of the triangular mesh; each row: `{x1 y1 z1 x2 y2 z2 x3 y3 z3}`; `[n_mesh, 9]`
-- **`orig`** — Ray origins in GCS; `[n_ray, 3]`. Defines `n_ray`; must be non-empty
-- **`dest`** — Ray destinations in GCS; `[n_ray, 3]`
+- **`mesh`** — Triangle mesh; `[n_mesh, 9]`
+- **`orig`** — Ray origins in m; `[n_ray, 3]`. Defines `n_ray`; must be non-empty
+- **`dest`** — Ray destinations in m; `[n_ray, 3]`
 - **`fbs_ind`** — 1-based index of the first intersected mesh element, 0 = no hit; `[n_ray]`. Obtained from [[ray_triangle_intersect]] for the same `orig` / `dest` pair
-- **`trivec`** — Beam wavefront triangle vertices relative to the ray origin; `[n_ray, 9]`
-- **`tridir`** — Vertex-ray directions, Cartesian; `[n_ray, 9]`. Need not be unit length
+- **`trivec`** — Corners of the wavefront relative to the origin in m; `[n_ray, 9]`
+- **`tridir`** — Directions of the three corner rays, Cartesian; `[n_ray, 9]`. Need not be unit length
 - **`paths`** — Per-ray [[path]] objects; `n_ray` entries. Only the subdivision counter `n_sub` and the segment count are read
 - **`mtl_ind_current`** — Current medium state word, 0 = outside; `[n_ray]`. A ray inside a medium is
-  never split: the sub-beams restart their in-layer accumulator and recompute their direction
+  never split: the sub-tubes restart their in-layer accumulator and recompute their direction
   geometrically, which is only valid outside
 - **`max_interactions`** *(optional)* — Total interactions per ray, 0 to 255. A ray that has already reached the limit 
-  is not split, so it does not expand into four sub-beams that all terminate in the next generation
+  is not split, so it does not expand into four sub-tubes that all terminate in the next generation
 - **`max_subdivisions`** *(optional)* — Number of subdivisions per ray, 0 to 255. 0 disables subdivision and 
   all flags are `false`
-- **`subdivision_tolerance`** *(optional)* — Maximum beam-tube edge length before a ray is split, in
-  meters; must be greater than 0
+- **`subdivision_tolerance`** *(optional)* — Maximum edge length of the ray tube in m before a ray is split;
+  must be greater than 0
 
 ## Returns:
 - `true` where the ray must be split; `n_ray` entries. Rays that miss the mesh
-  (`fbs_ind = 0`) are always `false`. A beam whose tube only partially covers the face (a vertex ray
+  (`fbs_ind = 0`) are always `false`. A ray whose tube only partially covers the face (a corner ray
   running parallel to it, pointing away from it, or intersecting absurdly far away) is treated as
   having an infinite edge and is always flagged
 
 ## See also:
-- [[ray_progress]] (advance one generation of a beam-traced ray set)
+- [[ray_progress]] (advance a ray set by one generation)
 - [[ray_triangle_intersect]] (compute `fbs_ind`)
-- [[subdivide_rays]] (split the flagged beams into sub-beams)
+- [[subdivide_rays]] (split the flagged ray tubes)
 - [[ray_mesh_interact]] (reports the same edge length as `edge_lengthN`)
 MD!*/
 

@@ -1927,7 +1927,7 @@ std::vector<quadriga_lib::path> quadriga_lib::qrt_read_raw(const std::string &fn
 # qrt_paths_from_scatterers
 Path objects of one CIR from spherical path data, for qrt_append
 
-- Converts the paths of one Tx-Rx pair (e.g. of [[ssf_paths]] with `drift` mobility) into [[path]] objects for
+- Converts the paths of one Tx-Rx pair (e.g. of [[ssf_paths]] with the path model `"drift"`) into [[path]] objects for
   [[qrt_append]]; one call per CIR, the objects of all CIRs of one origin appended together
 - Interactions: LOS none; GR one reflection at `lbs_pos` (code 129, `n_ref` = 1); NLOS two point scatterers at
   `fbs_pos`, `lbs_pos` (code 193, `n_sct` = 2); `length` = polyline from the Tx to the last interaction. Counters

@@ -720,6 +720,7 @@ of a link. Site-specific simulations, such as ray tracing in a city model or a r
 | Meshes | [[cube]], [[plane]], [[icosphere]], [[subdivide_triangles]], [[path_to_tube]], [[mesh_check]], [[point_inside_mesh]] |
 | Spatial index | [[triangle_mesh_segmentation]], [[point_cloud_segmentation]], [[triangle_mesh_aabb]], [[point_cloud_aabb]] |
 | Rays | [[ray_triangle_intersect]], [[ray_point_intersect]], [[subdivide_rays]] |
+| Ray tracing | [[ray_init]], [[ray_subdivide_flag]], [[ray_progress]], [[ray_commit]] |
 | Propagation | [[calc_diffraction_gain]], [[ray_mesh_interact]], [[ray_state_update]] |
 | Path data | [[path]], [[coord2path]], [[combine_irs_coord]] |
 

@@ -545,7 +545,7 @@ namespace quadriga_lib
         const std::vector<uint8_t> *verdict_inN = nullptr,                   // 1 = sum the inner bounces, 0 = do not; nullptr: decided by eps, [n_rayN]
         std::vector<uint8_t> *verdict_outN = nullptr);                       // Optional output: 1 where the inner bounces were summed, [n_rayN]
 
-    // Compute the per-ray subdivision decision from the beam-tube footprint at the first bounce
+    // Compute the per-ray subdivision decision from the ray-tube footprint at the first bounce
     // - Marks a ray when its tube is too wide on the first-hit face, unless it is inside a medium or at a limit
     // - ray_progress makes the same decision when it gets no flags
     // - Returns true for each ray to split, always false without a hit, [n_ray]

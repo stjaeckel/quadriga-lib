@@ -2459,7 +2459,7 @@ Calculate reflection, transmission, or refraction of EM/acoustic waves at mesh s
   co-located faces form a stack; a third layer is a separate event. A closed body of a sheet material is a
   hollow box. `thk = 0`, or no `thk` column, gives the traced solid.
 - Past the critical angle into a lossless medium (a lossy one has none) the face reflects fully where no `tf` is
-  set; with `tf` it passes the leak of its pad. With a ray tube and types 2 or 5, a tube with any vertex past the
+  set; with `tf` it passes the leak of its pad. With a ray tube and types 2 or 5, a tube with any corner ray past the
   critical angle passes undeviated as a whole.
 - The loss inside a traced solid is not applied here ([[ray_state_update]] applies it where the leg closes); a sheet's
   composite includes the loss and the mass term of its layer. No spreading loss is applied.
@@ -2502,31 +2502,31 @@ void quadriga_lib::ray_mesh_interact(
 ## Inputs:
 - **`interaction_type`** — 0 = EM reflection, 1 = EM transmission, 2 = EM refraction, 3 = scalar reflection, 4 = scalar transmission, 5 = scalar refraction
 - **`center_freq`** — Center frequency in Hz; for types 3–5 the acoustic frequency
-- **`orig`**, **`dest`** — Ray origin and destination in GCS; `[n_ray, 3]`
-- **`mesh`** — Triangle mesh faces; see [[obj_read]]; `[n_mesh, 9]`
+- **`orig`**, **`dest`** — Ray origins and destinations in m; `[n_ray, 3]`
+- **`mesh`** — Triangle mesh (from [[obj_read]]); `[n_mesh, 9]`
 - **`mtl_ind`** — 1-based material index per face (the `csv_ind` output of [[obj_read]]); `[n_mesh]`.
-  0 = face has no material (air). NULL → all faces treated as air.
+  0 = face has no material (air). `nullptr`: all faces are treated as air.
 - **`mtl_prop`** — Material properties keyed by column name (the `csv_prop` output of [[obj_read]]);
-  each value has length `n_mtl`. NULL → air defaults used.
+  each value has length `n_mtl`. `nullptr`: air.
 - **`fbs_ind`**, **`sbs_ind`** — 1-based mesh face indices per ray (0 = no hit); `[n_ray]`
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"compact"`: no-hit rays are dropped and `n_rayN <= n_ray`; without it, all rays are kept (`n_rayN = n_ray`) and
     no-hit rays are written as a transparent pass-through (gain 1, identity `polmat`, `out_type = 0`)
-- **`trivec`** *(optional)* — Beam wavefront triangle vertices relative to origin; `[n_ray, 9]`, order `[v1x v1y v1z v2x v2y v2z v3x v3y v3z]`
-- **`tridir`** *(optional)* — Vertex-ray directions; `[n_ray, 6]` for spherical `[v1az v1el v2az v2el v3az v3el]` or `[n_ray, 9]` for Cartesian
+- **`trivec`** *(optional)* — Corners of the wavefront relative to the origin in m; `[n_ray, 9]`, order `[v1x v1y v1z v2x v2y v2z v3x v3y v3z]`
+- **`tridir`** *(optional)* — Directions of the three corner rays; `[n_ray, 6]` for spherical `[v1az v1el v2az v2el v3az v3el]` or `[n_ray, 9]` for Cartesian
 
 ## Outputs:
 - **`origN`** *(optional)* — New origins, nudged off the face along the travel direction by 8 float ULP of the hit point's
   coordinate magnitude (past the SBS of a co-located pair, except for reflection); `[n_rayN, 3]`
 - **`destN`** *(optional)* — New destinations along the outgoing direction; `[n_rayN, 3]`
-- **`fbsN`**, **`sbsN`** *(optional)* — First/second interaction points in GCS; `[n_rayN, 3]`
+- **`fbsN`**, **`sbsN`** *(optional)* — First and second interaction points in m; `[n_rayN, 3]`
 - **`gainN`** *(optional)* — Linear power gain of the interaction, derived from `polmatN`; `[n_rayN]`
 - **`polmatN`** *(optional)* — Polarization transfer matrix of amplitude coefficients that carry the interaction gain. Types 0–2:
   interleaved complex, col-major `[ReVV ImVV ReHV ImHV ReVH ImVH ReHH ImHH]`, labels `<out><in>` (= `<rx><tx>`), the Jones matrix `J = [VV VH; HV HH]`
   acting as `e_out = J · e_in`, the incoming V/H basis from the incident direction and the outgoing one from
   `path_dirN` (`eH = ẑ × k̂` normalized, `eV = k̂ × eH`); `[8, n_rayN]`. Types 3–5: `[Re Im]` of the scalar pressure
   coefficient; `[2, n_rayN]`. A transmitted coefficient includes the entered material's `interface_gain`.
-- **`trivecN`**, **`tridirN`** *(optional)* — Updated beam geometry/direction (format matches input); empty if inputs not provided
+- **`trivecN`**, **`tridirN`** *(optional)* — Updated wavefront corners and corner-ray directions (format of the input); empty if inputs not provided
 - **`fbs_angleN`** *(optional)* — Incidence angle at FBS in rad, the angle to the face (≥ 0 for a front-side hit); `[n_rayN]`
 - **`thicknessN`** *(optional)* — Geometric FBS-to-SBS distance; `[n_rayN]`. Unrelated to the material `thk` column:
   this is what the mesh measured, `thk` is what the material table authored.
@@ -2584,9 +2584,9 @@ void quadriga_lib::ray_mesh_interact(
 - <a target="_blank" rel="noopener noreferrer" href="quadriga_lib_material_model.md">The quadriga-lib Material Model and Ray-Surface Physics</a> (companion document)
 - [[obj_read]] (for loading `mesh` and `mtl_prop` from OBJ file)
 - [[ray_state_update]] (inside/outside state machine)
-- [[icosphere]] (for generating beams)
+- [[icosphere]] (for generating ray tubes)
 - [[ray_triangle_intersect]] (for computing FBS and SBS positions)
-- [[ray_point_intersect]] (for calculating beam interactions with sampling points)
+- [[ray_point_intersect]] (finds the points inside ray tubes)
 MD!*/
 
 template <typename dtype>
@@ -3142,7 +3142,7 @@ void quadriga_lib::ray_state_update(
 - **`mtl_ind_fbsN`**, **`mtl_ind_sbsN`** — Material indices of the FBS / SBS faces, compact set; `[n_rayN]` (0 = air).
   The sheet case of a hit is re-derived from the code and the two faces' materials.
 - **`mtl_ind_prev_in`**, **`mtl_ind_current_in`**, **`mtl_ind_buffer_in`** *(optional)* — State words, full ray set; `[n_ray]`,
-  read at `g`, never written. NULL reads as state `0` (in air, no flags). Pass the words an earlier call wrote
+  read at `g`, never written. `nullptr` reads as state `0` (in air, no flags). Pass the words an earlier call wrote
   through unchanged.<br><br>
    | Word                 | Bits 0-13                          | Bit 14                                        | Bit 15                    |
    | -------------------- | ---------------------------------- | --------------------------------------------- | ------------------------- |
@@ -3155,11 +3155,11 @@ void quadriga_lib::ray_state_update(
    into the current one (bonded mass-law bodies are one plate); it is exempt from the material range check.
 - **`path_dir_prev`** *(optional)* — Physical ray direction entering this segment, full ray set; `[n_ray, 3]`
 - **`acc_dist_geometric`** *(optional)* — Accumulated geometric in-layer distance carried into this call, full ray set; `[n_ray]`.
-  NULL reads as 0. Frequency-independent, so a multi-frequency caller keeps one instance.
+  `nullptr` reads as 0. Frequency-independent, so a multi-frequency caller keeps one instance.
 - **`acc_dist_refracted`** *(optional)* — Accumulated refracted (VBS) in-layer distance carried into this call, full ray set; `[n_ray]`.
-  NULL reads as 0. Frequency-dependent (the bend follows the material at `center_freq`), so a
+  `nullptr` reads as 0. Frequency-dependent (the bend follows the material at `center_freq`), so a
   multi-frequency caller keeps one instance per frequency.
-- **`ray_indN`** *(optional)* — Compact-to-full ray index map; `[n_rayN]` to `[n_ray]`; NULL = identity (`n_ray == n_rayN`)
+- **`ray_indN`** *(optional)* — Compact-to-full ray index map; `[n_rayN]` to `[n_ray]`; `nullptr` = identity (`n_ray == n_rayN`)
 - **`eps`** *(optional)* — Threshold on the round-trip amplitude `ρ` (`ρ ≥ 0`, not bounded by one: next to a lossy or
   evanescent layer a face can reflect more than one in amplitude): a series is summed where `ρ ≥ eps` and left to
   the tracer where `ρ < eps`. `eps = 0` always sums (for callers that cannot re-emit); `eps ≥ 1` leaves every series
@@ -3169,14 +3169,14 @@ void quadriga_lib::ray_state_update(
 - **`verdict_inN`** *(optional)* — The verdict of each event as an earlier call on the same events wrote it to
   `verdict_outN`, compact set; `[n_rayN]`. Where given, a series is summed exactly where the entry is nonzero and
   `eps` is not read: a multi-frequency caller hands the base frequency's verdicts to the other frequencies, whose
-  traced paths are the base frequency's. NULL: this call decides by `eps`.
-- **`tridir`** *(optional)* — Vertex-ray directions of the beam entering this segment, Cartesian, as handed to
+  traced paths are the base frequency's. `nullptr`: this call decides by `eps`.
+- **`tridir`** *(optional)* — Directions of the three corner rays of the tube entering this segment, Cartesian, as handed to
   [[ray_mesh_interact]]; `[n_ray, 9]`. Given together with `tridirN`; requires `origN` and `destN`
 
 ## Outputs:
 - **`mtl_ind_prev_outN`**, **`mtl_ind_current_outN`**, **`mtl_ind_buffer_outN`** *(optional)* — Updated state words (layout
   above), compact set; `[n_rayN]`. The previous-medium word may hold a sheet: the boundary behind the ray, never a
-  medium it travels in. NULL skips the write.
+  medium it travels in. `nullptr` skips the write.
 - **`gainN`** *(optional, in/out)* — Per-interaction linear power gain, updated in place; `[n_rayN]`. Kept consistent
   with `polmatN`. A killed ray (`resolved_typeN == 0`) has `gainN = 0` and an all-zero `polmatN`.
 - **`polmatN`** *(optional, in/out)* — Polarization transfer matrix, updated in place; `[8, n_rayN]` for EM mode,
@@ -3193,18 +3193,18 @@ void quadriga_lib::ray_state_update(
   are put on one line along `path_dirN`, through the SBS of a co-located pair and the FBS otherwise. Every
   other ray, and every other type, is left untouched. A multi-frequency caller passes them on the call that
   defines the geometry only.
-- **`tridirN`** *(optional, in/out)* — Vertex-ray directions leaving, Cartesian, compact set; `[n_rayN, 9]`.
-  Corrected together with `origN` and `destN`: each vertex ray gets the construction of the spine from its
+- **`tridirN`** *(optional, in/out)* — Directions of the three corner rays leaving, Cartesian, compact set; `[n_rayN, 9]`.
+  Corrected together with `origN` and `destN`: each corner ray gets the construction of the spine from its
   own direction in `tridir`. If one of the three cannot be formed, the ray keeps the geometry it had.
 - **`verdict_outN`** *(optional)* — Per event, 1 where this call summed a bounce series and 0 where it left the
-  bounces to the tracer, compact set; `[n_rayN]`. NULL skips the write.
-- **`acc_dist_geometricN`** *(optional)* — Accumulated geometric distance leaving this call, compact set; `[n_rayN]`. NULL skips the write.
+  bounces to the tracer, compact set; `[n_rayN]`. `nullptr` skips the write.
+- **`acc_dist_geometricN`** *(optional)* — Accumulated geometric distance leaving this call, compact set; `[n_rayN]`. `nullptr` skips the write.
   Where the ray goes on inside a medium it includes the relaunch offset of [[ray_mesh_interact]] (`origN` lies that
   far past the point the ray left at), so the next leg, measured from `origN`, adds up to the leg from the hit point.
-- **`acc_dist_refractedN`** *(optional)* — Accumulated refracted (VBS) distance leaving this call, compact set; `[n_rayN]`. NULL skips the write.
+- **`acc_dist_refractedN`** *(optional)* — Accumulated refracted (VBS) distance leaving this call, compact set; `[n_rayN]`. `nullptr` skips the write.
   It includes the relaunch offset the same way, projected onto the direction the wave has (exact for parallel faces).
 - **`resolved_typeN`** *(optional)* — Resolved interaction-type code, bit-encoded (`qd::bits<uint8_t>`),
-  compact set; `[n_rayN]`. 0 = ray killed. NULL skips the write. May be `out_typeN`, which is then updated in place.<br><br>
+  compact set; `[n_rayN]`. 0 = ray killed. `nullptr` skips the write. May be `out_typeN`, which is then updated in place.<br><br>
    | Bit  | Flag        | Meaning                                                                        |
    | :--: | :---------: | ------------------------------------------------------------------------------ |
    |   0  | ok          | OK flag (0 = a deferred medium is pending in the buffer word)                  |

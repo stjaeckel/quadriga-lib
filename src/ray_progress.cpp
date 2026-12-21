@@ -158,7 +158,7 @@ Advance a ray set by one interaction, spawning reflected, transmitted, and subdi
 
 - Consumes a launch configuration (origins, destinations, per-ray medium state, and [[path]] storage) and
   returns the next iteration: for every ray that hits the mesh, its reflected and/or transmitted
-  continuation(s), plus the four sub-beams of any ray flagged for subdivision. Rays that miss, fall below
+  continuation(s), plus the four sub-tubes of any ray flagged for subdivision. Rays that miss, fall below
   `min_gain_dB`, or reach an interaction, reflection or transmission limit are terminated, unless they
   are flagged for subdivision, which takes precedence and is evaluated first.
 - The full pipeline per call is: intersect ([[ray_triangle_intersect]]) → subdivision flag ([[ray_subdivide_flag]])
@@ -166,7 +166,7 @@ Advance a ray set by one interaction, spawning reflected, transmitted, and subdi
   ([[ray_state_update]]) for a reflection pass and a transmission/refraction pass → assembly.
 - The subdivision decision is taken on the full ray set, before the interaction is evaluated and before the
   launch configuration is compacted. A flagged ray is split and does not take part in the interaction passes
-  this generation; its sub-beams are re-intersected in the next one.
+  this generation; its sub-tubes are re-intersected in the next one.
 - The function returns per-stage counts (see Returns); the new configuration holds `n_out = 4·n_subdiv + n_reflect + n_transmit`
   rays, which may exceed or fall short of the `n_ray` passed in.
 - An empty returned launch configuration (`orig.n_rows == 0`) signals end of trace; a subsequent call with an empty orig throws.
@@ -179,15 +179,15 @@ Advance a ray set by one interaction, spawning reflected, transmitted, and subdi
   only the polarization/gain coefficient is recomputed and folded into each [[path]]; the per-frequency
   refracted direction and in-medium distance are approximated by the reference-frequency values (see the
   note on `center_freq`).
-- Beam subdivision and beam-front updates are active only when `trivec` and `tridir` are supplied;
+- Subdivision and the update of the ray tubes are active only when `trivec` and `tridir` are supplied;
   otherwise rays are traced as infinitesimal.
 - The ray-mesh intersection can be delegated: pass `n_interact_in`, `fbs_ind_in` and `sbs_ind_in`
   to reuse a [[ray_triangle_intersect]] result. When the intersection is delegated, `sub_mesh_ind` and `aabb` are
   unused (they only accelerate the internal intersector); validation is skipped and the parameters may be omitted.
 - The subdivision decision can likewise be delegated via `subdiv_flag_in`, which a shading pass needs so it
-  does not commit beams that reappear as sub-beams. When supplied it is the authority on what gets split;
+  does not commit rays that reappear as sub-tubes. When supplied it is the authority on what gets split;
   see the input description for what that overrides.
-- [[ray_subdivide_flag]] never flags a ray with `fbs_ind` = 0, because there is no face to project the beam
+- [[ray_subdivide_flag]] never flags a ray with `fbs_ind` = 0, because there is no face to project the ray
   tube onto. The internal decision therefore never subdivides a ray that missed the mesh; only a delegated
   flag reaches that case.
 
@@ -226,29 +226,29 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(
 ```
 
 ## Inputs:
-- **`mesh`** — Triangle mesh faces; see [[obj_read]]; `[n_mesh, 9]`
+- **`mesh`** — Triangle mesh (from [[obj_read]]); `[n_mesh, 9]`
 - **`mtl_ind`** — 1-based material index per face (the `csv_ind` output of [[obj_read]]); `[n_mesh]`. 0 = air
 - **`mtl_prop`** — Material properties keyed by column name (the `csv_prop` output of [[obj_read]]); each value has length `n_mtl` (max 16383)
 - **`center_freq`** — Center frequencies in Hz, in scalar mode the acoustic frequencies; `[n_freq]`, 1 to 127 entries.
   `center_freq[0]` is the reference frequency that defines the traced geometry
-- **`orig_pos`** — Point-source (transmitter) position in m, GCS; `[3, 1]` or `[1, 3]`; used to recompute path length at
-  new sub-beam origins
+- **`orig_pos`** — Point-source position in m; `[3, 1]` or `[1, 3]`; used to recompute path length at
+  new sub-tube origins
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"refract"`: refraction (Snell-bent transmission); without it, straight-path transmission
   - `"scalar"`: scalar (acoustic) layout; without it, EM (2×2 Jones). Must match the layout of `paths`
-- **`sub_mesh_ind`** *(optional)* — Sub-mesh partition offsets for the accelerated intersect; 0-based, strictly increasing,
-  first entry 0; passed to [[ray_triangle_intersect]]; `[n_sub]`. Empty → no partitioning
+- **`sub_mesh_ind`** *(optional)* — First row of each sub-mesh, 0-based, strictly increasing, first entry 0 (from
+  [[triangle_mesh_segmentation]]); empty: no sub-meshes; `[n_sub]`
 - **`aabb`** *(optional)* — Axis-aligned bounding box per sub-mesh; `[n_sub, 6]`. Requires `sub_mesh_ind`.
-  Empty with a partition present → boxes are computed internally via [[triangle_mesh_aabb]]
+  Empty with `sub_mesh_ind` given: computed internally with [[triangle_mesh_aabb]]
 - **`max_interactions`** *(optional)* — Total interactions (segments) per ray before termination, 0 to 255. 0 disables tracing (returns 0 rays)
 - **`max_reflections`** *(optional)* — Reflections per ray, 0 to 255. 0 skips the reflection pass
 - **`max_transmissions`** *(optional)* — Transmissions / refractions per ray, 0 to 255. 0 skips the transmission pass
-- **`max_subdivisions`** *(optional)* — Beam subdivisions per ray, 0 to 255. 0 (or no beam mode) disables subdivision.
+- **`max_subdivisions`** *(optional)* — Subdivisions per ray, 0 to 255. 0 (or no ray tubes) disables subdivision.
   Not applied when `subdiv_flag_in` is given — the caller owns termination in that case, and the per-path
   counter `n_sub` saturates at 255 instead of wrapping
 - **`min_gain_dB`** *(optional)* — Path gain below which a continuation is not launched, in dB; the gain is the accumulated
   per-path gain times the interaction gain, at `center_freq[0]` and including the free-space loss of the path length
-- **`subdivision_tolerance`** *(optional)* — Maximum beam-tube edge length before a ray is subdivided, in m; must be > 0
+- **`subdivision_tolerance`** *(optional)* — Maximum edge length of the ray tube in m before a ray is subdivided; must be > 0
 - **`thin_slab_threshold`** *(optional)* — Thin-slab (Fabry-Pérot) resolve threshold forwarded to [[ray_state_update]] as its `eps`, 0 to 1; see there. Default 0.15
 - **`n_interact_in`** *(optional)* — Externally computed intersection count per ray from [[ray_triangle_intersect]]; `[n_ray]`.
   When given, the internal intersector is skipped and `fbs_ind_in` and `sbs_ind_in` become mandatory
@@ -260,11 +260,11 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(
   subdivided: a flagged ray is split regardless of whether it hit the mesh, how often it has already been
   subdivided, or whether it is traveling inside a medium, and `subdivision_tolerance` is unused. Pass the
   output of [[ray_subdivide_flag]] to reproduce the internal decision exactly; a hand-built list overrides it.
-  Requires beam mode; conflicts with `max_subdivisions` = 0
+  Requires ray tubes; conflicts with `max_subdivisions` = 0
 
 ## In/out (launch configuration, updated in place; [n_ray, …] on entry, [n_out, …] on return):
-- **`orig`** — Ray origins in GCS; `[n_ray, 3]`. Defines `n_ray`; must be non-empty
-- **`dest`** — Ray destinations in GCS; `[n_ray, 3]`
+- **`orig`** — Ray origins in m; `[n_ray, 3]`. Defines `n_ray`; must be non-empty
+- **`dest`** — Ray destinations in m; `[n_ray, 3]`
 - **`mtl_ind_prev`**, **`mtl_ind_current`**, **`mtl_ind_buffer`** — Medium-state words (bit-masked: `mat = w & 0x3FFF`, flags in bits 14 and 15, see [[ray_state_update]]); `[n_ray]`
 - **`path_dir_prev`** — Physical ray direction entering the current segment (unit vectors), one slice per
   frequency; `[n_ray, 3, n_freq]`. The Snell bend that defines this direction depends on the material at the
@@ -278,13 +278,14 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(
 - **`paths`** — Per-ray [[path]] objects; `n_ray` entries. Frequency count and layout must match
   `center_freq` and `"scalar"`. Terminated paths are freed; surviving paths carry the appended
   interaction segment and the updated polarization product
-- **`trivec`** *(optional)* — Beam wavefront triangle vertices relative to origin; `[n_ray, 9]`. Must be supplied together with `tridir`; empty / NULL disables beam tracing
-- **`tridir`** *(optional)* — Vertex-ray directions, Cartesian; `[n_ray, 9]`
+- **`trivec`** *(optional)* — Corners of the wavefront relative to the origin in m; `[n_ray, 9]`. Must be supplied together with
+  `tridir`; empty or `nullptr`: no ray tubes
+- **`tridir`** *(optional)* — Directions of the three corner rays, Cartesian; `[n_ray, 9]`
 
 ## Returns:
 - Per-stage ray counts `{n_hit, n_subdiv, n_reflect, n_transmit}`:
   - **`n_hit`** — rays that hit the mesh, i.e. `n_interact != 0`, counted before any compaction
-  - **`n_subdiv`** — rays flagged for subdivision, each expanded into 4 sub-beams. Not a subset of
+  - **`n_subdiv`** — rays flagged for subdivision, each expanded into 4 sub-tubes. Not a subset of
     `n_hit`: a delegated flag may mark rays that missed the mesh, so the two counts are independent
   - **`n_reflect`** — reflected continuations launched
   - **`n_transmit`** — transmitted / refracted continuations launched
@@ -297,7 +298,7 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(
 - [[ray_mesh_interact]] (per-interaction Fresnel/Jones result)
 - [[ray_state_update]] (inside/outside state machine and thin-slab resolution)
 - [[ray_subdivide_flag]] (per-ray subdivision decision, delegated via `subdiv_flag_in`)
-- [[subdivide_rays]] (adaptive beam-tube refinement)
+- [[subdivide_rays]] (splits the ray tubes)
 - [[path]] (per-ray storage object accumulated across generations)
 MD!*/
 

@@ -29,14 +29,14 @@ SECTION!*/
 # ray_commit
 Commit the paths of a launch configuration that reach a receiver
 
-- Intersects the current beam set with the receive point cloud ([[ray_point_intersect]]) and appends one
+- Intersects the current ray tubes with the Rx point cloud ([[ray_point_intersect]]) and appends one
   [[path]] object to `paths_commit` for every ray-point pair that survives the gates below.
 - A pair is committed when the receiver is not shaded by the ray's own first-bounce face, the total path
   length stays below `max_path_length`, and the gain at `center_freq[0]` stays above `min_gain_dB`.
 - Shading is a half-space test against the plane of the first-bounce face: the receiver must lie on the
   same side of that plane as the ray origin. The face is treated as an infinite plane, so a receiver just
   past the edge of a small face is conservatively dropped.
-- Rays flagged in `subdiv_flag_in` are skipped; they reappear as sub-beams in the next
+- Rays flagged in `subdiv_flag_in` are skipped; they reappear as sub-tubes in the next
   generation and would otherwise be committed twice. Subdivision is not detected internally.
 - A ray traveling inside a medium is committed with the in-layer attenuation of the final leg folded into
   its coefficients, per frequency, with the in-medium gain of the material model on `mtl_ind_current & 0x3FFF`.
@@ -48,8 +48,8 @@ Commit the paths of a launch configuration that reach a receiver
   sub-cloud AABB and are therefore hit often. They are dropped when `point_ind` is supplied and committed
   as if they were receivers when it is not.
 - `min_segments` suppresses commits from rays that have not interacted often enough. The launch-sphere
-  beams of the first generation carry `nSEG = 0` and are far too wide for a point-in-tube test to be
-  meaningful, so a beam-traced run passes 1 here.
+  tubes of the first generation carry `nSEG = 0` and are far too wide for a point-in-tube test to be
+  meaningful, so a run with ray tubes passes 1 here.
 - The committed path is not extended by a segment: the receiver is not an interaction point, so `nSEG` and
   `length` are those of the in-flight ray and the caller recovers the total with `path::calc_length`.
 
@@ -78,36 +78,36 @@ arma::uword quadriga_lib::ray_commit(
 
 ## Inputs:
 - **`paths`** — In-flight per-ray [[path]] objects; `[n_ray]`. Frequency count and layout define those of the committed paths; not modified
-- **`mesh`** — Faces of the triangular mesh; each row `{x1 y1 z1 x2 y2 z2 x3 y3 z3}`; `[n_mesh, 9]`. Only the
+- **`mesh`** — Triangle mesh; `[n_mesh, 9]`. Only the
   faces named by `fbs_ind` are read, for the shading plane
 - **`mtl_prop`** — Material properties keyed by column name (the `csv_prop` output of [[obj_read]]);
   each value has length `n_mtl` (max 16383)
 - **`center_freq`** — Center frequencies in Hz, in scalar mode the acoustic frequencies; `[n_freq]`, 1 to 127
   entries, must match the layout of `paths`. `center_freq[0]` is the reference frequency for the gain gate
-- **`orig`** — Ray origins in GCS; `[n_ray, 3]`. Defines `n_ray`; must be non-empty
+- **`orig`** — Ray origins in m; `[n_ray, 3]`. Defines `n_ray`; must be non-empty
 - **`fbs_ind`** — 1-based index of the first intersected mesh element, 0 = no hit; `[n_ray]`. Obtained from
   [[ray_triangle_intersect]] for the same launch configuration
-- **`trivec`** — Beam wavefront triangle vertices relative to the ray origin; `[n_ray, 9]`
-- **`tridir`** — Vertex-ray directions, Cartesian; `[n_ray, 9]`. Need not be unit length
+- **`trivec`** — Corners of the wavefront relative to the origin in m; `[n_ray, 9]`
+- **`tridir`** — Directions of the three corner rays, Cartesian; `[n_ray, 9]`. Need not be unit length
 - **`mtl_ind_current`** — Current medium state word, 0 = outside (bit-masked: `mat = w & 0x3FFF`,
   flags in bits 14 and 15); `[n_ray]`
-- **`rx_points`** — Receive points in 3D space; `[n_point, 3]`
-- **`sub_cloud_ind`** *(optional)* — Sub-cloud partition offsets for the point cloud (see
-  [[point_cloud_segmentation]]); `[n_sub]`. Empty → no partitioning
+- **`rx_points`** — Rx points in m; `[n_point, 3]`
+- **`sub_cloud_ind`** *(optional)* — First row of each sub-cloud, 0-based (from [[point_cloud_segmentation]]);
+  empty: no sub-clouds; `[n_sub]`
 - **`point_ind`** *(optional)* — 1-based map from each row of `rx_points` back to the caller's original point
   list, 0 = padding inserted for SIMD alignment; `[n_point]`. Pass the `forward_ind` output of
   [[point_cloud_segmentation]] for the same cloud — not `reverse_ind`, which runs the other way and has
   length `n_point` of the *unsegmented* cloud. Padded rows are skipped and `i_cir` is written in the original
-  indexing. Empty → `rx_points` is used as passed in and `i_cir` indexes it directly
+  indexing. Empty: `rx_points` is used as passed in and `i_cir` indexes it directly
 - **`subdiv_flag_in`** *(optional)* — Rays that will be split in the next generation and must not be
   committed now; `[n_ray]`, indexed in the full ray set. Pass the output of [[ray_subdivide_flag]] for the
-  same launch configuration. Empty → no ray is excluded on these grounds
+  same launch configuration. Empty: no ray is excluded on these grounds
 - **`max_path_length`** *(optional)* — Maximum total path length including the leg to the receiver, in m
 - **`min_gain_dB`** *(optional)* — Gain at `center_freq[0]` below which a path is not committed, in dB;
   evaluated with free-space path loss and the in-medium loss of the final leg included
 - **`min_segments`** *(optional)* — Minimum number of interaction segments (`nSEG`) a ray must carry
-  before it can commit, 0 to 255. 0 = no restriction. 1 excludes the launch-sphere beams of the first
-  generation, including the sub-beams they spawn, which keep `nSEG = 0` until their first interaction
+  before it can commit, 0 to 255. 0 = no restriction. 1 excludes the launch-sphere tubes of the first
+  generation, including the sub-tubes they spawn, which keep `nSEG = 0` until their first interaction
 - **`ignore_direct_path`** *(optional)* — Drop every path that arrives by transmission only
   (`n_ref == 0 && n_sct == 0`, which includes pure LOS); these are covered by [[calc_diffraction_gain]].
   The test is unconditional: under refraction the traced path is longer than the straight line, so a
