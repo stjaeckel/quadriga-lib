@@ -66,8 +66,8 @@ void quadriga_lib::get_channels_irs(
     arma::Cube<dtype> *eod = nullptr,
     arma::Cube<dtype> *aoa = nullptr,
     arma::Cube<dtype> *eoa = nullptr,
-    const quadriga_lib::arrayant<dtype> &irs_array_2 = quadriga_lib::arrayant<dtype>(),
-    const std::vector<bool> &active_path = std::vector<bool>(),
+    const quadriga_lib::arrayant<dtype> &irs_array_2 = {},
+    const std::vector<bool> &active_path = {},
     std::vector<bool> *active_path_out = nullptr,
     int use_kernel = 0);
 ```

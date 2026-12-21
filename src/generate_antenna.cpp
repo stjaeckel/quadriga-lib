@@ -702,7 +702,7 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
     const double_list &device_size = {},
     const uint_list &locations = {},
     arma::uword grip = 0,
-    const quadriga_lib::arrayant<dtype> &pattern = quadriga_lib::arrayant<dtype>(),
+    const quadriga_lib::arrayant<dtype> &pattern = {},
     const flag_list &flags = {});
 ```
 

@@ -1053,7 +1053,7 @@ unsigned quadriga_lib::qdant_write(
     const std::string &fn,
     const arrayant<dtype> &ant,
     unsigned id = 0,
-    const arma::u32_mat &layout = arma::u32_mat());
+    const arma::u32_mat &layout = {});
 
 void quadriga_lib::qdant_write(
     const std::string &fn,

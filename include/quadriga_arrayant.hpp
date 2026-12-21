@@ -169,7 +169,7 @@ namespace quadriga_lib
         const double_list &device_size = {},                // [X, Y, Z] in m (3GPP-UT, 3GPP-CPE)
         const uint_list &locations = {},                    // TR location labels, 1-based (3GPP-UT 1 to 8, 3GPP-CPE 1 to 9)
         arma::uword grip = 0,                               // Grip loss of TR 38.901 clause 7.6.14.2 (3GPP-UT): 0 none, 1 one hand, 2 dual hand, 3 head and one hand
-        const arrayant<dtype> &pattern = arrayant<dtype>(), // Element pattern (ula, 3GPP, 3GPP-UT, 3GPP-CPE)
+        const arrayant<dtype> &pattern = {},                // Element pattern (ula, 3GPP, 3GPP-UT, 3GPP-CPE)
         const flag_list &flags = {});                       // Options "combine" (apply the port weights, one pattern per port; ula, 3GPP); default: none
 
     // Generate a passive reflecting surface (IRS) with a codebook for get_channels_irs
@@ -287,7 +287,7 @@ namespace quadriga_lib
         const std::string &fn,                          // Output QDANT filename; must not be empty
         const arrayant<dtype> &ant,                     // Valid arrayant
         unsigned id = 0,                                // Target ID in file; 0 appends with auto-assigned ID
-        const arma::u32_mat &layout = arma::u32_mat()); // Optional: matrix of the antenna IDs in the file; must reference only IDs present in the file
+        const arma::u32_mat &layout = {});              // Optional: matrix of the antenna IDs in the file; must reference only IDs present in the file
 
     // Vector form: writes the entries to a new QDANT file
     // - Each arrayant is stored with a sequential ID (1-based) in the file

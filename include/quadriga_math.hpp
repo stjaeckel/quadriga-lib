@@ -80,7 +80,7 @@ namespace quadriga_lib
                        arma::Col<dtype> *cos_az = nullptr,               // Optional output: cos(az), Length [n]
                        arma::Col<dtype> *sin_el = nullptr,               // Optional output: sin(el), Length [n]
                        arma::Col<dtype> *cos_el = nullptr,               // Optional output: cos(el), Length [n]
-                       const arma::Col<dtype> &len = arma::Col<dtype>(), // Optional input vector length, Length [n]
+                       const arma::Col<dtype> &len = {},                 // Optional input vector length, Length [n]
                        int use_kernel = 0);                              // Kernel: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2
 
     // Fast, approximate sine/cosine for single-precision vectors

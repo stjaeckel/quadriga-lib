@@ -106,8 +106,8 @@ namespace quadriga_lib
         arma::Cube<dtype> *eod = nullptr,                           // Optional output: Elevation of Departure angles in [rad], Size [n_rx, n_tx, n_path_irs]
         arma::Cube<dtype> *aoa = nullptr,                           // Optional output: Azimuth of Arrival angles in [rad], Size [n_rx, n_tx, n_path_irs]
         arma::Cube<dtype> *eoa = nullptr,                           // Optional output: Elevation of Arrival angles in [rad], Size [n_rx, n_tx, n_path_irs]
-        const arrayant<dtype> &irs_array_2 = arrayant<dtype>(),     // Optional input: Transmit IRS for the second segment with 'n_irs' elements; empty = irs_array
-        const std::vector<bool> &active_path = std::vector<bool>(), // Optional input: Switch to activate individual paths, ignores threshold_dB
+        const arrayant<dtype> &irs_array_2 = {},                    // Optional input: Transmit IRS for the second segment with 'n_irs' elements; empty = irs_array
+        const std::vector<bool> &active_path = {},                  // Optional input: Switch to activate individual paths, ignores threshold_dB
         std::vector<bool> *active_path_out = nullptr,               // Optional output: Paths in the output, [n_path_1 * n_path_2]
         int use_kernel = 0);                                        // Kernel of both segments (get_channels_spherical): 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2
 
@@ -287,8 +287,8 @@ namespace quadriga_lib
         const double_list &ds_kf = {},                    // {ds, kf_dB}, as get_channels_cdl; fixed profiles: not allowed
         const double_list &time_grid = {},                // {observation_time, update_interval} in [s], as get_channels_cdl
         const double_list &doppler = {},                  // {max_doppler, doppler_shift} in [Hz]: maximum Doppler shift f_D, >= 0, and shift of all paths f_s; missing = 0
-        const arma::cx_cube &corr = arma::cx_cube(),      // Spatial correlation of the fading part, [n_rx*n_tx, n_rx*n_tx, 1 or n_path]; empty = independent
-        const arma::cx_mat &los_matrix = arma::cx_mat(),  // LOS matrix, [n_rx, n_tx]; empty = all ones
+        const arma::cx_cube &corr = {},                   // Spatial correlation of the fading part, [n_rx*n_tx, n_rx*n_tx, 1 or n_path]; empty = independent
+        const arma::cx_mat &los_matrix = {},              // LOS matrix, [n_rx, n_tx]; empty = all ones
         const double_list &tx_beam_deg = {},              // Tx beam: full widths {azimuth, elevation} in [deg], > 0, one value = both; empty = isotropic; TR models only
         const double_list &rx_beam_deg = {},              // Rx beam, as tx_beam_deg
         const double_list &beam_dir_deg = {},             // Beam directions {AOD, AOA, EOD, EOA} in [deg]; not given = strongest row
