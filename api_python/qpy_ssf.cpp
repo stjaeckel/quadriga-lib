@@ -50,22 +50,22 @@ delay, power, aod, eod, aoa, eoa, n_active = quadriga_lib.gbsm.ssf_clusters( sce
 - **`rnd_freq`** — One `"clsf"` set per frequency (from [[gbsm.draw]]), stacked as slices: slice `k` is the set with
   `set_type="clsf"` and `i_freq=k`; `"38.901"` takes one slice, the set of the frequency in `lsp`, also as
   `(n_link, N)`; required by the TR methods; `(n_link, N, n_freq)`; default: None
-- **`lsp_anchor`** — LSPs at the anchor frequency, e.g. 2 GHz (from [[lsp_generate]]); required by `"38.901_MF"`;
-  `(n_link, 1, 8)`; default: None
-- **`eod_offset_deg`** — EoD offset in deg (from [[lsp_generate]]); used by `"38.901"` and `"quadriga"` in NLOS
-  scenarios; `None` = 0; `(n_link, n_freq)`; default: None
+- **`lsp_anchor`** — LSPs at the anchor frequency, e.g. 2 GHz (from [[lsp_generate]]); required by `"38.901_MF"`
+  and `"38.901_MF_LB"`; `(n_link, 1, 8)`; default: None
+- **`eod_offset_deg`** — EoD offset in deg (from [[lsp_generate]]); used by `"38.901"`, `"38.901_LB"` and
+  `"quadriga"` in NLOS scenarios; `None` = 0; `(n_link, n_freq)`; default: None
 - **`abs_toa`** — Absolute TOA offset in s, >= 0 (from [[lsp_generate]]); required by `"quadriga"` in NLOS scenarios
   with `absTOA_mu > -30`; `None` = no offset; `(n_link,)`; default: None
 - **`gr_eps`** — Complex relative permittivity of the ground, real part >= 1, imaginary part <= 0 (from
   [[lsp_generate]]); a real array = imaginary part 0; required if `GR_enabled > 0`; `(n_link, n_freq)`; default: None
 - **`o2i`** — O2I flag per link (mean arrival elevation 0), bool or numeric array (nonzero = O2I); used by `"38.901"`
-  in NLOS scenarios; `None` = none; `(n_link,)`; default: None
+  and `"38.901_LB"` in NLOS scenarios; `None` = none; `(n_link,)`; default: None
 - **`n_cluster`** — Active NLOS clusters per link in `[min(max(1, NumClusters_min - 1), N), N]`, int or float
   array of non-negative integers; `None` = N; `(n_link,)`; default: None
 
 ## Outputs:
-- **`delay`** — Delays in s (used by [[ssf_rays]]); `(n_link, n_slot, n_freq)` for `"38.901_MF"`, else
-  `(n_link, n_slot, 1)`
+- **`delay`** — Delays in s (used by [[ssf_rays]]); `(n_link, n_slot, n_freq)` for `"38.901_MF"` and
+  `"38.901_MF_LB"`, else `(n_link, n_slot, 1)`
 - **`power`** — Coefficient powers, linear (used by [[ssf_rays]]); `(n_link, n_slot, n_freq)`
 - **`aod`**, **`eod`** — Azimuth in $[-\pi, \pi)$ and elevation in $[-\pi/2, \pi/2]$ of departure in rad (used by
   [[ssf_rays]]); shapes as `delay`

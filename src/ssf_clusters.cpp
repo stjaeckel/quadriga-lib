@@ -390,21 +390,21 @@ void quadriga_lib::ssf_clusters(
   the set with `set_type = "clsf"` and `i_freq = k`; `"38.901"` takes one slice, the set of the frequency in `lsp`;
   required by the TR methods; `[n_link, N, n_freq]`
 - **`lsp_anchor`** *(optional)* — LSPs at the anchor frequency, e.g. 2 GHz (from [[lsp_generate]]); required by
-  `"38.901_MF"`; `[n_link, 1, 8]`
-- **`eod_offset_deg`** *(optional)* — EoD offset in deg (from [[lsp_generate]]); used by `"38.901"` and `"quadriga"`
-  in NLOS scenarios; omitted: 0; `[n_link, n_freq]`
+  `"38.901_MF"` and `"38.901_MF_LB"`; `[n_link, 1, 8]`
+- **`eod_offset_deg`** *(optional)* — EoD offset in deg (from [[lsp_generate]]); used by `"38.901"`,
+  `"38.901_LB"` and `"quadriga"` in NLOS scenarios; omitted: 0; `[n_link, n_freq]`
 - **`abs_toa`** *(optional)* — Absolute TOA offset in s, >= 0 (from [[lsp_generate]]); required by `"quadriga"` in
   NLOS scenarios with `absTOA_mu > -30`; omitted: no offset; `[n_link]`
 - **`gr_eps`** *(optional)* — Complex relative permittivity of the ground, real part >= 1, imaginary part <= 0 (from
   [[lsp_generate]]); required if `GR_enabled > 0`; `[n_link, n_freq]`
-- **`o2i`** *(optional)* — O2I flag per link (mean arrival elevation 0); used by `"38.901"` in NLOS scenarios;
-  omitted: none; `[n_link]`
+- **`o2i`** *(optional)* — O2I flag per link (mean arrival elevation 0); used by `"38.901"` and `"38.901_LB"` in
+  NLOS scenarios; omitted: none; `[n_link]`
 - **`n_cluster`** *(optional)* — Active NLOS clusters per link in `[min(max(1, NumClusters_min - 1), N), N]`;
   omitted: N; `[n_link]`
 
 ## Outputs:
-- **`delay`** — Delays in s (used by [[ssf_rays]]); `[n_link, n_slot, n_freq]` for `"38.901_MF"`, else
-  `[n_link, n_slot, 1]`
+- **`delay`** — Delays in s (used by [[ssf_rays]]); `[n_link, n_slot, n_freq]` for `"38.901_MF"` and
+  `"38.901_MF_LB"`, else `[n_link, n_slot, 1]`
 - **`power`** — Coefficient powers, linear (used by [[ssf_rays]]); `[n_link, n_slot, n_freq]`
 - **`aod`**, **`eod`** — Azimuth in $[-\pi, \pi)$ and elevation in $[-\pi/2, \pi/2]$ of departure in rad (used by
   [[ssf_rays]]); sizes as `delay`

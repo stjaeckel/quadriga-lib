@@ -127,7 +127,7 @@ Layout struct
 
 | Field | Size | Description |
 | --- | --- | --- |
-| `name` | cell `[n_node, 1]` of char | Site or terminal name, without comma, semicolon, quote and line break |
+| `name` | cell `[n_node, 1]` of char | Site or terminal name, without comma, semicolon, quote and line break, no blank at the start or end |
 | `sector` | uint32, `[n_node, 1]` | Sector number; (`name`, `sector`) is unique |
 | `i_antenna` | uint32, `[n_node, 1]` | Antenna: 1-based index into the antenna lists of the layout, 0 = generic antenna |
 | `offset` | uint64, `[n_node, 1]` | First row of each node, 1-based |

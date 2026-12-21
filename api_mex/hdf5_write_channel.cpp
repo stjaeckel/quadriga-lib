@@ -18,6 +18,7 @@ Write channel objects to one or several slots of an HDF5 channel file
   [[hdf5_create_file]] sets another layout
 - A slot that holds data is replaced: its old channel and all its unstructured datasets, also those added
   with [[hdf5_write_dset]], are removed
+- The structured data is stored in single precision; unstructured data keeps its type
 - All inputs are checked before anything is written, so a failing check leaves the file unchanged
 
 ## Usage:

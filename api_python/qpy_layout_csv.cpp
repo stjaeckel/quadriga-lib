@@ -135,7 +135,7 @@ given below.
 
 | Key | Shape | Description |
 | --- | --- | --- |
-| `name` | list of str `[n_node]` | Site or terminal name, without comma, semicolon, quote and line break |
+| `name` | list of str `[n_node]` | Site or terminal name, without comma, semicolon, quote and line break, no blank at the start or end |
 | `sector` | uint32, `(n_node,)` | Sector number; (`name`, `sector`) is unique |
 | `i_antenna` | uint32, `(n_node,)` | Antenna: 1-based index into the antenna lists of the layout, 0 = generic antenna |
 | `offset` | int64, `(n_node,)` | First row of each node, 0-based |

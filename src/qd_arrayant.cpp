@@ -87,7 +87,7 @@ Class for storing and manipulating an array of antenna or acoustic elements
 | `.n_elements()`                                           | Number of antenna elements                                                                                                                                          |
 | `.n_ports()`                                              | Number of ports (columns of port weights)                                                                                                                        |
 | `.reset()`                                                | Empties all data; `center_freq` returns to its default, `name` is kept                                                                                              |
-| `.set_size(n_elevation, n_azimuth, n_elements, n_ports)` | Resizes all members (`arma::uword` sizes); no-op if they match; after a resize `element_pos` is zero, `port_weights` identity, field data undefined |
+| `.set_size(n_elevation, n_azimuth, n_elements, n_ports)`  | Resizes all members (`arma::uword` sizes); no-op if they match; a resized `element_pos` is zero, a resized `port_weights` identity, resized field data undefined |
 | `.is_valid()`                                             | `std::string`: empty if the object is valid, else an error message                                                                                                  |
 
 ## Notes:

@@ -840,6 +840,7 @@ Write channel objects to one or several slots of an HDF5 channel file
   (vector form: the largest index + 1 per dimension); [[hdf5_create_file]] sets another layout
 - A slot that holds data is replaced: its old channel and all its unstructured datasets, also those added
   with [[hdf5_write_dset]], are removed
+- The structured data is stored in single precision; unstructured data keeps its type
 
 ## Declarations:
 ```

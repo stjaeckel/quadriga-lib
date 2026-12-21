@@ -48,7 +48,7 @@ ev = quadriga_lib.calc_eigenvalues( hmat, group_size, flags );
 ## Notes:
 - **Side:** for one subcarrier, both sides have the same non-zero eigenvalues; for the mean over several, they
   generally differ. Transposing the channel swaps the sides: for the uplink of [[get_channels_tr38901]]
-  (`uplink = true`), the other side (the flag `'tx'` toggled) gives the downlink values
+  (flag `'uplink'`), the other side (the flag `'tx'` toggled) gives the downlink values
 - **Rank:** a group has up to min(`n_eig`, $N_\mathrm{g}$ · ports of the other side) non-zero eigenvalues, which can be
   more than min(`n_rx`, `n_tx`)
 - **TR 38.901 calibration** (v19.5.0, Tables 7.8-2, 7.8-4 and 7.8-6A to C): use channels with `'nolinkgain'` and

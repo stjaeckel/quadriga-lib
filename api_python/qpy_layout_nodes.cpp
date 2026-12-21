@@ -39,7 +39,7 @@ layout_out = quadriga_lib.layout.set_antenna( layout_in, type, args, *, flags, i
     (see Evaluation in [[layout]])
 - **`i_node`** — Indices of the nodes, 0-based; int or `(n,)`; `None` = all; default: `None`
 - **`center_freq`** — Center frequency in Hz of the band that the antenna is set for; a new frequency is added to the
-  layout; NaN = all bands; default: NaN
+  layout, but throws with antenna entries; NaN = all bands; default: NaN
 - **`strict`** — `True` / `False`: reject / ignore unknown keys of `layout_in`; `None`: the key `strict` of each dict
   decides (missing: reject); default: `None`
 

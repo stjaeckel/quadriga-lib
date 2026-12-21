@@ -37,8 +37,9 @@ Compute the channels of a layout in one call
 - **`overlap`** — Length of the cross-fade between consecutive segments, as in [[get_channels_from_rays]]; default:
   0.5
 - **`method`** — Method for links drawn in this call, as in [[init_link_states]]; `''` = the method of the link
-  states in the layout, else `'38.901'`; default: `''`
-- **`seed`** — Master seed for links drawn in this call, as in [[init_link_states]]; default: -1
+  states in the layout, else `'38.901'`; another method than that of existing link states throws; default: `''`
+- **`seed`** — Master seed for links drawn in this call, as in [[init_link_states]]; must be -1 if the layout has link
+  states; default: -1
 - **`config_dirs`** — Folders of user conf files for links drawn in this call, searched before the shipped folder;
   string or cell array of strings; default: `{}`
 

@@ -2493,8 +2493,9 @@ std::vector<channel<double>> quadriga_lib::get_channels_layout(
   a node is one snapshot; `[n_snap]`
 - **`overlap`** *(optional)* — Length of the cross-fade between consecutive segments, as in [[get_channels_from_rays]]
 - **`method`** *(optional)* — Method for links drawn in this call, as in [[init_link_states]]; omitted = the method of
-  the link states in the layout, else `"38.901"`
-- **`seed`** *(optional)* — Master seed for links drawn in this call, as in [[init_link_states]]
+  the link states in the layout, else `"38.901"`; another method than that of existing link states throws
+- **`seed`** *(optional)* — Master seed for links drawn in this call, as in [[init_link_states]]; must be -1 if the
+  layout has link states
 - **`config_dirs`** *(optional)* — Folders of user conf files for links drawn in this call, searched before the
   shipped folder
 

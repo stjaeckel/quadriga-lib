@@ -34,8 +34,9 @@ channels, chan_ind = quadriga_lib.layout.get_channels_layout( layout, *, flags, 
   snapshot; default: None; `(n_snap,)`
 - **`overlap`** — Length of the cross-fade between consecutive segments, as in [[get_channels_from_rays]]; default: 0.5
 - **`method`** — Method for links drawn in this call, as in [[init_link_states]]; `""` = the method of the link states
-  in the layout, else `"38.901"`; default: `""`
-- **`seed`** — Master seed for links drawn in this call, as in [[init_link_states]]; default: -1
+  in the layout, else `"38.901"`; another method than that of existing link states throws; default: `""`
+- **`seed`** — Master seed for links drawn in this call, as in [[init_link_states]]; must be -1 if the layout has link
+  states; default: -1
 - **`config_dirs`** — Folders of user conf files for links drawn in this call, searched before the shipped folder; str
   or list of str; default: None
 - **`stack`** — Snapshot layout of the channels as in [[channel]]; default: `False`

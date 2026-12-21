@@ -109,7 +109,7 @@ The Tx nodes or the Rx nodes of a layout, as a table of flat arrays
 ## Attributes:<br>
 | Attribute | Size | Description |
 | --------- | ---- | ----------- |
-| `std::vector<std::string> name` | `[n_node]` | Site or terminal name, without comma, semicolon, quote and line break |
+| `std::vector<std::string> name` | `[n_node]` | Site or terminal name, without comma, semicolon, quote and line break, no blank at the start or end |
 | `arma::u32_vec sector` | `[n_node]` | Sector number; (`name`, `sector`) is unique |
 | `arma::u32_vec i_antenna` | `[n_node]` | Antenna: 1-based index into the antenna lists of the layout, 0 = generic antenna |
 | `arma::uvec offset` | `[n_node]` | First row of each node, 0-based |
@@ -1347,7 +1347,7 @@ void quadriga_lib::set_antenna(
     antenna (see Evaluation in [[layout]])
 - **`i_node`** *(optional)* — Indices of the nodes, 0-based; omitted = all
 - **`center_freq`** *(optional)* — Center frequency in Hz of the band that the antenna is set for; a new frequency is
-  added to the layout; NaN = all bands
+  added to the layout, but throws with `i_antenna`; NaN = all bands
 
 ## Example:
 ```
