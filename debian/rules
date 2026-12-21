@@ -69,7 +69,7 @@ override_dh_auto_build:
 	dh_auto_build --buildsystem=cmake --builddir=$(BUILDDIR)
 
 	# --- Build 2: gcc11 ---
-	cmake --build $(BUILDDIR2) -- -j$(shell nproc)
+	cmake --build $(BUILDDIR2) -- -j$(or $(patsubst parallel=%,%,$(filter parallel=%,$(DEB_BUILD_OPTIONS))),$(shell nproc))
 
 # ---------------------------------------------------------------------------
 # Install: install build 1 normally, then overlay MATLAB artifacts from build 2

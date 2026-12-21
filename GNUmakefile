@@ -26,6 +26,12 @@ endif
 OS_NAME := $(shell uname -s)
 N_CPU := $(shell nproc 2>/dev/null || sysctl -n hw.ncpu)
 
+# Limits of the package builds, for a machine with 32 CPUs. The aarch64 wheels are built two at a time, everything else
+# one after another: more builds at once run out of memory. --memory-swap is memory plus swap: the containers don't swap.
+PACKAGE_JOBS = 24
+AARCH64_JOBS = 12
+WHEEL_CONTAINER = CIBW_CONTAINER_ENGINE="docker; create_args: --cpuset-cpus=0-23 --memory=24g --memory-swap=24g"
+
 # Compiler: on macOS the system default (Apple Clang). On Linux, MATLAB loads only MEX files built with GCC 12 or older
 # (it ships an older libstdc++), so GCC 12 when the MATLAB interface is built; otherwise the compiler of an active conda
 # environment, or the system default.
@@ -263,14 +269,14 @@ pip-sdist:
 	python3 -m build --sdist
 	pip install dist/quadriga_lib-*.tar.gz
 	python3 -c "import quadriga_lib; print(quadriga_lib.components())"
-	python3 -m pytest tests/python_tests -x -s
+	OMP_WAIT_POLICY=passive python3 -m pytest tests/python_tests -x -s
 	pip uninstall -y quadriga-lib
 
 pip-x86:
 	@ls wheelhouse/quadriga_lib-$(QUADRIGA_VERSION)-*x86_64.whl 1>/dev/null 2>&1 || \
-		cibuildwheel --platform linux 2>&1 | tee build_pip_x86.log
+		$(WHEEL_CONTAINER) CIBW_ENVIRONMENT="CMAKE_BUILD_PARALLEL_LEVEL=$(PACKAGE_JOBS)" cibuildwheel --platform linux 2>&1 | tee build_pip_x86.log
 
-CIBW_AARCH64_COMMON = CIBW_ARCHS="aarch64" CIBW_ENVIRONMENT='CMAKE_GENERATOR="Unix Makefiles" CMAKE_BUILD_PARALLEL_LEVEL="32"'
+CIBW_AARCH64_COMMON = $(WHEEL_CONTAINER) CIBW_ARCHS="aarch64" CIBW_ENVIRONMENT='CMAKE_GENERATOR="Unix Makefiles" CMAKE_BUILD_PARALLEL_LEVEL="$(AARCH64_JOBS)"'
 
 pip-aarch64-cp311:
 	@ls wheelhouse/quadriga_lib-$(QUADRIGA_VERSION)-cp311-*aarch64.whl 1>/dev/null 2>&1 || \
@@ -292,21 +298,25 @@ pip-aarch64-cp315:
 	@ls wheelhouse/quadriga_lib-$(QUADRIGA_VERSION)-cp315-*aarch64.whl 1>/dev/null 2>&1 || \
 		$(CIBW_AARCH64_COMMON) CIBW_BUILD="cp315-manylinux_aarch64" cibuildwheel --platform linux 2>&1 | tee build_pip_aarch64_cp315.log
 
+pip-aarch64:
+	$(MAKE) -j2 pip-aarch64-cp311 pip-aarch64-cp312 pip-aarch64-cp313 pip-aarch64-cp314 pip-aarch64-cp315
+
 pip: pip-sdist 
-	$(MAKE) -j pip-x86 pip-aarch64-cp311 pip-aarch64-cp312 pip-aarch64-cp313 pip-aarch64-cp314 pip-aarch64-cp315
+	$(MAKE) pip-aarch64
+	$(MAKE) pip-x86
 
 # Ubuntu targets:
 DEB_NOBLE := quadriga-lib_$(QUADRIGA_VERSION)-1+noble_amd64.deb
 release/$(DEB_NOBLE):
 	mkdir -p release
-	docker build --build-arg UBUNTU_VERSION=24.04 --progress=plain -f Dockerfile.ubuntu -t quadriga-deb-noble . 2>&1 | tee build_noble.log
+	docker build --build-arg UBUNTU_VERSION=24.04 --build-arg JOBS=$(PACKAGE_JOBS) --progress=plain -f Dockerfile.ubuntu -t quadriga-deb-noble . 2>&1 | tee build_noble.log
 	docker run --rm -v /tmp/quadriga_docker_out/noble:/out quadriga-deb-noble
 	cp /tmp/quadriga_docker_out/noble/$(DEB_NOBLE) release/
 
 DEB_RECOLUTE := quadriga-lib_$(QUADRIGA_VERSION)-1+resolute_amd64.deb
 release/$(DEB_RECOLUTE):
 	mkdir -p release
-	docker build --build-arg UBUNTU_VERSION=26.04 --progress=plain -f Dockerfile.ubuntu -t quadriga-deb-resolute . 2>&1 | tee build_resolute.log
+	docker build --build-arg UBUNTU_VERSION=26.04 --build-arg JOBS=$(PACKAGE_JOBS) --progress=plain -f Dockerfile.ubuntu -t quadriga-deb-resolute . 2>&1 | tee build_resolute.log
 	docker run --rm -v /tmp/quadriga_docker_out/resolute:/out quadriga-deb-resolute
 	cp /tmp/quadriga_docker_out/resolute/$(DEB_RECOLUTE) release/
 
@@ -314,14 +324,15 @@ deb-noble:  release/$(DEB_NOBLE)
 deb-resolute: release/$(DEB_RECOLUTE)
 
 deb: 
-	$(MAKE) -j deb-noble deb-resolute
+	$(MAKE) deb-noble
+	$(MAKE) deb-resolute
 
 # Release
 release:
 	test -z "$$(git status --porcelain --untracked-files=no)" || { echo "uncommitted changes: commit before a release"; exit 1; }
 	$(MAKE) package
-	$(MAKE) deb
 	$(MAKE) pip
+	$(MAKE) deb
 .PHONY: release
 
 clean:

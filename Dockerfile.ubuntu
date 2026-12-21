@@ -67,7 +67,9 @@ RUN CODENAME=$(cat /etc/build-codename) && \
 RUN echo "=== debian/changelog ===" && cat debian/changelog
 
 # ---- 4. Build the .deb (tests disabled in rules) ----
-RUN dpkg-buildpackage -us -uc -b -j$(nproc)
+# JOBS: number of compile jobs, all CPUs by default
+ARG JOBS=
+RUN dpkg-buildpackage -us -uc -b -j${JOBS:-$(nproc)}
 
 RUN CODENAME=$(cat /etc/build-codename) && \
     for f in /build/quadriga-lib_*_amd64.deb; do \
@@ -94,6 +96,8 @@ RUN echo "=== Package contents ===" && \
 RUN dpkg -i /build/quadriga-lib_*.deb || apt-get install -f -y
 
 # ---- 7. Run tests against the installed package ----
+# Waiting OpenMP threads sleep instead of keeping their CPU busy
+ENV OMP_WAIT_POLICY=passive
 RUN /build/quadriga-lib/obj-x86_64-linux-gnu/test_bin
 RUN unzip -o /build/quadriga-lib/external/MOxUnit.zip -d /build/quadriga-lib/external/
 RUN octave --no-gui --eval "cd /build/quadriga-lib/tests; quadriga_lib_mex_tests;"

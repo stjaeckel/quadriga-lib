@@ -46,6 +46,7 @@ regex = '#define QUADRIGA_LIB_VERSION_STR "(?P<value>[^"]+)"'
 
 [tool.cibuildwheel]
 test-requires = ["pytest", "numpy"]
+test-environment = { OMP_WAIT_POLICY = "passive" }
 test-command = "python -m pytest {project}/tests/python_tests -x -s"
 
 [tool.cibuildwheel.linux]
