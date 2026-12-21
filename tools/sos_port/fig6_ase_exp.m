@@ -1,5 +1,5 @@
 % SPDX-License-Identifier: Apache-2.0
-% Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
+% Copyright (C) 2022-2026 Stephan Jaeckel (https://quadriga-lib.org)
 % Part of quadriga-lib — see LICENSE for terms.
 
 % Fig. 6 of the paper: achievable ASE against the number of sinusoids for the exponential ACF, 2-D and 3-D tables.

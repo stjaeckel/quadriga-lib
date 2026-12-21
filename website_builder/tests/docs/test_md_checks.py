@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
+# Copyright (C) 2022-2026 Stephan Jaeckel (https://quadriga-lib.org)
 # Part of quadriga-lib — see LICENSE for terms.
 """Link and anchor check of the generated Markdown."""
 
@@ -26,15 +26,15 @@ def test_code_is_not_checked():
 
 
 def test_links_outside_docs_skipped_in_docs_phase():
-    files = {"a.md": "[pdf](http://quadriga-lib.org/publications/x.pdf) [up](../outside.md) "
-                     "[ext](https://example.org/x.md) [zip](http://quadriga-lib.org/download/x.zip)\n"}
+    files = {"a.md": "[pdf](https://quadriga-lib.org/publications/x.pdf) [up](../outside.md) "
+                     "[ext](https://example.org/x.md) [zip](https://quadriga-lib.org/download/x.zip)\n"}
     assert check(files) == []
     # the website phase checks absolute site links and links that leave the folder
-    assert check(files, "website") == ["website/a.md:1: link target missing: http://quadriga-lib.org/publications/x.pdf",
+    assert check(files, "website") == ["website/a.md:1: link target missing: https://quadriga-lib.org/publications/x.pdf",
                                        "website/a.md:1: link leaves the site: ../outside.md"]
     site = dict(files, **{"publications/x.pdf": "%PDF", "index.html": '<p id="quickstart">'})
-    site["b.md"] = "[q](http://quadriga-lib.org/index.html#quickstart) [r](http://quadriga-lib.org/index.html#nope)\n"
-    assert check(site, "website")[1:] == ["website/b.md:1: anchor missing: http://quadriga-lib.org/index.html#nope "
+    site["b.md"] = "[q](https://quadriga-lib.org/index.html#quickstart) [r](https://quadriga-lib.org/index.html#nope)\n"
+    assert check(site, "website")[1:] == ["website/b.md:1: anchor missing: https://quadriga-lib.org/index.html#nope "
                                           "(no id 'nope' in index.html)"]
 
 

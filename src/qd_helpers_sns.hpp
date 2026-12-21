@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
+// Copyright (C) 2022-2026 Stephan Jaeckel (https://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
 // Visibility regions at the TRP: the stochastic model of spatial non-stationarity of TR 38.901 v19.5.0 clause

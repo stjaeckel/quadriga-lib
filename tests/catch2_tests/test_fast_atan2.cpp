@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
+// Copyright (C) 2022-2026 Stephan Jaeckel (https://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
 // fast_atan2 against std::atan2 of the float-rounded inputs: at most 3 ULP over the quadrants, special values, a dense

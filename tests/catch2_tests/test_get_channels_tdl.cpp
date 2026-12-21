@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
+// Copyright (C) 2022-2026 Stephan Jaeckel (https://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
 // TDL channels of TR 38.901 clause 7.7.2 and TR 38.811 clause 6.9.2: get_channels_tdl. Pinned down: the fading statistics over realisations

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
+# Copyright (C) 2022-2026 Stephan Jaeckel (https://quadriga-lib.org)
 # Part of quadriga-lib — see LICENSE for terms.
 """Write the code cells of a notebook as a MATLAB script: python -m qnb.to_m NOTEBOOK SCRIPT
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
+// Copyright (C) 2022-2026 Stephan Jaeckel (https://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
 // Antenna array generators: grid sizes, field values at the main lobe and directivities (short dipole 1.76 dBi,

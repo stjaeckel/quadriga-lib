@@ -1,10 +1,10 @@
 blank_issues_enabled: false
 contact_links:
   - name: Usage questions
-    url: http://quadriga-lib.org/faq.html#where-can-i-ask-how-to-use-the-library
+    url: https://quadriga-lib.org/faq.html#where-can-i-ask-how-to-use-the-library
     about: Ask how to use the library by email to support@quadriga-lib.org.
   - name: Documentation
-    url: http://quadriga-lib.org
+    url: https://quadriga-lib.org
     about: API reference and guides for C++, MATLAB / Octave and Python.
   - name: Security problem
     url: https://github.com/stjaeckel/quadriga-lib/security/advisories/new

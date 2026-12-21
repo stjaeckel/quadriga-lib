@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
+# Copyright (C) 2022-2026 Stephan Jaeckel (https://quadriga-lib.org)
 # Part of quadriga-lib — see LICENSE for terms.
 #
 # Checks that the MATLAB / Octave MEX wrappers call the C++ library only inside CALL_QD or a try block.

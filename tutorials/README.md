@@ -1,6 +1,6 @@
 # Tutorials
 
-This folder holds the tutorials of Quadriga-Lib: Jupyter notebooks that teach a topic with working code and are published on the website, [quadriga-lib.org/tutorials.html](http://quadriga-lib.org/tutorials.html). This README describes how a tutorial is written, run, checked and submitted. It applies to all tutorials.
+This folder holds the tutorials of Quadriga-Lib: Jupyter notebooks that teach a topic with working code and are published on the website, [quadriga-lib.org/tutorials.html](https://quadriga-lib.org/tutorials.html). This README describes how a tutorial is written, run, checked and submitted. It applies to all tutorials.
 
 Contributions are welcome. For anything beyond a small fix, please open an issue first so that the topic and scope can be agreed; how to contribute is described in [CONTRIBUTING.md](../CONTRIBUTING.md). The build described here runs with GNU make on Linux and with nmake on Windows ([Running the notebooks](#running-the-notebooks)).
 

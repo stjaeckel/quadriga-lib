@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
+# Copyright (C) 2022-2026 Stephan Jaeckel (https://quadriga-lib.org)
 # Part of quadriga-lib — see LICENSE for terms.
 
 # Tests of quadriga_lib.channel.calc_delay_spread: values for known CIRs, threshold, granularity, error paths.

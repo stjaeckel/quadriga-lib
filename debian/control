@@ -18,7 +18,7 @@ Build-Depends:
  octave-dev,
  octave,
 Standards-Version: 4.7.0
-Homepage: http://quadriga-lib.org
+Homepage: https://quadriga-lib.org
 Rules-Requires-Root: no
 
 Package: quadriga-lib

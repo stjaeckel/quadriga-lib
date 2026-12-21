@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
+// Copyright (C) 2022-2026 Stephan Jaeckel (https://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
 // The material model and the ray-surface physics of the ray tracer.
@@ -2464,7 +2464,7 @@ Calculate reflection, transmission, or refraction of EM/acoustic waves at mesh s
 - The loss inside a traced solid is not applied here ([[ray_state_update]] applies it where the leg closes); a sheet's
   composite includes the loss and the mass term of its layer. No spreading loss is applied.
 - The material model, its columns, the rules of use and the limits: the companion page under See also; the CSV format
-  of the material table: <a href="http://quadriga-lib.org/formats.html">Data Formats</a>
+  of the material table: <a href="https://quadriga-lib.org/formats.html">Data Formats</a>
 - Mandatory arguments are passed by pointer; a `nullptr` throws
 
 ## Declaration:

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
+# Copyright (C) 2022-2026 Stephan Jaeckel (https://quadriga-lib.org)
 # Part of quadriga-lib — see LICENSE for terms.
 """MATLAB / Octave help text (.m file) from the first /*!MD block of a MEX source file.
 
@@ -14,7 +14,7 @@ import re
 import textwrap
 import unicodedata
 
-SITE_BASE_URL = "http://quadriga-lib.org"  # equals SITE_BASE_URL of docs_builder/qdocs/config.py (tested)
+SITE_BASE_URL = "https://quadriga-lib.org"  # equals SITE_BASE_URL of docs_builder/qdocs/config.py (tested)
 HELP_WIDTH = 120  # line length of the help text, prefix included
 
 # The LaTeX subset: commands without arguments and their text
@@ -326,7 +326,7 @@ def extract_matlab_comments(mex_filename, m_filename):
 %
 %
 % quadriga-lib c++/MEX Utility library for radio channel modelling and simulations
-% Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
+% Copyright (C) 2022-2026 Stephan Jaeckel (https://quadriga-lib.org)
 % All rights reserved.
 %
 % e-mail: info@quadriga-lib.org

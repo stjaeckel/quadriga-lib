@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
+# Copyright (C) 2022-2026 Stephan Jaeckel (https://quadriga-lib.org)
 # Part of quadriga-lib — see LICENSE for terms.
 """MATLAB help text: links, tables and formulas of the MEX doc blocks rendered as plain text."""
 
@@ -21,20 +21,20 @@ def test_plain_links(tmp_path):
     assert emc.plain_links("see [[hdf5_read_channel]], [[HDF5_Read_Channel]]", mex_dir) == \
         "see hdf5_read_channel, HDF5_Read_Channel"
     assert emc.plain_links("fields in [[Channel]]", mex_dir) == \
-        "fields in Channel (http://quadriga-lib.org/mex_api.html#channel)"
-    assert emc.plain_links("a [text](formats.html#qdant)", mex_dir) == "a text (http://quadriga-lib.org/formats.html#qdant)"
+        "fields in Channel (https://quadriga-lib.org/mex_api.html#channel)"
+    assert emc.plain_links("a [text](formats.html#qdant)", mex_dir) == "a text (https://quadriga-lib.org/formats.html#qdant)"
     assert emc.plain_links("[ext](https://example.org/x)", mex_dir) == "ext (https://example.org/x)"
     assert emc.plain_links("[a](#sec) [b](../x.html)", mex_dir) == "a (#sec) b (../x.html)"
 
 
 def test_raw_html_link_becomes_its_text(tmp_path):
     md = '- See <a target="_blank" rel="noopener noreferrer" href="x.md">The model</a> and <a href="y.html">Y</a>'
-    assert help_lines(md, tmp_path) == ["- See The model (http://quadriga-lib.org/x.md) and Y (http://quadriga-lib.org/y.html)"]
+    assert help_lines(md, tmp_path) == ["- See The model (https://quadriga-lib.org/x.md) and Y (https://quadriga-lib.org/y.html)"]
 
 
 def test_link_in_heading_keeps_the_anchor(tmp_path):
     text = emc.markdown_converter("# F\nBrief\n\n## Output (fields in [[channel]]):", str(tmp_path))
-    assert "Output (fields in channel (http://quadriga-lib.org/mex_api.html#channel)):" in text
+    assert "Output (fields in channel (https://quadriga-lib.org/mex_api.html#channel)):" in text
 
 
 def test_base_url_matches_the_builder():
@@ -48,7 +48,7 @@ def test_help_file(tmp_path):
     out = tmp_path / "get_thing.m"
     emc.extract_matlab_comments(str(src), str(out))
     text = out.read_text(encoding="utf-8")
-    assert "fields in channel (http://quadriga-lib.org/mex_api.html#channel); see get_thing" in text
+    assert "fields in channel (https://quadriga-lib.org/mex_api.html#channel); see get_thing" in text
 
 
 def help_lines(md, tmp_path):

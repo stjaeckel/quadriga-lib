@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
+# Copyright (C) 2022-2026 Stephan Jaeckel (https://quadriga-lib.org)
 # Part of quadriga-lib — see LICENSE for terms.
 """Markdown output: the twin writer, API files, section files, prose twins, llms.txt and docs/README.md."""
 
@@ -9,7 +9,7 @@ import pytest
 
 from qdocs import cli, prose, render_md
 
-BASE = "http://quadriga-lib.org"
+BASE = "https://quadriga-lib.org"
 
 
 @pytest.fixture
@@ -25,12 +25,12 @@ def test_twin_lines_docblock_rewrites(docs):
              "- See [[arrayant_interpolate_multi]] and .[[interpolate]], not `[[arrayant]]`",
              '- <a target="_blank" rel="noopener noreferrer" href="formats.html#6cab4884">QDANT</a> and '
              '`<a href="x.html">raw</a>`',
-             "- [site](http://quadriga-lib.org/faq.html#cite), `[code](http://quadriga-lib.org/faq.html)`",
+             "- [site](https://quadriga-lib.org/faq.html#cite), `[code](https://quadriga-lib.org/faq.html)`",
              "- First line<br>",
              "  continues<br><br>",
              "",
              "```",
-             "f([[arrayant]]); // http://quadriga-lib.org/faq.html <br>",
+             "f([[arrayant]]); // https://quadriga-lib.org/faq.html <br>",
              "```",
              "  ```python",
              "  x = 1",
@@ -40,12 +40,12 @@ def test_twin_lines_docblock_rewrites(docs):
                    "- See [arrayant_interpolate_multi](miscellaneous-tools.md#arrayant_interpolate_multi) and "
                    "[.interpolate](array-antenna-class.md#.interpolate), not `[[arrayant]]`",
                    '- [QDANT](../../formats.md#6cab4884) and `<a href="x.html">raw</a>`',
-                   "- [site](../../faq.md#cite), `[code](http://quadriga-lib.org/faq.html)`",
+                   "- [site](../../faq.md#cite), `[code](https://quadriga-lib.org/faq.html)`",
                    "- First line\\",
                    "  continues",
                    "",
                    "```cpp",
-                   "f([[arrayant]]); // http://quadriga-lib.org/faq.html <br>",
+                   "f([[arrayant]]); // https://quadriga-lib.org/faq.html <br>",
                    "```",
                    "  ```python",
                    "  x = 1",
@@ -85,7 +85,7 @@ def test_expected_files(docs):
         expected |= {"quadriga_lib_api_%s.md" % lang, "api/%s/general-usage-notes.md" % lang,
                      "api/%s/miscellaneous-tools.md" % lang}
     assert expected <= set(docs) and "ai_agents.md" not in docs  # the agents text is a FAQ section
-    assert "(http://quadriga-lib.org/faq.md#ai-agents)" in docs["llms.txt"]
+    assert "(https://quadriga-lib.org/faq.md#ai-agents)" in docs["llms.txt"]
 
 
 def test_no_source_syntax_outside_code(docs):

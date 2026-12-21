@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
+// Copyright (C) 2022-2026 Stephan Jaeckel (https://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
 #include "quadriga_tools.hpp"
@@ -253,7 +253,7 @@ Calculate the diffraction gain of links in a triangle mesh
 
 - The gain estimates how much of the Fresnel ellipsoid between Tx and Rx is blocked by the mesh. The ellipsoid is
   sampled by elliptic arcs that consist of straight segments. Each segment loses power at the faces it crosses (see the
-  [material model](http://quadriga-lib.org/quadriga_lib_material_model.md)), and a weighted sum over all arcs gives the
+  [material model](https://quadriga-lib.org/quadriga_lib_material_model.md)), and a weighted sum over all arcs gives the
   gain. The weights are fitted to the diffraction at a 2D edge (UTD) and applied to any 3D shape.
 - With sub-meshes, an arc skips all faces of a sub-mesh whose bounding box it misses.
 

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
+# Copyright (C) 2022-2026 Stephan Jaeckel (https://quadriga-lib.org)
 # Part of quadriga-lib — see LICENSE for terms.
 
 # Tests of quadriga_lib.RTtools.ray_triangle_intersect: hits on a cube, NaN inputs, sub-meshes and AABBs, kernels, input layouts, error paths.

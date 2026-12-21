@@ -1,5 +1,5 @@
 % SPDX-License-Identifier: Apache-2.0
-% Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
+% Copyright (C) 2022-2026 Stephan Jaeckel (https://quadriga-lib.org)
 % Part of quadriga-lib — see LICENSE for terms.
 
 % Fig. 1 and Fig. 2 of the paper: an example of the 2-D process, and the desired and the approximated 2-D ACF.

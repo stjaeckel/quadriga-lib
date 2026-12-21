@@ -1,5 +1,5 @@
 % SPDX-License-Identifier: Apache-2.0
-% Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
+% Copyright (C) 2022-2026 Stephan Jaeckel (https://quadriga-lib.org)
 % Part of quadriga-lib — see LICENSE for terms.
 
 % Cross-check for Fig. 4: is the scatter of the estimated ACF between initialisations a property of the sum of

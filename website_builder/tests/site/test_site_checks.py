@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
+# Copyright (C) 2022-2026 Stephan Jaeckel (https://quadriga-lib.org)
 # Part of quadriga-lib — see LICENSE for terms.
 """Checks of the built site: links and anchors, well-formedness, size budgets."""
 
@@ -30,7 +30,7 @@ def test_links_and_anchors():
 
 
 def test_absolute_site_link_in_a_twin():
-    d = run({"a.md": "[x](http://quadriga-lib.org/b.md#y)\n", "b.md": '<a id="z"></a>\n'}, markdown=["a.md", "b.md"])
+    d = run({"a.md": "[x](https://quadriga-lib.org/b.md#y)\n", "b.md": '<a id="z"></a>\n'}, markdown=["a.md", "b.md"])
     assert d.errors == 1 and "website/a.md:1: error: anchor missing" in d.lines[0]
 
 

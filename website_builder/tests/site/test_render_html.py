@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
+# Copyright (C) 2022-2026 Stephan Jaeckel (https://quadriga-lib.org)
 # Part of quadriga-lib — see LICENSE for terms.
 """Rendered pages of the fixture repository, checked by substrings."""
 
@@ -41,7 +41,7 @@ def test_og_image_only_with_the_image(mini_repo, run_site, static_copy):
     code, out = run_site(mini_repo)
     assert code == 0 and "og-card.png" not in out
     faq = (mini_repo / "website/faq.html").read_text(encoding="utf-8")
-    assert '<meta property="og:image" content="http://quadriga-lib.org/img/og-card.png">' in faq
+    assert '<meta property="og:image" content="https://quadriga-lib.org/img/og-card.png">' in faq
     assert '<meta name="twitter:card" content="summary_large_image">' in faq
 
 

@@ -1,5 +1,5 @@
 % SPDX-License-Identifier: Apache-2.0
-% Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
+% Copyright (C) 2022-2026 Stephan Jaeckel (https://quadriga-lib.org)
 % Part of quadriga-lib — see LICENSE for terms.
 
 % Fig. 4 of the paper: ACF estimated from the generated values, for one device (3-D) and two devices (6-D).

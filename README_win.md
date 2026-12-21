@@ -2,7 +2,7 @@
 
 **Quadriga-Lib** is an open-source utility library for radio channel modelling and simulation. It generates realistic channel impulse responses for system-level studies of mobile radio networks and provides a rich toolset for antenna arrays, channel data handling, and site-specific ray-tracing simulations.
 
-Full documentation is available at [quadriga-lib.org](http://quadriga-lib.org).
+Full documentation is available at [quadriga-lib.org](https://quadriga-lib.org).
 
 ---
 

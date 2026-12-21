@@ -6,7 +6,7 @@
 
 **Feature requests.** Use the [feature request form](https://github.com/stjaeckel/quadriga-lib/issues/new?template=feature_request.yml). Describe the task you want to solve, not only the function you have in mind.
 
-**Questions.** Ask by email to [support@quadriga-lib.org](mailto:support@quadriga-lib.org). The API reference is on [quadriga-lib.org](http://quadriga-lib.org).
+**Questions.** Ask by email to [support@quadriga-lib.org](mailto:support@quadriga-lib.org). The API reference is on [quadriga-lib.org](https://quadriga-lib.org).
 
 **Security problems.** Report them privately, see [SECURITY.md](SECURITY.md).
 

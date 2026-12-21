@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
+# Copyright (C) 2022-2026 Stephan Jaeckel (https://quadriga-lib.org)
 # Part of quadriga-lib — see LICENSE for terms.
 """Tutorial notebooks: executed copies, metadata checks, outputs, headings, pages and twins."""
 
@@ -169,7 +169,7 @@ def test_level_one_heading_is_an_error(mini_repo, run_site):
 def test_pages_twins_and_index(mini_repo, run_site):
     assert run_site(mini_repo)[0] == 0
     twin = site(mini_repo, "tutorials/mini_demo.md")
-    assert twin.startswith("# Mini demo\n\nQuadriga-Lib 9.9.9 · Web page: http://quadriga-lib.org/tutorials/mini_demo.html")
+    assert twin.startswith("# Mini demo\n\nQuadriga-Lib 9.9.9 · Web page: https://quadriga-lib.org/tutorials/mini_demo.html")
     assert "[Download notebook .ipynb](mini_demo.ipynb) · [Markdown .md](mini_demo.md)" in twin
     assert "```python\nimport quadriga_lib\nprint(quadriga_lib.version())\n```\n\n```text\n9.9.9\n```" in twin
     assert "![A black square](mini_demo/fig-4-1.svg)" in twin
@@ -377,7 +377,7 @@ def test_link_to_unrun_tutorial(mini_repo, run_site):
         assert re.search(r"website/faq\.html:\d+: warning: link target left out: tutorials/mini_demo\.html "
                          r"\(tutorial not run, make tutorials\) \[not-executed\]", out)
         assert re.search(r"website/faq\.md:\d+: warning: link target left out: "
-                         r"http://quadriga-lib\.org/tutorials/mini_demo\.md \(tutorial not run", out)
+                         r"https://quadriga-lib\.org/tutorials/mini_demo\.md \(tutorial not run", out)
         assert "link target missing" not in out
         code, out = run_site(mini_repo, "--release")
         assert code == 1 and re.search(r"tutorials/(mini_demo\.ipynb|executed): error: ", out), out
@@ -391,7 +391,7 @@ def test_link_to_missing_tutorial(mini_repo, run_site):
         assert code == 1
         assert re.search(r"website/faq\.html:\d+: error: link target missing: tutorials/mini_dmeo\.html", out)
         assert re.search(r"website/faq\.md:\d+: error: link target missing: "
-                         r"http://quadriga-lib\.org/tutorials/mini_dmeo\.md", out)
+                         r"https://quadriga-lib\.org/tutorials/mini_dmeo\.md", out)
 
 
 # MATLAB variants: tutorials/matlab/<stem>.ipynb, executed into tutorials/executed/matlab/, pages in tutorials/matlab/
@@ -455,7 +455,7 @@ def test_variants_both(mini_repo, run_site):
             '<a class="pill" href="tutorials/matlab/mini_demo.html">MATLAB</a>') in index
     assert "A <em>small</em> notebook for the tests." in index and "variant" not in index
     twin = site(mini_repo, "tutorials/matlab/mini_demo.md")
-    assert "Web page: http://quadriga-lib.org/tutorials/matlab/mini_demo.html" in twin
+    assert "Web page: https://quadriga-lib.org/tutorials/matlab/mini_demo.html" in twin
     assert "\n\nAlso in: [Python](../mini_demo.md)\n" in twin
     assert "Part 1 of 1 of [Demo series](../../tutorials.md#demo)" in twin
     assert "```matlab\nimport quadriga_lib" in twin

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
+# Copyright (C) 2022-2026 Stephan Jaeckel (https://quadriga-lib.org)
 # Part of quadriga-lib — see LICENSE for terms.
 """Ids, old hash ids, [[name]] resolution, cross-language matching and URLs per output location."""
 
@@ -9,7 +9,7 @@ import pytest
 
 from qdocs import cli, links
 
-BASE = "http://quadriga-lib.org"
+BASE = "https://quadriga-lib.org"
 
 
 def build(root):
@@ -227,8 +227,8 @@ def test_mapping_error_unknown_python_name(mini_repo, run_docs):
     # absolute site URLs become site-relative; download/ and releases/ stay absolute
     ("http://quadriga-lib.org/formats.html#qdant", "cpp_api.html", "formats.html#qdant"),
     ("https://www.quadriga-lib.org/formats.html", "faq.md", "formats.md"),
-    ("http://quadriga-lib.org/download/x.zip", "faq.md", BASE + "/download/x.zip"),
-    ("http://quadriga-lib.org/releases/", "faq.html", BASE + "/releases/"),
+    ("https://quadriga-lib.org/download/x.zip", "faq.md", BASE + "/download/x.zip"),
+    ("https://quadriga-lib.org/releases/", "faq.html", BASE + "/releases/"),
     # website-only twins: absolute from docs/, relative among themselves
     ("tutorials.html", "faq.md", BASE + "/tutorials.md"),
     ("tutorials.html", "tutorials/x.md", "../tutorials.md"),

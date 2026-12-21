@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
+// Copyright (C) 2022-2026 Stephan Jaeckel (https://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
 #include "quadriga_tools.hpp"
@@ -703,7 +703,7 @@ of a link. Site-specific simulations, such as ray tracing in a city model or a r
 | --- | --- |
 | Mesh | A surface made of triangles (faces), one row per face with the corners {x1, y1, z1, x2, y2, z2, x3, y3, z3} in m. The corners run counterclockwise when seen from the front side. |
 | Object | A group of faces that forms one body, such as a wall or a building (`obj_ind`). |
-| Material table | The properties of each material, one entry per property name (`mtl_prop`, the `csv_prop` output of [[obj_read]]). The [material model](http://quadriga-lib.org/quadriga_lib_material_model.md) defines the properties and formulas, the [materials format](formats.html#materials) the CSV file. |
+| Material table | The properties of each material, one entry per property name (`mtl_prop`, the `csv_prop` output of [[obj_read]]). The [material model](https://quadriga-lib.org/quadriga_lib_material_model.md) defines the properties and formulas, the [materials format](formats.html#materials) the CSV file. |
 | Sheet | A face of a material with a thickness `thk` > 0. It stands for a thin layer, such as a window pane, that is not modeled as a body. |
 | Sub-mesh, sub-cloud | A spatial cluster of faces or points after segmentation; `sub_mesh_ind` and `sub_cloud_ind` hold the first row of each. The intersection functions use them to skip distant geometry. |
 | AABB | Axis-aligned bounding box, one row {x_min, x_max, y_min, y_max, z_min, z_max} per sub-mesh or sub-cloud. |

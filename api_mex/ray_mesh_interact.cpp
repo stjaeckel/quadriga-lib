@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
+// Copyright (C) 2022-2026 Stephan Jaeckel (https://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
 #include "mex.h"
@@ -33,7 +33,7 @@ Calculate reflection, transmission, or refraction of EM/acoustic waves at mesh s
   impedance-mapped material parameters (ε derived from Z); total internal reflection is handled as
   in the EM path
 - The material model and its columns: <a target="_blank" rel="noopener noreferrer" href="quadriga_lib_material_model.md">The quadriga-lib Material Model and Ray-Surface Physics</a>; the CSV format
-  of the material table: <a href="http://quadriga-lib.org/formats.html">Data Formats</a>
+  of the material table: <a href="https://quadriga-lib.org/formats.html">Data Formats</a>
 
 ## Usage:
 ```

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
+// Copyright (C) 2022-2026 Stephan Jaeckel (https://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
 // Internal ray-point kernels qd_RPI_GENERIC, qd_RPI_AVX2 and qd_RPI_CUDA and the CSR assembly qd_RPI_assemble: each
