@@ -38,6 +38,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_cdl(
     double center_freq = 3.5e9,
     arma::uword n_drop = 1,
     arma::sword seed = -1,
+    const flag_list &flags = {},
     const double_list &ds_kf = {},
     const double_list &time_grid = {},
     const double_mat &tx_velocity = {},
@@ -47,7 +48,6 @@ std::vector<channel<double>> quadriga_lib::get_channels_cdl(
     const double_list &spread_deg = {},
     const double_list &mean_deg = {},
     const double_list &window = {},
-    const flag_list &flags = {},
     arma::cx_cube *corr = nullptr);
 ```
 
@@ -61,12 +61,21 @@ std::vector<channel<double>> quadriga_lib::get_channels_cdl(
 - **`n_drop`** *(optional)* — Number of independent realizations, >= 1
 - **`seed`** *(optional)* — Seed of the random numbers, >= 0; -1: drawn from the system random device; realization i
   does not depend on `n_drop`, the arrays, their orientations or the velocities, so other antennas see the same rays
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
+  - `"uplink"`: return the uplink (Notes); all inputs still describe the downlink
+  - `"raw"`: the table powers after the K-factor, also after the window; without it, the path powers sum to 1, LOS
+    included
+  - `"keeplos"`: keep the LOS direction while scaling the angles (eq. 7.7-6); models with a LOS path, not with
+    `mean_deg` (NTN models: except its EOD entry)
+  - `"scale"`: scale the cluster widths (c_ASD, c_ASA, c_ZSD, c_ZSA) by the same factors as the angles; without it,
+    the widths of the table, as in eq. 7.7-5
 - **`ds_kf`** *(optional)* — `{ds, kf_dB}`: RMS delay spread in s, > 0 and at most 1e-4 (100 µs), default 100 ns;
   K-factor in dB, the LOS power over the sum of all fading powers (eq. 7.7.6-2), models with a LOS path only, default
   the model value (CDL-D 8.98, CDL-E 9.27, NTN-CDL-C 10.0, NTN-CDL-D 7.0 dB); -Inf removes the LOS path (not
   with `"raw"`), Inf leaves only the LOS path; NaN or missing: default
-- **`time_grid`** *(optional)* — `{T, dt}` in s: snapshots at 0, dt, 2 dt, … up to T; `dt` defaults to 1 ms; omitted =
-  one snapshot
+- **`time_grid`** *(optional)* — Time steps; omitted = one snapshot; `{observation_time, update_interval}`:
+  - `observation_time`: duration in s, >= 0; snapshots every `update_interval` from 0 to at most this time
+  - `update_interval`: time between snapshots in s, > 0; default: 1 ms
 - **`tx_velocity`**, **`rx_velocity`** *(optional)* — Cartesian velocity `[v_x, v_y, v_z]` of each end in m/s in the
   GCS (speed and direction, not angles), `[3, 1]`; the Doppler shift of a ray is positive when the end moves along its
   departure (Tx) or arrival (Rx) direction; omitted = 0
@@ -80,14 +89,6 @@ std::vector<channel<double>> quadriga_lib::get_channels_cdl(
   (Notes)
 - **`window`** *(optional)* — Delay window `{start, end}` in s, 0 <= start <= end: rows with a scaled delay outside
   lose their power, both limits included (our reading of the brick-wall window of 7.7.1); omitted = none
-- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
-  - `"uplink"`: return the uplink (Notes); all inputs still describe the downlink
-  - `"raw"`: the table powers after the K-factor, also after the window; without it, the path powers sum to 1, LOS
-    included
-  - `"keeplos"`: keep the LOS direction while scaling the angles (eq. 7.7-6); models with a LOS path, not with
-    `mean_deg` (NTN models: except its EOD entry)
-  - `"scale"`: scale the cluster widths (c_ASD, c_ASA, c_ZSD, c_ZSA) by the same factors as the angles; without it,
-    the widths of the table, as in eq. 7.7-5
 
 ## Output:
 - **`corr`** *(optional)* — Spatial correlation of each path between the antenna arrays (Notes),
@@ -112,23 +113,23 @@ const auto bs = quadriga_lib::generate_antenna<double>("3gpp", 10.0, 3.5e9, {}, 
 const auto ut = quadriga_lib::generate_antenna<double>("xpol");
 
 // CDL-C, 300 ns, 100 realizations over 10 ms, UT at 10 m/s
-auto chan = quadriga_lib::get_channels_cdl(bs, ut, "CDL-C", 3.5e9, 100, 1, {300e-9}, {10e-3, 1e-3}, {},
-                                           {10.0, 0.0, 0.0});
+auto chan = quadriga_lib::get_channels_cdl(bs, ut, "CDL-C", 3.5e9, 100, 1, {}, {300e-9}, {10e-3, 1e-3},
+                                           {}, {10.0, 0.0, 0.0});
 
 // CDL-D with K = 12 dB and an ASD of 5 degrees, LOS direction kept
-auto c2 = quadriga_lib::get_channels_cdl(bs, ut, "CDL-D", 3.5e9, 1, 1, {100e-9, 12.0}, {}, {}, {}, {},
-                                         {}, {5.0}, {}, {}, "keeplos");
+auto c2 = quadriga_lib::get_channels_cdl(bs, ut, "CDL-D", 3.5e9, 1, 1, "keeplos", {100e-9, 12.0}, {}, {},
+                                         {}, {}, {}, {5.0});
 
 // NTN-CDL-C seen at a satellite elevation of 70 degrees instead of the 50 degrees of the table
-auto c3 = quadriga_lib::get_channels_cdl(bs, ut, "NTN-CDL-C", 3.5e9, 1, 1, {50e-9}, {}, {}, {}, {}, {},
-                                         {}, {arma::datum::nan, arma::datum::nan, -70.0});
+auto c3 = quadriga_lib::get_channels_cdl(bs, ut, "NTN-CDL-C", 3.5e9, 1, 1, {}, {50e-9}, {}, {}, {}, {},
+                                         {}, {}, {arma::datum::nan, arma::datum::nan, -70.0});
 
 // TDL-C with the spatial correlation of CDL-C between these arrays (32 x 2 ports)
 arma::cx_cube R;
-quadriga_lib::get_channels_cdl(bs, ut, "CDL-C", 3.5e9, 1, 1, {300e-9}, {}, {}, {}, {}, {}, {}, {}, {},
+quadriga_lib::get_channels_cdl(bs, ut, "CDL-C", 3.5e9, 1, 1, {}, {300e-9}, {}, {}, {}, {}, {}, {}, {},
                                {}, &R);
-auto c4 = quadriga_lib::get_channels_tdl("TDL-C", 32, 2, 3.5e9, 1, 1, {300e-9},
-                                         {1.0, 1e-3}, 10.0, 0.0, R);
+auto c4 = quadriga_lib::get_channels_tdl("TDL-C", 32, 2, 3.5e9, 1, 1, {}, {300e-9},
+                                         {1.0, 1e-3}, {10.0}, R);
 ```
 
 ## Notes:
@@ -183,11 +184,12 @@ MD!*/
 
 std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_cdl(const arrayant<double> &tx_array, const arrayant<double> &rx_array,
                                                                          const std::string &model, double center_freq, arma::uword n_drop,
-                                                                         arma::sword seed, const double_list &ds_kf, const double_list &time_grid,
+                                                                         arma::sword seed, const flag_list &flags, const double_list &ds_kf,
+                                                                         const double_list &time_grid,
                                                                          const double_mat &tx_velocity, const double_mat &rx_velocity,
                                                                          const double_mat &tx_orientation, const double_mat &rx_orientation,
                                                                          const double_list &spread_deg, const double_list &mean_deg,
-                                                                         const double_list &window, const flag_list &flags, arma::cx_cube *corr)
+                                                                         const double_list &window, arma::cx_cube *corr)
 {
     flags.check({"uplink", "raw", "keeplos", "scale"});
     const bool uplink = flags.has("uplink"), normalize = !flags.has("raw"), keep_los = flags.has("keeplos"),

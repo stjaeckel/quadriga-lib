@@ -354,9 +354,9 @@ static void stage_cdl_tdl(fz::input &in)
         const bool keep_los = in.ConsumeBool(), scale_rays = in.ConsumeBool();
         arma::cx_cube corr;
         const bool use_corr = in.ConsumeIntegralInRange<int>(0, 3) == 0;
-        fz::clean([&] { quadriga_lib::get_channels_cdl(ta, ra, model, fc, n_drop, seed, ds_kf, tg, tv, rv, to, ro, spread, mean, window,
+        fz::clean([&] { quadriga_lib::get_channels_cdl(ta, ra, model, fc, n_drop, seed,
                                                        qdt_flags({{"uplink", up}, {"raw", !norm}, {"keeplos", keep_los}, {"scale", scale_rays}}),
-                                                       use_corr ? &corr : nullptr); });
+                                                       ds_kf, tg, tv, rv, to, ro, spread, mean, window, use_corr ? &corr : nullptr); });
     }
     else
     {
@@ -395,8 +395,8 @@ static void stage_cdl_tdl(fz::input &in)
         if (in.ConsumeIntegralInRange<int>(0, 3) == 0)
             bdir = arma::vec(near(in, 4)).transform([&](double) { return num(in, -180.0, 180.0); });
         const arma::uword n_sin = in.ConsumeBool() ? 32 : in.size(40);
-        fz::clean([&] { quadriga_lib::get_channels_tdl(model, n_tx, n_rx, fc, n_drop, seed, ds_kf, tg, fd, fs, corr, los, txb, rxb, bdir,
-                                                       window, n_sin, qdt_flags({{"uplink", up}, {"raw", !norm}})); });
+        fz::clean([&] { quadriga_lib::get_channels_tdl(model, n_tx, n_rx, fc, n_drop, seed, qdt_flags({{"uplink", up}, {"raw", !norm}}),
+                                                       ds_kf, tg, {fd, fs}, corr, los, txb, rxb, bdir, window, n_sin); });
     }
 }
 

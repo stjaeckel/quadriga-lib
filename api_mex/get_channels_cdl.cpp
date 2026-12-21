@@ -27,9 +27,9 @@ Generate the channels of a CDL model of TR 38.901 or TR 38.811 with real antenna
 
 ## Usage:
 ```
-[ chan, corr ] = quadriga_lib.get_channels_cdl( tx_array, rx_array, model, center_freq, n_drop, seed, ds_kf, ...
-    time_grid, tx_velocity, rx_velocity, tx_orientation, rx_orientation, spread_deg, mean_deg, window, ...
-    flags );
+[ chan, corr ] = quadriga_lib.get_channels_cdl( tx_array, rx_array, model, center_freq, n_drop, seed, ...
+    flags, ds_kf, time_grid, tx_velocity, rx_velocity, tx_orientation, rx_orientation, spread_deg, ...
+    mean_deg, window );
 ```
 
 ## Inputs:
@@ -42,12 +42,22 @@ Generate the channels of a CDL model of TR 38.901 or TR 38.811 with real antenna
 - **`n_drop`** — Number of independent realizations, >= 1; default: 1
 - **`seed`** — Seed of the random numbers, >= 0; -1: drawn from the system random device; realization i does not depend
   on `n_drop`, the arrays, their orientations or the velocities, so other antennas see the same rays; default: -1
+- **`flags`** — Options, a char array or a cell array of char arrays
+  ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
+  - `'uplink'`: return the uplink (Notes); all inputs still describe the downlink
+  - `'raw'`: the table powers after the K-factor, also after the window; without it, the path powers sum to 1, LOS
+    included
+  - `'keeplos'`: keep the LOS direction while scaling the angles (eq. 7.7-6); models with a LOS path, not with
+    `mean_deg` (NTN models: except its EOD entry)
+  - `'scale'`: scale the cluster widths (c_ASD, c_ASA, c_ZSD, c_ZSA) by the same factors as the angles; without it, the
+    widths of the table, as in eq. 7.7-5
 - **`ds_kf`** — `[ds, kf_dB]`: RMS delay spread in s, > 0 and at most 1e-4 (100 µs), default 100 ns; K-factor in dB, the
   LOS power over the sum of all fading powers (eq. 7.7.6-2), models with a LOS path only, default the model value (CDL-D
   8.98, CDL-E 9.27, NTN-CDL-C 10.0, NTN-CDL-D 7.0 dB); -Inf removes the LOS path (not with `'raw'`), Inf
   leaves only the LOS path; NaN or missing: default; default: `[]`
-- **`time_grid`** — `[T, dt]` in s: snapshots at 0, dt, 2 dt, … up to T; `dt` defaults to 1 ms; `[]` = one snapshot;
-  default: `[]`
+- **`time_grid`** — Time steps; `[]` = one snapshot; `[observation_time, update_interval]`; default: `[]`:
+  - `observation_time`: duration in s, >= 0; snapshots every `update_interval` from 0 to at most this time
+  - `update_interval`: time between snapshots in s, > 0; default: 1 ms
 - **`tx_velocity`**, **`rx_velocity`** — Cartesian velocity `[v_x, v_y, v_z]` of each end in m/s in the GCS (speed and
   direction, not angles), 3 values; the Doppler shift of a ray is positive when the end moves along its departure (Tx)
   or arrival (Rx) direction; default: `[]` (0)
@@ -61,15 +71,6 @@ Generate the channels of a CDL model of TR 38.901 or TR 38.811 with real antenna
   `[]`
 - **`window`** — Delay window `[start, end]` in s, 0 <= start <= end: rows with a scaled delay outside lose their power,
   both limits included (our reading of the brick-wall window of 7.7.1); default: `[]` (none)
-- **`flags`** — Options, a char array or a cell array of char arrays
-  ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
-  - `'uplink'`: return the uplink (Notes); all inputs still describe the downlink
-  - `'raw'`: the table powers after the K-factor, also after the window; without it, the path powers sum to 1, LOS
-    included
-  - `'keeplos'`: keep the LOS direction while scaling the angles (eq. 7.7-6); models with a LOS path, not with
-    `mean_deg` (NTN models: except its EOD entry)
-  - `'scale'`: scale the cluster widths (c_ASD, c_ASA, c_ZSD, c_ZSA) by the same factors as the angles; without it, the
-    widths of the table, as in eq. 7.7-5
 
 ## Outputs:
 - **`chan`** — One channel per realization, struct array `[1, n_drop]`, see [[channel]], named
@@ -94,20 +95,20 @@ bs = quadriga_lib.generate_antenna( '3gpp', 10, 3.5e9, [], [4, 4], [], [3, 1] );
 ut = quadriga_lib.generate_antenna( 'xpol' );
 
 % CDL-C, 300 ns, 100 realizations over 10 ms, UT at 10 m/s
-chan = quadriga_lib.get_channels_cdl( bs, ut, 'CDL-C', 3.5e9, 100, 1, 300e-9, [10e-3, 1e-3], [], ...
+chan = quadriga_lib.get_channels_cdl( bs, ut, 'CDL-C', 3.5e9, 100, 1, [], 300e-9, [10e-3, 1e-3], [], ...
     [10, 0, 0] );
 
 % CDL-D with K = 12 dB and an ASD of 5 degrees, LOS direction kept
-chan = quadriga_lib.get_channels_cdl( bs, ut, 'CDL-D', 3.5e9, 1, 1, [100e-9, 12], [], [], [], [], [], ...
-    5, [], [], 'keeplos' );
+chan = quadriga_lib.get_channels_cdl( bs, ut, 'CDL-D', 3.5e9, 1, 1, 'keeplos', [100e-9, 12], [], [], ...
+    [], [], [], 5 );
 
 % NTN-CDL-C seen at a satellite elevation of 70 degrees instead of the 50 degrees of the table
-chan = quadriga_lib.get_channels_cdl( bs, ut, 'NTN-CDL-C', 3.5e9, 1, 1, 50e-9, [], [], [], [], [], ...
-    [], [NaN, NaN, -70] );
+chan = quadriga_lib.get_channels_cdl( bs, ut, 'NTN-CDL-C', 3.5e9, 1, 1, [], 50e-9, [], [], [], [], ...
+    [], [], [NaN, NaN, -70] );
 
 % TDL-C with the spatial correlation of CDL-C between these arrays (32 x 2 ports)
-[ ~, R ] = quadriga_lib.get_channels_cdl( bs, ut, 'CDL-C', 3.5e9, 1, 1, 300e-9 );
-chan = quadriga_lib.get_channels_tdl( 'TDL-C', 32, 2, 3.5e9, 1, 1, 300e-9, [1, 1e-3], 10, 0, R );
+[ ~, R ] = quadriga_lib.get_channels_cdl( bs, ut, 'CDL-C', 3.5e9, 1, 1, [], 300e-9 );
+chan = quadriga_lib.get_channels_tdl( 'TDL-C', 32, 2, 3.5e9, 1, 1, [], 300e-9, [1, 1e-3], 10, R );
 ```
 
 ## Notes:
@@ -174,23 +175,22 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const double center_freq = (nrhs < 4) ? 3.5e9 : qd_mex_get_scalar<double>(prhs[3], "center_freq", 3.5e9);
     const arma::uword n_drop = (nrhs < 5) ? 1 : qd_mex_get_scalar<arma::uword>(prhs[4], "n_drop", 1);
     const arma::sword seed = (nrhs < 6) ? -1 : (arma::sword)qd_mex_get_seed(prhs[5], "seed");
-    const arma::vec ds_kf = qd_mex_layout_vec(nrhs, prhs, 6, "ds_kf");
-    const arma::vec time_grid = qd_mex_layout_vec(nrhs, prhs, 7, "time_grid");
-    const arma::vec tx_velocity = qd_mex_layout_vec(nrhs, prhs, 8, "tx_velocity");
-    const arma::vec rx_velocity = qd_mex_layout_vec(nrhs, prhs, 9, "rx_velocity");
-    const arma::vec tx_orientation = qd_mex_layout_vec(nrhs, prhs, 10, "tx_orientation");
-    const arma::vec rx_orientation = qd_mex_layout_vec(nrhs, prhs, 11, "rx_orientation");
-    const arma::vec spread_deg = qd_mex_layout_vec(nrhs, prhs, 12, "spread_deg");
-    const arma::vec mean_deg = qd_mex_layout_vec(nrhs, prhs, 13, "mean_deg");
-    const arma::vec window = qd_mex_layout_vec(nrhs, prhs, 14, "window");
-    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 16) ? nullptr : prhs[15], {}, "flags");
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 7) ? nullptr : prhs[6], {}, "flags");
+    const arma::vec ds_kf = qd_mex_layout_vec(nrhs, prhs, 7, "ds_kf");
+    const arma::vec time_grid = qd_mex_layout_vec(nrhs, prhs, 8, "time_grid");
+    const arma::vec tx_velocity = qd_mex_layout_vec(nrhs, prhs, 9, "tx_velocity");
+    const arma::vec rx_velocity = qd_mex_layout_vec(nrhs, prhs, 10, "rx_velocity");
+    const arma::vec tx_orientation = qd_mex_layout_vec(nrhs, prhs, 11, "tx_orientation");
+    const arma::vec rx_orientation = qd_mex_layout_vec(nrhs, prhs, 12, "rx_orientation");
+    const arma::vec spread_deg = qd_mex_layout_vec(nrhs, prhs, 13, "spread_deg");
+    const arma::vec mean_deg = qd_mex_layout_vec(nrhs, prhs, 14, "mean_deg");
+    const arma::vec window = qd_mex_layout_vec(nrhs, prhs, 15, "window");
 
     std::vector<quadriga_lib::channel<double>> chan;
     arma::cx_cube corr;
-    CALL_QD(chan = quadriga_lib::get_channels_cdl(tx_array, rx_array, model, center_freq, n_drop, seed, ds_kf, time_grid,
+    CALL_QD(chan = quadriga_lib::get_channels_cdl(tx_array, rx_array, model, center_freq, n_drop, seed, flags, ds_kf, time_grid,
                                                   tx_velocity, rx_velocity, tx_orientation, rx_orientation, spread_deg,
-                                                  mean_deg, window, flags,
-                                                  (nlhs > 1) ? &corr : nullptr));
+                                                  mean_deg, window, (nlhs > 1) ? &corr : nullptr));
     plhs[0] = qd_mex_channel2struct(chan);
     if (nlhs > 1)
         plhs[1] = qd_mex_copy2matlab(&corr);

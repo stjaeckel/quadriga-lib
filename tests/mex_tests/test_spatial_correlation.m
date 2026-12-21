@@ -27,7 +27,7 @@ R = quadriga_lib.spatial_correlation( [4, 1, 2], [1, 1, 2], 0.9, 0.9, 0.3 );
 quadriga_lib.spatial_correlation( [4, 1, 2], [1, 1, 2], 0.9, 0.9, 0.3 );
 assertEqual( ans, R );
 assertEqual( size( R ), [ 16, 16 ] );
-c = quadriga_lib.get_channels_tdl( 'TDL-A', 8, 2, 3.5e9, 1, 1, [], [], 0, 0, R );
+c = quadriga_lib.get_channels_tdl( 'TDL-A', 8, 2, 3.5e9, 1, 1, [], [], [], [], R );
 assertEqual( size( c.coeff ), [ 2, 8, 23 ] );
 
 %% Other numeric classes and a transposed vector: the same matrix

@@ -861,7 +861,7 @@ namespace quadriga_lib
         arma::uword n_subpath = 20,               // Sub-paths per tap, >= 1
         const double_mat &n_floors = {},          // Floors between AP and STA, 0 to 4; [1], [n_sta_total] or [n_sta_total, n_ap]; empty = 0
         const double_mat &n_walls = {},           // Walls between AP and STA (TGax); shapes as n_floors; empty = 0
-        const double_list &time_grid = {},        // {T, dt} in [s], as get_channels_tr38901; empty = one snapshot
+        const double_list &time_grid = {},        // {observation_time, update_interval} in [s], as get_channels_tr38901; empty = one snapshot
         const double_list &doppler = {},          // {speed_sta, speed_env, speed_vehicle} in [m/s], mains_freq in [Hz]; NaN or missing = TGn value
         const double_mat &sta_pos = {},           // STA positions in [m], [2 or 3, n_pos]; NaN z = 3 m per floor above the first AP
         const double_mat &ap_pos = {},            // AP positions in [m], [2 or 3, n_ap]; empty = one AP at the origin
@@ -880,8 +880,9 @@ namespace quadriga_lib
         double center_freq = 3.5e9,            // Carrier frequency in [Hz], finite, > 0
         arma::uword n_drop = 1,                // Number of independent realizations, >= 1
         arma::sword seed = -1,                 // Seed >= 0; -1 = system random device
+        const flag_list &flags = {},            // Options "uplink" (reversed channel), "raw" (table powers; without it, powers sum to 1), "keeplos" (eq. 7.7-6), "scale" (cluster widths)
         const double_list &ds_kf = {},         // {ds, kf_dB}: RMS delay spread in [s], > 0, and K-factor in [dB], LOS over all fading power, may be +-Inf; NaN or missing = model default
-        const double_list &time_grid = {},     // {T, dt} in [s], as get_channels_tr38901; empty = one snapshot
+        const double_list &time_grid = {},     // {observation_time, update_interval} in [s], as get_channels_tr38901; empty = one snapshot
         const double_mat &tx_velocity = {},    // Tx velocity in [m/s], [3, 1] or [1, 3]; empty = 0
         const double_mat &rx_velocity = {},    // Rx velocity in [m/s], [3, 1] or [1, 3]; empty = 0
         const double_mat &tx_orientation = {}, // Tx Euler angles (bank, tilt, heading) in [rad], [3, 1] or [1, 3]; empty = 0
@@ -889,7 +890,6 @@ namespace quadriga_lib
         const double_list &spread_deg = {},    // Cluster angular spreads {ASD, ASA, ESD, ESA} in [deg], >= 0
         const double_list &mean_deg = {},      // Cluster mean angles {AOD, AOA, EOD, EOA} in [deg]; NTN: EOD = -satellite elevation
         const double_list &window = {},        // Delay window {start, end} in [s], 0 <= start <= end, both included; empty = none
-        const flag_list &flags = {},            // Options "uplink" (reversed channel), "raw" (table powers; without it, powers sum to 1), "keeplos" (eq. 7.7-6), "scale" (cluster widths)
         arma::cx_cube *corr = nullptr);        // Output: spatial correlation per path, [n_rx*n_tx, n_rx*n_tx, n_path]
 
     // Generate the channels of a TDL model of TR 38.901 clause 7.7.2 or TR 38.811 clause 6.9.2, or a 3GPP test profile
@@ -903,18 +903,17 @@ namespace quadriga_lib
         double center_freq = 3.5e9,                       // Carrier frequency in [Hz], finite, > 0; only stored in the channel
         arma::uword n_drop = 1,                           // Number of independent realizations, >= 1
         arma::sword seed = -1,                            // Seed >= 0; -1 = system random device
+        const flag_list &flags = {},                      // Options "uplink" (reversed channel), "raw" (table powers; without it, powers sum to 1, incl. LOS)
         const double_list &ds_kf = {},                    // {ds, kf_dB}, as get_channels_cdl; fixed profiles: not allowed
-        const double_list &time_grid = {},                // {T, dt} in [s], as get_channels_cdl
-        double max_doppler = 0.0,                         // Maximum Doppler shift f_D in [Hz], finite, >= 0; 0 = static fading
-        double doppler_shift = 0.0,                       // Doppler shift of all paths f_s in [Hz], finite; 0 = none
+        const double_list &time_grid = {},                // {observation_time, update_interval} in [s], as get_channels_cdl
+        const double_list &doppler = {},                  // {max_doppler, doppler_shift} in [Hz]: maximum Doppler shift f_D, >= 0, and shift of all paths f_s; missing = 0
         const arma::cx_cube &corr = arma::cx_cube(),      // Spatial correlation of the fading part, [n_rx*n_tx, n_rx*n_tx, 1 or n_path]; empty = independent
         const arma::cx_mat &los_matrix = arma::cx_mat(),  // LOS matrix, [n_rx, n_tx]; empty = all ones
         const double_list &tx_beam_deg = {},              // Tx beam: full widths {azimuth, elevation} in [deg], > 0, one value = both; empty = isotropic; TR models only
         const double_list &rx_beam_deg = {},              // Rx beam, as tx_beam_deg
         const double_list &beam_dir_deg = {},             // Beam directions {AOD, AOA, EOD, EOA} in [deg]; not given = strongest row
         const double_list &window = {},                   // Delay window {start, end} in [s], as get_channels_cdl
-        arma::uword n_sin = 32,                           // Number of waves per fading process, >= 1
-        const flag_list &flags = {});                     // Options "uplink" (reversed channel), "raw" (table powers; without it, powers sum to 1, incl. LOS)
+        arma::uword n_sin = 32);                          // Number of waves per fading process, >= 1
 
     // MIMO correlation matrix of TS 36.101 and TS 38.101-4 for get_channels_tdl, in library port order
     // - Ports of each end in the order of generate_antenna: polarization first, then rows, then columns; always the downlink

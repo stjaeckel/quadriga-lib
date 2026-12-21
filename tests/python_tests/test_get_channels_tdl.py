@@ -67,16 +67,16 @@ class test_case(unittest.TestCase):
 
     def test_realisations_and_time(self):
         # 3 realisations over 2 ms (3 snapshots); seeds repeat and do not depend on n_drop
-        chan = quadriga_lib.channel.tdl("TDL-C", 2, 2, n_drop=3, seed=5, ds_kf=300e-9, time_grid=[2e-3], max_doppler=50)
+        chan = quadriga_lib.channel.tdl("TDL-C", 2, 2, n_drop=3, seed=5, ds_kf=300e-9, time_grid=[2e-3], doppler=50)
         self.assertEqual([c["name"] for c in chan], ["TDL-C_0", "TDL-C_1", "TDL-C_2"])
         self.assertEqual(len(chan[0]["coeff"]), 3)
         self.assertGreater(np.max(np.abs(chan[0]["delay"][0])), 1e-6)
         again = quadriga_lib.channel.tdl("TDL-C", 2, 2, n_drop=1, seed=5, ds_kf=[300e-9], time_grid=[2e-3, 1e-3],
-                                         max_doppler=50.0)
+                                         doppler=50.0)
         npt.assert_allclose(again[0]["coeff"][2], chan[0]["coeff"][2], atol=1e-12)
         self.assertGreater(np.abs(chan[1]["coeff"][0] - chan[0]["coeff"][0]).max(), 1e-3)
         self.assertGreater(np.abs(chan[0]["coeff"][2] - chan[0]["coeff"][0]).max(), 1e-3)
-        stacked = quadriga_lib.channel.tdl("TDL-C", 2, 2, seed=5, ds_kf=300e-9, time_grid=[2e-3], max_doppler=50,
+        stacked = quadriga_lib.channel.tdl("TDL-C", 2, 2, seed=5, ds_kf=300e-9, time_grid=[2e-3], doppler=50,
                                            stack=True)
         self.assertEqual(stacked[0]["coeff"].shape, (2, 2, 24, 3))
         npt.assert_allclose(stacked[0]["coeff"][:, :, :, 1], chan[0]["coeff"][1], atol=1e-12)
@@ -90,7 +90,7 @@ class test_case(unittest.TestCase):
         t = np.array([0, 1e-3, 2e-3])
         for L in (np.array([[1.0, 0.5j, -0.8 + 0.3j], [0.2 - 0.1j, 1.5, -1j]]), np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])):
             c = quadriga_lib.channel.tdl("TDL-D", 3, 2, seed=3, ds_kf=[np.nan, np.inf], time_grid=[2e-3, 1e-3],
-                                         max_doppler=40, los_matrix=L, flags="raw")[0]
+                                         doppler=40, los_matrix=L, flags="raw")[0]
             P = 10 ** -0.02
             npt.assert_allclose(c["path_gain"][0], [P], rtol=1e-12)
             h = np.stack(c["coeff"], axis=3)[:, :, 0, :]                         # (2, 3, 3)
@@ -101,9 +101,9 @@ class test_case(unittest.TestCase):
 
     def test_doppler_shift(self):
         # With the same seed: the ratio to the call without the shift is exp(j 2 pi f_s t), LOS included
-        kw = dict(n_drop=2, seed=9, ds_kf=[np.nan, 3.0], time_grid=[1e-3, 2.5e-4], max_doppler=30)
+        kw = dict(n_drop=2, seed=9, ds_kf=[np.nan, 3.0], time_grid=[1e-3, 2.5e-4], doppler=30)
         a = quadriga_lib.channel.tdl("TDL-E", 3, 2, **kw)
-        b = quadriga_lib.channel.tdl("TDL-E", 3, 2, doppler_shift=-800.0, **kw)
+        b = quadriga_lib.channel.tdl("TDL-E", 3, 2, **{**kw, "doppler": [30, -800.0]})
         for x, y in zip(a, b):
             for s in range(5):
                 npt.assert_allclose(y["coeff"][s], x["coeff"][s] * np.exp(-2j * np.pi * 800.0 * 2.5e-4 * s), atol=1e-12)
@@ -120,10 +120,10 @@ class test_case(unittest.TestCase):
         self.assertTrue(np.all(c["delay"][0] <= 200e-9))
         self.assertAlmostEqual(np.sum(c["path_gain"][0]), 3.0627, places=4)    # Table powers in the window
         self.assertEqual(quadriga_lib.channel.tdl("TDL-A", center_freq=28e9)[0]["center_freq"], 28e9)
-        c = quadriga_lib.channel.tdl("TDL-A", 2, 2, seed=1, time_grid=[1e-3], max_doppler=100, n_sin=1)[0]
+        c = quadriga_lib.channel.tdl("TDL-A", 2, 2, seed=1, time_grid=[1e-3], doppler=100, n_sin=1)[0]
         npt.assert_allclose(np.abs(c["coeff"][1]), np.abs(c["coeff"][0]), atol=1e-12)    # One wave: constant magnitude
-        a = quadriga_lib.channel.tdl("TDL-A", 2, 2, seed=1, time_grid=[1e-3], max_doppler=100)[0]
-        b = quadriga_lib.channel.tdl("TDL-A", 2, 2, seed=1, time_grid=[1e-3], max_doppler=100, n_sin=32)[0]
+        a = quadriga_lib.channel.tdl("TDL-A", 2, 2, seed=1, time_grid=[1e-3], doppler=100)[0]
+        b = quadriga_lib.channel.tdl("TDL-A", 2, 2, seed=1, time_grid=[1e-3], doppler=100, n_sin=32)[0]
         npt.assert_allclose(a["coeff"][1], b["coeff"][1], atol=1e-14)                  # Default: 32 waves
         quadriga_lib.channel.tdl("TDL-A", corr=None)
         quadriga_lib.channel.tdl("TDL-A", corr=np.zeros((0, 0)))
@@ -131,7 +131,7 @@ class test_case(unittest.TestCase):
     def test_corr(self):
         # 2D and 3D, real and complex: the identity gives the channel without corr; a real matrix and the same as a
         # complex 3D array give the same channel; one slice per path; corr changes the fading paths, not the LOS path
-        kw = dict(n_drop=2, seed=3, time_grid=[1e-3], max_doppler=20)
+        kw = dict(n_drop=2, seed=3, time_grid=[1e-3], doppler=20)
         ref = quadriga_lib.channel.tdl("TDL-D", 2, 2, **kw)
         R = np.array([[1.0, 0.5, 0.2, 0.1], [0.5, 1.0, 0.3, 0.2], [0.2, 0.3, 1.0, 0.4], [0.1, 0.2, 0.4, 1.0]])
         R_in = R.copy()
@@ -156,7 +156,7 @@ class test_case(unittest.TestCase):
         m = abs(r)
         a, b = (np.sqrt(1 + m) + np.sqrt(1 - m)) / 2, (np.sqrt(1 + m) - np.sqrt(1 - m)) / 2
         L = np.array([[a, b * r / m], [b * np.conj(r) / m, a]])
-        kw = dict(seed=14, time_grid=[2e-3], max_doppler=40)
+        kw = dict(seed=14, time_grid=[2e-3], doppler=40)
         x = quadriga_lib.channel.tdl("TDL-A", 1, 2, **kw)[0]["coeff"]
         y = quadriga_lib.channel.tdl("TDL-A", 1, 2, corr=np.array([[1, r], [np.conj(r), 1]]), **kw)[0]["coeff"]
         for s in range(3):
@@ -165,7 +165,7 @@ class test_case(unittest.TestCase):
     def test_uplink(self):
         # Same seed: the transposed downlink, the same name; n_tx, n_rx and los_matrix describe the downlink
         L = np.array([[1.0, 0.5j, -0.8 + 0.3j], [0.2 - 0.1j, 1.5, -1j]])
-        kw = dict(n_drop=2, seed=9, time_grid=[1e-3], max_doppler=20, doppler_shift=50, los_matrix=L)
+        kw = dict(n_drop=2, seed=9, time_grid=[1e-3], doppler=[20, 50], los_matrix=L)
         dl = quadriga_lib.channel.tdl("TDL-E", 3, 2, **kw)
         ul = quadriga_lib.channel.tdl("TDL-E", 3, 2, flags="uplink", **kw)
         for d, u in zip(dl, ul):
@@ -189,8 +189,8 @@ class test_case(unittest.TestCase):
             (dict(model="TDL-A", center_freq=0.0), "Input 'center_freq' must be finite and > 0."),
             (dict(model="TDL-A", n_drop=0), "Input 'n_drop' must be at least 1."),
             (dict(model="TDL-A", seed=-2), "Input 'seed' must be >= 0, or -1 for the system random device."),
-            (dict(model="TDL-A", max_doppler=-1.0), "Input 'max_doppler' must be finite and >= 0."),
-            (dict(model="TDL-A", doppler_shift=np.inf), "Input 'doppler_shift' must be finite."),
+            (dict(model="TDL-A", doppler=-1.0), "Input 'doppler' must hold a finite max_doppler >= 0 and a finite doppler_shift."),
+            (dict(model="TDL-A", doppler=[0.0, 0.0, 0.0]), "Input 'doppler' must have at most 2 entries: [max_doppler, doppler_shift]."),
             (dict(model="TDL-A", corr=np.eye(2, dtype=complex)),
              "Input 'corr' must be empty or of size [1, 1, 1] or [1, 1, 23] (port pairs, paths)."),
             (dict(model="TDL-A", n_rx=2, corr=np.array([[1.0, 0.5j], [0.5j, 1.0]])),

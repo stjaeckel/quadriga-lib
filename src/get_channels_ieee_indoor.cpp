@@ -76,7 +76,7 @@ Per STA or link; one value for all, `[n_sta_total]` or `[n_sta_total, n_ap]`:
 Simulation settings:
 
 - **`time_grid`** *(optional)* — Time steps; omitted = one snapshot; `[observation_time, update_interval]`:
-  - `observation_time`: duration in s, >= 0
+  - `observation_time`: duration in s, >= 0; snapshots every `update_interval` from 0 to at most this time
   - `update_interval`: time between snapshots in s, > 0; default: 1 ms
 - **`doppler`** *(optional)* — Motion and modulation; omitted or NaN values keep the TGn value;
   `[speed_sta, speed_env, speed_vehicle, mains_freq]`:

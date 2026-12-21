@@ -604,11 +604,12 @@ quadriga_lib::channel<double> qd_crossfade(const std::vector<const quadriga_lib:
                                            const std::vector<const quadriga_lib::channel<double> *> *order_stats,
                                            const arma::uvec &trail0, const arma::uvec &order_trail0, const arma::uvec &n_overlap, bool taps);
 
-// Snapshot times in [s] of the input 'time_grid' = {T, dt} of the channel generators (get_channels_tr38901,
-// get_channels_cdl): 0, dt, 2 dt, ... up to T, dt = 1 ms if omitted; empty or T = 0 gives no times (one snapshot).
-// T / dt is rounded up by 1e-12 relative, since e.g. 0.3 / 0.1 is 2.9999999999999996. Throws std::invalid_argument
+// Snapshot times in [s] of the input 'time_grid' = {observation_time, update_interval} = {T, dt} of the channel
+// generators: 0, dt, 2 dt, ... up to T, dt = 1 ms if omitted; empty or T = 0 gives no times (one snapshot). T / dt is
+// rounded up by 1e-12 relative, since e.g. 0.3 / 0.1 is 2.9999999999999996. Throws std::invalid_argument
 // Used by:
 // - get_channels_cdl.cpp (get_channels_cdl)
+// - get_channels_ieee_indoor.cpp (get_channels_ieee_indoor)
 // - get_channels_tdl.cpp (get_channels_tdl)
 // - get_channels_tr38901.cpp (get_channels_tr38901)
 static inline arma::vec qd_time_grid(const arma::vec &time_grid)

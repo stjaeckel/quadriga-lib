@@ -52,9 +52,9 @@ namespace
 
     std::vector<tdl_chan> tdl_run(const tdl_args &a)
     {
-        return quadriga_lib::get_channels_tdl(a.model, a.n_tx, a.n_rx, 3.5e9, a.n_drop, a.seed, a.ds_kf, a.time_grid, a.fd,
-                                              a.fs, a.corr, a.los, a.tx_beam, a.rx_beam, a.beam_dir, a.window,
-                                              a.n_sin, qdt_flags({{"uplink", a.uplink}, {"raw", !a.normalize}}));
+        return quadriga_lib::get_channels_tdl(a.model, a.n_tx, a.n_rx, 3.5e9, a.n_drop, a.seed,
+                                              qdt_flags({{"uplink", a.uplink}, {"raw", !a.normalize}}), a.ds_kf, a.time_grid,
+                                              {a.fd, a.fs}, a.corr, a.los, a.tx_beam, a.rx_beam, a.beam_dir, a.window, a.n_sin);
     }
 
     // Mean of the samples and its standard error
@@ -326,7 +326,7 @@ TEST_CASE("get_channels_tdl - Number of waves")
             }
 
     // The default number of waves is 32
-    const auto d32 = quadriga_lib::get_channels_tdl("TDL-A", 2, 2, 3.5e9, 1, 41, {}, {0.01, 0.001}, 80.0);
+    const auto d32 = quadriga_lib::get_channels_tdl("TDL-A", 2, 2, 3.5e9, 1, 41, {}, {}, {0.01, 0.001}, {80.0});
     a.n_sin = 32, a.n_drop = 1;
     const auto e32 = tdl_run(a);
     for (arma::uword s = 0; s < 11; ++s)
@@ -1007,8 +1007,8 @@ TEST_CASE("get_channels_tdl - input validation")
                     const std::vector<double> &rxb = {}, const std::vector<double> &dir = {},
                     const std::vector<double> &window = {}, arma::uword n_sin = 32, bool normalize = true)
     {
-        return quadriga_lib::get_channels_tdl(model, n_tx, n_rx, fc, n_drop, seed, ds_kf, time_grid, fd, fs, corr, los, txb, rxb,
-                                              dir, window, n_sin, qdt_flags({{"raw", !normalize}}));
+        return quadriga_lib::get_channels_tdl(model, n_tx, n_rx, fc, n_drop, seed, qdt_flags({{"raw", !normalize}}), ds_kf, time_grid,
+                                              {fd, fs}, corr, los, txb, rxb, dir, window, n_sin);
     };
     REQUIRE_NOTHROW(call("TDL-D", 3, 2, 3.5e9, 2, 0, {1e-7, 3.0}, {1e-3}, 10.0, -5.0, no_corr, tdl_los23, {60.0}, {90.0, 40.0},
                          {0.0, NaN, -8.5}, {0.0, 1e-6}, 4, false));
@@ -1063,16 +1063,19 @@ TEST_CASE("get_channels_tdl - input validation")
         Rp.slice(3).zeros();
         REQUIRE_THROWS_WITH(call("TDL-D", 1, 2, 3.5e9, 1, 1, {}, {}, 0.0, 0.0, Rp), Equals("Entry 3: Input 'corr' must have a positive diagonal value."));
     }
-    SECTION("time_grid, max_doppler, doppler_shift, n_sin")
+    SECTION("time_grid, doppler, n_sin")
     {
         REQUIRE_THROWS_WITH(call("TDL-A", 1, 1, 3.5e9, 1, 1, {}, {1.0, 0.1, 0.0}),
                             Equals("Input 'time_grid' must have at most 2 entries: [observation_time, update_interval]."));
         REQUIRE_THROWS_WITH(call("TDL-A", 1, 1, 3.5e9, 1, 1, {}, {1.0, 0.0}),
                             Equals("Input 'time_grid' must hold a finite observation time >= 0 and a finite update interval > 0."));
+        const std::string doppler = "Input 'doppler' must hold a finite max_doppler >= 0 and a finite doppler_shift.";
         for (double f : {-1.0, NaN, Inf})
-            REQUIRE_THROWS_WITH(call("TDL-A", 1, 1, 3.5e9, 1, 1, {}, {}, f), Equals("Input 'max_doppler' must be finite and >= 0."));
+            REQUIRE_THROWS_WITH(call("TDL-A", 1, 1, 3.5e9, 1, 1, {}, {}, f), Equals(doppler));
         for (double f : {NaN, Inf, -Inf})
-            REQUIRE_THROWS_WITH(call("TDL-A", 1, 1, 3.5e9, 1, 1, {}, {}, 0.0, f), Equals("Input 'doppler_shift' must be finite."));
+            REQUIRE_THROWS_WITH(call("TDL-A", 1, 1, 3.5e9, 1, 1, {}, {}, 0.0, f), Equals(doppler));
+        REQUIRE_THROWS_WITH(quadriga_lib::get_channels_tdl("TDL-A", 1, 1, 3.5e9, 1, 1, {}, {}, {}, {0.0, 0.0, 0.0}),
+                            Equals("Input 'doppler' must have at most 2 entries: [max_doppler, doppler_shift]."));
         REQUIRE_THROWS_WITH(call("TDL-A", 1, 1, 3.5e9, 1, 1, {}, {}, 0.0, 0.0, no_corr, no_los, {}, {}, {}, {}, 0),
                             Equals("Input 'n_sin' must be at least 1."));
     }
@@ -1107,7 +1110,7 @@ TEST_CASE("get_channels_tdl - input validation")
                             Equals("Input 'window' must be empty or hold 2 finite values {start, end} in [s] with 0 <= start <= end."));
         REQUIRE_THROWS_WITH(call("TDL-A", 1, 1, 3.5e9, 1, 1, {}, {}, 0.0, 0.0, no_corr, no_los, {}, {}, {}, {1.0, 2.0}),
                             Equals("Input 'window' leaves no path with power > 0."));
-        REQUIRE_THROWS_WITH(quadriga_lib::get_channels_tdl("TDL-A", 1, 1, 3.5e9, 1, 1, {}, {}, 0.0, 0.0, no_corr, no_los, {}, {}, {}, {}, 32, "nosuchflag"),
+        REQUIRE_THROWS_WITH(quadriga_lib::get_channels_tdl("TDL-A", 1, 1, 3.5e9, 1, 1, "nosuchflag", {}, {}, {}, no_corr, no_los),
                             Equals("Input 'flags' has the unknown flag 'nosuchflag'; allowed: 'uplink', 'raw'."));
     }
     SECTION("fixed profiles")

@@ -118,7 +118,7 @@ Simulation settings:
 
 - **`time_grid`** *(optional)* — Time steps of moving UTs; omitted = one static snapshot;
   `[observation_time, update_interval]`:
-  - `observation_time`: duration in s, >= 0
+  - `observation_time`: duration in s, >= 0; snapshots every `update_interval` from 0 to at most this time
   - `update_interval`: time between snapshots in s, > 0; omitted: 1 ms
 - **`anchor`** *(optional)* — Ray models of the `_MF` and `_LB` methods, as in [[init_link_states]];
   `[anchor_freq, bandwidth, n_ray_max]`:

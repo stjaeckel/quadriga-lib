@@ -55,12 +55,11 @@ R = quadriga_lib.spatial_correlation( bs_ports, ut_ports, alpha, beta, gamma );
 ```
 % TDLA30-10 with the cross-polarized high correlation, 8 BS and 2 UT ports
 R = quadriga_lib.spatial_correlation( [4, 1, 2], [1, 1, 2], 0.9, 0.9, 0.3 );
-chan = quadriga_lib.get_channels_tdl( 'TDLA30', 8, 2, 3.5e9, 1, 1, [], [1, 1e-3], 10, 0, R );
+chan = quadriga_lib.get_channels_tdl( 'TDLA30', 8, 2, 3.5e9, 1, 1, [], [], [1, 1e-3], 10, R );
 
 % Uplink, medium correlation of TS 38.104, 4 BS and 2 UT ports; the inputs describe the downlink
 R_ul = quadriga_lib.spatial_correlation( 4, 2, 0.9, 0.3 );
-ul = quadriga_lib.get_channels_tdl( 'TDL-A', 4, 2, 3.5e9, 1, 1, [], [], 0, 0, R_ul, [], [], [], [], ...
-    [], 32, 'uplink' );
+ul = quadriga_lib.get_channels_tdl( 'TDL-A', 4, 2, 3.5e9, 1, 1, 'uplink', [], [], [], R_ul );
 ```
 
 ## Notes:

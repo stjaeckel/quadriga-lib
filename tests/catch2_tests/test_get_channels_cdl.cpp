@@ -201,7 +201,7 @@ TEST_CASE("get_channels_cdl - LOS of CDL-D and a constructed LOS row against the
     {
         CAPTURE(motion);
         const arma::vec tv = motion > 0 ? cdl_tx_v : none, rv = motion != 1 ? cdl_rx_v : none;
-        const auto ch = quadriga_lib::get_channels_cdl(tx, rx, "CDL-D", cdl_fc, 1, 5, {}, {4e-3, 1e-3}, tv, rv, cdl_tx_ori, cdl_rx_ori);
+        const auto ch = quadriga_lib::get_channels_cdl(tx, rx, "CDL-D", cdl_fc, 1, 5, {}, {}, {4e-3, 1e-3}, tv, rv, cdl_tx_ori, cdl_rx_ori);
         REQUIRE(ch.size() == 1);
         REQUIRE(ch[0].n_snap() == 5);
         const arma::cx_cube ref = cdl_los(tx, rx, P, 0.0, -8.5 * cdl_d2r, -cdl_pi, 8.5 * cdl_d2r, 0.0, cdl_tx_ori, cdl_rx_ori,
@@ -513,10 +513,10 @@ TEST_CASE("get_channels_cdl - Output layout")
     for (int m = 0; m < 9; ++m)
     {
         CAPTURE(m);
-        const auto ch = quadriga_lib::get_channels_cdl(tx, rx, models[m], cdl_fc, 2, 3, {}, {2e-3}, cdl_tx_v, cdl_rx_v);
+        const auto ch = quadriga_lib::get_channels_cdl(tx, rx, models[m], cdl_fc, 2, 3, {}, {}, {2e-3}, cdl_tx_v, cdl_rx_v);
         const auto t = qd_link_level_get_table(models[m], false, {}, {}, {}, {}, {}, {}, {}, true, false, false);
         REQUIRE(ch.size() == 2);
-        const auto ch_t = quadriga_lib::get_channels_cdl(tx, rx, models[m], cdl_fc, 1, 3, {}, {}, {}, {}, {}, {}, {}, {}, {}, "raw");
+        const auto ch_t = quadriga_lib::get_channels_cdl(tx, rx, models[m], cdl_fc, 1, 3, "raw");
         const auto t_t = qd_link_level_get_table(models[m], false, {}, {}, {}, {}, {}, {}, {}, false, false, false);
         CHECK(arma::approx_equal(ch_t[0].path_gain[0], t_t.power, "reldiff", 1e-14)); // Table powers with the flag "raw"
         for (arma::uword d = 0; d < 2; ++d)
@@ -552,18 +552,18 @@ TEST_CASE("get_channels_cdl - Output layout")
     }
 
     // Only the LOS row (kf_dB = Inf) or no LOS row (-Inf); no par entries, no empty LOS path
-    auto los = quadriga_lib::get_channels_cdl(tx, rx, "CDL-D", cdl_fc, 1, 3, {NAN, arma::datum::inf});
+    auto los = quadriga_lib::get_channels_cdl(tx, rx, "CDL-D", cdl_fc, 1, 3, {}, {NAN, arma::datum::inf});
     REQUIRE(los[0].coeff[0].n_slices == 1);
     CHECK(los[0].par_names.empty());
     CHECK(los[0].is_valid() == "");
     CHECK(std::abs(los[0].path_gain[0][0] - 1.0) < 1e-14);
-    auto nlos = quadriga_lib::get_channels_cdl(tx, rx, "CDL-E", cdl_fc, 1, 3, {NAN, -arma::datum::inf});
+    auto nlos = quadriga_lib::get_channels_cdl(tx, rx, "CDL-E", cdl_fc, 1, 3, {}, {NAN, -arma::datum::inf});
     CHECK(nlos[0].coeff[0].n_slices == 14);
 
     // NTN-CDL-C at a satellite elevation of 70 deg (EOD entry -70 deg of mean_deg): all EOD -70 deg, all EOA 20 deg
     // higher than in the table, the LOS at 70 deg
     const auto t50 = qd_link_level_get_table("NTN-CDL-C", false, {}, {}, {}, {}, {}, {}, {}, true, false, false);
-    const auto ntn = quadriga_lib::get_channels_cdl(tx, rx, "NTN-CDL-C", cdl_fc, 1, 3, {}, {}, {}, {}, {}, {}, {}, {NAN, NAN, -70.0});
+    const auto ntn = quadriga_lib::get_channels_cdl(tx, rx, "NTN-CDL-C", cdl_fc, 1, 3, {}, {}, {}, {}, {}, {}, {}, {}, {NAN, NAN, -70.0});
     const arma::mat a = ntn[0].path_angles[0];
     REQUIRE(a.n_rows == 3);
     CHECK(arma::approx_equal(a.col(1), arma::vec(3, arma::fill::value(-70.0 * cdl_d2r)), "absdiff", 1e-14));
@@ -574,8 +574,8 @@ TEST_CASE("get_channels_cdl - Output layout")
 TEST_CASE("get_channels_cdl - Seeds and realisations")
 {
     const cdl_ant tx = cdl_tx_xpol(), rx = cdl_rx_xpol();
-    const auto a = quadriga_lib::get_channels_cdl(tx, rx, "CDL-B", cdl_fc, 2, 41, {}, {2e-3}, {}, cdl_rx_v);
-    const auto b = quadriga_lib::get_channels_cdl(tx, rx, "CDL-B", cdl_fc, 5, 41, {}, {2e-3}, {}, cdl_rx_v);
+    const auto a = quadriga_lib::get_channels_cdl(tx, rx, "CDL-B", cdl_fc, 2, 41, {}, {}, {2e-3}, {}, cdl_rx_v);
+    const auto b = quadriga_lib::get_channels_cdl(tx, rx, "CDL-B", cdl_fc, 5, 41, {}, {}, {2e-3}, {}, cdl_rx_v);
     REQUIRE(b.size() == 5);
     for (arma::uword d = 0; d < 2; ++d)
         for (arma::uword s = 0; s < 3; ++s)
@@ -588,12 +588,12 @@ TEST_CASE("get_channels_cdl - Seeds and realisations")
     // A cluster keeps its fading when the window removes other rows, leading or trailing: h / sqrt(P) is the same.
     // Rows are matched by their row of the printed table; 4 realisations run in parallel
     {
-        const auto full = quadriga_lib::get_channels_cdl(tx, rx, "CDL-B", cdl_fc, 4, 42, {}, {2e-3}, {}, cdl_rx_v);
+        const auto full = quadriga_lib::get_channels_cdl(tx, rx, "CDL-B", cdl_fc, 4, 42, {}, {}, {2e-3}, {}, cdl_rx_v);
         for (const arma::vec w : {arma::vec{1e-9, 1e-6}, arma::vec{0.0, 150e-9}})
         {
             CAPTURE(w.t());
-            const auto win = quadriga_lib::get_channels_cdl(tx, rx, "CDL-B", cdl_fc, 4, 42, {}, {2e-3}, {}, cdl_rx_v, {}, {},
-                                                            {}, {}, {w[0], w[1]});
+            const auto win = quadriga_lib::get_channels_cdl(tx, rx, "CDL-B", cdl_fc, 4, 42, {}, {}, {2e-3}, {}, cdl_rx_v, {}, {}, {}, {},
+                                                            {w[0], w[1]});
             const arma::uvec row = qd_link_level_get_table("CDL-B", false, {}, {}, {}, {}, {}, {}, w, true, false, false).row;
             REQUIRE(row.n_elem == win[0].coeff[0].n_slices);
             REQUIRE(row.n_elem < full[0].coeff[0].n_slices);
@@ -613,7 +613,7 @@ TEST_CASE("get_channels_cdl - Seeds and realisations")
     // Realisations run in parallel from 4 on: one thread gives the same channels
     const int n_threads = omp_get_max_threads();
     omp_set_num_threads(1);
-    const auto serial = quadriga_lib::get_channels_cdl(tx, rx, "CDL-B", cdl_fc, 5, 41, {}, {2e-3}, {}, cdl_rx_v);
+    const auto serial = quadriga_lib::get_channels_cdl(tx, rx, "CDL-B", cdl_fc, 5, 41, {}, {}, {2e-3}, {}, cdl_rx_v);
     omp_set_num_threads(n_threads);
     for (arma::uword d = 0; d < 5; ++d)
         for (arma::uword s = 0; s < 3; ++s)
@@ -628,8 +628,8 @@ TEST_CASE("get_channels_cdl - Seeds and realisations")
         two.e_theta.slice(1) *= 0.5; // The second element differs from the first
 
         // (a) Two-element arrays at both ends: the first port pair is the channel of the single elements
-        const auto one = quadriga_lib::get_channels_cdl(iso, iso, "CDL-B", cdl_fc, 5, 43, {}, {2e-3});
-        const auto both = quadriga_lib::get_channels_cdl(two, two, "CDL-B", cdl_fc, 5, 43, {}, {2e-3});
+        const auto one = quadriga_lib::get_channels_cdl(iso, iso, "CDL-B", cdl_fc, 5, 43, {}, {}, {2e-3});
+        const auto both = quadriga_lib::get_channels_cdl(two, two, "CDL-B", cdl_fc, 5, 43, {}, {}, {2e-3});
         REQUIRE(both.size() == 5);
         for (arma::uword d = 0; d < 5; ++d)
             for (arma::uword s = 0; s < one[d].n_snap(); ++s)
@@ -645,9 +645,9 @@ TEST_CASE("get_channels_cdl - Seeds and realisations")
 
         // (b) Turned arrays and moving ends: the first snapshot (time 0) is that of the static, unturned call
         const arma::vec heading_tx = {0.0, 0.0, 0.7}, heading_rx = {0.0, 0.0, 1.1};
-        const auto still = quadriga_lib::get_channels_cdl(iso, iso, "CDL-B", cdl_fc, 3, 43, {}, {4e-3, 1e-3});
-        const auto moving = quadriga_lib::get_channels_cdl(iso, iso, "CDL-B", cdl_fc, 3, 43, {}, {4e-3, 1e-3}, cdl_tx_v,
-                                                           cdl_rx_v, heading_tx, heading_rx);
+        const auto still = quadriga_lib::get_channels_cdl(iso, iso, "CDL-B", cdl_fc, 3, 43, {}, {}, {4e-3, 1e-3});
+        const auto moving = quadriga_lib::get_channels_cdl(iso, iso, "CDL-B", cdl_fc, 3, 43, {}, {}, {4e-3, 1e-3}, cdl_tx_v, cdl_rx_v,
+                                                           heading_tx, heading_rx);
         REQUIRE(moving.size() == 3);
         for (arma::uword d = 0; d < 3; ++d)
         {
@@ -667,10 +667,10 @@ TEST_CASE("get_channels_cdl - Uplink")
 {
     // Same seed: the uplink is the transposed downlink with the ends swapped; the Doppler shift is the same
     const cdl_ant tx = cdl_tx_xpol(), rx = cdl_rx_xpol();
-    const auto dl = quadriga_lib::get_channels_cdl(tx, rx, "CDL-E", cdl_fc, 2, 13, {NAN, 4.0}, {2e-3}, cdl_tx_v, cdl_rx_v,
+    const auto dl = quadriga_lib::get_channels_cdl(tx, rx, "CDL-E", cdl_fc, 2, 13, {}, {NAN, 4.0}, {2e-3}, cdl_tx_v, cdl_rx_v, cdl_tx_ori,
+                                                   cdl_rx_ori);
+    const auto ul = quadriga_lib::get_channels_cdl(tx, rx, "CDL-E", cdl_fc, 2, 13, "uplink", {NAN, 4.0}, {2e-3}, cdl_tx_v, cdl_rx_v,
                                                    cdl_tx_ori, cdl_rx_ori);
-    const auto ul = quadriga_lib::get_channels_cdl(tx, rx, "CDL-E", cdl_fc, 2, 13, {NAN, 4.0}, {2e-3}, cdl_tx_v, cdl_rx_v,
-                                                   cdl_tx_ori, cdl_rx_ori, {}, {}, {}, "uplink");
     REQUIRE(ul.size() == 2);
     for (arma::uword d = 0; d < 2; ++d)
     {
@@ -710,7 +710,7 @@ TEST_CASE("get_channels_cdl - Snapshots of time_grid")
     for (const auto &x : cases)
     {
         CAPTURE(x.first);
-        const auto ch = quadriga_lib::get_channels_cdl(iso, iso, "CDL-A", cdl_fc, 1, 1, {}, x.first);
+        const auto ch = quadriga_lib::get_channels_cdl(iso, iso, "CDL-A", cdl_fc, 1, 1, {}, {}, x.first);
         CHECK(ch[0].n_snap() == x.second);
     }
     const auto tr = quadriga_lib::get_channels_tr38901({iso}, {iso}, "UMi", {3.5e9}, 1, 7, {}, {}, {0.0, NAN, 1.0}, {}, {}, {}, {}, {0.3, 0.1});
@@ -743,8 +743,8 @@ TEST_CASE("get_channels_cdl - input validation")
     using Catch::Matchers::Equals;
     const cdl_ant iso = quadriga_lib::generate_antenna<double>("iso", 10.0);
     const double NaN = arma::datum::nan, Inf = arma::datum::inf;
-    REQUIRE_NOTHROW(quadriga_lib::get_channels_cdl(iso, iso, "CDL-D", cdl_fc, 1, 0, {1e-7, 3.0}, {1e-3}, {1, 0, 0}, {0, 1, 0},
-                                                   {0, 0, 1}, {1, 0, 0}, {5.0}, {}, {0.0, 1e-6}, {"uplink", "raw", "keeplos", "scale"}));
+    REQUIRE_NOTHROW(quadriga_lib::get_channels_cdl(iso, iso, "CDL-D", cdl_fc, 1, 0, {"uplink", "raw", "keeplos", "scale"}, {1e-7, 3.0},
+                                                   {1e-3}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {1, 0, 0}, {5.0}, {}, {0.0, 1e-6}));
 
     SECTION("arrays")
     {
@@ -770,10 +770,10 @@ TEST_CASE("get_channels_cdl - input validation")
     }
     SECTION("time_grid")
     {
-        REQUIRE_THROWS_WITH(quadriga_lib::get_channels_cdl(iso, iso, "CDL-A", cdl_fc, 1, 1, {}, {1.0, 0.1, 0.0}),
+        REQUIRE_THROWS_WITH(quadriga_lib::get_channels_cdl(iso, iso, "CDL-A", cdl_fc, 1, 1, {}, {}, {1.0, 0.1, 0.0}),
                             Equals("Input 'time_grid' must have at most 2 entries: [observation_time, update_interval]."));
         for (const std::vector<double> &g : std::vector<std::vector<double>>{{-1.0}, {1.0, 0.0}, {NaN}, {1.0, Inf}})
-            REQUIRE_THROWS_WITH(quadriga_lib::get_channels_cdl(iso, iso, "CDL-A", cdl_fc, 1, 1, {}, g),
+            REQUIRE_THROWS_WITH(quadriga_lib::get_channels_cdl(iso, iso, "CDL-A", cdl_fc, 1, 1, {}, {}, g),
                                 Equals("Input 'time_grid' must hold a finite observation time >= 0 and a finite update interval > 0."));
     }
     SECTION("velocities and orientations")
@@ -781,40 +781,37 @@ TEST_CASE("get_channels_cdl - input validation")
         const arma::mat two = {1.0, 2.0}, nan3 = {1.0, NaN, 0.0}, m23(2, 3, arma::fill::zeros);
         for (const arma::mat *x : {&two, &nan3, &m23})
         {
-            REQUIRE_THROWS_WITH(quadriga_lib::get_channels_cdl(iso, iso, "CDL-A", cdl_fc, 1, 1, {}, {}, *x),
-                                Equals("Input 'tx_velocity' must be empty or hold 3 finite values, [3, 1] or [1, 3]."));
             REQUIRE_THROWS_WITH(quadriga_lib::get_channels_cdl(iso, iso, "CDL-A", cdl_fc, 1, 1, {}, {}, {}, *x),
-                                Equals("Input 'rx_velocity' must be empty or hold 3 finite values, [3, 1] or [1, 3]."));
+                                Equals("Input 'tx_velocity' must be empty or hold 3 finite values, [3, 1] or [1, 3]."));
             REQUIRE_THROWS_WITH(quadriga_lib::get_channels_cdl(iso, iso, "CDL-A", cdl_fc, 1, 1, {}, {}, {}, {}, *x),
-                                Equals("Input 'tx_orientation' must be empty or hold 3 finite values, [3, 1] or [1, 3]."));
+                                Equals("Input 'rx_velocity' must be empty or hold 3 finite values, [3, 1] or [1, 3]."));
             REQUIRE_THROWS_WITH(quadriga_lib::get_channels_cdl(iso, iso, "CDL-A", cdl_fc, 1, 1, {}, {}, {}, {}, {}, *x),
+                                Equals("Input 'tx_orientation' must be empty or hold 3 finite values, [3, 1] or [1, 3]."));
+            REQUIRE_THROWS_WITH(quadriga_lib::get_channels_cdl(iso, iso, "CDL-A", cdl_fc, 1, 1, {}, {}, {}, {}, {}, {}, *x),
                                 Equals("Input 'rx_orientation' must be empty or hold 3 finite values, [3, 1] or [1, 3]."));
         }
     }
     SECTION("table inputs, with the messages of the table")
     {
-        REQUIRE_THROWS_WITH(quadriga_lib::get_channels_cdl(iso, iso, "CDL-A", cdl_fc, 1, 1, {-1e-7}),
+        REQUIRE_THROWS_WITH(quadriga_lib::get_channels_cdl(iso, iso, "CDL-A", cdl_fc, 1, 1, {}, {-1e-7}),
                             Equals("Input 'ds_kf' must hold a finite delay spread 'ds' > 0, or NaN."));
-        REQUIRE_THROWS_WITH(quadriga_lib::get_channels_cdl(iso, iso, "CDL-A", cdl_fc, 1, 1, {NaN, 3.0}),
+        REQUIRE_THROWS_WITH(quadriga_lib::get_channels_cdl(iso, iso, "CDL-A", cdl_fc, 1, 1, {}, {NaN, 3.0}),
                             Equals("Input 'ds_kf' must not set 'kf_dB' for 'CDL-A', which has no LOS path."));
-        REQUIRE_THROWS_WITH(quadriga_lib::get_channels_cdl(iso, iso, "CDL-D", cdl_fc, 1, 1, {NaN, -Inf}, {}, {}, {}, {}, {}, {}, {}, {},
-                                                           "raw"),
+        REQUIRE_THROWS_WITH(quadriga_lib::get_channels_cdl(iso, iso, "CDL-D", cdl_fc, 1, 1, "raw", {NaN, -Inf}),
                             Equals("Input 'ds_kf' gives a 'kf_dB' that makes the fading power infinite unless the path powers are normalized."));
-        REQUIRE_THROWS_WITH(quadriga_lib::get_channels_cdl(iso, iso, "CDL-A", cdl_fc, 1, 1, {}, {}, {}, {}, {}, {}, {1, 2, 3, 4, 5}),
+        REQUIRE_THROWS_WITH(quadriga_lib::get_channels_cdl(iso, iso, "CDL-A", cdl_fc, 1, 1, {}, {}, {}, {}, {}, {}, {}, {1, 2, 3, 4, 5}),
                             Equals("Input 'spread_deg' must have at most 4 entries: {ASD, ASA, ESD, ESA}."));
-        REQUIRE_THROWS_WITH(quadriga_lib::get_channels_cdl(iso, iso, "CDL-A", cdl_fc, 1, 1, {}, {}, {}, {}, {}, {}, {}, {Inf}),
+        REQUIRE_THROWS_WITH(quadriga_lib::get_channels_cdl(iso, iso, "CDL-A", cdl_fc, 1, 1, {}, {}, {}, {}, {}, {}, {}, {}, {Inf}),
                             Equals("Input 'mean_deg' must hold finite values in [deg], or NaN."));
-        REQUIRE_THROWS_WITH(quadriga_lib::get_channels_cdl(iso, iso, "CDL-A", cdl_fc, 1, 1, {}, {}, {}, {}, {}, {}, {}, {}, {},
-                                                           "keeplos"),
+        REQUIRE_THROWS_WITH(quadriga_lib::get_channels_cdl(iso, iso, "CDL-A", cdl_fc, 1, 1, "keeplos"),
                             Equals("Flag 'keeplos' cannot be set for 'CDL-A', which has no LOS path."));
-        REQUIRE_THROWS_WITH(quadriga_lib::get_channels_cdl(iso, iso, "CDL-D", cdl_fc, 1, 1, {}, {}, {}, {}, {}, {}, {}, {10.0}, {},
-                                                           "keeplos"),
+        REQUIRE_THROWS_WITH(quadriga_lib::get_channels_cdl(iso, iso, "CDL-D", cdl_fc, 1, 1, "keeplos", {}, {}, {}, {}, {}, {}, {}, {10.0}),
                             Equals("Flag 'keeplos' and input 'mean_deg' cannot be combined: 'keeplos' keeps the LOS direction."));
-        REQUIRE_THROWS_WITH(quadriga_lib::get_channels_cdl(iso, iso, "CDL-A", cdl_fc, 1, 1, {}, {}, {}, {}, {}, {}, {}, {}, {1e-6}),
+        REQUIRE_THROWS_WITH(quadriga_lib::get_channels_cdl(iso, iso, "CDL-A", cdl_fc, 1, 1, {}, {}, {}, {}, {}, {}, {}, {}, {}, {1e-6}),
                             Equals("Input 'window' must be empty or hold 2 finite values {start, end} in [s] with 0 <= start <= end."));
-        REQUIRE_THROWS_WITH(quadriga_lib::get_channels_cdl(iso, iso, "CDL-A", cdl_fc, 1, 1, {}, {}, {}, {}, {}, {}, {}, {}, {1.0, 2.0}),
+        REQUIRE_THROWS_WITH(quadriga_lib::get_channels_cdl(iso, iso, "CDL-A", cdl_fc, 1, 1, {}, {}, {}, {}, {}, {}, {}, {}, {}, {1.0, 2.0}),
                             Equals("Input 'window' leaves no path with power > 0."));
-        REQUIRE_THROWS_WITH(quadriga_lib::get_channels_cdl(iso, iso, "CDL-A", cdl_fc, 1, 1, {}, {}, {}, {}, {}, {}, {}, {}, {}, "nosuchflag"),
+        REQUIRE_THROWS_WITH(quadriga_lib::get_channels_cdl(iso, iso, "CDL-A", cdl_fc, 1, 1, "nosuchflag"),
                             Equals("Input 'flags' has the unknown flag 'nosuchflag'; allowed: 'uplink', 'raw', 'keeplos', 'scale'."));
     }
 }
@@ -965,8 +962,8 @@ TEST_CASE("get_channels_cdl - corr of the LOS path, invariance and use with get_
     // line of the docs), which is the closed-form LOS response at t = 0 (LOS row: AOD 0, AOA -180, EOD -8.5,
     // EOA 8.5 deg, delay 0)
     arma::cx_cube corr;
-    const auto ch = quadriga_lib::get_channels_cdl(tx, rx, "CDL-D", cdl_fc, 1, 3, {}, {2e-3, 1e-3}, cdl_tx_v, cdl_rx_v,
-                                                   cdl_tx_ori, cdl_rx_ori, {}, {}, {}, {}, &corr);
+    const auto ch = quadriga_lib::get_channels_cdl(tx, rx, "CDL-D", cdl_fc, 1, 3, {}, {}, {2e-3, 1e-3}, cdl_tx_v, cdl_rx_v, cdl_tx_ori,
+                                                   cdl_rx_ori, {}, {}, {}, &corr);
     REQUIRE(corr.n_rows == 8);
     REQUIRE(corr.n_slices == 14);
     const arma::cx_mat l = ch[0].coeff[0].slice(0) / std::sqrt(ch[0].path_gain[0][0]);
@@ -978,39 +975,37 @@ TEST_CASE("get_channels_cdl - corr of the LOS path, invariance and use with get_
 
     // The channels do not change when corr is requested; corr does not depend on the seed, n_drop, the time grid,
     // the velocities or the uplink
-    const auto ch0 = quadriga_lib::get_channels_cdl(tx, rx, "CDL-D", cdl_fc, 1, 3, {}, {2e-3, 1e-3}, cdl_tx_v, cdl_rx_v,
-                                                    cdl_tx_ori, cdl_rx_ori);
+    const auto ch0 = quadriga_lib::get_channels_cdl(tx, rx, "CDL-D", cdl_fc, 1, 3, {}, {}, {2e-3, 1e-3}, cdl_tx_v, cdl_rx_v, cdl_tx_ori,
+                                                    cdl_rx_ori);
     for (arma::uword s = 0; s < 3; ++s)
         CHECK(arma::approx_equal(ch[0].coeff[s], ch0[0].coeff[s], "absdiff", 1e-14));
     arma::cx_cube c1;
-    const auto ul = quadriga_lib::get_channels_cdl(tx, rx, "CDL-D", cdl_fc, 3, 8, {}, {}, {}, {}, cdl_tx_ori, cdl_rx_ori,
-                                                   {}, {}, {}, "uplink", &c1);
+    const auto ul = quadriga_lib::get_channels_cdl(tx, rx, "CDL-D", cdl_fc, 3, 8, "uplink", {}, {}, {}, {}, cdl_tx_ori, cdl_rx_ori, {}, {},
+                                                   {}, &c1);
     REQUIRE(ul[0].coeff[0].n_rows == 4);
     CHECK(arma::approx_equal(c1, corr, "absdiff", 1e-12));
 #ifdef _OPENMP
     // Rows in parallel and on one thread: the same corr
     const int n_threads = omp_get_max_threads();
     omp_set_num_threads(1);
-    quadriga_lib::get_channels_cdl(tx, rx, "CDL-D", cdl_fc, 1, 3, {}, {}, {}, {}, cdl_tx_ori, cdl_rx_ori, {}, {}, {},
-                                   {}, &c1);
+    quadriga_lib::get_channels_cdl(tx, rx, "CDL-D", cdl_fc, 1, 3, {}, {}, {}, {}, {}, cdl_tx_ori, cdl_rx_ori, {}, {}, {}, &c1);
     omp_set_num_threads(n_threads);
     CHECK(arma::approx_equal(c1, corr, "absdiff", 1e-12));
 #endif
 
     // One slice per path of the returned channel, also when rows are removed
-    const auto c_inf = quadriga_lib::get_channels_cdl(tx, rx, "CDL-D", cdl_fc, 1, 1, {arma::datum::nan, -arma::datum::inf},
-                                                      {}, {}, {}, {}, {}, {}, {}, {}, {}, &c1);
+    const auto c_inf = quadriga_lib::get_channels_cdl(tx, rx, "CDL-D", cdl_fc, 1, 1, {}, {arma::datum::nan, -arma::datum::inf}, {}, {}, {},
+                                                      {}, {}, {}, {}, {}, &c1);
     CHECK(c1.n_slices == 13);
     CHECK(c1.n_slices == c_inf[0].coeff[0].n_slices);
-    const auto c_win = quadriga_lib::get_channels_cdl(tx, rx, "CDL-C", cdl_fc, 1, 1, {}, {}, {}, {}, {}, {}, {}, {},
-                                                      {0.0, 300e-9}, {}, &c1);
+    const auto c_win = quadriga_lib::get_channels_cdl(tx, rx, "CDL-C", cdl_fc, 1, 1, {}, {}, {}, {}, {}, {}, {}, {}, {}, {0.0, 300e-9},
+                                                      &c1);
     CHECK(c1.n_slices < 24);
     CHECK(c1.n_slices == c_win[0].coeff[0].n_slices);
 
     // get_channels_tdl with the TDL of the same letter and the same ds_kf takes corr and the LOS matrix l
-    const auto td = quadriga_lib::get_channels_tdl("TDL-D", 4, 2, cdl_fc, 2, 1, {}, {}, 0.0, 0.0, corr, l);
+    const auto td = quadriga_lib::get_channels_tdl("TDL-D", 4, 2, cdl_fc, 2, 1, {}, {}, {}, {}, corr, l);
     CHECK(td[0].coeff[0].n_slices == 14);
-    const auto tc = quadriga_lib::get_channels_tdl("TDL-C", 4, 2, cdl_fc, 2, 1, {}, {}, 0.0, 0.0, c1, {}, {}, {}, {},
-                                                   {0.0, 300e-9});
+    const auto tc = quadriga_lib::get_channels_tdl("TDL-C", 4, 2, cdl_fc, 2, 1, {}, {}, {}, {}, c1, {}, {}, {}, {}, {0.0, 300e-9});
     CHECK(tc[0].coeff[0].n_slices == c1.n_slices);
 }

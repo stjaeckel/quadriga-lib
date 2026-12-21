@@ -41,18 +41,17 @@ std::vector<channel<double>> quadriga_lib::get_channels_tdl(
     double center_freq = 3.5e9,
     arma::uword n_drop = 1,
     arma::sword seed = -1,
+    const flag_list &flags = {},
     const double_list &ds_kf = {},
     const double_list &time_grid = {},
-    double max_doppler = 0.0,
-    double doppler_shift = 0.0,
+    const double_list &doppler = {},
     const arma::cx_cube &corr = arma::cx_cube(),
     const arma::cx_mat &los_matrix = arma::cx_mat(),
     const double_list &tx_beam_deg = {},
     const double_list &rx_beam_deg = {},
     const double_list &beam_dir_deg = {},
     const double_list &window = {},
-    arma::uword n_sin = 32,
-    const flag_list &flags = {});
+    arma::uword n_sin = 32);
 ```
 
 ## Inputs:
@@ -66,18 +65,25 @@ std::vector<channel<double>> quadriga_lib::get_channels_tdl(
 - **`n_drop`** *(optional)* — Number of independent realizations, >= 1
 - **`seed`** *(optional)* — Seed of the random numbers, >= 0; -1: drawn from the system random device; realization i
   does not depend on `n_drop`
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
+  - `"uplink"`: return the uplink (Notes); all inputs, also `n_tx`, `n_rx`, `corr` and `los_matrix`, still describe
+    the downlink
+  - `"raw"`: the table powers after the K-factor, also after the beams and the window; without it, the path powers
+    sum to 1, LOS included
 - **`ds_kf`** *(optional)* — `{ds, kf_dB}`: RMS delay spread in s, > 0 and at most 1e-4 (100 µs), default 100 ns;
   K-factor in dB, the LOS power over the sum of all fading powers (eq. 7.7.6-2), models with a LOS path only, default
   the model value (TDL-D 8.98, TDL-E 9.27, NTN-TDL-C 10.0, NTN-TDL-D 7.0 dB; the K-factors in the notes of the TR
   tables, e.g. 13.3 dB for TDL-D, describe the first tap only); -Inf removes the LOS path (not with
   `"raw"`), Inf leaves only the LOS path; NaN or missing: default; not for the fixed profiles
-- **`time_grid`** *(optional)* — `{T, dt}` in s: snapshots at 0, dt, 2 dt, … up to T; `dt` defaults to 1 ms; omitted =
-  one snapshot
-- **`max_doppler`** *(optional)* — Maximum Doppler shift $f_\mathrm{D} = v f_c / c$ in Hz of a UT moving at $v$, >= 0:
-  the fading paths have the classical spectrum within $\pm f_\mathrm{D}$, the LOS path the shift $0.7 f_\mathrm{D}$; 0 =
-  static fading
-- **`doppler_shift`** *(optional)* — Doppler shift $f_\mathrm{s}$ in Hz of all paths, the LOS included, e.g. of a
-  satellite (Notes) or a frequency offset; a negative value lowers the frequency
+- **`time_grid`** *(optional)* — Time steps; omitted = one snapshot; `{observation_time, update_interval}`:
+  - `observation_time`: duration in s, >= 0; snapshots every `update_interval` from 0 to at most this time
+  - `update_interval`: time between snapshots in s, > 0; default: 1 ms
+- **`doppler`** *(optional)* — Doppler shifts in Hz; `{max_doppler, doppler_shift}`:
+  - `max_doppler`: maximum Doppler shift $f_\mathrm{D} = v f_c / c$ of a UT moving at $v$, >= 0: the fading paths have
+    the classical spectrum within $\pm f_\mathrm{D}$, the LOS path the shift $0.7 f_\mathrm{D}$; default: 0 (static
+    fading)
+  - `doppler_shift`: shift $f_\mathrm{s}$ of all paths, the LOS included, e.g. of a satellite (Notes) or a frequency
+    offset; a negative value lowers the frequency; default: 0
 - **`corr`** *(optional)* — Spatial correlation of the fading part (Notes), `[n_pair, n_pair, 1]` for all paths or
   `[n_pair, n_pair, n_path]` per path of the returned channel, `n_pair = n_rx · n_tx`, n_tx = BS ports, as `bs_ports` of
   [[spatial_correlation]]: $R(a, b) = \mathrm{E}[h_a h_b^*]$ of the port pairs a = `i_rx + n_rx · i_tx` (0-based);
@@ -95,11 +101,6 @@ std::vector<channel<double>> quadriga_lib::get_channels_tdl(
 - **`window`** *(optional)* — Delay window `{start, end}` in s, 0 <= start <= end: rows with a scaled delay outside
   lose their power, both limits included; omitted = none
 - **`n_sin`** *(optional)* — Number of waves per fading process, >= 1
-- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
-  - `"uplink"`: return the uplink (Notes); all inputs, also `n_tx`, `n_rx`, `corr` and `los_matrix`, still describe
-    the downlink
-  - `"raw"`: the table powers after the K-factor, also after the beams and the window; without it, the path powers
-    sum to 1, LOS included
 
 ## Returns:
 - One [[channel]] per realization, `[n_drop]`, named `"TDL-A_0"`, `"TDL-A_1"`, … (`"TDLA30_0"`, … for TDLA30):
@@ -110,19 +111,20 @@ std::vector<channel<double>> quadriga_lib::get_channels_tdl(
 ## Example:
 ```
 // TDL-B, 300 ns, 2 x 2 ports, 10 realizations, f_D = 100 Hz over 100 ms
-auto chan = quadriga_lib::get_channels_tdl("TDL-B", 2, 2, 3.5e9, 10, 1, {300e-9}, {0.1, 1e-3}, 100.0);
+auto chan = quadriga_lib::get_channels_tdl("TDL-B", 2, 2, 3.5e9, 10, 1, {}, {300e-9}, {0.1, 1e-3},
+                                           {100.0});
 
 // TDL-D with K = 12 dB and a 60 x 30 degree Tx beam pointing at the strongest row
-auto c2 = quadriga_lib::get_channels_tdl("TDL-D", 1, 2, 3.5e9, 1, 1, {100e-9, 12.0}, {}, 0.0, 0.0, {},
-                                         {}, {60.0, 30.0});
+auto c2 = quadriga_lib::get_channels_tdl("TDL-D", 1, 2, 3.5e9, 1, 1, {}, {100e-9, 12.0}, {}, {}, {}, {},
+                                         {60.0, 30.0});
 
 // TDLD30 of TS 38.101-4 with its 2 x 2 LOS matrix, f_D = 75 Hz over 100 ms
 const arma::cx_mat H = {{1.0, arma::cx_double(0.0, 1.0)}, {1.0, arma::cx_double(0.0, -1.0)}};
-auto c3 = quadriga_lib::get_channels_tdl("TDLD30", 2, 2, 28e9, 1, 1, {}, {0.1, 1e-3}, 75.0, 0.0, {}, H);
+auto c3 = quadriga_lib::get_channels_tdl("TDLD30", 2, 2, 28e9, 1, 1, {}, {}, {0.1, 1e-3}, {75.0}, {}, H);
 
 // NTN-TDL-A at 2 GHz: LEO satellite at 600 km seen at 50 degrees (Notes), UT at 3 km/h (f_D = 5.56 Hz)
-auto c4 = quadriga_lib::get_channels_tdl("NTN-TDL-A", 1, 2, 2e9, 1, 1, {50e-9},
-                                         {1e-3, 1e-5}, 5.56, 29.6e3);
+auto c4 = quadriga_lib::get_channels_tdl("NTN-TDL-A", 1, 2, 2e9, 1, 1, {}, {50e-9}, {1e-3, 1e-5},
+                                         {5.56, 29.6e3});
 ```
 
 ## Notes:
@@ -181,11 +183,12 @@ MD!*/
 
 std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tdl(const std::string &model, arma::uword n_tx, arma::uword n_rx,
                                                                          double center_freq, arma::uword n_drop, arma::sword seed,
-                                                                         const double_list &ds_kf, const double_list &time_grid,
-                                                                         double max_doppler, double doppler_shift, const arma::cx_cube &corr,
-                                                                         const arma::cx_mat &los_matrix, const double_list &tx_beam_deg,
-                                                                         const double_list &rx_beam_deg, const double_list &beam_dir_deg,
-                                                                         const double_list &window, arma::uword n_sin, const flag_list &flags)
+                                                                         const flag_list &flags, const double_list &ds_kf,
+                                                                         const double_list &time_grid, const double_list &doppler,
+                                                                         const arma::cx_cube &corr, const arma::cx_mat &los_matrix,
+                                                                         const double_list &tx_beam_deg, const double_list &rx_beam_deg,
+                                                                         const double_list &beam_dir_deg, const double_list &window,
+                                                                         arma::uword n_sin)
 {
     flags.check({"uplink", "raw"});
     const bool uplink = flags.has("uplink"), normalize = !flags.has("raw");
@@ -200,10 +203,12 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tdl(const 
     if (seed < -1)
         throw std::invalid_argument("Input 'seed' must be >= 0, or -1 for the system random device.");
     const arma::vec times = qd_time_grid(time_grid.vec());
-    if (!std::isfinite(max_doppler) || max_doppler < 0.0)
-        throw std::invalid_argument("Input 'max_doppler' must be finite and >= 0.");
-    if (!std::isfinite(doppler_shift))
-        throw std::invalid_argument("Input 'doppler_shift' must be finite.");
+    const arma::vec &dop = doppler.vec();
+    if (dop.n_elem > 2)
+        throw std::invalid_argument("Input 'doppler' must have at most 2 entries: [max_doppler, doppler_shift].");
+    const double max_doppler = dop.n_elem > 0 ? dop[0] : 0.0, doppler_shift = dop.n_elem > 1 ? dop[1] : 0.0;
+    if (!std::isfinite(max_doppler) || max_doppler < 0.0 || !std::isfinite(doppler_shift))
+        throw std::invalid_argument("Input 'doppler' must hold a finite max_doppler >= 0 and a finite doppler_shift.");
     if (n_sin == 0)
         throw std::invalid_argument("Input 'n_sin' must be at least 1.");
 

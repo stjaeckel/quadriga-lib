@@ -56,7 +56,7 @@ import quadriga_lib as qd
 
 # TDLA30-10 with the cross-polarized high correlation, 8 BS and 2 UT ports
 R = qd.channel.spatial_correlation( [4, 1, 2], [1, 1, 2], alpha=0.9, beta=0.9, gamma=0.3 )
-chan = qd.channel.tdl( "TDLA30", 8, 2, time_grid=[1, 1e-3], max_doppler=10, corr=R )
+chan = qd.channel.tdl( "TDLA30", 8, 2, time_grid=[1, 1e-3], doppler=10, corr=R )
 
 # Uplink, medium correlation of TS 38.104, 4 BS and 2 UT ports; the inputs describe the downlink
 R_ul = qd.channel.spatial_correlation( [4], [2], alpha=0.9, beta=0.3 )
