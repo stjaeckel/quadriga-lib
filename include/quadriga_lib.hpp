@@ -5,7 +5,7 @@
 #ifndef quadriga_lib_H
 #define quadriga_lib_H
 
-#define QUADRIGA_LIB_VERSION_STR "0.12.6"
+#define QUADRIGA_LIB_VERSION_STR "1.0.0"
 
 #include <armadillo>
 
