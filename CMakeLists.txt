@@ -918,7 +918,7 @@ if (BUILD_PYTHON)
             LIBRARY DESTINATION ${INSTALL_LIBDIR})
     else()
         # Install to Python dist-packages only if they live under CMAKE_INSTALL_PREFIX.
-        # For custom prefixes (e.g. /sjc/qrt/quadriga_lib), fall back to INSTALL_LIBDIR.
+        # For custom prefixes (e.g. /opt/quadriga_lib), fall back to INSTALL_LIBDIR.
         execute_process(
             COMMAND ${Python3_EXECUTABLE} -c "import sysconfig; print(sysconfig.get_path('platlib', 'deb_system'))"
             OUTPUT_VARIABLE PYTHON3_DIST_PACKAGES

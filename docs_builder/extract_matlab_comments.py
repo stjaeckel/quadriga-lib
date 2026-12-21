@@ -325,7 +325,7 @@ def extract_matlab_comments(mex_filename, m_filename):
     disclaimer = """
 %
 %
-% quadriga-lib c++/MEX Utility library for radio channel modelling and simulations
+% quadriga-lib c++/MEX Utility library for radio channel modeling and simulations
 % Copyright (C) 2022-2026 Stephan Jaeckel (https://quadriga-lib.org)
 % All rights reserved.
 %

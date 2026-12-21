@@ -25,8 +25,8 @@ Package: quadriga-lib
 Architecture: amd64
 Depends: ${shlibs:Depends}, ${misc:Depends}, ${python3:Depends}, python3, python3-numpy, libarmadillo-dev
 Suggests: octave, matlab-support
-Description: High-performance C++ radio channel modelling library
- QuaDRiGa-Lib is a high-performance C++ library for radio channel modelling
+Description: High-performance C++ radio channel modeling library
+ Quadriga-Lib is a high-performance C++ library for radio channel modeling
  and simulation. It provides ray-tracing based RF propagation simulation,
  antenna pattern interpolation, and 3GPP-compatible channel generation.
  .

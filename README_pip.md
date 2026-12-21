@@ -1,6 +1,6 @@
 # Quadriga-Lib
 
-C++/Python library for radio channel modelling and simulations.
+C++/Python library for radio channel modeling and simulations.
 
 ## Installation
 
