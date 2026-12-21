@@ -26,10 +26,10 @@ endif
 OS_NAME := $(shell uname -s)
 N_CPU := $(shell nproc 2>/dev/null || sysctl -n hw.ncpu)
 
-# Limits of the package builds, for a machine with 32 CPUs. The aarch64 wheels are built two at a time, everything else
-# one after another: more builds at once run out of memory. --memory-swap is memory plus swap: the containers don't swap.
+# Limits of the package builds, for a machine with 32 CPUs. At most three builds run at once, or the memory runs out:
+# first three aarch64 wheels, then the other two beside the x86_64 packages, which are built one after another.
+# --memory-swap is memory plus swap: the containers don't swap.
 PACKAGE_JOBS = 24
-AARCH64_JOBS = 12
 WHEEL_CONTAINER = CIBW_CONTAINER_ENGINE="docker; create_args: --cpuset-cpus=0-23 --memory=24g --memory-swap=24g"
 
 # Compiler: on macOS the system default (Apple Clang). On Linux, MATLAB loads only MEX files built with GCC 12 or older
@@ -276,7 +276,10 @@ pip-x86:
 	@ls wheelhouse/quadriga_lib-$(QUADRIGA_VERSION)-*x86_64.whl 1>/dev/null 2>&1 || \
 		$(WHEEL_CONTAINER) CIBW_ENVIRONMENT="CMAKE_BUILD_PARALLEL_LEVEL=$(PACKAGE_JOBS)" cibuildwheel --platform linux 2>&1 | tee build_pip_x86.log
 
-CIBW_AARCH64_COMMON = $(WHEEL_CONTAINER) CIBW_ARCHS="aarch64" CIBW_ENVIRONMENT='CMAKE_GENERATOR="Unix Makefiles" CMAKE_BUILD_PARALLEL_LEVEL="$(AARCH64_JOBS)"'
+# The OpenBLAS of numpy 2.5 multiplies matrices wrongly with its SME kernels in the QEMU emulation: the tests use ARMV8
+CIBW_AARCH64_COMMON = $(WHEEL_CONTAINER) CIBW_ARCHS="aarch64" \
+	CIBW_TEST_ENVIRONMENT="OMP_WAIT_POLICY=passive OPENBLAS_CORETYPE=ARMV8" \
+	CIBW_ENVIRONMENT='CMAKE_GENERATOR="Unix Makefiles" CMAKE_BUILD_PARALLEL_LEVEL="$(PACKAGE_JOBS)"'
 
 pip-aarch64-cp311:
 	@ls wheelhouse/quadriga_lib-$(QUADRIGA_VERSION)-cp311-*aarch64.whl 1>/dev/null 2>&1 || \
@@ -298,12 +301,9 @@ pip-aarch64-cp315:
 	@ls wheelhouse/quadriga_lib-$(QUADRIGA_VERSION)-cp315-*aarch64.whl 1>/dev/null 2>&1 || \
 		$(CIBW_AARCH64_COMMON) CIBW_BUILD="cp315-manylinux_aarch64" cibuildwheel --platform linux 2>&1 | tee build_pip_aarch64_cp315.log
 
-pip-aarch64:
-	$(MAKE) -j2 pip-aarch64-cp311 pip-aarch64-cp312 pip-aarch64-cp313 pip-aarch64-cp314 pip-aarch64-cp315
-
 pip: pip-sdist 
-	$(MAKE) pip-aarch64
-	$(MAKE) pip-x86
+	$(MAKE) -j3 pip-aarch64-cp311 pip-aarch64-cp312 pip-aarch64-cp313
+	$(MAKE) -j3 pip-aarch64-cp314 pip-aarch64-cp315 pip-x86
 
 # Ubuntu targets:
 DEB_NOBLE := quadriga-lib_$(QUADRIGA_VERSION)-1+noble_amd64.deb
@@ -331,9 +331,15 @@ deb:
 release:
 	test -z "$$(git status --porcelain --untracked-files=no)" || { echo "uncommitted changes: commit before a release"; exit 1; }
 	$(MAKE) package
-	$(MAKE) pip
-	$(MAKE) deb
+	$(MAKE) pip-sdist
+	$(MAKE) -j3 pip-aarch64-cp311 pip-aarch64-cp312 pip-aarch64-cp313
+	$(MAKE) -j3 pip-aarch64-cp314 pip-aarch64-cp315 release-x86
 .PHONY: release
+
+release-x86:
+	$(MAKE) pip-x86
+	$(MAKE) deb
+.PHONY: release-x86
 
 clean:
 	- rm -rf $(CMAKE_BUILD_DIR)
