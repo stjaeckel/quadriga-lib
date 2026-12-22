@@ -11,9 +11,9 @@ except ImportError:  # Python 3.10: the same API from the tomli package
     import tomli as tomllib
 
 SITE_BASE_URL = "https://quadriga-lib.org"
-DOWNLOAD_BASE_URL = "https://quadriga-lib.org/download"
-RELEASES_URL = "https://quadriga-lib.org/releases/"
 GITHUB_URL = "https://github.com/stjaeckel/quadriga-lib"
+DOWNLOAD_BASE_URL = GITHUB_URL + "/releases/download"  # files of a release: <base>/v<version>/<file>
+RELEASES_URL = GITHUB_URL + "/releases"
 
 # (id, tab label or None, twin path or None), in tab order; the file of a page is <id>.html
 PAGES = (

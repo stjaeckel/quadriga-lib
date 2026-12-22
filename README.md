@@ -38,7 +38,7 @@ Python wheels exist for Python 3.11 to 3.15 on Linux (x86_64 and aarch64), Windo
 
 ## Installation
 
-Each release comes as binary packages; the [Get started](https://quadriga-lib.org/download.html) page has the downloads of the latest release and the steps for each platform. The `main` branch on GitHub may be ahead of the latest release.
+Each release comes as binary packages on the [GitHub releases](https://github.com/stjaeckel/quadriga-lib/releases) page and as Python wheels on [PyPI](https://pypi.org/project/quadriga-lib/); the [Get started](https://quadriga-lib.org/download.html) page links the downloads of the latest release and has the steps for each platform. The `main` branch on GitHub may be ahead of the latest release.
 
 | Package                 | How to install                                                                 |
 | :---------------------- | :----------------------------------------------------------------------------- |
@@ -213,7 +213,7 @@ The same switches exist as CMake options (`ENABLE_MATLAB`, `ENABLE_OCTAVE`, `ENA
 | `docs`                | Linux, macOS  | Writes the documentation as Markdown files into `docs/` from the source comments (not tracked); on Windows `python docs_builder\build.py docs` |
 | `website`             | all           | Builds the website into `website/`                                  |
 | `tutorials`           | all           | Runs the tutorial notebooks into `tutorials/executed/`              |
-| `release`             | Linux         | Builds the source package, the Ubuntu packages and the Linux wheels into `release/` and `wheelhouse/` |
+| `release`             | Linux         | Builds the source package and the sdist, then three aarch64 wheels at a time, the x86_64 wheels and the Ubuntu packages, into `release/`, `dist/` and `wheelhouse/` |
 | `pip-win`, `release-win` | Windows  | Build the Windows wheels, then the Windows package                  |
 | `clean`               | all           | Removes build files; `make clean` keeps `website/` and the executed tutorials |
 | `tidy`                | all           | Also removes the build folders and the installed interfaces; `make tidy` also `website/` and the executed tutorials |

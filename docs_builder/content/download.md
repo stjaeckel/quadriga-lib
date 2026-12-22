@@ -6,11 +6,10 @@ lead = "Install Quadriga-Lib from the binary packages or build it from source on
 
 ## Download {#download}
 
-- Source code: [quadriga_lib_{{ version }}.zip]({{ download_base_url }}/quadriga_lib_{{ version }}.zip)
-- Windows package (MATLAB interface, library, headers, scenario files, Python wheels): [quadriga_lib_{{ version }}_win64.zip]({{ download_base_url }}/quadriga_lib_{{ version }}_win64.zip)
-- Ubuntu packages (MATLAB and Octave interface, library, headers): [24.04 Noble]({{ download_base_url }}/quadriga-lib_{{ version }}-1+noble_amd64.deb) · [26.04 Resolute]({{ download_base_url }}/quadriga-lib_{{ version }}-1+resolute_amd64.deb)
+- Source code: [quadriga_lib_{{ version }}.zip]({{ download_base_url }}/v{{ version }}/quadriga_lib_{{ version }}.zip)
+- Windows package (MATLAB interface, library, headers, scenario files, Python wheels): [quadriga_lib_{{ version }}_win64.zip]({{ download_base_url }}/v{{ version }}/quadriga_lib_{{ version }}_win64.zip)
+- Ubuntu packages (MATLAB and Octave interface, library, headers): [24.04 Noble]({{ download_base_url }}/v{{ version }}/quadriga-lib_{{ version }}-1+noble_amd64.deb) · [26.04 Resolute]({{ download_base_url }}/v{{ version }}/quadriga-lib_{{ version }}-1+resolute_amd64.deb)
 - Python: `pip install quadriga-lib`
-- [Older versions]({{ releases_url }})
 
 ## Windows {#windows}
 

@@ -166,8 +166,8 @@ The body is CommonMark with tables, formulas, note boxes, heading ids, build var
 | `version` | Library version from `include/quadriga_lib.hpp` |
 | `armadillo_version` | Armadillo version from `CMakeLists.txt` |
 | `site_base_url` | `https://quadriga-lib.org` |
-| `download_base_url` | `https://quadriga-lib.org/download` |
-| `releases_url` | `https://quadriga-lib.org/releases/` |
+| `download_base_url` | `https://github.com/stjaeckel/quadriga-lib/releases/download` (files of a release: `<base>/v<version>/<file>`) |
+| `releases_url` | `https://github.com/stjaeckel/quadriga-lib/releases` |
 | `github_url` | `https://github.com/stjaeckel/quadriga-lib` |
 
 The URL values are constants in `docs_builder/qdocs/config.py`. An unknown name is an error, also inside code: a literal `{{` followed by a lowercase name cannot be written on a content page.
