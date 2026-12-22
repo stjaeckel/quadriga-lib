@@ -235,11 +235,11 @@ The second line needs only Python and pytest. The tests need no network and writ
 
 ## Deployment
 
-`website/` is the deploy root: after `website_builder/build.py website --release`, its content is copied to the web server as it is. The folders `download/` (release files) and `releases/` exist only on the server; the builder never writes them, and site links to them stay absolute.
+`website/` is the deploy root: after `website_builder/build.py website --release`, its content is copied to the web server as it is, and files on the server that are not in `website/` are deleted. The release files are not part of the site: the Get started page links to the assets of the GitHub release.
 
-`static/.htaccess` (Apache) turns off folder listings, serves `/404.html` for missing pages, sets the content types of `.md` (`text/markdown`), `.woff2` and `.webp`, and the UTF-8 charset of HTML, CSS, JavaScript, Markdown, text and SVG files. It redirects HTTP to HTTPS. Compression is not on.
+`static/.htaccess` (Apache) turns off folder listings, serves `/404.html` for missing pages, sets the content types of `.md` (`text/markdown`), `.woff2` and `.webp`, and the UTF-8 charset of HTML, CSS, JavaScript, Markdown, text and SVG files. It redirects HTTP to HTTPS and compresses HTML, CSS, JavaScript, Markdown and text files with gzip for clients that accept it (mod_deflate); the API pages shrink to about a fifth.
 
-After a deploy that changes the server set-up, check with `curl -sI`: `<base>/formats.md` shows `text/markdown; charset=utf-8`, `<base>/llms.txt` shows `text/plain; charset=utf-8`, and a missing page returns 404 with the new page. To try compression, add `AddOutputFilterByType DEFLATE text/html text/css application/javascript text/markdown text/plain` to the server's `.htaccess`; if `curl -sI -H 'Accept-Encoding: gzip' <base>/cpp_api.html` then shows `Content-Encoding: gzip` and a plain request still works, add the line to `static/.htaccess`.
+After a deploy that changes the server set-up, check with `curl -sI`: `<base>/formats.md` shows `text/markdown; charset=utf-8`, `<base>/llms.txt` shows `text/plain; charset=utf-8`, and a missing page returns 404 with the new page. `curl -sI -H 'Accept-Encoding: gzip' <base>/cpp_api.html` shows `Content-Encoding: gzip`.
 
 ## License
 
